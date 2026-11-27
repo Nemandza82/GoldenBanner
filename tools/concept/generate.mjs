@@ -5,6 +5,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { savePng } from '../art/save_png.mjs';
 
 const MODEL = 'gemini-3.1-flash-image-preview';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -186,7 +187,7 @@ async function generate(id, prompt, key) {
   const part = json.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
   if (!part) throw new Error(`${id}: no image in response ${JSON.stringify(json).slice(0, 300)}`);
   const file = path.join(OUT, `${id}${STYLE.suffix}.png`);
-  await writeFile(file, Buffer.from(part.inlineData.data, 'base64'));
+  await savePng(file, part.inlineData);
   return file;
 }
 

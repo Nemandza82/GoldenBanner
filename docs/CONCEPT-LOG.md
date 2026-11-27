@@ -63,7 +63,7 @@ sprite sheet-a sa animacijama: hodanje u 8 pravaca i napadi mačem). Taj stil mu
 **tamni srednjovekovni pixel art sa modernim osvetljenjem, slovenski uticaji, izometrijski pogled.**
 Taj list je pravljen za tactical RPG na poteze, a ovde nema poteza ni "tactical RPG-a".
 Tekstovi su prilagođeni našoj igri:
-- `golden-banner-sheet.jpg`: finalni list. "GOLDEN BANNER" je samo privremeni naziv. Uklonjena je
+- `golden-banner-sheet.jpg`: prva verzija, AI izmena (zamenjena PNG verzijom, vidi ispod). "GOLDEN BANNER" je samo privremeni naziv. Uklonjena je
   mreža za kretanje po poljima i dodata je zlatna zastava nagrade nad neprijateljima.
   Gameplay features: grad i gilde, nagrade, heroji sa pohlepom i hrabrošću, odbrana od jazbina,
   heroji troše zlato u gradu i nelinearna mapa sveta.
@@ -75,6 +75,16 @@ Druga izmena (`prompts/sheet-v2-names.txt`): nazivi na mapi su na engleskom (Wol
 Riverford, Stonebridge, King's Rest, Blackwood) i uklonjena su crvena polja ispod neprijatelja.
 Iz AI izlaza su prenesena samo ta dva regiona (mapa i deo bojnog polja), ostatak lista je netaknut.
 Rezolucija je 1264x848.
+
+**Feedback korisnika na AI verziju:** detalji su mnogo lošiji nego u originalu (AI prolaz i JPEG).
+Zato je napravljen novi `golden-banner-sheet.png` (1536x1024, lossless): to je **originalni**
+Fearbane list u kome je promenjen SAMO tekst (`tools/concept/rebrand_sheet.py`). Stari tekst se
+briše inpaintingom, a novi se crta fontom Alegreya (OFL, `tools/art/fonts/`), pri čemu se veličina,
+razmak i boja automatski poklapaju sa originalom. Naslov "GOLDEN BANNER" je prenet iz AI verzije
+(`tools/concept/title-golden-banner.png`). Imena likova ostaju originalna, anglosaksonska
+(Fearbane, John, William, Eleanor), a menjaju se samo klase i opisi.
+Pošto je promenjen samo tekst, u novoj verziji ponovo postoje mreža polja na bojištu i Fearbane
+amblem, a nema zlatne zastave nagrade.
 
 **Ideja korisnika: mapa sveta.** Igrač bira koju mapu (oblast) igra. Mape se ne igraju linearno,
 nove se otključavaju kako napreduje.

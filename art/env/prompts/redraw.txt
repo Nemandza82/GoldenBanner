@@ -1,0 +1,10 @@
+Image 1 is a crop from our own concept art sheet showing ONE building of our game.
+
+Redraw THIS SAME building as a single isolated game sprite:
+- keep exactly the same design, shape, materials, colors, banners, roof, windows, details and glowing lights,
+- same isometric camera angle and the same dark medieval pixel-art style with warm torch/window light,
+- keep only the building itself standing on a compact paved or earthen base directly under it (a small isometric diamond-shaped base, not a big round island),
+- REMOVE everything around it: all surrounding trees, the round terrain island, cliff edges, grass around, and any people, figures or training dummies,
+- the whole building fully visible, centered, filling about 85% of the image.
+
+Background: perfectly flat solid pure green (#00FF00) everywhere around the sprite, no shadows on the background, no text, no labels, no frames.

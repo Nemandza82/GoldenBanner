@@ -1,0 +1,130 @@
+"""Cut sprites out of an AI-generated sheet on a flat green background.
+
+Step 1, index:  python tools/art/slice_sheet.py <sheet.png> --index <contact.png>
+    Finds every sprite blob, numbers them in reading order and writes a contact sheet.
+Step 2, pick:   python tools/art/slice_sheet.py <sheet.png> --out <dir> --pick "walk_S:4-7;walk_E:9,10,12f"
+    Writes <dir>/<anim>_<dir>_<i>.png. Indices refer to step 1; "f" flips the frame horizontally.
+    All frames get the same cell size and are bottom-center aligned (feet on the same line).
+
+Options: --scale N   downscale factor (box filter) from sheet pixels to game pixels
+         --cell W,H  output cell size in game pixels (default: fits the picked frames)
+         --min-h PX  ignore blobs shorter than this in sheet pixels (text labels)
+         --tight     save every pick tightly cropped (props, icons) instead of in a shared cell
+"""
+import argparse
+import os
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+
+def key_green(img: Image.Image) -> np.ndarray:
+    """RGBA array with the green screen (incl. darker green shadows) made transparent."""
+    a = np.asarray(img.convert("RGB")).astype(np.int32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    bg = (g > 70) & (g > r * 1.3 + 10) & (g > b * 1.3 + 10)
+    out = np.zeros((*a.shape[:2], 4), np.uint8)
+    out[..., :3] = a
+    # Despill: pull green down to the max of red/blue on remaining edge pixels.
+    spill = ~bg & (g > np.maximum(r, b))
+    out[..., 1][spill] = np.maximum(r, b)[spill]
+    out[..., 3] = np.where(bg, 0, 255)
+    # Drop 1-px green fringe by eroding alpha once.
+    out[..., 3] = cv2.erode(out[..., 3], np.ones((3, 3), np.uint8))
+    return out
+
+
+def find_sprites(rgba: np.ndarray, min_h: int) -> list[tuple[int, int, int, int]]:
+    alpha = (rgba[..., 3] > 0).astype(np.uint8)
+    # Close small gaps so a detached sword tip or tail stays with its body.
+    alpha = cv2.morphologyEx(alpha, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(alpha, 8)
+    boxes = [(x, y, x + w, y + h) for x, y, w, h, area in stats[1:] if h >= min_h and area > 400]
+    boxes.sort(key=lambda b: (b[1] + b[3]) / 2)
+    rows: list[list] = []
+    for b in boxes:
+        cy = (b[1] + b[3]) / 2
+        if rows and abs(cy - rows[-1][0]) < (b[3] - b[1]) * 0.45:
+            rows[-1][1].append(b)
+        else:
+            rows.append([cy, [b]])
+    return [b for _, row in rows for b in sorted(row, key=lambda b: b[0])]
+
+
+def parse_pick(spec: str) -> list[tuple[str, list[tuple[int, bool]]]]:
+    anims = []
+    for part in filter(None, (p.strip() for p in spec.split(";"))):
+        name, idx = part.split(":")
+        frames = []
+        for tok in idx.split(","):
+            flip = tok.endswith("f")
+            tok = tok.rstrip("f")
+            if "-" in tok:
+                a, b = map(int, tok.split("-"))
+                frames += [(i, flip) for i in range(a, b + 1)]
+            else:
+                frames.append((int(tok), flip))
+        anims.append((name, frames))
+    return anims
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("sheet")
+    ap.add_argument("--index")
+    ap.add_argument("--out")
+    ap.add_argument("--pick")
+    ap.add_argument("--scale", type=float, default=3.0)
+    ap.add_argument("--cell")
+    ap.add_argument("--min-h", type=int, default=90)
+    ap.add_argument("--tight", action="store_true", help="save each pick cropped tightly, named <anim>.png")
+    args = ap.parse_args()
+
+    rgba = key_green(Image.open(args.sheet))
+    sprites = find_sprites(rgba, args.min_h)
+    print(f"{len(sprites)} sprites")
+
+    if args.index:
+        img = Image.fromarray(rgba)
+        bg = Image.new("RGBA", img.size, (60, 56, 50, 255))
+        bg.alpha_composite(img)
+        d = ImageDraw.Draw(bg)
+        for i, (x0, y0, x1, y1) in enumerate(sprites):
+            d.rectangle((x0, y0, x1, y1), outline=(255, 0, 255), width=2)
+            d.rectangle((x0, y0, x0 + 44, y0 + 30), fill=(0, 0, 0))
+            d.text((x0 + 4, y0 + 2), str(i), fill=(255, 255, 0), font_size=26)
+        bg.convert("RGB").save(args.index)
+        return
+
+    anims = parse_pick(args.pick)
+    used = [sprites[i] for _, fr in anims for i, _ in fr]
+    s = args.scale
+    if args.cell:
+        cw, ch = map(int, args.cell.split(","))
+    else:
+        cw = int(max(b[2] - b[0] for b in used) / s) + 4
+        ch = int(max(b[3] - b[1] for b in used) / s) + 4
+    os.makedirs(args.out, exist_ok=True)
+    for name, frames in anims:
+        for k, (i, flip) in enumerate(frames):
+            x0, y0, x1, y1 = sprites[i]
+            spr = Image.fromarray(rgba[y0:y1, x0:x1])
+            w, h = max(1, round((x1 - x0) / s)), max(1, round((y1 - y0) / s))
+            spr = spr.resize((w, h), Image.BOX)
+            # Harden alpha so edges stay crisp pixel-art style.
+            al = spr.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+            spr.putalpha(al)
+            if flip:
+                spr = spr.transpose(Image.FLIP_LEFT_RIGHT)
+            if args.tight:
+                spr.save(os.path.join(args.out, f"{name}.png" if len(frames) == 1 else f"{name}_{k}.png"))
+                continue
+            cell = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            cell.paste(spr, ((cw - w) // 2, ch - 2 - h), spr)
+            cell.save(os.path.join(args.out, f"{name}_{k}.png"))
+    print(f"cell {cw}x{ch}, wrote {sum(len(f) for _, f in anims)} frames to {args.out}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,82 +1,135 @@
 class_name Building
 extends Entity
-## Castle, guild or monster lair. Call setup() before add_child().
+## Castle, hero guilds and the wolf lair. Call setup() before add_child().
 
 const MAX_HEROES_PER_GUILD := 5
-const MAX_MONSTERS_PER_LAIR := 4
-const LABELS := {"castle": "Zamak", "guild": "Gilda ratnika", "lair": "Jazbina"}
-const COLORS := {
-	"castle": Color(0.78, 0.72, 0.6),
-	"guild": Color(0.35, 0.5, 0.85),
-	"lair": Color(0.35, 0.2, 0.2),
+const MAX_WOLVES_PER_LAIR := 3
+## label, max hp, interaction radius, nav footprint (diamond half size), sprite anchor
+## (fraction of the texture height from the bottom where the ground center of the building is).
+const INFO := {
+	"castle": {"label": "Castle", "hp": 1500.0, "radius": 58.0, "foot": Vector2(78, 38), "anchor": 0.17},
+	"guild_warrior": {"label": "Warriors' Guild", "hp": 450.0, "radius": 52.0, "foot": Vector2(74, 36), "anchor": 0.24},
+	"guild_ranger": {"label": "Rangers' Lodge", "hp": 400.0, "radius": 52.0, "foot": Vector2(74, 36), "anchor": 0.27},
+	"lair": {"label": "Wolf Den", "hp": 650.0, "radius": 56.0, "foot": Vector2(74, 36), "anchor": 0.27},
 }
+const TAX_GOLD := 10
+const TAX_TIME := 4.0
+const SPAWN_TIME := 10.0
 
-var kind: String = "guild"
-var size: Vector2 = Vector2(52, 40)
+var kind: String = "castle"
+var foot: Vector2 = Vector2(70, 35)
+var sprite: Sprite2D
 var _timer: float = 0.0
+var _dying: float = -1.0
 
 
 func setup(k: String) -> Building:
 	kind = k
+	var info: Dictionary = INFO[kind]
+	max_hp = info["hp"]
+	radius = info["radius"]
+	foot = info["foot"]
 	match kind:
 		"castle":
-			max_hp = 1500.0
-			size = Vector2(80, 64)
 			add_to_group("buildings")
-		"guild":
-			max_hp = 400.0
-			size = Vector2(52, 40)
+			add_to_group("castle")
+		"guild_warrior", "guild_ranger":
 			add_to_group("buildings")
 			add_to_group("guilds")
 		"lair":
-			max_hp = 300.0
-			size = Vector2(56, 44)
 			add_to_group("lairs")
-	radius = size.x * 0.5
 	return self
 
 
+func _ready() -> void:
+	sprite = Sprite2D.new()
+	sprite.texture = load("res://assets/buildings/%s.png" % kind)
+	var h := float(sprite.texture.get_height())
+	var anchor: float = INFO[kind]["anchor"]
+	sprite.offset = Vector2(0, -h / 2.0 + anchor * h)
+	add_child(sprite)
+	bar_height = h * (1.0 - anchor) - 4.0
+	Game.block_diamond(global_position, foot)
+	super()
+
+
+static func texture_for(k: String) -> Texture2D:
+	return load("res://assets/buildings/%s.png" % k)
+
+
+func display_name() -> String:
+	return INFO[kind]["label"]
+
+
+func hero_class() -> String:
+	return "ranger" if kind == "guild_ranger" else "warrior"
+
+
 func _process(delta: float) -> void:
+	hit_flash = maxf(0.0, hit_flash - delta)
+	sprite.modulate = Color(1.0 + hit_flash * 3.0, 1.0 + hit_flash * 2.0, 1.0 + hit_flash * 2.0)
+	if _dying >= 0.0:
+		_dying += delta
+		modulate.a = maxf(0.0, 1.0 - _dying / 1.5)
+		if _dying > 1.5:
+			queue_free()
+		return
+	if Game.over:
+		return
 	_timer += delta
 	match kind:
 		"castle":
-			if _timer >= 4.0:
+			if _timer >= TAX_TIME:
 				_timer = 0.0
-				Game.add_gold(10)
+				Game.add_gold(TAX_GOLD)
 		"lair":
-			if _timer >= 7.0:
+			if _timer >= SPAWN_TIME:
 				_timer = 0.0
-				if _monster_count() < MAX_MONSTERS_PER_LAIR:
-					_spawn_monster()
+				if wolves().size() < MAX_WOLVES_PER_LAIR:
+					spawn_wolf()
+
+
+func _die() -> void:
+	_dying = 0.0
+	overlay.visible = false
+	Game.unblock_diamond(global_position, foot)
 
 
 func hero_count() -> int:
 	var c := 0
-	for h in get_tree().get_nodes_in_group("heroes"):
-		if h.home == self:
+	for n in get_tree().get_nodes_in_group("heroes"):
+		if (n as Hero).home == self:
 			c += 1
 	return c
 
 
-func _monster_count() -> int:
-	var c := 0
-	for m in get_tree().get_nodes_in_group("monsters"):
+func wolves() -> Array[Monster]:
+	var out: Array[Monster] = []
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
 		if m.lair == self:
-			c += 1
-	return c
+			out.append(m)
+	return out
 
 
-func _spawn_monster() -> void:
+func door() -> Vector2:
+	return global_position + Vector2(randf_range(-20.0, 20.0), foot.y + 16.0)
+
+
+func spawn_wolf() -> Monster:
 	var m := Monster.new()
 	m.lair = self
-	m.position = position + Vector2(randf_range(-30.0, 30.0), size.y * 0.5 + 12.0)
+	m.position = door()
 	get_parent().add_child(m)
+	return m
 
 
-func _draw() -> void:
-	var rect := Rect2(-size / 2.0, size)
-	draw_rect(rect, COLORS[kind])
-	draw_rect(rect, Color.BLACK, false, 2.0)
-	draw_string(ThemeDB.fallback_font, Vector2(-size.x / 2.0, size.y / 2.0 + 14.0), LABELS[kind],
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	draw_hp_bar()
+## Sends the lair's pack (plus extra fresh wolves) to attack the target.
+func send_raid(t: Entity, extra: int) -> int:
+	for i in extra:
+		spawn_wolf()
+	var pack := wolves()
+	for m in pack:
+		m.raid_target = t
+		m.target = null
+	return pack.size()

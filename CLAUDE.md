@@ -11,9 +11,14 @@ read it first, it says where we left off.
 - The user approves art direction. Show generated images and ask before locking in a style.
 - Status (2026-11-27): Godot is NOT installed yet, so the prototype code is untested.
   Current art favourite: the user's own dark medieval pixel-art concept sheet
-  (`concept/golden-banner-sheet.jpg`, adapted from their other game); not locked in yet.
-- AI image edits garble small text and each re-run breaks other letters: fix small text with
-  `tools/concept/patch_sheet_text.py` (Pillow) instead of re-running the model.
+  (`concept/golden-banner-sheet.png`, adapted from their other game); not locked in yet.
+- AI image edits degrade detail and garble small text. To change text on finished art, edit the
+  ORIGINAL image with a script (`tools/concept/rebrand_sheet.py`: inpaint old text, draw new text
+  with matched font/size/color) instead of re-running the model.
+- Images are PNG only (lossless). The Gemini API always returns JPEG and has no PNG option, so
+  the generator scripts convert on arrival (`tools/art/save_png.mjs`).
+- Character names stay Anglo-Saxon as in the user's original sheet (Fearbane, John, William,
+  Eleanor); do not swap in Slavic names.
 
 ## Asset pipeline (planned)
 - 2D images (concepts, tiles, icons, portraits): Nano Banana 2 via `tools/concept/generate.mjs`,
@@ -23,7 +28,8 @@ read it first, it says where we left off.
 
 ## Rules
 - This is an ORIGINAL game: never use names, characters, art, music or text from existing games.
-- Code and comments are in English. All player-facing text is in Serbian (latin).
+- Code, comments AND all player-facing text in the game are in English (user decision 2026-11-27).
+  Replies to the user and the docs in `docs/` stay in Serbian (latin).
 - Graphics are placeholder `_draw()` code until the sprite pipeline exists. Keep game logic
   separate from drawing so sprites can replace `_draw()` later.
 - Prefer creating nodes in code or text `.tscn` files; never rely on editor-only steps.

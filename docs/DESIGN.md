@@ -24,7 +24,7 @@ a heroji sami odlučuju šta će raditi, u zavisnosti od svoje ličnosti (pohlep
 
 ## Art smer
 - **Trenutni favorit (runda 6):** tamni srednjovekovni pixel art sa modernim osvetljenjem i
-  slovenskim uticajima, po konceptu korisnika (`concept/golden-banner-sheet.jpg`). Ako se potvrdi,
+  slovenskim uticajima, po konceptu korisnika (`concept/golden-banner-sheet.png`). Ako se potvrdi,
   zamenjuje stariji smer opisan ispod, a pipeline postaje 2D (pixel sprite sheet-ovi u 8 pravaca)
   umesto AI 3D → Blender render.
 - **Raniji smer, stil:** izgled PC strategije oko 2000: pre-renderovani 3D sprajtovi, prigušene zemljane boje,

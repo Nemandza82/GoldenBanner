@@ -1,0 +1,4 @@
+Two character portraits for a dark medieval pixel-art strategy game, in exactly the style of the "CHARACTER PORTRAITS" panel of image 1 (detailed pixel art, dramatic lighting, dark background), side by side, each a square bust portrait facing slightly toward the viewer:
+left: the warrior from image 2: long brown hair, beard, steel plate armor, dark red scarf;
+right: the ranger from image 3: short brown beard, dark green hood up, brown leather jerkin, quiver strap.
+No frames, no text, plain dark background behind each.

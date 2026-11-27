@@ -6,41 +6,57 @@ signal died(entity: Entity)
 
 var max_hp: float = 100.0
 var hp: float = 100.0
+## Collision/interaction radius in world pixels.
 var radius: float = 12.0
 ## Gold the player promised to whoever kills this entity.
 var bounty: int = 0
+## Height of the HP bar / bounty flag above the entity origin (its feet).
+var bar_height: float = 60.0
+## Seconds left of the white "got hit" flash (read by the view).
+var hit_flash: float = 0.0
+var overlay: EntityOverlay
 
 
 func _ready() -> void:
 	hp = max_hp
+	overlay = EntityOverlay.new()
+	overlay.entity = self
+	add_child(overlay)
 
 
 func is_alive() -> bool:
 	return hp > 0.0
 
 
+func display_name() -> String:
+	return ""
+
+
 func take_damage(amount: float, attacker: Entity) -> void:
 	if not is_alive():
 		return
 	hp -= amount
-	queue_redraw()
+	hit_flash = 0.12
 	if hp <= 0.0:
+		hp = 0.0
 		_on_killed(attacker)
+
+
+func add_bounty(amount: int) -> void:
+	bounty += amount
 
 
 func _on_killed(killer: Entity) -> void:
 	if is_instance_valid(killer) and killer.has_method("on_kill"):
 		killer.call("on_kill", self, bounty)
 	bounty = 0
+	var groups := get_groups()
+	for g in groups:
+		remove_from_group(g)
 	died.emit(self)
+	_die()
+
+
+## Called once after death; units override this to play a death animation.
+func _die() -> void:
 	queue_free()
-
-
-func draw_hp_bar() -> void:
-	var w := radius * 2.0
-	var y := -radius - 8.0
-	draw_rect(Rect2(-w / 2.0, y, w, 4.0), Color(0.25, 0.0, 0.0))
-	draw_rect(Rect2(-w / 2.0, y, w * clampf(hp / max_hp, 0.0, 1.0), 4.0), Color(0.2, 0.9, 0.2))
-	if bounty > 0:
-		draw_string(ThemeDB.fallback_font, Vector2(-w / 2.0, y - 4.0), "%dg" % bounty,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.GOLD)

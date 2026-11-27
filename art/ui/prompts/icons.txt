@@ -1,0 +1,8 @@
+A sprite sheet of game UI icons in dark medieval pixel-art style (like the reference), each icon large, separate and not touching, arranged in one row with space between them:
+1. a GOLDEN BOUNTY BANNER: a small golden cloth banner on a short wooden pole, with a coin pouch symbol on the cloth (marks a target with a bounty),
+2. a stack of gold coins,
+3. a red heart,
+4. a crossed sword and shield,
+5. a bow with an arrow,
+6. a wooden arrow (single arrow, horizontal, pointing right).
+Background: perfectly flat solid pure green (#00FF00), no text, no labels.
