@@ -8,6 +8,8 @@ var def: Dictionary = {}
 var level: int = 1
 ## The den that spawned this monster (counts toward its max alive); may be freed.
 var den: Building = null
+## Raid pack member: marches on the town's buildings and only fights heroes in its way (melee).
+var raider: bool = false
 
 
 ## Call before add_child. Each level above 1 adds Config.MONSTER_LEVEL fractions of base stats.
@@ -27,6 +29,7 @@ func setup(kind: String, lvl: int, from_den: Building) -> Monster:
 	attack_windup = def["attack_windup"]
 	radius = def["radius"]
 	bar_height = def["bar_height"]
+	ring_radii = Vector2(24, 10)
 	return self
 
 
@@ -53,7 +56,8 @@ func actions() -> Array[String]:
 
 
 func think(delta: float) -> void:
-	var t := nearest_in_group("heroes", def["aggro"], true)
+	var aggro: float = Config.RAIDER_AGGRO if raider else def["aggro"]
+	var t := nearest_in_group("heroes", aggro, true)
 	if t == null:
 		t = nearest_in_group("buildings", INF)
 	target = t

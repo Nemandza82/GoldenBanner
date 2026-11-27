@@ -11,8 +11,14 @@ static func info() -> Dictionary:
 		"description": ("Brutes guard every crossing of the great river, and their wounds close by "
 			+ "themselves. Burn them down."),
 		"objective": "Destroy all monster lairs",
+		"size": Vector2(3488, 1952),
 		"starting_gold": 700,
 		"max_building_level": 3,
+		# Wolf packs raiding the town (see Kingdom._update_raids).
+		"raids": {"first": 180.0, "interval": 90.0, "size": 5, "growth": 2, "level": 2},
+		"grace_period": 90.0,
+		"den_growth_interval": 150.0,
+		"den_growth_cap": 1,
 		"buildings": ["guild_warrior", "tavern", "blacksmith"],
 		"new": [
 			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Upgrades to level 3: Cleave, Vanish"},
@@ -23,11 +29,11 @@ static func info() -> Dictionary:
 static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(86))
 	kit.place_dens([
-		{"kind": "troll", "spawn_interval": 18.0, "max_alive": 3, "max_hp": 700.0, "min_level": 1, "max_level": 2},
-		{"kind": "troll", "spawn_interval": 18.0, "max_alive": 3, "max_hp": 700.0, "min_level": 1, "max_level": 2},
-		{"kind": "goblin", "spawn_interval": 11.0, "max_alive": 5, "min_level": 2, "max_level": 3},
-		{"kind": "goblin_shaman", "spawn_interval": 15.0, "max_alive": 3, "min_level": 2, "max_level": 3},
-		{"kind": "wolf", "spawn_interval": 10.0, "max_alive": 4, "min_level": 2, "max_level": 3},
+		{"kind": "troll", "spawn_interval": 20.0, "max_alive": 2, "max_hp": 600.0, "min_level": 2, "max_level": 2},
+		{"kind": "troll", "spawn_interval": 20.0, "max_alive": 2, "max_hp": 600.0, "min_level": 2, "max_level": 2},
+		{"kind": "goblin", "spawn_interval": 16.0, "max_alive": 3, "min_level": 1, "max_level": 2},
+		{"kind": "goblin_shaman", "spawn_interval": 18.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "spawn_interval": 14.0, "max_alive": 3, "min_level": 1, "max_level": 2},
 	], {"min_from_castle": kit.u(150), "min_from_dens": kit.u(110), "first_spawn": 10.0, "path_width": kit.u(22)})
 
 	kit.random_roads([2, 4])
@@ -36,9 +42,11 @@ static func generate(kit: MapGen) -> void:
 	# with a random bend; paths to the dens beyond it get bridges.
 	var side := 1.0 if kit.rng.randf() < 0.5 else -1.0
 	var bend := kit.rng.randf_range(-kit.u(15), kit.u(15))
+	var k := kit.length_scale
+	var edge := kit.layout.size.y / 2.0 + kit.u(10)
 	kit.river(PackedVector2Array([
-		Vector2(side * kit.u(95), -kit.u(120)), Vector2(side * (kit.u(118) + bend), -kit.u(35)),
-		Vector2(side * (kit.u(100) - bend), kit.u(40)), Vector2(side * kit.u(125), kit.u(120)),
+		Vector2(side * kit.u(95) * k, -edge), Vector2(side * (kit.u(118) + bend) * k, -edge * 0.3),
+		Vector2(side * (kit.u(100) - bend) * k, edge * 0.35), Vector2(side * kit.u(125) * k, edge),
 	]), kit.u(14))
 	kit.random_forests([4, 6], [kit.u(24), kit.u(42)])
 	kit.scatter_clusters("rock", [3, 5], [3, 5])

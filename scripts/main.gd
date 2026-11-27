@@ -78,7 +78,7 @@ func _ready() -> void:
 	var map_id := MapGen.CAMPAIGN[Game.campaign_index]
 	if Game.skirmish and not MapGen.CAMPAIGN.has(map_arg):
 		map_id = MapGen.CAMPAIGN[seed_value % MapGen.CAMPAIGN.size()]
-	var layout := MapGen.generate_map(map_id, seed_value)
+	var layout := MapGen.generate_map(map_id, seed_value, MapGen.skirmish_size(seed_value) if Game.skirmish else Vector2.ZERO)
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
 	if Game.skirmish:
@@ -245,7 +245,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE:
 				if kingdom.started and not Game.over:
 					get_tree().paused = not get_tree().paused
-					hud.set_hint("PAUSED  Â·  Space to resume" if get_tree().paused else "")
+					hud.set_hint("PAUSED  ·  Space to resume" if get_tree().paused else "")
 			_:
 				var i := key.keycode - KEY_1
 				var unlocked := Game.unlocked_buildings()
@@ -280,7 +280,7 @@ func _start_build(kind: String) -> void:
 	ghost.texture = Building.texture_for(kind)
 	ghost.offset = Building.sprite_offset(ghost.texture)
 	ring.visible = true
-	hud.set_hint("Click inside the golden ring to place the %s  Â·  Right-click or Esc to cancel" % Building.label_for(kind))
+	hud.set_hint("Click inside the golden ring to place the %s  ·  Right-click or Esc to cancel" % Building.label_for(kind))
 
 
 func _start_flag() -> void:
@@ -290,7 +290,7 @@ func _start_flag() -> void:
 	mode = Mode.FLAG
 	ghost.texture = preload("res://assets/ui/bounty_flag.png")
 	ghost.offset = Vector2(0, -23)
-	hud.set_hint("Click anywhere to plant an explore flag (%dg reward)  Â·  Right-click or Esc to cancel" % Config.EXPLORE_FLAG_REWARD)
+	hud.set_hint("Click anywhere to plant an explore flag (%dg reward)  ·  Right-click or Esc to cancel" % Config.EXPLORE_FLAG_REWARD)
 
 
 func _cancel() -> void:
@@ -381,14 +381,17 @@ func _test_hooks(delta: float) -> void:
 		if _auto_next <= 0.0:
 			_auto_next = AUTOPLAY_TICK
 			_autoplay_tick()
+	# --select=<what>[+inside]: "+inside" waits (past --shot-time) until a hero is inside it.
+	var wait_inside := _select.ends_with("+inside")
 	if _select != "" and _shot_path != "" and _clock >= _shot_time - 0.5:
-		var e := _find_for_select(_select)
-		if e != null:
+		var e := _find_for_select(_select.trim_suffix("+inside"))
+		if e != null and (not wait_inside or kingdom.heroes_inside(e as Building).size() > 0):
 			Game.selected = e
 			camera.position = e.global_position + Vector2(120, 40)
 			_clamp_camera()
 			_select = ""
-	if _shot_path != "" and _clock >= _shot_time:
+			_shot_time = _clock + 0.4
+	if _shot_path != "" and _clock >= _shot_time and not (wait_inside and _select != ""):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_shot_path)
 		print("screenshot saved: ", _shot_path)
@@ -425,6 +428,8 @@ func _buildings_of(kind: String) -> Array[Building]:
 ## on wolves near the town. Runs every AUTOPLAY_TICK seconds of game time.
 const AUTOPLAY_TICK := 2.0
 const AUTOPLAY_TIME_LIMIT := 900.0
+## The bot stops building more hero buildings at this many heroes.
+const AUTOPLAY_ARMY := 8
 
 
 func _autoplay_tick() -> void:
@@ -434,69 +439,95 @@ func _autoplay_tick() -> void:
 		return
 	var heroes := get_tree().get_nodes_in_group("heroes").size()
 	var unlocked := Game.unlocked_buildings()
-	# 1. Buildings: guild first, then tavern (rogues + rest) and blacksmith as the army grows.
-	var wanted := {"guild_warrior": 0, "tavern": 3, "blacksmith": 5}
+	# 1. Buildings: guild first, then tavern (rogues + rest) and blacksmith as the army grows,
+	#    and another hero building whenever all are full. The bot saves gold for the next one.
+	var hero_buildings: Array[Building] = _buildings_of("guild_warrior")
+	hero_buildings.append_array(_buildings_of("tavern"))
+	var all_full := true
+	for g in hero_buildings:
+		if not g.is_ready() or g.hero_count() < g.hero_capacity():
+			all_full = false
+	var want := ""
+	var wanted := {"guild_warrior": 0, "tavern": 3, "blacksmith": 6}
 	for kind: String in ["guild_warrior", "tavern", "blacksmith"]:
 		if unlocked.has(kind) and _buildings_of(kind).is_empty() and heroes >= int(wanted[kind]):
-			if Game.gold >= int(Config.BUILDINGS[kind]["cost"]):
-				kingdom.try_place_building(kind, _free_spot(kind))
+			want = kind
 			break
-	# 1b. All guilds full and gold to spare: another guild (any unlocked hero building).
-	var full := true
-	for g in _buildings_of("guild_warrior") + _buildings_of("tavern"):
-		if not g.is_ready() or g.hero_count() < g.hero_capacity():
-			full = false
-	if full and heroes >= 4 and Game.gold >= 320:
-		var extra := "tavern" if unlocked.has("tavern") and _buildings_of("tavern").size() < _buildings_of("guild_warrior").size() else "guild_warrior"
-		kingdom.try_place_building(extra, _free_spot(extra))
-	# 2. Recruit into the emptiest guild while there is room.
-	var guilds: Array[Building] = _buildings_of("guild_warrior")
-	guilds.append_array(_buildings_of("tavern"))
-	guilds.sort_custom(func(a: Building, b: Building) -> bool: return a.hero_count() < b.hero_count())
-	for g in guilds:
+	if want == "" and all_full and not hero_buildings.is_empty() and heroes < AUTOPLAY_ARMY:
+		want = "tavern" if unlocked.has("tavern") and _buildings_of("tavern").size() < _buildings_of("guild_warrior").size() 				else "guild_warrior"
+	var saving := 0
+	if want != "":
+		var cost := int(Config.BUILDINGS[want]["cost"])
+		if Game.gold >= cost:
+			kingdom.try_place_building(want, _free_spot(want))
+		else:
+			saving = cost
+	# 2. Recruit into the emptiest hero building while there is room (always first priority).
+	var guilds := hero_buildings.duplicate()
+	guilds.sort_custom(func(x: Building, y: Building) -> bool: return x.hero_count() < y.hero_count())
+	for g: Building in guilds:
 		if g.is_ready() and g.hero_count() < g.hero_capacity():
 			var cost := kingdom.action_cost(g, "recruit", 0)
 			if Game.gold >= cost:
 				kingdom.try_action(g, "recruit", 0)
 				break
+	# Gold above what we are saving for may go to upgrades, bounties and flags.
+	var spare := func() -> int: return Game.gold - saving
 	# 3. Upgrades once the army is decent: castle (income) first, then guilds, then the smithy.
 	if heroes >= 4:
 		var order: Array[Building] = [castle]
-		order.append_array(guilds)
+		for g: Building in guilds:
+			order.append(g)
 		order.append_array(_buildings_of("blacksmith"))
-		for b in order:
-			var cost := kingdom.action_cost(b, "upgrade", 0)
-			if is_instance_valid(b) and cost > 0 and kingdom.action_blocked(b, "upgrade") == "" 					and Game.gold >= cost + 60:
-				kingdom.try_action(b, "upgrade", 0)
+		for bld in order:
+			var cost := kingdom.action_cost(bld, "upgrade", 0)
+			if is_instance_valid(bld) and cost > 0 and kingdom.action_blocked(bld, "upgrade") == "" 					and int(spare.call()) >= cost + 60:
+				kingdom.try_action(bld, "upgrade", 0)
 				break
 	# 4. Bounties: known dens get a growing reward (the way to win); a wolf hitting a building
 	#    gets a small one only when gold is plentiful.
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var d := n as Building
-		if d.discovered and d.bounty < 400 and heroes >= 3 and Game.gold >= 120:
-			kingdom.try_action(d, "bounty", 100 if Game.gold >= 250 else 50)
+		# With a decent army, den bounties come before saving for more buildings.
+		var budget := Game.gold if heroes >= 5 else int(spare.call())
+		if d.discovered and d.bounty < 400 and heroes >= 3 and budget >= 120:
+			kingdom.try_action(d, "bounty", 100 if budget >= 250 else 50)
 			break
-	if Game.gold >= 75:
+	if int(spare.call()) >= 75:
 		for n in get_tree().get_nodes_in_group("monsters"):
 			var m := n as Monster
 			if m.visible and m.bounty == 0 and m.target is Building:
 				kingdom.try_action(m, "bounty", 25)
 				break
-	# 5. Explore: one flag at a time, corners first (dens tend to hide there), while dens are missing.
-	if kingdom.dens_found() < kingdom.dens_left() and heroes >= 2 			and get_tree().get_nodes_in_group("flags").is_empty() and Game.gold >= 80:
+	# 5. Explore while dens are missing: corners first (dens tend to hide there), about one flag
+	#    per three idle heroes (at most 3 out at once).
+	var idle := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if (h as Hero).state == Hero.State.IDLE:
+			idle += 1
+	var max_flags := clampi(1 + idle / 3, 1, 3)
+	if kingdom.dens_found() < kingdom.dens_left() and heroes >= 2 			and get_tree().get_nodes_in_group("flags").size() < max_flags and int(spare.call()) >= 60:
 		var spot := _unexplored_spot()
 		if spot.x == INF:
 			spot = _follow_wolf_spot()
 		if spot.x != INF:
 			kingdom.try_place_flag(spot)
 			var flags := get_tree().get_nodes_in_group("flags")
-			if not flags.is_empty() and Game.gold >= 80:
-				kingdom.try_action(flags[0] as Entity, "bounty", 50)
+			if not flags.is_empty() and int(spare.call()) >= 200:
+				kingdom.try_action(flags[flags.size() - 1] as Entity, "bounty", 50)
 	if int(Game.elapsed) % 20 < AUTOPLAY_TICK:
-		print("t=%ds gold=%d heroes=%d wolves=%d dens=%d (found %d) castle=%d growth=%d" % [
-			int(Game.elapsed), Game.gold, heroes, get_tree().get_nodes_in_group("monsters").size(),
+		print("t=%ds fps=%d gold=%d heroes=%d wolves=%d dens=%d (found %d) castle=%d growth=%d" % [
+			int(Game.elapsed), Engine.get_frames_per_second(), Game.gold, heroes, get_tree().get_nodes_in_group("monsters").size(),
 			kingdom.dens_left(), kingdom.dens_found(),
 			int(castle.hp) if is_instance_valid(castle) else 0, Game.den_growth])
+		var states := {}
+		for h in get_tree().get_nodes_in_group("heroes"):
+			var st: String = Hero.STATE_LABEL[(h as Hero).state] + (" (in)" if (h as Hero).inside != null else "")
+			states[st] = int(states.get(st, 0)) + 1
+		var bounties: Array[String] = []
+		for d in get_tree().get_nodes_in_group("lairs"):
+			bounties.append("%d%s" % [(d as Building).bounty, "" if (d as Building).discovered else "?"])
+		print("    heroes: %s  den bounties: %s" % [states, ", ".join(bounties)])
 
 
 ## An unexplored, walkable spot to send explorers to: the nearest unexplored map corner area
@@ -522,6 +553,12 @@ func _unexplored_spot() -> Vector2:
 		if not Game.world_rect.grow(-60.0).has_point(p) or Game.fog.is_explored(p):
 			continue
 		if not Game.is_open(Game.cell_of(p)):
+			continue
+		var taken := false
+		for f in get_tree().get_nodes_in_group("flags"):
+			if (f as Node2D).global_position.distance_to(p) < 450.0:
+				taken = true
+		if taken:
 			continue
 		var d := p.distance_to(castle.global_position)
 		if d < best_d:

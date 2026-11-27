@@ -42,10 +42,7 @@ func _draw() -> void:
 	if not entity.is_alive():
 		return
 	var selected := Game.selected == entity
-	if selected and not entity is Building:
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
-		draw_arc(Vector2.ZERO, entity.radius + 8.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.35, 0.9), 2.0)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# The selection ring is a GroundRing (drawn below the sprite), see Unit / Building.
 	if entity.show_hp_bar and (entity.hp < entity.max_hp or selected or entity.bounty > 0):
 		var w := clampf(entity.radius * 2.4, 22.0, 70.0)
 		var y := -entity.bar_height

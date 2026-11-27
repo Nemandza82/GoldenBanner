@@ -5,13 +5,14 @@ extends Unit
 ## retreat when hurt -> fight back -> best bounty / flag -> shopping -> nearby enemies -> wander.
 ## Warrior: brave melee tank. Rogue: lives for gold, bolts the moment it gets crowded.
 
-enum State { IDLE, FIGHT, BOUNTY, EXPLORE, RETREAT, SHOPPING }
+enum State { IDLE, FIGHT, BOUNTY, EXPLORE, RETREAT, SHOPPING, REST, DRINK }
 
 const NAMES := {
 	"warrior": ["Aldric", "Edmund", "Godric", "Oswin", "Wulfric", "Cedric", "Harold", "Leofric", "Bertram", "Osric"],
 	"rogue": ["Rowan", "Wystan", "Garrick", "Ashby", "Tobias", "Jory", "Fenwick", "Silas", "Corwin", "Dunstan"],
 }
-const STATE_LABEL := ["Idle", "Fighting", "Hunting a bounty", "Exploring", "Resting", "Shopping"]
+const STATE_LABEL := ["Idle", "Fighting", "Hunting a bounty", "Exploring", "Fleeing", "Shopping", "Resting", "Drinking"]
+const ROGUE_DRINK_LINES := ["Another round!", "Not my problem.", "Pay me and I'll go.", "Where's my ale?"]
 const ROGUE_FLEE_LINES := ["Not worth it!", "I'm out!", "Too many!", "Run!", "Nope!", "My gold!"]
 const ROGUE_GREED_LINES := ["Gold!", "Mine!", "Easy money.", "Shiny!"]
 
@@ -30,6 +31,19 @@ var kills: int = 0
 var gear := {"weapon": 0, "armor": 0}
 ## Abilities granted by the guild's level: id -> Config.ABILITIES entry.
 var abilities: Dictionary = {}
+## Personality, rolled per hero from the class ranges in Config.HEROES.
+var greed: float = 1.0
+## Flees below this HP fraction.
+var retreat_at: float = 0.3
+## Goes back out after resting at this HP fraction.
+var rest_until: float = 1.0
+## The reward this hero is going for (other heroes count pursuers); may be freed.
+var goal: Entity = null
+## The building this hero is resting inside (hidden, untargetable), or null; may be freed.
+var inside: Building = null
+## Drinking rogues stay inside until this time (Game.elapsed).
+var _drink_until: float = 0.0
+var _last_hurt: float = -100.0
 var _vanished_until: float = -1.0
 var _vanish_ready_at: float = 0.0
 var _quip_cooldown: float = 0.0
@@ -53,10 +67,22 @@ func _ready() -> void:
 	speed = def["speed"]
 	radius = 9.0
 	bar_height = 56.0
-	hero_name = NAMES[hero_class].pick_random()
+	hero_name = _unused_name()
+	greed = randf_range(def["greed_range"][0], def["greed_range"][1])
+	retreat_at = randf_range(def["retreat_range"][0], def["retreat_range"][1])
+	rest_until = randf_range(def["rest_until_range"][0], def["rest_until_range"][1])
 	add_to_group("heroes")
 	super()
 	refresh_abilities()
+
+
+## A name no living hero has, if possible.
+func _unused_name() -> String:
+	var used: Array[String] = []
+	for h in get_tree().get_nodes_in_group("heroes"):
+		used.append((h as Hero).hero_name)
+	var free: Array = (NAMES[hero_class] as Array).filter(func(n: String) -> bool: return not used.has(n))
+	return free.pick_random() if not free.is_empty() else NAMES[hero_class].pick_random()
 
 
 func is_rogue() -> bool:
@@ -76,7 +102,7 @@ func is_vanished() -> bool:
 
 
 func is_targetable() -> bool:
-	return is_alive() and not is_vanished()
+	return is_alive() and not is_vanished() and inside == null
 
 
 func is_ghost() -> bool:
@@ -96,32 +122,41 @@ func refresh_abilities() -> void:
 
 func think(delta: float) -> void:
 	_quip_cooldown = maxf(0.0, _quip_cooldown - delta)
+	if inside != null:
+		_rest_inside(delta)
+		return
+	# Small scratches heal in the field after a few calm seconds.
+	if Game.elapsed - _last_hurt > Config.REGEN_DELAY and hp < max_hp:
+		hp = minf(max_hp, hp + Config.REGEN_PER_SECOND * delta)
 
-	# Retreat to rest when badly hurt; rogues also bolt when monsters crowd them.
-	if state != State.RETREAT and _rest_place() != null:
-		if hp < max_hp * float(def["retreat"]):
+	# Flee to rest when badly hurt; rogues also bolt when monsters crowd them (unless already
+	# at their rest place, where they stand their ground).
+	var rest := _rest_place()
+	if state != State.RETREAT and rest != null:
+		if hp < max_hp * retreat_at:
 			if is_rogue():
 				quip(ROGUE_FLEE_LINES.pick_random())
-			_start_retreat()
-		elif is_rogue() and _crowd() >= Config.ROGUE_CROWD:
+			_start_rest(true)
+		elif is_rogue() and _crowd() >= Config.ROGUE_CROWD and not _near(rest):
 			quip(ROGUE_FLEE_LINES.pick_random())
-			_start_retreat()
+			_start_rest(true)
 	if state == State.RETREAT:
-		_retreat(delta)
+		_go_rest(delta)
 		return
 
-	# Fight back against monsters right next to us, else chase the best bounty or flag.
+	# Fight back against monsters right next to us; warriors defend buildings; then rewards.
 	var t: Entity = nearest_in_group("monsters", Config.SELF_DEFENSE_RANGE, true)
-	# Warriors defend the kingdom's buildings before chasing rewards.
 	if t == null and not is_rogue():
 		t = _raider_near(Config.DEFEND_RANGE)
 	if t == null:
 		t = _find_bounty()
-	if t == null:
+	var healthy := hp >= max_hp * Config.IDLE_REST_BELOW
+	if t == null and healthy:
 		var shop := _find_shopping()
 		if shop != null:
+			goal = null
 			state = State.SHOPPING
-			if move_to(shop.entrance(), delta) or global_position.distance_to(shop.entrance()) < 20.0:
+			if move_to(shop.entrance(), delta) or _near(shop):
 				Game.kingdom.buy_from(self, shop)
 			return
 		# Warriors hunt anything nearby for free; a rogue only fights when cornered (above).
@@ -130,6 +165,31 @@ func think(delta: float) -> void:
 			if t == null:
 				t = _nearest_known_den(def["aggro"])
 
+	# A rogue drinking (or on its way to the tavern) ignores raids; only rewards pull it out.
+	if state == State.DRINK and (t == null or t.bounty <= 0):
+		var tavern := _tavern()
+		if tavern != null and gold >= Config.ROGUE_DRINK_MIN_GOLD and Game.elapsed < _drink_until:
+			if move_to(tavern.entrance(), delta) or _near(tavern):
+				_enter(tavern)
+				quip(ROGUE_DRINK_LINES.pick_random())
+			return
+		state = State.IDLE
+	# Idle rogues sometimes go drinking.
+	if t == null and is_rogue() and healthy and gold >= Config.ROGUE_DRINK_MIN_GOLD 			and randf() < Config.ROGUE_DRINK_CHANCE * delta and _tavern() != null:
+		state = State.DRINK
+		var span: Array = Config.ROGUE_DRINK_TIME
+		var mood := clampf(greed / 2.0, 0.6, 1.4) * clampf(1.0 + gold / 200.0, 1.0, 1.6)
+		_drink_until = Game.elapsed + randf_range(span[0], span[1]) * mood
+		return
+
+	# Nothing worth doing and hurt: walk calmly to rest (and stay until healthy enough).
+	if t == null and rest != null and (not healthy or (state == State.REST and hp < max_hp * rest_until)):
+		if state != State.REST:
+			_start_rest(false)
+		_go_rest(delta)
+		return
+
+	goal = t
 	if t is ExploreFlag:
 		state = State.EXPLORE
 		move_to(t.global_position, delta)
@@ -152,9 +212,11 @@ func think(delta: float) -> void:
 	wander(c, Config.HERO_WANDER_RADIUS, delta)
 
 
-func _start_retreat() -> void:
-	state = State.RETREAT
+## fleeing: a hurried retreat (RETREAT, faster while monsters are near); else a calm walk (REST).
+func _start_rest(fleeing: bool) -> void:
+	state = State.RETREAT if fleeing else State.REST
 	target = null
+	goal = null
 	_path = PackedVector2Array()
 
 
@@ -166,7 +228,7 @@ func _castle() -> Building:
 	return null
 
 
-## Where a wounded hero goes: the nearest finished tavern if it can pay, otherwise the castle.
+## Where a hurt hero rests: the nearest finished tavern if it can pay, otherwise the castle.
 func _rest_place() -> Building:
 	if gold >= Config.TAVERN_MIN_GOLD:
 		var best: Building = null
@@ -180,29 +242,111 @@ func _rest_place() -> Building:
 	return _castle()
 
 
+func _tavern() -> Building:
+	var best: Building = null
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b.kind == "tavern" and b.is_ready() and (best == null or _closer(b, best)):
+			best = b
+	return best
+
+
 func _closer(a: Node2D, b: Node2D) -> bool:
 	return global_position.distance_squared_to(a.global_position) < global_position.distance_squared_to(b.global_position)
 
 
-func _retreat(delta: float) -> void:
+func _near(b: Building) -> bool:
+	return global_position.distance_to(b.entrance()) < 40.0
+
+
+## Walks to the rest place and heals there (tavern: pays; castle: free). A monster that catches
+## the hero (in melee, attacking it, and at least as fast, or the hero is already home) gets
+## fought off first. Ends at the hero's personal rest_until HP.
+func _go_rest(delta: float) -> void:
 	var rest := _rest_place()
 	if rest == null:
 		state = State.IDLE
 		return
-	var fleeing := is_rogue() and _crowd() > 0
-	var s := speed
-	if fleeing:
-		speed = s * 1.35
-	var spot := rest.entrance()
-	var arrived := move_to(spot, delta) or global_position.distance_to(spot) < 24.0
-	speed = s
+	var arrived := _near(rest)
+	var biter := _biter()
+	var flee_speed := speed * (Config.FLEE_SPEED_MULT if state == State.RETREAT else 1.0)
+	if biter != null and (arrived or biter.speed >= flee_speed):
+		target = biter
+		engage(biter, delta)
+		return
+	if not arrived:
+		var s := speed
+		if state == State.RETREAT and _crowd() > 0:
+			speed = flee_speed
+		arrived = move_to(rest.entrance(), delta)
+		speed = s
 	if arrived:
-		if rest.kind == "tavern":
-			Game.kingdom.rest_at_tavern(self, rest, delta)
-		else:
-			hp = minf(max_hp, hp + Config.HERO_HEAL_PER_SECOND * delta)
-	if arrived and hp >= max_hp and not fleeing:
-		state = State.IDLE
+		_enter(rest)
+
+
+## Goes inside the building to rest: hidden, untargetable, no collision.
+func _enter(b: Building) -> void:
+	inside = b
+	target = null
+	goal = null
+	is_moving = false
+	global_position = b.entrance()
+	visible = false
+
+
+## Comes out of the door.
+func leave_building() -> void:
+	var b := inside
+	inside = null
+	visible = true
+	if is_instance_valid(b):
+		global_position = Game.nearest_open_point(b.door())
+	_path = PackedVector2Array()
+	state = State.IDLE
+
+
+## Heals inside (tavern: pays per second; castle: free). Leaves when healthy enough, or earlier
+## when something worth doing appears and HP is above the flee threshold, or when the hero can
+## no longer pay the tavern.
+func _rest_inside(delta: float) -> void:
+	var b := inside
+	if not is_instance_valid(b) or not b.is_alive():
+		leave_building()
+		return
+	if state == State.DRINK:
+		var spend := minf(gold, Config.ROGUE_DRINK_GOLD_PER_SECOND * delta)
+		gold -= spend
+		Game.collect_tax(spend, float(b.stats.get("tax", 50)))
+		hp = minf(max_hp, hp + Config.REGEN_PER_SECOND * delta)
+		var tempting := fmod(Game.elapsed, 1.0) < delta and _find_bounty() != null
+		if Game.elapsed >= _drink_until or gold <= 0.0 or tempting:
+			if tempting or gold <= 0.0:
+				quip("Pay me and I'll go." if tempting else "Out of coin...")
+			leave_building()
+		return
+	if b.kind == "tavern":
+		if gold <= 0.0:
+			leave_building()  # broke: go rest at the castle instead
+			return
+		Game.kingdom.rest_at_tavern(self, b, delta)
+	else:
+		hp = minf(max_hp, hp + Config.HERO_HEAL_PER_SECOND * delta)
+	if hp >= max_hp * rest_until:
+		leave_building()
+		return
+	# Something worth doing outside? Leave early only if not badly hurt.
+	if hp >= max_hp * retreat_at and fmod(Game.elapsed, 1.0) < delta:
+		if (not is_rogue() and _raider_near(Config.DEFEND_RANGE) != null) or _find_bounty() != null:
+			leave_building()
+
+
+## A monster in melee range that is attacking this hero, or null.
+func _biter() -> Monster:
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if m.is_alive() and m.target == self and gap_to(m) <= m.attack_range + 12.0:
+			return m
+	return null
 
 
 func _crowd() -> int:
@@ -214,22 +358,47 @@ func _crowd() -> int:
 	return n
 
 
-## Best bounty (monster, den or explore flag) by reward * bias / (distance + bias distance),
-## so a bigger reward pulls heroes from farther away.
+## How many other heroes are already going for `e`.
+func _pursuers(e: Entity) -> int:
+	var n := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		var o := h as Hero
+		if o != self and o.goal == e:
+			n += 1
+	return n
+
+
+## Best reward (monster, den or explore flag): reward * bias / (distance + bias distance),
+## weighed by the hero's health (a hurt hero prefers to heal unless the reward is big or the
+## target weak) and shared with other heroes (fewer pursuers = more attractive, capped).
 func _find_bounty() -> Entity:
 	var best: Entity = null
 	var best_score := 0.0
-	for group in ["monsters", "lairs", "flags"]:
+	var hp_frac := hp / max_hp
+	var hurt := Config.HURT_MIN + (1.0 - Config.HURT_MIN) * hp_frac * hp_frac
+	for group: String in ["monsters", "lairs", "flags"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var e := n as Entity
 			if e == null or not e.is_alive() or e.bounty <= 0:
 				continue
-			var bias: float = def["explore"] if group == "flags" else def["greed"]
+			var others := _pursuers(e)
+			if others >= int(Config.MAX_PURSUERS[group]) and goal != e:
+				continue
+			var bias: float = def["explore"] if group == "flags" else greed
 			var dist := global_position.distance_to(e.global_position)
-			var score := e.bounty * bias / (dist + Config.BOUNTY_DISTANCE_BIAS)
+			var factor := hurt
+			if e is Monster and e.hp < hp * 0.5:
+				factor = maxf(factor, 0.8)  # a weak target is fine even when hurt
+			var score := e.bounty * bias / (dist + Config.BOUNTY_DISTANCE_BIAS) * factor / (1.0 + others)
 			if score > best_score:
 				best_score = score
 				best = e
+	# A tiny reward is not worth leaving the tavern for.
+	if state == State.REST and best != null and best_score < 0.05:
+		return null
+	# A drinking rogue only gets up for a properly tempting reward.
+	if state == State.DRINK and best != null and best_score < 0.08:
+		return null
 	return best
 
 
@@ -330,9 +499,10 @@ func take_damage(amount: float, attacker: Entity) -> void:
 			and hp - amount < max_hp * float(vanish["at_fraction"]):
 		_vanished_until = Game.elapsed + float(vanish["duration"])
 		_vanish_ready_at = Game.elapsed + float(vanish["cooldown"])
-		_start_retreat()
+		_start_rest(true)
 		Game.say("%s vanishes into the shadows!" % hero_name)
 		return
+	_last_hurt = Game.elapsed
 	super(amount, attacker)
 
 
@@ -366,17 +536,33 @@ func subtitle() -> String:
 
 func _personality() -> String:
 	var parts: Array[String] = []
-	var greed: float = def["greed"]
-	parts.append("Greedy (bounties x%.0f)" % greed if greed > 1.0 else "Dutiful")
-	parts.append("rests below %d%% HP" % int(float(def["retreat"]) * 100.0))
+	var g := "Greedy" if greed >= 1.6 else ("Dutiful" if greed < 1.0 else "Fair")
+	parts.append("%s (bounties x%.1f)" % [g, greed])
+	var brave := "Brave" if retreat_at < 0.3 else ("Cautious" if retreat_at >= 0.45 else "Steady")
+	parts.append("%s: flees below %d%% HP, rests to %d%%" % [brave, int(retreat_at * 100.0), int(rest_until * 100.0)])
 	if is_rogue():
 		parts.append("bolts when %d+ monsters are near" % Config.ROGUE_CROWD)
 	return "[color=#c9a878]%s[/color]" % ", ".join(parts)
 
 
+## Status line for the panel, e.g. "Heading to the Tavern" / "Resting at the Castle".
+func status_text() -> String:
+	if inside != null and state == State.DRINK:
+		return "Drinking at the %s" % inside.display_name()
+	if inside != null:
+		return "Resting in the %s  %d%% -> %d%%" % [inside.display_name(), int(hp / max_hp * 100.0), int(rest_until * 100.0)]
+	if state == State.REST or state == State.RETREAT:
+		var rest := _rest_place()
+		var where := rest.display_name() if rest != null else "safety"
+		if rest != null and _near(rest):
+			return "Resting at the %s" % where
+		return ("Fleeing to the %s" if state == State.RETREAT else "Heading to the %s") % where
+	return STATE_LABEL[state]
+
+
 func describe() -> String:
 	var lines: Array[String] = [
-		"Status: %s" % STATE_LABEL[state],
+		"Status: %s" % status_text(),
 		"Level %d  ·  Kills %d  ·  Damage %d" % [level, kills, int(damage)],
 		"Carrying %dg" % int(gold),
 		_personality(),

@@ -6,7 +6,10 @@ extends AnimatedSprite2D
 
 const DIRS := ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
 const MIRROR := {"E": "W", "W": "E", "NE": "NW", "NW": "NE", "SE": "SW", "SW": "SE", "N": "N", "S": "S"}
-const FPS := {"walk": 6.0, "attack": 10.0, "death": 7.0}
+const FPS := {"walk": 10.0, "attack": 10.0, "death": 7.0}
+## Walk animations are played at FPS.walk for a unit moving at this speed and scaled with
+## the unit's actual speed, so feet don't slide.
+const WALK_REF_SPEED := 60.0
 
 static var _cache: Dictionary = {}
 
@@ -91,6 +94,7 @@ func _update(force: bool) -> void:
 			frame = mini(keep_frame, sprite_frames.get_frame_count(r[0]) - 1)
 		_base = base
 		_dir = dir
+	speed_scale = unit.speed / WALK_REF_SPEED if base == "walk" else 1.0
 	if base == "walk":
 		if unit.is_moving:
 			if not is_playing():

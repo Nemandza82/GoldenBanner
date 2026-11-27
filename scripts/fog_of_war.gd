@@ -42,6 +42,16 @@ func is_explored(pos: Vector2) -> bool:
 	return i >= 0 and explored[i] == 1
 
 
+## Marks the area around `pos` as explored (seen before, shown dimmed).
+func reveal(pos: Vector2, r: float) -> void:
+	for y in height:
+		for x in width:
+			var c := rect.position + Vector2(x + 0.5, y + 0.5) * cell
+			if c.distance_squared_to(pos) <= r * r:
+				explored[y * width + x] = 1
+	version += 1
+
+
 ## sources: Array of [position: Vector2, radius: float].
 func update(sources: Array) -> void:
 	var now := PackedByteArray()

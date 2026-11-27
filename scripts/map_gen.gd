@@ -34,6 +34,12 @@ const DEN_NAMES := {
 	"wolf": "Wolf Den", "goblin": "Goblin Den", "spider": "Spider Nest", "bandit": "Bandit Camp",
 	"goblin_shaman": "Shaman Hut", "troll": "Troll Cave",
 }
+## Reference map size: counts, den distances and road lengths in map scripts are written for
+## this size and scaled to the actual map (counts by area, distances by width).
+const BASE_SIZE := Vector2(2752, 1536)
+## Skirmish maps pick a random size between these (16:9-ish, multiples of 32).
+const SKIRMISH_MIN := Vector2(2400, 1344)
+const SKIRMISH_MAX := Vector2(3488, 1952)
 ## The campaign: map ids in order (scripts/maps/<id>.gd).
 const CAMPAIGN: Array[String] = ["green_valley", "howling_hills", "spider_woods", "troll_bridge"]
 
@@ -42,6 +48,9 @@ var layout := MapLayout.new()
 ## Anything the map wants to keep (copied to layout.data).
 var data: Dictionary = {}
 var _half: Vector2
+## Map area / BASE_SIZE area (scales feature counts) and width / BASE_SIZE width (distances).
+var area_scale: float = 1.0
+var length_scale: float = 1.0
 var _castle: Vector2 = Vector2.ZERO
 var _used_corners: Dictionary = {}
 var _clear_circles: Array[Dictionary] = []
@@ -56,17 +65,22 @@ func _init(seed_value: int, map_size: Vector2, themes: Array = []) -> void:
 	layout.seed = seed_value
 	layout.size = map_size
 	_half = map_size / 2.0
+	area_scale = (map_size.x * map_size.y) / (BASE_SIZE.x * BASE_SIZE.y)
+	length_scale = map_size.x / BASE_SIZE.x
 	var names: Array = themes if not themes.is_empty() else THEME_NAMES
 	layout.theme = pick(names)
 	data["decor"] = []
 	data["paths"] = []
 
 
-## Builds the layout of map `map_id` with `seed_value`.
-static func generate_map(map_id: String, seed_value: int) -> MapLayout:
+## Builds the layout of map `map_id` with `seed_value`. size: override (skirmish), or the
+## map's own info "size", or BASE_SIZE.
+static func generate_map(map_id: String, seed_value: int, size: Vector2 = Vector2.ZERO) -> MapLayout:
 	var script := map_script(map_id)
 	var info: Dictionary = script.call("info")
-	var kit := MapGen.new(seed_value, info.get("size", Vector2(2752, 1536)), info.get("themes", []))
+	if size == Vector2.ZERO:
+		size = info.get("size", BASE_SIZE)
+	var kit := MapGen.new(seed_value, size, info.get("themes", []))
 	kit.layout.map_id = map_id
 	script.call("generate", kit)
 	return kit.finish()
@@ -84,6 +98,18 @@ static func map_info(map_id: String) -> Dictionary:
 ## Studs to world pixels.
 func u(studs: float) -> float:
 	return studs * STUD
+
+
+## A random skirmish size (16:9-ish, multiple of 32) for a seed.
+static func skirmish_size(seed_value: int) -> Vector2:
+	var t := float(seed_value % 1000) / 999.0
+	var s := SKIRMISH_MIN.lerp(SKIRMISH_MAX, t)
+	return (s / 32.0).round() * 32.0
+
+
+## A count range scaled by the map area (more land, more forests and rocks).
+func area_range(r: Variant) -> int:
+	return maxi(0, int(round(range_i(r) * area_scale)))
 
 
 ## Random whole number within [min, max] (or a plain number).
@@ -126,7 +152,11 @@ func pick_spot(opts: Dictionary) -> Vector2:
 	var corners := [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]
 	var best := Vector2.ZERO
 	var best_score := -INF
-	for _i in 60:
+	# Try the full constraints first, then relax them a little at a time.
+	for attempt in 180:
+		if attempt == 60 or attempt == 120:
+			min_castle *= 0.85
+			min_dens *= 0.85
 		var pos: Vector2
 		var corner := -1
 		if region == "corner":
@@ -191,8 +221,8 @@ func place_dens(specs: Array, opts: Dictionary = {}) -> Array[Vector2]:
 	for spec: Dictionary in specs:
 		var pos := pick_spot({
 			"region": "corner" if _used_corners.size() < 4 else "ring",
-			"min_from_castle": opts.get("min_from_castle", u(120)),
-			"min_from_dens": opts.get("min_from_dens", u(90)),
+			"min_from_castle": float(opts.get("min_from_castle", u(120))) * length_scale,
+			"min_from_dens": float(opts.get("min_from_dens", u(90))) * length_scale,
 		})
 		var o := spec.duplicate()
 		var kind: String = o.get("kind", "goblin")
@@ -292,7 +322,7 @@ func line(kind: String, a: Vector2, b: Vector2, count: int) -> void:
 
 ## `count` forests of random size at random free spots.
 func random_forests(count_range: Variant, radius_range: Array) -> void:
-	for _i in range_i(count_range):
+	for _i in area_range(count_range):
 		for _try in 20:
 			var radius := rng.randf_range(radius_range[0], radius_range[1])
 			var center := random_point(radius * 0.6)
@@ -304,7 +334,7 @@ func random_forests(count_range: Variant, radius_range: Array) -> void:
 
 ## `count` single obstacles of `kind` at random free spots.
 func scatter_obstacles(kind: String, count_range: Variant) -> void:
-	for _i in range_i(count_range):
+	for _i in area_range(count_range):
 		for _try in 30:
 			if add(kind, random_point(u(20))):
 				break
@@ -312,7 +342,7 @@ func scatter_obstacles(kind: String, count_range: Variant) -> void:
 
 ## `cluster_range` clusters of `per_cluster` obstacles of `kind` (e.g. rock fields).
 func scatter_clusters(kind: String, cluster_range: Variant, per_cluster: Variant) -> void:
-	for _i in range_i(cluster_range):
+	for _i in area_range(cluster_range):
 		cluster(random_point(u(25)), u(16), range_i(per_cluster), [kind])
 
 
@@ -344,7 +374,7 @@ func random_roads(count_range: Variant) -> void:
 	for i in count:
 		var angle := start + i * (TAU / count) + rng.randf_range(-0.4, 0.4)
 		var dir := Vector2(cos(angle), sin(angle))
-		var length := rng.randf_range(u(60), u(110))
+		var length := rng.randf_range(u(60), u(110)) * length_scale
 		road(_castle + dir * u(15), _castle + dir * length, pick([u(5), u(6)]))
 
 
@@ -354,7 +384,7 @@ func patch(center: Vector2, size: Vector2, material: String) -> void:
 
 
 func random_patches(count_range: Variant) -> void:
-	for _i in range_i(count_range):
+	for _i in area_range(count_range):
 		var size := Vector2(rng.randf_range(u(35), u(70)), rng.randf_range(u(35), u(70)))
 		var material := "dirt" if rng.randf() < 0.25 else "meadow"
 		patch(random_point(u(30)), size, material)
@@ -367,6 +397,7 @@ func decorate(kind: String, pos: Vector2, scale: float = 1.0) -> void:
 
 ## Scatters decorations of `kind` across the map, avoiding obstacles. Flowers scale with the theme.
 func scatter(kind: String, count: int) -> void:
+	count = int(round(count * area_scale))
 	if kind == "flowers":
 		count = int(count * float(THEME_FLOWERS.get(layout.theme, 1.0)))
 	for _i in count:

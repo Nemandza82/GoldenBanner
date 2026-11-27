@@ -205,6 +205,14 @@ func is_area_free(center: Vector2, half: Vector2) -> bool:
 	return true
 
 
+## `pos` if its nav cell is walkable, else the center of the nearest walkable cell.
+func nearest_open_point(pos: Vector2) -> Vector2:
+	if nav == null or is_open(cell_of(pos)):
+		return pos
+	var c := _nearest_open(cell_of(pos))
+	return Vector2(c) * NAV_CELL + Vector2(NAV_CELL, NAV_CELL) * 0.5
+
+
 func _nearest_open(c: Vector2i) -> Vector2i:
 	if is_open(c):
 		return c

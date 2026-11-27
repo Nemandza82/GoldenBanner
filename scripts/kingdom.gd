@@ -16,6 +16,10 @@ var _income: float = 0.0
 var _growth_timer: float = -1.0
 var _fog_timer: float = 0.0
 var _was_peaceful: bool = true
+## Raid waves (map info "raids"): game time of the next raid and how many came so far.
+var _next_raid: float = -1.0
+var _raids_sent: int = 0
+var _raid_warned: bool = false
 
 
 func setup(world_node: Node2D, castle_building: Building) -> Kingdom:
@@ -26,6 +30,11 @@ func setup(world_node: Node2D, castle_building: Building) -> Kingdom:
 
 func start() -> void:
 	started = true
+	# Maps that show their dens from the start also show the land around them.
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var d := n as Building
+		if d.discovered:
+			Game.fog.reveal(d.global_position, 260.0)
 	update_fog()
 
 
@@ -60,6 +69,8 @@ func _process(delta: float) -> void:
 			Game.den_growth += 1
 			Game.say("The monster lairs grow stronger!")
 
+	_update_raids()
+
 	_fog_timer -= delta
 	if _fog_timer <= 0.0:
 		_fog_timer = Config.FOG_UPDATE
@@ -67,6 +78,52 @@ func _process(delta: float) -> void:
 
 	if dens_left() == 0:
 		finish(true)
+
+
+## Raid waves from map info "raids": {"first": s, "interval": s, "size": n, "growth": n per raid,
+## "level": monster level}. A pack spawns at a random den (extra to its normal monsters) and
+## marches on the town; it is announced RAID_WARNING seconds ahead with its direction.
+const RAID_WARNING := 10.0
+
+
+func _update_raids() -> void:
+	var raids: Dictionary = Game.map_value("raids", {})
+	if raids.is_empty() or dens_left() == 0:
+		return
+	if _next_raid < 0.0:
+		_next_raid = float(raids["first"])
+	var den := _raid_den()
+	if den == null:
+		return
+	var size := int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent
+	if not _raid_warned and Game.elapsed >= _next_raid - RAID_WARNING:
+		_raid_warned = true
+		Game.say("A pack of %d wolves is gathering in the %s!" % [size, _direction(den.global_position)])
+	if Game.elapsed >= _next_raid:
+		var lvl := int(raids.get("level", 1)) + Game.den_growth
+		for i in size:
+			var m := den.spawn_monster(lvl)
+			m.den = null  # not counted against the den's own monsters
+			m.raider = true
+		_raids_sent += 1
+		_raid_warned = false
+		_next_raid = Game.elapsed + float(raids["interval"])
+		Game.say("Wolves are raiding the town!")
+
+
+## The den the next raid comes from (stable until it is sent).
+func _raid_den() -> Building:
+	var dens := get_tree().get_nodes_in_group("lairs")
+	if dens.is_empty():
+		return null
+	return dens[_raids_sent % dens.size()] as Building
+
+
+## Compass direction of a point as seen from the castle ("north", "south-east", ...).
+func _direction(p: Vector2) -> String:
+	var d := p - castle.global_position if is_instance_valid(castle) else p
+	var names := ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
+	return names[(int(roundf(d.angle() / (PI / 4.0))) % 8 + 8) % 8]
 
 
 func dens_left() -> int:
@@ -87,6 +144,9 @@ func hero_capacity() -> int:
 		var b := n as Building
 		if b.is_ready():
 			total += b.hero_capacity()
+	# Heroes the castle started with don't take guild slots.
+	if is_instance_valid(castle):
+		total += castle.hero_count()
 	return total
 
 
@@ -138,13 +198,15 @@ func placement_error(kind: String, pos: Vector2) -> String:
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
 	# Keep buildings apart so their (tall) sprites don't cover each other.
-	var mine := Building.sprite_rect(kind, pos)
+	# Plinths are isometric diamonds about as wide as the sprite: keep them apart with a margin.
+	var my_half := Building.texture_for(kind).get_width() * 0.5
 	for group in ["buildings", "lairs"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var b := n as Building
-			var other := Building.sprite_rect(b.kind, b.global_position)
-			var overlap := mine.intersection(other).get_area()
-			if overlap > 0.12 * minf(mine.get_area(), other.get_area()):
+			var half := my_half + b.sprite.texture.get_width() * 0.5 + 24.0
+			var d := (b.global_position - pos).abs()
+			# Extra depth so a building in front doesn't hide the one behind it.
+			if d.x / half + d.y / (half * 0.5 + 110.0) < 1.0:
 				return "Too close to the %s" % b.display_name()
 	return ""
 
@@ -354,12 +416,32 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		finish(false)
 	elif target is Building:
 		Game.say("Your %s was destroyed!" % target.display_name())
+	if target is Building:
+		eject_heroes(target as Building)
+
+
+## Heroes inside a destroyed building stumble out of the door, a little hurt.
+func eject_heroes(b: Building) -> void:
+	for h in heroes_inside(b):
+		h.leave_building()
+		h.take_damage(h.max_hp * 0.15, null)
+
+
+func heroes_inside(b: Building) -> Array[Hero]:
+	var out: Array[Hero] = []
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if h.inside == b:
+			out.append(h)
+	return out
 
 
 func on_building_completed(b: Building) -> void:
 	if b.recruits() != "" and not has_meta("guild_tip"):
 		set_meta("guild_tip", true)
 		Game.say("Your %s is ready! Click it to recruit heroes." % b.display_name())
+		if dens_found() < dens_left():
+			Game.say("Then plant an Explore flag [F] to send heroes looking for the dens.")
 
 
 func finish(won: bool) -> void:

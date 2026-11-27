@@ -1,8 +1,8 @@
 class_name Config
 extends RefCounted
 ## Balance values and definitions (buildings, heroes, monsters, actions, abilities, gear).
-## Ported from the Roblox prototype (MajestyBlox); distances converted at ~5 px per stud,
-## unit speeds kept at the slower values tuned for this game.
+## Ported from the Roblox prototype (MajestyBlox); distances and unit speeds converted at
+## 5 px per stud (Roblox ratios kept: warrior 12 -> 60, rogue 15 -> 75, wolf 14 -> 70 px/s).
 
 # --- Economy --------------------------------------------------------------------
 const STARTING_GOLD := 300
@@ -51,6 +51,25 @@ const EXPLORE_REACH := 24.0
 const HERO_LEVEL_KILLS := 3
 const HERO_LEVEL_HEALTH := 20.0
 const HERO_LEVEL_DAMAGE := 3.0
+## Resting: an idle hero below this HP fraction walks (calmly) to rest; a resting or fleeing
+## hero goes back out at its personal rest_until fraction (see HEROES "rest_until").
+const IDLE_REST_BELOW := 0.85
+## Passive regeneration (HP/s) after REGEN_DELAY seconds without taking damage.
+const REGEN_PER_SECOND := 1.5
+const REGEN_DELAY := 5.0
+## Speed multiplier of a hero fleeing from monsters.
+const FLEE_SPEED_MULT := 1.35
+## Hurt heroes weigh rewards by their health: factor = HURT_MIN + (1 - HURT_MIN) * hp^2.
+const HURT_MIN := 0.2
+## Heroes share targets: score / (1 + pursuers), and at most this many heroes per target.
+const MAX_PURSUERS := {"flags": 2, "monsters": 2, "lairs": 6}
+## Rogues with nothing worth doing may go drinking at a tavern (chance per second while idle):
+## they spend gold (the kingdom keeps the tavern tax), ignore raids and leave for a good bounty,
+## when the time is up or the gold runs out. Time is scaled by greed and gold carried.
+const ROGUE_DRINK_CHANCE := 0.06
+const ROGUE_DRINK_TIME := [15.0, 40.0]
+const ROGUE_DRINK_GOLD_PER_SECOND := 1.0
+const ROGUE_DRINK_MIN_GOLD := 5
 ## Rogues bolt when this many monsters are within CROWD_RADIUS.
 const ROGUE_CROWD := 2
 const CROWD_RADIUS := 110.0
@@ -64,6 +83,8 @@ const DEN_GROWTH_CAP := 2
 ## Each monster level above 1 adds these fractions of the base stats.
 const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5}
 
+## Raid pack members only turn on heroes this close (they keep marching on the town).
+const RAIDER_AGGRO := 45.0
 ## Den defaults; each den in a map layout can override any of these.
 const DEN := {
 	"name": "Wolf Den",
@@ -90,7 +111,7 @@ const ENEMIES := {
 		"attack_range": 6.0,
 		"attack_cooldown": 0.9,
 		"attack_windup": 0.25,
-		"speed": 40.0,
+		"speed": 70.0,
 		"aggro": 160.0,
 		"radius": 12.0,
 		"bar_height": 40.0,
@@ -104,7 +125,7 @@ const FOG_UPDATE := 0.25
 ## Sight radii (prototype studs x MapGen.STUD).
 const CASTLE_SIGHT := 420.0
 const BUILDING_SIGHT := 196.0
-const HERO_SIGHT := 182.0
+const HERO_SIGHT := 220.0
 const FLAG_SIGHT := 84.0
 
 # --- Buildings ----------------------------------------------------------------------
@@ -118,9 +139,9 @@ const BUILDINGS := {
 		"radius": 64.0,
 		"actions": ["upgrade"],
 		"levels": [
-			{"max_hp": 1000.0, "income": 3},
-			{"upgrade_cost": 300, "max_hp": 1400.0, "income": 5},
-			{"upgrade_cost": 600, "max_hp": 1900.0, "income": 8},
+			{"max_hp": 1500.0, "income": 3},
+			{"upgrade_cost": 300, "max_hp": 2000.0, "income": 5},
+			{"upgrade_cost": 600, "max_hp": 2600.0, "income": 8},
 		],
 	},
 	"guild_warrior": {
@@ -189,11 +210,16 @@ const HEROES := {
 		"attack_range": 8.0,
 		"attack_cooldown": 1.0,
 		"attack_windup": 0.22,
-		"speed": 34.0,
+		"speed": 60.0,
 		"aggro": 250.0,
 		"greed": 1.0,
 		"explore": 1.0,
 		"retreat": 0.3,
+		# Personality, rolled per hero within these ranges (shown in the hero panel):
+		# greed (bounty appeal), retreat (flee below this HP), rest_until (go back out at this HP).
+		"greed_range": [0.8, 1.3],
+		"retreat_range": [0.2, 0.35],
+		"rest_until_range": [0.8, 0.95],
 	},
 	"rogue": {
 		"name": "Rogue",
@@ -204,11 +230,14 @@ const HEROES := {
 		"attack_range": 6.0,
 		"attack_cooldown": 0.8,
 		"attack_windup": 0.15,
-		"speed": 42.0,
+		"speed": 75.0,
 		"aggro": 200.0,
 		"greed": 2.0,
 		"explore": 1.0,
 		"retreat": 0.5,
+		"greed_range": [1.7, 2.5],
+		"retreat_range": [0.45, 0.6],
+		"rest_until_range": [0.9, 1.0],
 	},
 }
 

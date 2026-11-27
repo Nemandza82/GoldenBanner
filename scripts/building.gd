@@ -35,6 +35,8 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		radius = stats["radius"]
 		gold_reward = stats["gold_reward"]
 		spawn_timer = stats["first_spawn_delay"]
+		# Tutorial maps can show their dens from the start (map info "reveal_dens").
+		discovered = bool(Game.map_value("reveal_dens", false))
 		add_to_group("lairs")
 	else:
 		stats = Config.building_stats(kind, 1)
@@ -53,8 +55,9 @@ func _ready() -> void:
 	sprite.texture = texture_for(kind)
 	sprite.offset = sprite_offset(sprite.texture)
 	add_child(sprite)
-	# Painted fire/lamp glow as real lights. They live under the sprite, so a den hidden in the
-	# fog (invisible) emits nothing; construction and destruction switch them off (_set_lights).
+	# Painted fire/lamp glow as real lights (unlit base art + animated emission + PointLight2D).
+	# They live under the sprite, so a den hidden in the fog (invisible) emits nothing;
+	# construction and destruction switch them off (_set_lights).
 	BuildingLights.attach(sprite, kind)
 	# The sprite origin is already the middle of the ground footprint (see sprite_offset), so the
 	# shadow's base line is y = 0. Not static: fog (dens), construction alpha and death change it.
@@ -178,15 +181,11 @@ func _die() -> void:
 	Game.unblock_diamond(global_position, foot)
 
 
-## Turns the building's lights (PointLight2D) and additive glow sprite on or off.
+## Turns the building's lights (PointLight2D + animated emission layer) on or off.
 func _set_lights(on: bool) -> void:
-	if sprite == null:
-		return
-	for c in sprite.find_children("*", "", true, false):
-		if c is PointLight2D:
-			(c as PointLight2D).enabled = on
-		elif c is Sprite2D and (c as Sprite2D).material is CanvasItemMaterial:
-			(c as Sprite2D).visible = on
+	var bl := BuildingLights.of(sprite)
+	if bl != null:
+		bl.set_enabled(on)
 
 
 # --- Heroes, monsters ------------------------------------------------------------------

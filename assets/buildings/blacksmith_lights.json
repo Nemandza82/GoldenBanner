@@ -1,16 +1,39 @@
 [
  {
   "pos": [
-   115.1,
-   79.3
-  ],
-  "radius": 73,
-  "color": [
-   1.0,
-   0.53,
-   0.093
+   114.8,
+   78.3
   ],
   "kind": "forge",
-  "area": 86
+  "color": [
+   1.0,
+   0.473,
+   0.08
+  ],
+  "area": 222
+ },
+ {
+  "pos": [
+   71,
+   66
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   64,
+   67
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   64,
+   81
+  ],
+  "manual": true,
+  "off": true
  }
 ]

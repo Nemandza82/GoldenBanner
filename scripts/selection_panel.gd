@@ -33,6 +33,11 @@ var _actions_box: VBoxContainer
 ## action id -> Button
 var _buttons: Dictionary = {}
 var _timer: float = 0.0
+## "Inside (n)": heroes resting/drinking in the selected building; click one to select it.
+var _inside_box: VBoxContainer
+var _inside_title: Label
+## Hero instance ids shown in the list, in order (rebuilt when it changes).
+var _inside_ids: Array[int] = []
 
 
 func _ready() -> void:
@@ -92,6 +97,13 @@ func _ready() -> void:
 	_info.add_theme_color_override("default_color", Hud.TEXT)
 	v.add_child(_info)
 
+	_inside_box = VBoxContainer.new()
+	_inside_box.add_theme_constant_override("separation", 3)
+	_inside_box.visible = false
+	v.add_child(_inside_box)
+	_inside_title = Hud.make_label("", 15, MUTED)
+	_inside_box.add_child(_inside_title)
+
 	_stepper = HBoxContainer.new()
 	_stepper.add_theme_constant_override("separation", 6)
 	v.add_child(_stepper)
@@ -136,6 +148,9 @@ func select(e: Entity) -> void:
 		visible = false
 		return
 	for a in e.actions():
+		# No upgrades at all on this map (max level 1): don't show a locked button.
+		if a == "upgrade" and Game.kingdom != null and Game.kingdom.max_building_level() <= 1:
+			continue
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
@@ -192,6 +207,86 @@ func _portrait_for(e: Entity) -> Texture2D:
 	return FLAG_TEX
 
 
+func _refresh_inside(e: Entity) -> void:
+	var heroes: Array[Hero] = []
+	if e is Building and Game.kingdom != null:
+		heroes = Game.kingdom.heroes_inside(e as Building)
+	_inside_box.visible = not heroes.is_empty()
+	if heroes.is_empty():
+		return
+	_inside_title.text = "Inside (%d)" % heroes.size()
+	var ids: Array[int] = []
+	for h in heroes:
+		ids.append(h.get_instance_id())
+	if ids != _inside_ids:
+		_inside_ids = ids
+		for c in _inside_box.get_children():
+			if c != _inside_title:
+				c.queue_free()
+		for h in heroes:
+			_inside_box.add_child(_inside_entry(h))
+	var i := 0
+	for c in _inside_box.get_children():
+		if c == _inside_title or c.is_queued_for_deletion():
+			continue
+		if i < heroes.size():
+			_update_entry(c as Button, heroes[i])
+		i += 1
+
+
+## One clickable row: portrait, "Name  ·  Class", an HP bar and the status line.
+func _inside_entry(h: Hero) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(276, 46)
+	b.pressed.connect(func() -> void:
+		if is_instance_valid(h):
+			Game.selected = h)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 4
+	row.offset_right = -4
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	var pic := TextureRect.new()
+	pic.texture = PORTRAITS[h.hero_class]
+	pic.custom_minimum_size = Vector2(36, 40)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(pic)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 1)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(col)
+	var name_l := Hud.make_label("", 14, Hud.GOLD)
+	name_l.name = "Name"
+	col.add_child(name_l)
+	var bar := ColorRect.new()
+	bar.name = "Bar"
+	bar.custom_minimum_size = Vector2(0, 4)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(bar)
+	var st := Hud.make_label("", 12, MUTED)
+	st.name = "Status"
+	col.add_child(st)
+	return b
+
+
+func _update_entry(b: Button, h: Hero) -> void:
+	if not is_instance_valid(h):
+		return
+	var col := b.get_child(0).get_child(1)
+	(col.get_node("Name") as Label).text = "%s  ·  %s  ·  HP %d/%d" % [h.hero_name, h.class_label(), int(ceilf(h.hp)), int(h.max_hp)]
+	var frac := clampf(h.hp / h.max_hp, 0.0, 1.0)
+	var bar := col.get_node("Bar") as ColorRect
+	bar.color = Color(0.75, 0.2, 0.15).lerp(Color(0.35, 0.72, 0.3), frac)
+	bar.custom_minimum_size.x = 200.0 * frac
+	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	(col.get_node("Status") as Label).text = h.status_text()
+
+
 func refresh() -> void:
 	var e := target
 	if not is_instance_valid(e) or not e.is_alive():
@@ -210,6 +305,7 @@ func refresh() -> void:
 		_hp_fill.color = Color(0.75, 0.2, 0.15).lerp(Color(0.35, 0.72, 0.3), frac)
 		_hp_text.text = "%d / %d" % [int(ceilf(e.hp)), int(e.max_hp)]
 
+	_refresh_inside(e)
 	_stepper.visible = _buttons.has("bounty")
 	_reward_label.text = "%dg" % reward_amount()
 

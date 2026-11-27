@@ -30,7 +30,7 @@ static func setup(root: Node2D) -> void:
 static func set_daylight(t: float) -> void:
 	daylight = clampf(t, 0.0, 1.0)
 	if is_instance_valid(_tint):
-		_tint.color = TINT_NIGHT.lerp(TINT_DAY, _curve(daylight))
+		_tint.color = tint_color()
 	var root := CastShadow.root_node
 	if is_instance_valid(root):
 		var layer := root.get_node_or_null(CastShadow.LAYER_NAME) as CanvasGroup
@@ -43,14 +43,28 @@ static func shadow_opacity() -> float:
 	return SHADOW_DAY * smoothstep(0.0, 0.4, daylight)
 
 
-## Multiplier for PointLight2D energy (lamps matter more when it is dark).
+## Current scene tint (CanvasModulate color).
+static func tint_color() -> Color:
+	return TINT_NIGHT.lerp(TINT_DAY, _curve(daylight))
+
+
+## Multiplier for PointLight2D energy (lamps matter more when it is dark). The CanvasModulate
+## tint also darkens (and blues) the light, so BuildingLights divides each light color by
+## tint_color() on top of this (lamplight stays warm at night).
 static func light_factor() -> float:
-	return lerpf(1.6, 0.25, daylight)
+	return lerpf(1.25, 0.45, daylight)
 
 
-## Multiplier for the additive emission sprites (painted flames/windows glowing).
+## Overall multiplier for the emission layers (painted flames/windows); BuildingLights adds the
+## per-kind day/night curve on top.
 static func emission_factor() -> float:
-	return lerpf(1.0, 0.35, daylight)
+	return 1.0
+
+
+## Factor that undoes the scene tint for unshaded emission pixels (1 when the renderer already
+## skips CanvasModulate for unshaded items).
+static func tint_compensation() -> Vector3:
+	return Vector3.ONE
 
 
 static func _curve(t: float) -> float:

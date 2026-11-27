@@ -5,6 +5,8 @@ extends Entity
 
 const ATTACK_ANIM_TIME := 0.42
 const CORPSE_TIME := 6.0
+## Seconds without progress before move_to re-plans or gives up close to the goal.
+const STUCK_TIME := 1.5
 
 ## Asset folder under res://assets/units/.
 var unit_kind: String = ""
@@ -32,12 +34,21 @@ var _path_age: float = 0.0
 var _wander_point: Vector2 = Vector2(INF, INF)
 var _wander_wait: float = 0.0
 var _dead_time: float = 0.0
+var _stuck_time: float = 0.0
 var view: UnitView
+
+
+## Selection ring radii on the ground (footprint of the unit).
+var ring_radii: Vector2 = Vector2(16, 8)
 
 
 func _ready() -> void:
 	add_to_group("units")
 	super()
+	var ring := GroundRing.new()
+	ring.entity = self
+	ring.radii = ring_radii
+	add_child(ring)
 	view = UnitView.new()
 	add_child(view)
 	view.setup(self)
@@ -104,8 +115,13 @@ func gap_to(t: Entity) -> float:
 
 
 ## Moves toward point along the nav grid; returns true when arrived.
+## Moves toward point along the nav grid; returns true when arrived. A point inside a blocked
+## cell (a building's footprint, a rock) is replaced by the nearest walkable spot, and a unit
+## that makes no progress for STUCK_TIME re-plans its path (or counts as arrived when close).
 func move_to(point: Vector2, delta: float) -> bool:
+	point = Game.nearest_open_point(point)
 	if global_position.distance_to(point) <= 4.0:
+		_stuck_time = 0.0
 		return true
 	if _path.is_empty() or _path_goal.distance_to(point) > 24.0 or _path_age > 1.5:
 		_path = Game.find_path(global_position, point)
@@ -114,7 +130,18 @@ func move_to(point: Vector2, delta: float) -> bool:
 	while _path.size() > 1 and global_position.distance_to(_path[0]) < 8.0:
 		_path.remove_at(0)
 	var next := point if _path.is_empty() else _path[0]
+	var before := global_position
 	_step_toward(next, delta)
+	# Stuck detector: no real progress (pushed back by others, wedged at a corner).
+	if before.distance_to(global_position) < speed * delta * 0.25:
+		_stuck_time += delta
+		if _stuck_time > STUCK_TIME:
+			_stuck_time = 0.0
+			if global_position.distance_to(point) < 48.0:
+				return true
+			_path = PackedVector2Array()
+	else:
+		_stuck_time = maxf(0.0, _stuck_time - delta)
 	return false
 
 
@@ -124,7 +151,7 @@ func _step_toward(next: Vector2, delta: float) -> void:
 	var dir := to / dist if dist > 0.01 else Vector2.ZERO
 	var step := minf(speed * delta, dist)
 	var sep := _separation()
-	global_position += dir * step + sep * speed * delta * 0.5
+	global_position += dir * step + sep * speed * delta * 1.0
 	if Game.world_rect.has_area():
 		global_position = global_position.clamp(Game.world_rect.position, Game.world_rect.end)
 	if dir != Vector2.ZERO:
@@ -138,6 +165,8 @@ func _separation() -> Vector2:
 		if n == self:
 			continue
 		var u := n as Unit
+		if not u.visible:
+			continue  # inside a building (or hidden in the fog)
 		var d := global_position - u.global_position
 		var min_d := radius + u.radius
 		var l := d.length()
@@ -179,4 +208,9 @@ func wander(center: Vector2, rad: float, delta: float) -> void:
 	if _wander_point.x == INF or move_to(_wander_point, delta):
 		if _wander_point.x != INF:
 			_wander_wait = randf_range(1.0, 4.0)
-		_wander_point = center + Vector2(randf_range(-rad, rad), randf_range(-rad, rad) * 0.6)
+		# Only walkable spots (never inside a building's footprint).
+		for _try in 8:
+			_wander_point = center + Vector2(randf_range(-rad, rad), randf_range(-rad, rad) * 0.6)
+			if Game.is_open(Game.cell_of(_wander_point)):
+				break
+		_wander_point = Game.nearest_open_point(_wander_point)

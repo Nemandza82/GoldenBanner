@@ -62,23 +62,66 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
     ispod svega što se sortira po y. Shader sloja jednom zamuti i oboji uniju (providnost 0,9
     danju, livada se zatamni ~30–50%), pa se preklopljene senke ne zatamnjuju duplo.
 - **Prava svetla** (`scripts/building_lights.gd`, `BuildingLights.attach(sprite, kind)`):
-  - `tools/art/export_lights.py` iz svake zgrade izvlači nacrtani topli sjaj (baklje, prozori,
-    kovačnica, lampe) u `<kind>_emit.png` i tačke svetla u `<kind>_lights.json`. U
-    `<kind>_base.png` taj sjaj je prigušen. Original se ne dira;
-  - u igri se emisija crta aditivno (plamen treperi, prozori sijaju mirno), a svaka tačka dobija
-    `PointLight2D` (topla boja, meki radijalni pad, bez normal mapa i occluder-a), pa su osvetljeni
-    i tlo i jedinice u prolazu;
-  - jazbina (lair) ima baklje i takođe dobija svetla.
+  - **Princip:** zgrada u igri je „ugašena“ (`<kind>_base.png`), a svetlo rade emisioni sloj
+    (živi plamen, prozori) i `PointLight2D` (osvetljava zid, tlo i jedinice u prolazu). Nacrtani
+    sjaj iz AI arta se NE koristi kao svetlo.
+  - **Fajlovi** (pravi ih `python tools/art/export_lights.py [kind...]`, skriptom iz originala,
+    nikad AI regeneracijom; original `<kind>.png` se ne dira):
+    - `<kind>_base.png`: plamen uklonjen (inpaint iz okolnog zida, potamnjen), upaljeni
+      prozori pretvoreni u tamno staklo, a topli oreol na zidovima i tlu uklonjen: lokalni
+      prosek (Lab) oko svetla prema medijani prstena oko oreola daje glatko polje osvetljenja,
+      svetlina svakog piksela se deli tim poljem i oduzima mu se topli višak boje. Pikseli
+      ostaju oštri (zamućuje se samo polje), alpha se ne menja;
+    - `<kind>_emit.png`: samo pikseli svetla, u originalnim bojama;
+    - `<kind>_emitmap.png`: po pikselu R = vrsta (1 plamen, 2 lampa, 3 prozor, 4 kovačnica),
+      G = indeks svetla, B = visina iznad dna plamena. Zona plamena je 2 px viša i 1 px šira
+      od nacrtanog plamena, da jezici mogu da izađu preko;
+    - `<kind>_lights.json`: tačke svetla `{"pos": [x, y], "kind", "color", "area"}`, opciono
+      `"radius"`, `"energy"`, `"halo_scale"`.
+  - **Shader** `scripts/building_lights.gdshader` (unshaded, CanvasModulate ga ne zatamnjuje):
+    plamen se njiše (naginje se 0–1 px, više pri vrhu), liže 0–2 px nagore, kroz njega se
+    penju svetlije i tamnije trake, a u slabom trenutku spusti se za 1 px. Kovačnica sporo diše
+    po mrljama. Prozori i lampe su mirni (danju providniji, pa se vidi tamno staklo). Sva
+    pomeranja su za cele piksele (pixel-crisp).
+  - **Treperenje:** GDScript računa šum (FastNoiseLite, dve oktave + retki udari vetra) za
+    svako svetlo sa sopstvenom fazom, pa baklje nisu sinhronizovane. Ista vrednost ide u
+    energiju `PointLight2D` i u svetlinu plamena u shaderu (uniform niz `level[]`). Svetlo
+    baklje se pomera i za 1–1,5 px.
+  - **Preseti** (`PRESETS` u `building_lights.gd`): `torch`, `den_torch`, `candle`,
+    `lantern`, `window`, `forge` (boja, energija, radijus, jačina i brzina treperenja,
+    pomeranje, pomak svetla ka tlu, sjaj emisije danju i noću). Prozori i lampe bliže od 34 px
+    dele jedan `PointLight2D`.
+  - **Ručne izmene:** u `<kind>_lights.json` unos sa `"manual": true` ostaje pri svakom
+    exportu. On preuzima detektovanu grupu sjaja čiji je centar do 10 px od njegovog `pos`
+    (vrsta, radijus, energija i boja iz unosa). Sa `"off": true` taj sjaj ostaje u base artu
+    kakav jeste i nema svetla (npr. zlatni porub zastave, natpis kafane). Ručni unos bez sjaja
+    u blizini daje svetlo bez emisionih piksela.
+  - **Nova zgrada sa svetlima:** 1) `python tools/art/export_lights.py <kind>`; 2) pogledati
+    `art/buildings-lights-preview.png` (za svaku zgradu: original | base | emisija | maske:
+    crveno baklja, narandžasto den_torch, žuto sveća/lampa, plavo prozor, ljubičasto
+    kovačnica, zeleno jačina oreola, krugovi su tačke svetla); 3) pogrešne vrste ispraviti
+    ručnim unosima (`manual`/`off`) u json-u i ponovo pokrenuti export; 4) `godot --headless
+    --path . --import`. U kodu ne treba ništa menjati: `Building` sam zove `BuildingLights.attach`.
+  - **Stanja zgrade:** tokom gradnje i posle rušenja svetla su ugašena
+    (`BuildingLights.set_enabled`). Jazbina u magli je nevidljiva, pa ne svetli.
+  - **Ograničenje renderera:** GL Compatibility osvetljava jedan canvas item sa najviše 16
+    svetala (izmereno u 4.7; podešavanja `limits/opengl/*` to ne menjaju). Zato je tlo
+    podeljeno na chunk-ove od 256 px (`Terrain.CHUNK_CELLS`), a prozori dele svetla.
 - **Doba dana** (`scripts/lighting.gd`): `Lighting.set_daylight(t)` (0 = noć, 1 = dan, default
   0,7 = kasno popodne) zajedno pomera `CanvasModulate` tint scene, jačinu svetala i emisije i
-  providnost sunčevih senki (pune su do sumraka, nestaju tek pred punu noć). Gameplay ciklusa
+  providnost sunčevih senki (pune su do sumraka, nestaju tek pred punu noć). Tint zatamnjuje i
+  svetla, pa `BuildingLights` deli boju svetla tintom (`Lighting.tint_color()`): lampe ostaju
+  tople i noću, a jačaju prema `Lighting.light_factor()`. Gameplay ciklusa
   dana i noći za sada nema.
 
 ## Teren (engine)
 - Mapa je `MapLayout` (podaci, `scripts/map_layout.gd`) koji `Terrain` (`scripts/terrain.gd`)
   pretvara u teren dok igra radi:
   - **tlo:** mapa materijala (ćelija 4 px), a `terrain.gdshader` uzima bešavne tile-ove od
-    256 px iz `assets/terrain/tiles/atlas.png`. Ivice su organske zbog lookup-a pomerenog
+    256 px iz `assets/terrain/tiles/atlas.png`. Tlo je podeljeno na chunk-ove od 64×64 ćelije
+    (256 px), svaki sa svojom teksturom id-ova i rubom od 8 ćelija. Shader radi u globalnim
+    koordinatama, pa nema šavova. `wear_ground` osvežava samo chunk-ove koje dira. Radi za bilo
+    koji `layout.size`. Ivice su organske zbog lookup-a pomerenog
     šumom. Livade imaju stepenaste zone svetlije i tamnije trave, cvetne mrlje i male zemljane
     flekice;
   - **prop-ovi:** drveće (šuma u mreži sa pomeranjem), litice, gromade, ruševine, mostovi,
@@ -106,7 +149,8 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
 3. **Provera:** `python tools/art/check_assets.py`. Prijavljuje upscale (mreža blokova),
    zamućenje, mek alpha, veličinu van tabele i šavove na tile-ovima. Exit code 1 znači da nešto
    nije po standardu.
-4. **Svetla zgrada:** `python tools/art/export_lights.py` (posle svake promene sprite-a zgrade).
+4. **Svetla zgrada:** `python tools/art/export_lights.py` (posle svake promene sprite-a zgrade;
+   ručni unosi u `<kind>_lights.json` se čuvaju).
    Pregled je u `art/buildings-lights-preview.png`.
 5. Posle novih fajlova pokrenuti `godot --headless --path . --import`.
 

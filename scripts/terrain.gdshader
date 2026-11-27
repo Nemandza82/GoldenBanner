@@ -6,7 +6,10 @@ shader_type canvas_item;
 uniform sampler2D ids : filter_nearest;
 uniform sampler2D atlas : filter_nearest, repeat_disable;
 uniform sampler2D noise : filter_linear, repeat_enable;
-uniform vec2 map_size = vec2(2752.0, 1536.0);
+// This chunk's id texture: its top-left in world px from the map's top-left, and its size in px
+// (scripts/terrain.gd splits the ground into chunks; positions stay global, so no seams).
+uniform vec2 ids_origin = vec2(0.0);
+uniform vec2 ids_px = vec2(1.0);
 uniform float tile = 256.0;
 uniform float n_mat = 11.0;
 // Material ids (keep in sync with Terrain.gd).
@@ -21,11 +24,11 @@ float nz(vec2 p) {
 }
 
 void fragment() {
-	vec2 wp = floor(UV * map_size);
+	vec2 wp = ids_origin + floor(UV * ids_px);
 	vec2 j1 = vec2(nz(wp / 900.0), nz(wp / 900.0 + vec2(0.37, 0.71))) - 0.5;
 	vec2 j2 = vec2(nz(wp / 260.0 + 0.5), nz(wp / 260.0 + vec2(0.13, 0.29))) - 0.5;
 	vec2 q = floor(wp + j1 * 26.0 + j2 * 9.0);
-	float id = floor(texture(ids, (q + 0.5) / map_size).r * 255.0 + 0.5);
+	float id = floor(texture(ids, (q - ids_origin + 0.5) / ids_px).r * 255.0 + 0.5);
 	// Wildflower patches inside meadows.
 	if (id == GRASS && nz(wp / 2400.0 + 0.3) > 0.62) {
 		id = FLOWERS;

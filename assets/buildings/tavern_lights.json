@@ -1,198 +1,178 @@
 [
  {
   "pos": [
-   144.1,
-   92.4
+   167,
+   90
   ],
-  "radius": 58,
-  "color": [
-   1.0,
-   0.651,
-   0.123
-  ],
-  "kind": "flame",
-  "area": 17
- },
- {
-  "pos": [
-   67.5,
-   93.5
-  ],
-  "radius": 54,
-  "color": [
-   1.0,
-   0.582,
-   0.065
-  ],
-  "kind": "flame",
-  "area": 8
- },
- {
-  "pos": [
-   91.0,
-   96.0
-  ],
-  "radius": 59,
-  "color": [
-   1.0,
-   0.619,
-   0.071
-  ],
-  "kind": "flame",
-  "area": 21
- },
- {
-  "pos": [
-   119.5,
-   98.5
-  ],
-  "radius": 54,
-  "color": [
-   1.0,
-   0.549,
-   0.105
-  ],
-  "kind": "flame",
-  "area": 8
- },
- {
-  "pos": [
-   40.3,
-   108.0
-  ],
-  "radius": 64,
-  "color": [
-   1.0,
-   0.64,
-   0.256
-  ],
-  "kind": "flame",
-  "area": 39
- },
- {
-  "pos": [
-   163.5,
-   116.5
-  ],
-  "radius": 50,
-  "color": [
-   1.0,
-   0.689,
-   0.4
-  ],
+  "manual": true,
   "kind": "window",
-  "area": 17
+  "color": [
+   1.0,
+   0.564,
+   0.095
+  ],
+  "area": 26
  },
  {
   "pos": [
-   147.9,
-   119.5
+   66,
+   91
   ],
-  "radius": 50,
+  "manual": true,
+  "kind": "window",
   "color": [
    1.0,
-   0.716,
-   0.42
+   0.507,
+   0.063
   ],
-  "kind": "window",
-  "area": 17
- },
- {
-  "pos": [
-   61.7,
-   130.3
-  ],
-  "radius": 45,
-  "color": [
-   1.0,
-   0.627,
-   0.093
-  ],
-  "kind": "window",
-  "area": 6
- },
- {
-  "pos": [
-   169.1,
-   133.2
-  ],
-  "radius": 47,
-  "color": [
-   1.0,
-   0.645,
-   0.124
-  ],
-  "kind": "window",
-  "area": 10
- },
- {
-  "pos": [
-   121.1,
-   138.2
-  ],
-  "radius": 54,
-  "color": [
-   1.0,
-   0.627,
-   0.135
-  ],
-  "kind": "window",
   "area": 29
  },
  {
   "pos": [
-   97.1,
-   137.2
+   145,
+   91
   ],
-  "radius": 55,
-  "color": [
-   1.0,
-   0.579,
-   0.136
-  ],
-  "kind": "flame",
-  "area": 9
- },
- {
-  "pos": [
-   189.0,
-   138.2
-  ],
-  "radius": 47,
-  "color": [
-   1.0,
-   0.547,
-   0.092
-  ],
+  "manual": true,
   "kind": "window",
-  "area": 10
+  "color": [
+   1.0,
+   0.557,
+   0.091
+  ],
+  "area": 41
  },
  {
   "pos": [
-   37.3,
-   142.2
+   90,
+   95
   ],
-  "radius": 55,
+  "manual": true,
+  "kind": "window",
   "color": [
    1.0,
-   0.717,
-   0.238
+   0.552,
+   0.071
   ],
-  "kind": "flame",
-  "area": 9
+  "area": 46
  },
  {
   "pos": [
-   157.3,
-   151.7
+   121,
+   96
   ],
-  "radius": 57,
+  "manual": true,
+  "kind": "window",
   "color": [
    1.0,
-   0.609,
-   0.147
+   0.546,
+   0.096
   ],
-  "kind": "flame",
-  "area": 14
+  "area": 21
+ },
+ {
+  "pos": [
+   62,
+   129
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.538,
+   0.105
+  ],
+  "area": 32
+ },
+ {
+  "pos": [
+   168,
+   133
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.556,
+   0.105
+  ],
+  "area": 26
+ },
+ {
+  "pos": [
+   122,
+   136
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.554,
+   0.104
+  ],
+  "area": 78
+ },
+ {
+  "pos": [
+   98,
+   137
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.53,
+   0.135
+  ],
+  "area": 33
+ },
+ {
+  "pos": [
+   38,
+   142
+  ],
+  "manual": true,
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.663,
+   0.208
+  ],
+  "area": 15
+ },
+ {
+  "pos": [
+   184,
+   143
+  ],
+  "manual": true,
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.536,
+   0.142
+  ],
+  "area": 87
+ },
+ {
+  "pos": [
+   158,
+   155
+  ],
+  "manual": true,
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.533,
+   0.151
+  ],
+  "area": 98
+ },
+ {
+  "pos": [
+   41,
+   110
+  ],
+  "manual": true,
+  "off": true
  }
 ]

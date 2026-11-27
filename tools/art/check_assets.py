@@ -82,8 +82,8 @@ def main() -> int:
     for f in sorted(root.rglob('*.png')):
         rel = f.relative_to(root).as_posix()
         a = np.asarray(Image.open(f).convert('RGBA'))
-        if rel.startswith('map/') or rel.startswith('ui/') or rel.endswith('atlas.png'):
-            continue  # nav masks, UI (screen space) and the generated atlas are not world art
+        if rel.startswith('map/') or rel.startswith('ui/') or rel.endswith(('atlas.png', '_emit.png', '_emitmap.png')):
+            continue  # nav masks, UI (screen space), the generated atlas and emission layers
         px, sharp, semi = stats(a)
         w, h = content(a)
         issues = []

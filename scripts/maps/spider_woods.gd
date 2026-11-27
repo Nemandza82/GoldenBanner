@@ -9,8 +9,14 @@ static func info() -> Dictionary:
 		"description": ("Monsters nest deep in these woods and wear your heroes down. "
 			+ "Build a tavern where they can recover."),
 		"objective": "Destroy all monster lairs",
-		"starting_gold": 400,
+		"size": Vector2(3104, 1760),
+		"starting_gold": 450,
 		"max_building_level": 2,
+		# Wolf packs raiding the town (see Kingdom._update_raids).
+		"raids": {"first": 190.0, "interval": 100.0, "size": 4, "growth": 2, "level": 2},
+		"grace_period": 75.0,
+		"den_growth_interval": 140.0,
+		"den_growth_cap": 1,
 		"buildings": ["guild_warrior", "tavern", "blacksmith"],
 		"new": [
 			{"icon": "res://assets/buildings/blacksmith.png", "caption": "NEW BUILDING", "text": "Blacksmith: heroes buy gear"},
@@ -23,10 +29,10 @@ static func info() -> Dictionary:
 static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(80))
 	kit.place_dens([
-		{"kind": "spider", "spawn_interval": 11.0, "max_alive": 4, "min_level": 1, "max_level": 2},
-		{"kind": "spider", "spawn_interval": 11.0, "max_alive": 4, "min_level": 1, "max_level": 2},
-		{"kind": "goblin", "spawn_interval": 13.0, "max_alive": 4, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "spawn_interval": 10.0, "max_alive": 4, "min_level": 1, "max_level": 2},
+		{"kind": "spider", "spawn_interval": 16.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+		{"kind": "spider", "spawn_interval": 16.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+		{"kind": "goblin", "spawn_interval": 16.0, "max_alive": 3, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "spawn_interval": 14.0, "max_alive": 3, "min_level": 1, "max_level": 2},
 	], {"min_from_castle": kit.u(140), "first_spawn": 10.0, "path_width": kit.u(20)})
 
 	kit.random_roads([2, 3])

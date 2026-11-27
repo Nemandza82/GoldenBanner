@@ -16,6 +16,10 @@ extends RefCounted
 enum Mat { GRASS, FLOWERS, FOREST, DIRT, COBBLE, MUD, WATER, COBBLE_RIM, COBBLE_WORN, WORN_LIGHT, WORN_HEAVY }
 
 const CELL := 4
+## Ground chunk size in cells (64 cells = 256 world px) and the id border each chunk keeps
+## around itself for the shader's jittered lookup (max jitter ~18 px < APRON * CELL).
+const CHUNK_CELLS := 64
+const APRON := 8
 const NAV_CELL := 16
 const ATLAS := preload("res://assets/terrain/tiles/atlas.png")
 const SHADER := preload("res://scripts/terrain.gdshader")
@@ -44,7 +48,8 @@ var catalog: Dictionary = {}
 ## Nav footprints of solid props: {pos: Vector2, half: Vector2}
 var solids: Array[Dictionary] = []
 var _decals: Node2D
-var _ids_tex: ImageTexture
+## Ground chunks: {"own": Rect2i cells drawn, "box": Rect2i cells in its id texture, "tex"}.
+var _chunks: Array[Dictionary] = []
 
 
 func _init(l: MapLayout) -> void:
@@ -72,8 +77,10 @@ func build(root: Node2D) -> void:
 
 ## Runtime: tramples the ground around `pos` (e.g. when a building is placed there).
 func wear_ground(pos: Vector2, radius: float) -> void:
-	_paint_trampled(pos + Vector2(0, radius * 0.15), Vector2(radius, radius * 0.6))
-	_ids_tex.update(Image.create_from_data(w, h, false, Image.FORMAT_R8, ids))
+	var center := pos + Vector2(0, radius * 0.15)
+	var radii := Vector2(radius, radius * 0.6)
+	_paint_trampled(center, radii)
+	_refresh_chunks(_cells_in(Rect2(center - radii * 1.1, radii * 2.2)))
 
 
 # --- Material id map --------------------------------------------------------------
@@ -247,28 +254,59 @@ func _rasterize() -> void:
 			_paint_ellipse(wt.center, Vector2(wr, wr * 0.7), Mat.WATER, 0.18)
 
 
-func _ground() -> Sprite2D:
-	_ids_tex = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_R8, ids))
+## The ground is split into chunks (CHUNK_CELLS x CHUNK_CELLS cells, one Sprite2D each) so
+## every chunk is its own canvas item: the GL Compatibility renderer lights one item with at
+## most 8 lights (rendering/limits/opengl/max_lights_per_object), and a single map-wide sprite
+## would leave town lights out. Each chunk has its own id texture with an APRON of cells
+## around it, so the shader's jittered lookups never fall off the chunk (no seams); the
+## shader works in global world pixels, so the look is identical to one big sprite.
+func _ground() -> Node2D:
 	var nz := FastNoiseLite.new()
 	nz.seed = layout.seed + 11
 	nz.frequency = 0.03
 	var noise_tex := ImageTexture.create_from_image(nz.get_seamless_image(256, 256))
-	var mat := ShaderMaterial.new()
-	mat.shader = SHADER
-	mat.set_shader_parameter("ids", _ids_tex)
-	mat.set_shader_parameter("atlas", ATLAS)
-	mat.set_shader_parameter("noise", noise_tex)
-	mat.set_shader_parameter("map_size", Vector2(w * CELL, h * CELL))
-	mat.set_shader_parameter("n_mat", float(Mat.size()))
-	var s := Sprite2D.new()
-	s.name = "TerrainGround"
-	s.texture = _ids_tex
-	s.centered = false
-	s.position = rect.position
-	s.scale = Vector2(CELL, CELL)
-	s.z_index = Z_GROUND
-	s.material = mat
-	return s
+	var root := Node2D.new()
+	root.name = "TerrainGround"
+	root.z_index = Z_GROUND
+	var full := Image.create_from_data(w, h, false, Image.FORMAT_R8, ids)
+	_chunks.clear()
+	for cy in range(0, h, CHUNK_CELLS):
+		for cx in range(0, w, CHUNK_CELLS):
+			var own := Rect2i(cx, cy, mini(CHUNK_CELLS, w - cx), mini(CHUNK_CELLS, h - cy))
+			var box := own.grow(APRON).intersection(Rect2i(0, 0, w, h))
+			var tex := ImageTexture.create_from_image(full.get_region(box))
+			var mat := ShaderMaterial.new()
+			mat.shader = SHADER
+			mat.set_shader_parameter("ids", tex)
+			mat.set_shader_parameter("atlas", ATLAS)
+			mat.set_shader_parameter("noise", noise_tex)
+			mat.set_shader_parameter("ids_origin", Vector2(box.position * CELL))
+			mat.set_shader_parameter("ids_px", Vector2(box.size * CELL))
+			mat.set_shader_parameter("n_mat", float(Mat.size()))
+			var s := Sprite2D.new()
+			s.name = "Chunk_%d_%d" % [cx / CHUNK_CELLS, cy / CHUNK_CELLS]
+			s.texture = tex
+			s.region_enabled = true
+			s.region_rect = Rect2(own.position - box.position, own.size)
+			s.centered = false
+			s.position = rect.position + Vector2(own.position * CELL)
+			s.scale = Vector2(CELL, CELL)
+			s.material = mat
+			root.add_child(s)
+			_chunks.append({"own": own, "box": box, "tex": tex})
+	return root
+
+
+## Re-uploads the id textures of the chunks whose (apron) box overlaps `cells`.
+func _refresh_chunks(cells: Rect2i) -> void:
+	var full: Image = null
+	for c: Dictionary in _chunks:
+		var box: Rect2i = c.box
+		if not box.intersects(cells):
+			continue
+		if full == null:
+			full = Image.create_from_data(w, h, false, Image.FORMAT_R8, ids)
+		(c.tex as ImageTexture).update(full.get_region(box))
 
 
 # --- Props ------------------------------------------------------------------------
