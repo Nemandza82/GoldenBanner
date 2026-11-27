@@ -4,13 +4,14 @@ extends Entity
 
 const MAX_HEROES_PER_GUILD := 5
 const MAX_WOLVES_PER_LAIR := 3
-## label, max hp, interaction radius, nav footprint (diamond half size), sprite anchor
-## (fraction of the texture height from the bottom where the ground center of the building is).
+## label, max hp, interaction radius. The nav footprint and the sprite anchor are derived from
+## the texture width: sprites stand on an isometric diamond base whose center is the origin.
 const INFO := {
-	"castle": {"label": "Castle", "hp": 1500.0, "radius": 58.0, "foot": Vector2(78, 38), "anchor": 0.17},
-	"guild_warrior": {"label": "Warriors' Guild", "hp": 450.0, "radius": 52.0, "foot": Vector2(74, 36), "anchor": 0.24},
-	"guild_ranger": {"label": "Rangers' Lodge", "hp": 400.0, "radius": 52.0, "foot": Vector2(74, 36), "anchor": 0.27},
-	"lair": {"label": "Wolf Den", "hp": 650.0, "radius": 56.0, "foot": Vector2(74, 36), "anchor": 0.27},
+	"castle": {"label": "Castle", "hp": 1500.0, "radius": 64.0},
+	"guild_warrior": {"label": "Warriors' Guild", "hp": 450.0, "radius": 56.0},
+	"tavern": {"label": "Tavern", "hp": 400.0, "radius": 56.0},
+	"blacksmith": {"label": "Blacksmith", "hp": 350.0, "radius": 50.0},
+	"lair": {"label": "Wolf Den", "hp": 650.0, "radius": 58.0},
 }
 const TAX_GOLD := 10
 const TAX_TIME := 4.0
@@ -28,14 +29,16 @@ func setup(k: String) -> Building:
 	var info: Dictionary = INFO[kind]
 	max_hp = info["hp"]
 	radius = info["radius"]
-	foot = info["foot"]
+	foot = footprint(kind)
 	match kind:
 		"castle":
 			add_to_group("buildings")
 			add_to_group("castle")
-		"guild_warrior", "guild_ranger":
+		"guild_warrior", "tavern":
 			add_to_group("buildings")
 			add_to_group("guilds")
+		"blacksmith":
+			add_to_group("buildings")
 		"lair":
 			add_to_group("lairs")
 	return self
@@ -44,11 +47,9 @@ func setup(k: String) -> Building:
 func _ready() -> void:
 	sprite = Sprite2D.new()
 	sprite.texture = load("res://assets/buildings/%s.png" % kind)
-	var h := float(sprite.texture.get_height())
-	var anchor: float = INFO[kind]["anchor"]
-	sprite.offset = Vector2(0, -h / 2.0 + anchor * h)
+	sprite.offset = sprite_offset(sprite.texture)
 	add_child(sprite)
-	bar_height = h * (1.0 - anchor) - 4.0
+	bar_height = -sprite.offset.y + sprite.texture.get_height() / 2.0 - 10.0
 	Game.block_diamond(global_position, foot)
 	super()
 
@@ -57,12 +58,22 @@ static func texture_for(k: String) -> Texture2D:
 	return load("res://assets/buildings/%s.png" % k)
 
 
+## Diamond base: its bottom vertex is the sprite's bottom edge, its center lies w/4 above it.
+static func sprite_offset(tex: Texture2D) -> Vector2:
+	return Vector2(0, -tex.get_height() / 2.0 + tex.get_width() * 0.25)
+
+
+static func footprint(k: String) -> Vector2:
+	var w := float(texture_for(k).get_width())
+	return Vector2(w * 0.38, w * 0.19)
+
+
 func display_name() -> String:
 	return INFO[kind]["label"]
 
 
 func hero_class() -> String:
-	return "ranger" if kind == "guild_ranger" else "warrior"
+	return "rogue" if kind == "tavern" else "warrior"
 
 
 func _process(delta: float) -> void:

@@ -70,7 +70,7 @@ Tekstovi su prilagođeni našoj igri:
 - `sheet-v1-flash.jpg`: AI izmena pre ručne ispravke teksta (ima 3 greške u kucanju).
 Postupak: `tools/concept/edit.mjs` (Gemini izmena postojeće slike, prompt u
 `tools/concept/prompts/sheet-v1.txt`), a sitan tekst je ručno prepravljen skriptom
-`tools/concept/patch_sheet_text.py` (Pillow), jer svaki novi AI prolaz kvari druga slova.
+(Pillow; ta skripta je kasnije zamenjena sa `tools/concept/rebrand_sheet.py`), jer svaki novi AI prolaz kvari druga slova.
 Druga izmena (`prompts/sheet-v2-names.txt`): nazivi na mapi su na engleskom (Wolfvale, Whitburg,
 Riverford, Stonebridge, King's Rest, Blackwood) i uklonjena su crvena polja ispod neprijatelja.
 Iz AI izlaza su prenesena samo ta dva regiona (mapa i deo bojnog polja), ostatak lista je netaknut.

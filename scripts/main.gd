@@ -4,14 +4,13 @@ extends Node2D
 
 enum Mode { NONE, PLACE, BOUNTY }
 
-const WORLD := Rect2(-1300, -820, 2600, 1640)
-const COSTS := {"guild_warrior": 150, "guild_ranger": 150, "recruit_warrior": 60, "recruit_ranger": 70}
+const WORLD := WorldMap.RECT
+const COSTS := {"guild_warrior": 150, "tavern": 150, "recruit_warrior": 60, "recruit_rogue": 50}
 const BOUNTY_STEP := 50
 const CAMERA_SPEED := 520.0
 const FIRST_WAVE := 90.0
 const WAVE_INTERVAL := 70.0
-const CASTLE_POS := Vector2(0, 40)
-const LAIR_POS: Array[Vector2] = [Vector2(-950, -560), Vector2(1000, -470), Vector2(820, 560)]
+const CASTLE_POS := WorldMap.TOWN
 
 var mode: Mode = Mode.NONE
 var place_kind: String = ""
@@ -47,31 +46,24 @@ func _ready() -> void:
 		elif a.begins_with("--speed="):
 			Engine.time_scale = float(a.trim_prefix("--speed="))
 
-	var map := WorldMap.new(self, WORLD)
-	map.build_ground()
-	map.dirt_patch(CASTLE_POS + Vector2(-30, 50), 230.0)
-	for p in LAIR_POS:
-		map.dirt_patch(p + Vector2(0, 40), 120.0)
-		map.road(CASTLE_POS + (p - CASTLE_POS).normalized() * 200.0, p + (CASTLE_POS - p).normalized() * 90.0)
-	map.keep_clear(CASTLE_POS, 420.0)
-
+	WorldMap.build(self)
 	castle = _place_building("castle", CASTLE_POS)
 	castle.died.connect(func(_e: Entity) -> void: _end(false))
-	var guild := _place_building("guild_warrior", CASTLE_POS + Vector2(-230, 120))
-	var lairs: Array[Vector2] = []
-	for p in LAIR_POS:
+	var guild := _place_building("guild_warrior", CASTLE_POS + Vector2(-290, 110))
+	var tavern := _place_building("tavern", CASTLE_POS + Vector2(310, 20))
+	_place_building("blacksmith", CASTLE_POS + Vector2(60, -250))
+	for p in WorldMap.DENS:
 		var lair := _place_building("lair", p)
 		lair.died.connect(_on_lair_died)
-		lairs.append(p)
 		for i in 2:
 			lair.spawn_wolf()
-	map.scatter_forest(lairs)
 	for i in 2:
 		_spawn_hero("warrior", guild)
+	_spawn_hero("rogue", tavern)
 
 	camera = Camera2D.new()
-	camera.zoom = Vector2(1.3, 1.3)
-	camera.position = CASTLE_POS + Vector2(-40, -10)
+	camera.zoom = Vector2(1.0, 1.0)
+	camera.position = CASTLE_POS + Vector2(0, -20)
 	camera.limit_left = int(WORLD.position.x)
 	camera.limit_top = int(WORLD.position.y)
 	camera.limit_right = int(WORLD.end.x)
@@ -138,9 +130,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE: _cancel()
 			KEY_B: _on_action("bounty")
 			KEY_1: _on_action("guild_warrior")
-			KEY_2: _on_action("guild_ranger")
+			KEY_2: _on_action("tavern")
 			KEY_R: _on_action("recruit_warrior")
-			KEY_T: _on_action("recruit_ranger")
+			KEY_T: _on_action("recruit_rogue")
 			KEY_SPACE:
 				if started and not Game.over:
 					get_tree().paused = not get_tree().paused
@@ -160,9 +152,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match mb.button_index:
 		MOUSE_BUTTON_WHEEL_UP:
-			camera.zoom = (camera.zoom * 1.1).clamp(Vector2(1, 1), Vector2(3.5, 3.5))
+			camera.zoom = (camera.zoom * 1.1).clamp(Vector2(0.6, 0.6), Vector2(3.0, 3.0))
 		MOUSE_BUTTON_WHEEL_DOWN:
-			camera.zoom = (camera.zoom / 1.1).clamp(Vector2(1, 1), Vector2(3.5, 3.5))
+			camera.zoom = (camera.zoom / 1.1).clamp(Vector2(0.6, 0.6), Vector2(3.0, 3.0))
 		MOUSE_BUTTON_RIGHT:
 			_cancel()
 		MOUSE_BUTTON_LEFT:
@@ -173,18 +165,16 @@ func _on_action(n: String) -> void:
 	if Game.over or not started:
 		return
 	match n:
-		"guild_warrior", "guild_ranger":
+		"guild_warrior", "tavern":
 			mode = Mode.PLACE
 			place_kind = n
 			ghost.texture = Building.texture_for(n)
-			var anchor: float = Building.INFO[n]["anchor"]
-			var h := float(ghost.texture.get_height())
-			ghost.offset = Vector2(0, -h / 2.0 + anchor * h)
+			ghost.offset = Building.sprite_offset(ghost.texture)
 			hud.set_hint("Click where to build: %s (%dg). Right click cancels." % [Building.INFO[n]["label"], COSTS[n]])
 		"recruit_warrior":
 			_recruit("warrior")
-		"recruit_ranger":
-			_recruit("ranger")
+		"recruit_rogue":
+			_recruit("rogue")
 		"bounty":
 			mode = Mode.BOUNTY
 			ghost.visible = false
@@ -208,7 +198,7 @@ func _update_ghost() -> void:
 
 
 func _can_place(kind: String, pos: Vector2) -> bool:
-	var foot: Vector2 = Building.INFO[kind]["foot"]
+	var foot := Building.footprint(kind)
 	if not Game.is_area_free(pos, foot + Vector2(10, 10)):
 		return false
 	for n in get_tree().get_nodes_in_group("lairs"):
@@ -247,11 +237,11 @@ func _recruit(cls: String) -> void:
 			if best == null or b.hero_count() < best.hero_count():
 				best = b
 	if best == null:
-		var guild_name: String = Building.INFO["guild_%s" % cls]["label"]
+		var guild_name: String = Building.INFO["tavern" if cls == "rogue" else "guild_warrior"]["label"]
 		Game.say("You need a %s with a free slot." % guild_name.to_lower())
 	elif Game.spend(COSTS["recruit_%s" % cls]):
 		var h := _spawn_hero(cls, best)
-		Game.say("%s the %s has joined the guild." % [h.hero_name, h.class_label().to_lower()])
+		Game.say("%s the %s has signed up." % [h.hero_name, h.class_label().to_lower()])
 
 
 func _place_building(kind: String, pos: Vector2) -> Building:
@@ -327,10 +317,10 @@ func _autoplay_tick() -> void:
 		started = true
 		if Game.gold >= 150:
 			var pos := CASTLE_POS + Vector2(240, 130)
-			if _can_place("guild_ranger", pos) and Game.spend(150):
-				_place_building("guild_ranger", pos)
+			if _can_place("tavern", pos) and Game.spend(150):
+				_place_building("tavern", pos)
 	if Game.gold >= 70:
-		_recruit("ranger" if randf() < 0.5 else "warrior")
+		_recruit("rogue" if randf() < 0.5 else "warrior")
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var lair := n as Building
 		if Game.gold >= 50 and lair.bounty < 200:

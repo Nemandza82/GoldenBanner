@@ -1,0 +1,8 @@
+Image 1 is a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Images 2 and 3 show the WARRIOR from our concept art (a large sprite and a turnaround row).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, walking poses, leg positions, sizes and spacing, but replace the character in every frame with this warrior from images 2 and 3:
+long dark hair, beard, steel and dark plate armor with gold trim, a dark red cloak, a red kite shield with a golden lion on his left arm, a longsword in his right hand.
+Frames facing north show his back and red cloak (shield on the side); west and east are true side profiles.
+Keep the pixel-art style, palette, outline and pixel size of images 2 and 3, and the proportions of image 1.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

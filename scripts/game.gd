@@ -34,6 +34,18 @@ func reset(rect: Rect2, world_node: Node2D) -> void:
 	gold_changed.emit(gold)
 
 
+## Blocks every nav cell whose pixel in the mask is dark (1 mask pixel = 1 nav cell,
+## mask covers world_rect starting at its top-left corner).
+func load_nav_mask(mask: Image) -> void:
+	var c0 := cell_of(world_rect.position)
+	for y in mask.get_height():
+		for x in mask.get_width():
+			if mask.get_pixel(x, y).r < 0.5:
+				var c := c0 + Vector2i(x, y)
+				if _in_region(c):
+					nav.set_point_solid(c, true)
+
+
 func add_gold(amount: int) -> void:
 	gold += amount
 	gold_changed.emit(gold)

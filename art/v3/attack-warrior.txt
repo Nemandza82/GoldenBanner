@@ -1,0 +1,10 @@
+Image 1 is a pixel-art sprite sheet of a warrior with sword and lion shield: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+
+Create a NEW sprite sheet with EXACTLY the same layout: the same 8 rows in the same order, the same facing direction in each row, 4 frames per row, same size and spacing.
+Each row is now a SWORD ATTACK facing that row's direction:
+frame 1: raises the shield and draws the sword back over his shoulder,
+frame 2: steps forward, sword high,
+frame 3: slashes the sword down and forward toward the facing direction,
+frame 4: sword low in front after the strike, shield up, recovering.
+In rows facing north we see his back and red cloak while he swings. Same character in every frame.
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

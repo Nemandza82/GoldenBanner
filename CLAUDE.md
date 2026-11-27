@@ -9,9 +9,13 @@ read it first, it says where we left off.
 - Always reply in Serbian (latin). The user is a developer who also runs other projects
   (e.g. DressDesk); this game is a separate side project built mostly by AI agents.
 - The user approves art direction. Show generated images and ask before locking in a style.
-- Status (2026-11-27): Godot is NOT installed yet, so the prototype code is untested.
-  Current art favourite: the user's own dark medieval pixel-art concept sheet
-  (`concept/golden-banner-sheet.png`, adapted from their other game); not locked in yet.
+- Status (2026-11-27): playable demo (one map, Warrior + Rogue heroes, wolves). Godot 4.7 is
+  installed via winget: `%LOCALAPPDATA%/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_*/godot_console.exe`.
+  Demo hero classes: Warrior (brave tank) and Rogue (greedy, flees when 2+ monsters are near);
+  the Ranger was replaced by the Rogue for the demo (user decision).
+- The user's ChatGPT-made concept sheets in `concept/Fearbane *.png` are the art reference for
+  all units/buildings (dark medieval pixel art). Image generation uses Nano Banana until the
+  user provides an OpenAI key.
 - AI image edits degrade detail and garble small text. To change text on finished art, edit the
   ORIGINAL image with a script (`tools/concept/rebrand_sheet.py`: inpaint old text, draw new text
   with matched font/size/color) instead of re-running the model.
@@ -30,16 +34,26 @@ read it first, it says where we left off.
 - This is an ORIGINAL game: never use names, characters, art, music or text from existing games.
 - Code, comments AND all player-facing text in the game are in English (user decision 2026-11-27).
   Replies to the user and the docs in `docs/` stay in Serbian (latin).
-- Graphics are placeholder `_draw()` code until the sprite pipeline exists. Keep game logic
-  separate from drawing so sprites can replace `_draw()` later.
+- Keep game logic separate from presentation (logic in Unit/Hero/Building, visuals in
+  UnitView/EntityOverlay/sprites) so art can be swapped without touching gameplay.
 - Prefer creating nodes in code or text `.tscn` files; never rely on editor-only steps.
 - Static typing everywhere. Values that may hold freed instances go through `is_instance_valid`.
 
 ## Structure
 - `scripts/game.gd`: autoload `Game` (treasury, messages)
 - `scripts/entity.gd` → `unit.gd` → `hero.gd`, `monster.gd`; `building.gd` (castle/guild/lair)
-- `scripts/main.gd`: world setup, UI, camera, player input
+- `scripts/main.gd`: world setup, camera, player input, raids; `hud.gd` UI; `world_map.gd` map;
+  `unit_view.gd` (8-direction sprites) and `entity_overlay.gd` (HP bar, bounty flag)
+
+## Art pipeline (current)
+- Unit sheets: `tools/art/nb.mjs` with a direction template (`tools/art/make_template.py`) +
+  concept crops as refs -> `tools/art/slice_sheet.py --index` to number sprites ->
+  picks in `tools/art/export_units.sh` -> `assets/units/<unit>/<anim>_<dir>_<i>.png`.
+- Buildings: `tools/art/export_buildings.py`; UI icons: `tools/art/export_ui.sh`; map: `tools/art/build_map.py`
+  (painted `art/map/ground-a.png` from `art/map/layout.png`, plus nav mask).
 
 ## Run / check
 - Run: `godot --path .`
 - Parse check: `godot --headless --path . --quit` (look for SCRIPT ERROR in the output)
+- Headless balance run: `godot --headless --path . --quit-after 16000 -- --autoplay --speed=6`
+- Screenshot: `godot --path . -- --shot=<file.png> --shot-time=3 [--cam=x,y,zoom] [--autoplay]`

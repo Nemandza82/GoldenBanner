@@ -32,7 +32,8 @@ var buttons: Dictionary = {}
 
 var _portraits := {
 	"warrior": preload("res://assets/ui/portrait_warrior.png"),
-	"ranger": preload("res://assets/ui/portrait_ranger.png"),
+	"rogue": preload("res://assets/ui/portrait_rogue.png"),
+	"wolf": preload("res://assets/ui/portrait_wolf.png"),
 }
 
 
@@ -149,9 +150,9 @@ func _build_bottom(root: Control) -> void:
 	p.add_child(box)
 	var defs := [
 		["guild_warrior", "Warriors' Guild\n150g  [1]", "res://assets/buildings/guild_warrior.png"],
-		["guild_ranger", "Rangers' Lodge\n150g  [2]", "res://assets/buildings/guild_ranger.png"],
+		["tavern", "Tavern\n150g  [2]", "res://assets/buildings/tavern.png"],
 		["recruit_warrior", "Warrior\n60g  [R]", "res://assets/ui/portrait_warrior.png"],
-		["recruit_ranger", "Ranger\n70g  [T]", "res://assets/ui/portrait_ranger.png"],
+		["recruit_rogue", "Rogue\n50g  [T]", "res://assets/ui/portrait_rogue.png"],
 		["bounty", "Bounty +50g\n[B]", "res://assets/ui/bounty_flag.png"],
 	]
 	for d in defs:
@@ -244,8 +245,8 @@ func show_start() -> void:
 	overlay.visible = true
 	overlay_title.text = "GOLDEN BANNER"
 	overlay_sub.text = "Heroes fight for gold, not orders."
-	overlay_text.text = ("Wolf dens threaten your town. You do not command your heroes: you build guilds, recruit "
-		+ "warriors and rangers, and post golden bounties on wolves and dens. Heroes decide for themselves "
+	overlay_text.text = ("Wolf dens threaten your town. You do not command your heroes: you build guilds and a tavern, hire "
+		+ "warriors and rogues, and post golden bounties on wolves and dens. Heroes decide for themselves "
 		+ "what is worth their while, and spend their gold in your town.\n\nDestroy all three dens. If the castle falls, you lose.\n\n"
 		+ "WASD / arrows: camera   Wheel: zoom   Left click: select   Right click / Esc: cancel   Space: pause")
 	overlay_button.text = "Begin"
@@ -314,7 +315,8 @@ func update_card(e: Entity) -> void:
 			body += "\nWolves: %d" % b.wolves().size()
 		card_body.text = body
 	else:
-		card_portrait.visible = false
+		card_portrait.texture = _portraits["wolf"]
+		card_portrait.visible = true
 		card_title.text = e.display_name()
 		card_sub.text = "Bounty: %dg" % e.bounty
 		card_body.text = "HP %d/%d" % [e.hp, e.max_hp]

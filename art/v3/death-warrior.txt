@@ -1,0 +1,6 @@
+Image 1 is a pixel-art sprite sheet of a warrior: 8 rows, one row per facing direction, 4 frames per row.
+
+Create a NEW sprite sheet with only TWO rows, the first two rows of image 1 (facing south, and facing south-east), 4 frames per row, same size and style:
+a DEATH animation: frame 1: hit, staggering backward; frame 2: falling to his knees, sword slipping; frame 3: collapsing toward the ground; frame 4: lying dead on the ground with his shield and sword beside him.
+Same character in every frame.
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

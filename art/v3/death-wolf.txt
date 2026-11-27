@@ -1,0 +1,6 @@
+Image 1 is a pixel-art sprite sheet of a wolf: 8 rows, one row per facing direction, 4 frames per row.
+
+Create a NEW sprite sheet with only TWO rows: the row facing south (first row of image 1) and the row facing east (third row of image 1), 4 frames per row, same size and style:
+a DEATH animation: frame 1: hit, flinching and yelping; frame 2: legs buckling; frame 3: falling onto its side; frame 4: lying dead on its side on the ground.
+Same wolf in every frame.
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

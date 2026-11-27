@@ -1,0 +1,10 @@
+Image 1 is a pixel-art sprite sheet of a wolf: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+
+Create a NEW sprite sheet with EXACTLY the same layout: the same 8 rows in the same order, the same facing direction in each row, 4 frames per row, same spacing.
+Each row is now a BITE ATTACK facing that row's direction:
+frame 1: crouches low, ears back, teeth bared,
+frame 2: lunges forward with jaws wide open,
+frame 3: bites (jaws snapping shut), body stretched forward,
+frame 4: pulls back into the crouch.
+The wolf keeps facing exactly the same direction as in image 1 in each row. Same wolf in every frame.
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.
