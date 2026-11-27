@@ -1,0 +1,47 @@
+Edit this game concept sheet. Keep the exact same layout, art style, pixel art, colors, panels,
+portraits, units, icons and composition. Change ONLY the texts listed below (same fonts, same
+sizes, same positions), plus the two small visual fixes at the end. All text must be spelled
+exactly as given, crisp and legible.
+
+The game is no longer a turn-based tactical RPG. It is a real-time kingdom-building game where the
+player never controls heroes directly: the player builds the town and guilds, recruits heroes and
+places gold bounties on monsters and lairs, and the heroes decide on their own what to do.
+
+TEXT REPLACEMENTS:
+- Big title "FEARBANE" -> "GOLDEN BANNER"
+- "TACTICAL RPG" -> "KINGDOM SIM"
+- "THE LEGEND OF LORD FEARBANE" -> "HEROES FIGHT FOR GOLD, NOT ORDERS"
+- Keep the "ART STYLE" list as it is.
+- Portrait panel "CHARACTER PORTRAITS" -> "HERO PORTRAITS"; "LORD FEARBANE" -> "RADOVAN";
+  the red subtitle "FEARBANE" -> "GUILD CAPTAIN"
+- Top-left of the battle panel "TURN ORDER" -> "HEROES IN THE FIELD"
+- Objective box: "OBJECTIVE" stays; "Defeat the enemy leader" -> "Destroy all monster lairs";
+  "Turns remaining: 12" -> "Lairs remaining: 3"
+- Small hero card: "Fearbane" -> "Radovan"; "Lv. 8  Lord" -> "Lv. 8  Warrior"
+- "UNIT EXAMPLES" -> "HERO CLASSES"; labels "FOOTMAN" -> "WARRIOR", "ARCHER" -> "RANGER",
+  "CAVALRY" -> "OUTRIDER", "KNIGHT" stays "KNIGHT"
+- "ENVIRONMENTS", "UI ELEMENTS", "ICONS" stay.
+- "WORLD MAP" -> "WORLD MAP - CHOOSE YOUR NEXT REALM"; place names:
+  "NORTHWATCH" -> "VUČJI DOL", "RAVENDALE" -> "BELOGRAD", "RIVERFORD" -> "BRODIŠTE",
+  "STONEBRIDGE" -> "KAMENI MOST", "KING'S REST" -> "KRALJEV ODMOR", "BLACKWOOD" -> "CRNI GAJ"
+- "GAMEPLAY FEATURES" list, replace all six lines with:
+  "Build your town and hero guilds"
+  "Place gold bounties - heroes decide"
+  "Heroes with their own greed and courage"
+  "Defend the town from monster lairs"
+  "Heroes spend their gold in your town"
+  "Unlock realms on the world map in any order"
+- Quote: "Some men are not born to be forgotten." -> "Every hero has a price."
+  and "- Lord Fearbane" -> "- Old guild master"
+- "UI / MENU CONCEPT" stays. Tabs: "PARTY" -> "HEROES", "INVENTORY" -> "KINGDOM",
+  "SKILLS" -> "GUILDS", "QUESTS" -> "BOUNTIES", "CODEX" stays.
+- Hero list: "Fearbane / Lord" -> "Radovan / Warrior"; "John / Veteran" -> "Milan / Ranger";
+  "William / Knight" -> "Dragan / Knight"; "Eleanor / Seer" -> "Vesna / Priestess".
+- Stats column: "WIS" -> "GRD" and "CHA" -> "CRG" (greed and courage); "MOV" -> "SPD",
+  "RNG" stays. Numbers stay.
+
+VISUAL FIXES:
+1. On the battle map, remove the blue and red square movement-grid highlights on the ground
+   (the units stay, the terrain under them is plain ground).
+2. Above the red enemy group on the battle map, add a small glowing golden banner with a coin
+   pouch symbol (the bounty flag).

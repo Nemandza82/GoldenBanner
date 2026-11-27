@@ -1,0 +1,7 @@
+Keep this image exactly the same (layout, art, colors, every panel and every other text).
+Fix only these small things:
+1. In the small hero card under the battle map, "Warrier" must read "Warrior".
+2. In the hero list on the right, "Mllan" must read "Milan" and "Prisstess" must read "Priestess".
+3. On the battle map, remove the remaining red square highlights on the ground under the red
+   enemy units; the ground there is plain terrain like the rest.
+All text must be crisp and legible.

@@ -1,0 +1,8 @@
+Keep this image exactly the same: same layout, art, colors, every panel and every text.
+Change only these things:
+1. World map place names (same font, size, color and position):
+   "VUČJI DOL" -> "WOLFVALE", "BELOGRAD" -> "WHITBURG", "BRODIŠTE" -> "RIVERFORD",
+   "KAMENI MOST" -> "STONEBRIDGE", "KRALJEV ODMOR" -> "KING'S REST", "CRNI GAJ" -> "BLACKWOOD".
+2. On the battle map, remove the red square tile highlights on the ground under the red enemy
+   units. The ground there must be plain stone and dirt terrain like the surrounding area.
+   The enemy units, their health bars and the golden banner stay exactly as they are.
