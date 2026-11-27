@@ -1,40 +1,41 @@
 class_name Hud
 extends CanvasLayer
-## Screen UI: resource bar, action buttons, info card, messages, start and end screens.
-## Emits action(name) for buttons; the world (main.gd) decides what they do.
+## Screen UI: top bar (gold, heroes), objective, peaceful-time countdown, toasts, build bar,
+## hint line, selection panel, intro card and result screen.
+## Emits signals; the world (main.gd) decides what they do.
 
-signal action(name: String)
-signal start_pressed
+signal build_pressed(kind: String)
+signal flag_pressed
+signal begin_pressed
+signal pause_pressed
 signal restart_pressed
+signal next_pressed
+signal mode_pressed
 
 const FONT := preload("res://assets/fonts/Alegreya.ttf")
 const GOLD := Color(0.9, 0.78, 0.55)
 const TEXT := Color(0.86, 0.84, 0.8)
 const BORDER := Color(0.42, 0.33, 0.2)
+const DEFAULT_HINT := "WASD to move the camera  ·  Click buildings, heroes, wolves or flags for actions"
+const TOAST_TIME := 3.5
+const MAX_TOASTS := 3
 
-var gold_label: Label
-var heroes_label: Label
-var lairs_label: Label
-var wave_label: Label
-var hint_label: Label
-var card: PanelContainer
-var card_portrait: TextureRect
-var card_title: Label
-var card_sub: Label
-var card_body: Label
-var messages: VBoxContainer
+var panel: SelectionPanel
 var overlay: Control
-var overlay_title: Label
-var overlay_sub: Label
-var overlay_text: Label
-var overlay_button: Button
-var buttons: Dictionary = {}
-
-var _portraits := {
-	"warrior": preload("res://assets/ui/portrait_warrior.png"),
-	"rogue": preload("res://assets/ui/portrait_rogue.png"),
-	"wolf": preload("res://assets/ui/portrait_wolf.png"),
-}
+var _gold_label: Label
+var _heroes_label: Label
+var _objective: Label
+var _grace: Label
+var _hint: Label
+var _toasts: VBoxContainer
+## id -> [Button, cost]
+var _build_buttons: Dictionary = {}
+var _overlay_title: Label
+var _overlay_sub: Label
+var _overlay_text: Label
+var _overlay_extra: HBoxContainer
+var _overlay_button: Button
+var _mode_button: Button
 
 
 func _ready() -> void:
@@ -46,55 +47,70 @@ func _ready() -> void:
 	add_child(root)
 	_build_top(root)
 	_build_bottom(root)
-	_build_card(root)
-	_build_messages(root)
+	panel = SelectionPanel.new()
+	root.add_child(panel)
 	_build_overlay(root)
-	Game.gold_changed.connect(func(g: int) -> void: gold_label.text = "%d" % g)
-	Game.message.connect(push_message)
+	Game.gold_changed.connect(func(_g: int) -> void: _refresh_build_buttons())
+	Game.message.connect(toast)
+	show_intro()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key.pressed and not key.echo and key.keycode == KEY_SPACE and not overlay.visible:
+		pause_pressed.emit()
+		get_viewport().set_input_as_handled()
+
+
+static func make_label(text: String, size: int = 17, color: Color = TEXT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
 
 
 func _make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = FONT
 	t.default_font_size = 17
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color(0.07, 0.065, 0.06, 0.92)
-	panel.border_color = BORDER
-	panel.set_border_width_all(2)
-	panel.set_content_margin_all(8)
-	panel.shadow_color = Color(0, 0, 0, 0.5)
-	panel.shadow_size = 4
-	t.set_stylebox("panel", "PanelContainer", panel)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.07, 0.065, 0.06, 0.92)
+	bg.border_color = BORDER
+	bg.set_border_width_all(2)
+	bg.set_corner_radius_all(4)
+	bg.set_content_margin_all(10)
+	bg.shadow_color = Color(0, 0, 0, 0.5)
+	bg.shadow_size = 4
+	t.set_stylebox("panel", "PanelContainer", bg)
 	var btn := StyleBoxFlat.new()
 	btn.bg_color = Color(0.13, 0.11, 0.09)
 	btn.border_color = BORDER
 	btn.set_border_width_all(2)
-	btn.set_content_margin_all(6)
+	btn.set_corner_radius_all(3)
+	btn.set_content_margin_all(7)
 	var hover := btn.duplicate() as StyleBoxFlat
 	hover.bg_color = Color(0.22, 0.17, 0.11)
 	hover.border_color = GOLD
 	var pressed := btn.duplicate() as StyleBoxFlat
 	pressed.bg_color = Color(0.3, 0.22, 0.12)
 	pressed.border_color = GOLD
+	var disabled := btn.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.09, 0.085, 0.08)
+	disabled.border_color = Color(0.25, 0.22, 0.18)
 	t.set_stylebox("normal", "Button", btn)
 	t.set_stylebox("hover", "Button", hover)
 	t.set_stylebox("pressed", "Button", pressed)
+	t.set_stylebox("disabled", "Button", disabled)
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", GOLD)
 	t.set_color("font_hover_color", "Button", Color(1, 0.9, 0.65))
 	t.set_color("font_pressed_color", "Button", Color(1, 0.9, 0.65))
+	t.set_color("font_disabled_color", "Button", Color(0.5, 0.46, 0.4))
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color.BLACK)
-	t.set_constant("outline_size", "Label", 3)
+	t.set_constant("outline_size", "Label", 4)
 	return t
-
-
-func _label(text: String, size: int = 17, color: Color = TEXT) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", color)
-	return l
 
 
 func _icon(path: String, h: float) -> TextureRect:
@@ -106,217 +122,236 @@ func _icon(path: String, h: float) -> TextureRect:
 	return r
 
 
+func _centered_label(root: Control, y: float, size: int, color: Color) -> Label:
+	var l := make_label("", size, color)
+	l.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	l.position = Vector2(-400, y)
+	l.size = Vector2(800, size + 8)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(l)
+	return l
+
+
 func _build_top(root: Control) -> void:
 	var p := PanelContainer.new()
-	p.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.position.y = 8
 	root.add_child(p)
 	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 12)
 	p.add_child(box)
-	var title := _label("GOLDEN BANNER", 20, GOLD)
-	box.add_child(title)
-	box.add_child(VSeparator.new())
 	box.add_child(_icon("res://assets/ui/gold.png", 24))
-	gold_label = _label("%d" % Game.gold, 20, Color(1, 0.86, 0.45))
-	gold_label.custom_minimum_size.x = 60
-	box.add_child(gold_label)
+	_gold_label = make_label("", 20, Color(1, 0.86, 0.45))
+	_gold_label.custom_minimum_size.x = 110
+	box.add_child(_gold_label)
 	box.add_child(_icon("res://assets/ui/swords.png", 22))
-	heroes_label = _label("Heroes: 0")
-	box.add_child(heroes_label)
-	lairs_label = _label("Dens: 3")
-	box.add_child(lairs_label)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
-	wave_label = _label("", 17, Color(0.95, 0.55, 0.45))
-	box.add_child(wave_label)
-	hint_label = _label("", 16, GOLD)
-	hint_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hint_label.position = Vector2(-300, 52)
-	hint_label.size = Vector2(600, 24)
-	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root.add_child(hint_label)
+	_heroes_label = make_label("", 20)
+	_heroes_label.custom_minimum_size.x = 120
+	box.add_child(_heroes_label)
+
+	_objective = _centered_label(root, 58, 15, Color(0.86, 0.85, 0.9))
+	_grace = _centered_label(root, 80, 16, Color(0.55, 0.9, 0.55))
+	_toasts = VBoxContainer.new()
+	_toasts.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_toasts.position = Vector2(-400, 104)
+	_toasts.size = Vector2(800, 0)
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_toasts)
 
 
 func _build_bottom(root: Control) -> void:
+	# Bottom-left, so the selection panel (bottom-right) never covers it.
 	var p := PanelContainer.new()
-	p.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	p.grow_horizontal = Control.GROW_DIRECTION_END
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	p.position.y = -8
+	p.offset_left = 12.0
+	p.offset_right = 12.0
+	p.offset_top = -12.0
+	p.offset_bottom = -12.0
 	root.add_child(p)
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
-	var defs := [
-		["guild_warrior", "Warriors' Guild\n150g  [1]", "res://assets/buildings/guild_warrior.png"],
-		["tavern", "Tavern\n150g  [2]", "res://assets/buildings/tavern.png"],
-		["recruit_warrior", "Warrior\n60g  [R]", "res://assets/ui/portrait_warrior.png"],
-		["recruit_rogue", "Rogue\n50g  [T]", "res://assets/ui/portrait_rogue.png"],
-		["bounty", "Bounty +50g\n[B]", "res://assets/ui/bounty_flag.png"],
-	]
-	for d in defs:
-		var b := Button.new()
-		b.text = d[1]
-		b.icon = load(d[2])
-		b.expand_icon = true
-		b.custom_minimum_size = Vector2(176, 58)
-		b.add_theme_constant_override("icon_max_width", 44)
-		b.add_theme_font_size_override("font_size", 15)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.focus_mode = Control.FOCUS_NONE
-		var n: String = d[0]
-		b.pressed.connect(func() -> void: action.emit(n))
-		box.add_child(b)
-		buttons[n] = b
+	var hotkey := 1
+	for kind in Game.unlocked_buildings():
+		var b := _bar_button(box, "res://assets/buildings/%s.png" % kind)
+		b.pressed.connect(func() -> void: build_pressed.emit(kind))
+		var cost: int = Config.BUILDINGS[kind]["cost"]
+		b.set_meta("title", "%s  [%d]" % [Building.label_for(kind), hotkey])
+		_build_buttons[kind] = [b, cost]
+		hotkey += 1
+	var f := _bar_button(box, "res://assets/ui/bounty_flag.png")
+	f.pressed.connect(func() -> void: flag_pressed.emit())
+	f.set_meta("title", "Explore Flag  [F]")
+	_build_buttons["flag"] = [f, Config.EXPLORE_FLAG_REWARD]
+	_refresh_build_buttons()
+
+	_hint = make_label(DEFAULT_HINT, 15)
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint.offset_left = 18.0
+	_hint.offset_right = 918.0
+	_hint.offset_top = -112.0
+	_hint.offset_bottom = -90.0
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hint)
 
 
-func _build_card(root: Control) -> void:
-	card = PanelContainer.new()
-	card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	card.position = Vector2(-10, 54)
-	card.visible = false
-	root.add_child(card)
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	card.add_child(box)
-	card_portrait = TextureRect.new()
-	card_portrait.custom_minimum_size = Vector2(96, 104)
-	card_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	card_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	box.add_child(card_portrait)
-	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = 190
-	box.add_child(v)
-	card_title = _label("", 20, GOLD)
-	v.add_child(card_title)
-	card_sub = _label("", 15, Color(0.75, 0.6, 0.45))
-	v.add_child(card_sub)
-	card_body = _label("", 15)
-	v.add_child(card_body)
+func _bar_button(box: HBoxContainer, icon_path: String) -> Button:
+	var b := Button.new()
+	b.icon = load(icon_path)
+	b.expand_icon = true
+	b.custom_minimum_size = Vector2(178, 62)
+	b.add_theme_constant_override("icon_max_width", 46)
+	b.add_theme_font_size_override("font_size", 15)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	box.add_child(b)
+	return b
 
 
-func _build_messages(root: Control) -> void:
-	messages = VBoxContainer.new()
-	messages.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	messages.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	messages.position = Vector2(12, -92)
-	messages.alignment = BoxContainer.ALIGNMENT_END
-	messages.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(messages)
+func _refresh_build_buttons() -> void:
+	for id: String in _build_buttons:
+		var entry: Array = _build_buttons[id]
+		var b: Button = entry[0]
+		var cost: int = entry[1]
+		b.text = "%s\n%dg" % [b.get_meta("title"), cost]
+		b.disabled = Game.gold < cost
 
 
 func _build_overlay(root: Control) -> void:
 	overlay = ColorRect.new()
-	(overlay as ColorRect).color = Color(0.02, 0.02, 0.02, 0.82)
+	(overlay as ColorRect).color = Color(0.02, 0.02, 0.02, 0.78)
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(overlay)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
+	var card := PanelContainer.new()
+	center.add_child(card)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	center.add_child(v)
-	var flag := _icon("res://assets/ui/bounty_flag.png", 90)
-	v.add_child(flag)
-	overlay_title = _label("GOLDEN BANNER", 60, GOLD)
-	overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(overlay_title)
-	overlay_sub = _label("Heroes fight for gold, not orders.", 22, Color(0.78, 0.62, 0.45))
-	overlay_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(overlay_sub)
-	overlay_text = _label("", 17)
-	overlay_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	overlay_text.custom_minimum_size.x = 620
-	overlay_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(overlay_text)
-	overlay_button = Button.new()
-	overlay_button.custom_minimum_size = Vector2(220, 50)
-	overlay_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	overlay_button.add_theme_font_size_override("font_size", 22)
-	overlay_button.focus_mode = Control.FOCUS_NONE
-	overlay_button.pressed.connect(_on_overlay_button)
-	v.add_child(overlay_button)
-	show_start()
+	v.add_theme_constant_override("separation", 12)
+	v.custom_minimum_size.x = 620
+	card.add_child(v)
+	_overlay_title = make_label("", 46, GOLD)
+	_overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_overlay_title)
+	_overlay_sub = make_label("", 20, Color(0.78, 0.62, 0.45))
+	_overlay_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_overlay_sub)
+	_overlay_text = make_label("", 17)
+	_overlay_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overlay_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_overlay_text)
+	_overlay_extra = HBoxContainer.new()
+	_overlay_extra.alignment = BoxContainer.ALIGNMENT_CENTER
+	_overlay_extra.add_theme_constant_override("separation", 26)
+	v.add_child(_overlay_extra)
+	_overlay_button = Button.new()
+	_overlay_button.custom_minimum_size = Vector2(220, 50)
+	_overlay_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_overlay_button.add_theme_font_size_override("font_size", 22)
+	_overlay_button.focus_mode = Control.FOCUS_NONE
+	_overlay_button.pressed.connect(_on_overlay_button)
+	v.add_child(_overlay_button)
+	# Intro only: switch between the campaign and a skirmish (random map, all unlocked).
+	_mode_button = Button.new()
+	_mode_button.custom_minimum_size = Vector2(220, 34)
+	_mode_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_mode_button.add_theme_font_size_override("font_size", 16)
+	_mode_button.focus_mode = Control.FOCUS_NONE
+	_mode_button.pressed.connect(func() -> void: mode_pressed.emit())
+	v.add_child(_mode_button)
 
 
-func show_start() -> void:
+func _intro_item(texture_path: String, caption: String, text: String) -> void:
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 170
+	var img := _icon(texture_path, 72)
+	v.add_child(img)
+	var c := make_label(caption, 13, Color(0.75, 0.6, 0.45))
+	c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(c)
+	var t := make_label(text, 16, GOLD)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	_overlay_extra.add_child(v)
+
+
+## Intro card: what the map is about, its objective, what it introduces and the controls.
+func show_intro() -> void:
 	overlay.visible = true
-	overlay_title.text = "GOLDEN BANNER"
-	overlay_sub.text = "Heroes fight for gold, not orders."
-	overlay_text.text = ("Wolf dens threaten your town. You do not command your heroes: you build guilds and a tavern, hire "
-		+ "warriors and rogues, and post golden bounties on wolves and dens. Heroes decide for themselves "
-		+ "what is worth their while, and spend their gold in your town.\n\nDestroy all three dens. If the castle falls, you lose.\n\n"
-		+ "WASD / arrows: camera   Wheel: zoom   Left click: select   Right click / Esc: cancel   Space: pause")
-	overlay_button.text = "Begin"
+	_overlay_title.text = _map_name().to_upper()
+	var where := "Skirmish" if Game.skirmish else "Map %d of %d" % [Game.campaign_index + 1, MapGen.CAMPAIGN.size()]
+	_overlay_sub.text = "%s  ·  %s" % [where, _objective_text()]
+	_overlay_text.text = (str(Game.map_value("description", "")) + "\n\nYou never command your heroes. Build guilds, hire heroes and post "
+		+ "rewards: bounties on wolves and dens, explore flags on unknown land. Heroes decide for themselves "
+		+ "what is worth their while.\n\nWASD / arrows: camera   ·   Left click: select   ·   "
+		+ "Right click / Esc: cancel   ·   Space: pause")
+	for c in _overlay_extra.get_children():
+		c.queue_free()
+	for item: Dictionary in Game.map_value("new", []):
+		_intro_item(item["icon"], item["caption"], item["text"])
+	_overlay_button.text = "Begin"
+	_mode_button.visible = true
+	_mode_button.text = "Back to Campaign" if Game.skirmish else "Random Map (Skirmish)"
 
 
-func show_end(won: bool) -> void:
+## has_next: a later campaign map exists (victory then offers "Next Map").
+func show_result(won: bool, text: String, has_next: bool) -> void:
 	overlay.visible = true
-	overlay_title.text = "VICTORY!" if won else "DEFEAT"
-	overlay_sub.text = "All dens are destroyed. The kingdom celebrates its heroes." if won \
-		else "The castle has fallen. The wolves rule the valley."
-	overlay_text.text = ""
-	overlay_button.text = "Play again"
+	_overlay_title.text = "VICTORY!" if won else "DEFEAT"
+	_overlay_title.add_theme_color_override("font_color", GOLD if won else Color(0.9, 0.32, 0.27))
+	_overlay_sub.text = _map_name()
+	_overlay_text.text = text
+	for c in _overlay_extra.get_children():
+		c.queue_free()
+	_mode_button.visible = false
+	if won:
+		_overlay_button.text = "Next Map" if has_next else "Play Again"
+	else:
+		_overlay_button.text = "Try Again"
 
 
 func _on_overlay_button() -> void:
 	overlay.visible = false
-	if overlay_button.text == "Begin":
-		start_pressed.emit()
-	else:
-		restart_pressed.emit()
+	match _overlay_button.text:
+		"Begin": begin_pressed.emit()
+		"Next Map": next_pressed.emit()
+		_: restart_pressed.emit()
 
 
-func push_message(text: String) -> void:
-	var l := _label(text, 15)
-	messages.add_child(l)
-	while messages.get_child_count() > 5:
-		messages.get_child(0).free()
+func _map_name() -> String:
+	return str(Game.map_value("name", "Unknown Land"))
+
+
+func _objective_text() -> String:
+	return str(Game.map_value("objective", Config.OBJECTIVE))
+
+
+func toast(text: String) -> void:
+	if text == "":
+		return
+	var l := make_label(text, 19)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toasts.add_child(l)
+	while _toasts.get_child_count() > MAX_TOASTS:
+		_toasts.get_child(0).free()
 	var tw := l.create_tween()
-	tw.tween_interval(6.0)
-	tw.tween_property(l, "modulate:a", 0.0, 1.5)
+	tw.tween_interval(TOAST_TIME)
+	tw.tween_property(l, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(l.queue_free)
 
 
-func set_stats(heroes: int, lairs: int, wave_in: float) -> void:
-	heroes_label.text = "Heroes: %d" % heroes
-	lairs_label.text = "Dens: %d" % lairs
-	wave_label.text = "Wolf raid in %ds" % int(ceilf(wave_in)) if wave_in > 0.0 else ""
-
-
 func set_hint(text: String) -> void:
-	hint_label.text = text
+	_hint.text = text if text != "" else DEFAULT_HINT
 
 
-func update_card(e: Entity) -> void:
-	if e == null or not is_instance_valid(e) or not e.is_alive():
-		card.visible = false
-		return
-	card.visible = true
-	if e is Hero:
-		var h := e as Hero
-		card_portrait.texture = _portraits[h.hero_class]
-		card_portrait.visible = true
-		card_title.text = h.hero_name
-		card_sub.text = h.class_label()
-		card_body.text = h.describe()
-	elif e is Building:
-		var b := e as Building
-		card_portrait.texture = b.sprite.texture
-		card_portrait.visible = true
-		card_title.text = b.display_name()
-		card_sub.text = "Bounty: %dg" % b.bounty if b.kind == "lair" else ""
-		var body := "HP %d/%d" % [b.hp, b.max_hp]
-		if b.is_in_group("guilds"):
-			body += "\nHeroes: %d/%d" % [b.hero_count(), Building.MAX_HEROES_PER_GUILD]
-		elif b.kind == "lair":
-			body += "\nWolves: %d" % b.wolves().size()
-		card_body.text = body
-	else:
-		card_portrait.texture = _portraits["wolf"]
-		card_portrait.visible = true
-		card_title.text = e.display_name()
-		card_sub.text = "Bounty: %dg" % e.bounty
-		card_body.text = "HP %d/%d" % [e.hp, e.max_hp]
+func refresh(heroes: int, capacity: int, dens_left: int, dens_found: int) -> void:
+	_gold_label.text = "Gold: %d" % Game.gold
+	_heroes_label.text = "Heroes: %d/%d" % [heroes, capacity]
+	_objective.text = "%s  ·  %s  (%d left, %d found)" % [_map_name(), _objective_text(), dens_left, dens_found]
+	var grace := int(ceilf(Game.grace_remaining()))
+	_grace.text = "Peaceful time: %ds  ·  Build your kingdom!" % grace if grace > 0 else ""

@@ -49,8 +49,15 @@ read it first, it says where we left off.
 - Unit sheets: `tools/art/nb.mjs` with a direction template (`tools/art/make_template.py`) +
   concept crops as refs -> `tools/art/slice_sheet.py --index` to number sprites ->
   picks in `tools/art/export_units.sh` -> `assets/units/<unit>/<anim>_<dir>_<i>.png`.
-- Buildings: `tools/art/export_buildings.py`; UI icons: `tools/art/export_ui.sh`; map: `tools/art/build_map.py`
-  (painted `art/map/ground-a.png` from `art/map/layout.png`, plus nav mask).
+- Buildings: `tools/art/export_buildings.py`; UI icons: `tools/art/export_ui.sh`.
+- ART STANDARD (read before making any art): [docs/ART-STANDARD.md](docs/ART-STANDARD.md). 1 art px =
+  1 world px at zoom 1, scale table, colors, light from the upper left, every standing object casts
+  a `CastShadow`. Check with `python tools/art/check_assets.py`.
+- Terrain is built at runtime from a `MapLayout` by `scripts/terrain.gd` (+ `terrain.gdshader`);
+  tiles: `tools/art/export_tiles.py` -> `assets/terrain/tiles/`; props: `tools/art/export_props.py`
+  -> `assets/terrain/props/` (+ `props.json`); preview without the game:
+  `godot --path . -s res://scripts/terrain_preview.gd -- --map=<id> --seed=N "--shots=x,y,zoom,file.png"`.
+  The old painted map (`art/map/`) is reference only.
 
 ## Run / check
 - Run: `godot --path .`

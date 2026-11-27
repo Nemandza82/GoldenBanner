@@ -1,42 +1,61 @@
 class_name Monster
 extends Unit
-## Wolf spawned by a lair. Attacks heroes and player buildings nearby; joins raids on the castle.
+## Monster spawned by a den. Attacks heroes it notices, otherwise marches on the nearest
+## building of the kingdom (so every monster is pressure on the town).
 
-const AGGRO := 150.0
+var enemy_kind: String = "wolf"
+var def: Dictionary = {}
+var level: int = 1
+## The den that spawned this monster (counts toward its max alive); may be freed.
+var den: Building = null
 
-var lair: Building
-## Set by the lair when the pack raids the town.
-var raid_target: Entity = null
+
+## Call before add_child. Each level above 1 adds Config.MONSTER_LEVEL fractions of base stats.
+func setup(kind: String, lvl: int, from_den: Building) -> Monster:
+	enemy_kind = kind
+	unit_kind = kind
+	def = Config.ENEMIES[kind]
+	level = maxi(1, lvl)
+	den = from_den
+	var bonus := level - 1
+	max_hp = floorf(float(def["max_hp"]) * (1.0 + Config.MONSTER_LEVEL["health"] * bonus))
+	damage = float(def["damage"]) * (1.0 + Config.MONSTER_LEVEL["damage"] * bonus)
+	gold_reward = int(floorf(int(def["gold_reward"]) * (1.0 + Config.MONSTER_LEVEL["reward"] * bonus)))
+	speed = def["speed"]
+	attack_range = def["attack_range"]
+	attack_cooldown = def["attack_cooldown"]
+	attack_windup = def["attack_windup"]
+	radius = def["radius"]
+	bar_height = def["bar_height"]
+	return self
 
 
 func _ready() -> void:
-	unit_kind = "wolf"
-	max_hp = 45.0
-	radius = 12.0
-	speed = 44.0
-	damage = 7.0
-	attack_range = 6.0
-	attack_cooldown = 1.1
-	attack_windup = 0.25
-	bar_height = 40.0
 	add_to_group("monsters")
 	super()
 
 
 func display_name() -> String:
-	return "Wolf"
+	return "Lv %d %s" % [level, def["name"]]
+
+
+func subtitle() -> String:
+	return "Enemy  ·  Level %d" % level
+
+
+func describe() -> String:
+	return "%s\nDamage %d\nKill reward (to the hero): %dg\n%s" % [
+		def["description"], int(damage), gold_reward, Config.bounty_line(bounty)]
+
+
+func actions() -> Array[String]:
+	return ["bounty"]
 
 
 func think(delta: float) -> void:
-	if not valid(target) or global_position.distance_to(target.global_position) > 260.0:
-		target = nearest_in_group("heroes", AGGRO)
-		if target == null:
-			target = nearest_in_group("buildings", AGGRO)
-		if target == null and valid(raid_target):
-			target = raid_target
+	var t := nearest_in_group("heroes", def["aggro"], true)
+	if t == null:
+		t = nearest_in_group("buildings", INF)
+	target = t
 	if valid(target):
 		engage(target, delta)
-	else:
-		raid_target = null
-		var c := lair.global_position + Vector2(0, 90) if is_instance_valid(lair) else global_position
-		wander(c, 120.0, delta)

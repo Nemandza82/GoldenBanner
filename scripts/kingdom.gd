@@ -1,0 +1,370 @@
+class_name Kingdom
+extends Node
+## Rules of the running map: income, peaceful time, den growth, fog of war, player actions
+## (build, recruit, upgrade, bounties, explore flags), rewards, victory and defeat.
+## Every player action returns the message to show (the HUD toasts it).
+
+signal finished(won: bool, text: String)
+
+## Node the entities live in (y-sorted world).
+var world: Node2D
+## Terrain renderer (WorldMap.build); new buildings wear the ground around them. May be null.
+var terrain: Terrain = null
+var castle: Building
+var started: bool = false
+var _income: float = 0.0
+var _growth_timer: float = -1.0
+var _fog_timer: float = 0.0
+var _was_peaceful: bool = true
+
+
+func setup(world_node: Node2D, castle_building: Building) -> Kingdom:
+	world = world_node
+	castle = castle_building
+	return self
+
+
+func start() -> void:
+	started = true
+	update_fog()
+
+
+func _process(delta: float) -> void:
+	if not started or Game.over:
+		return
+	Game.elapsed += delta
+
+	# Income from the castle (by level) and any other finished building with income.
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b.is_ready():
+			_income += delta * float(b.stats.get("income", 0))
+	if _income >= 1.0:
+		var whole := int(_income)
+		_income -= whole
+		Game.add_gold(whole)
+		Game.stats["income"] += whole
+
+	var peaceful := Game.grace_remaining() > 0.0
+	if _was_peaceful and not peaceful:
+		Game.say("The monsters are on the move!")
+	_was_peaceful = peaceful
+	# Waiting is punished: every DEN_GROWTH_INTERVAL all dens spawn one level higher.
+	var interval := float(Game.map_value("den_growth_interval", Config.DEN_GROWTH_INTERVAL))
+	if _growth_timer < 0.0:
+		_growth_timer = interval
+	if not peaceful and dens_left() > 0 and Game.den_growth < int(Game.map_value("den_growth_cap", Config.DEN_GROWTH_CAP)):
+		_growth_timer -= delta
+		if _growth_timer <= 0.0:
+			_growth_timer = interval
+			Game.den_growth += 1
+			Game.say("The monster lairs grow stronger!")
+
+	_fog_timer -= delta
+	if _fog_timer <= 0.0:
+		_fog_timer = Config.FOG_UPDATE
+		update_fog()
+
+	if dens_left() == 0:
+		finish(true)
+
+
+func dens_left() -> int:
+	return get_tree().get_nodes_in_group("lairs").size()
+
+
+func dens_found() -> int:
+	var n := 0
+	for d in get_tree().get_nodes_in_group("lairs"):
+		if (d as Building).discovered:
+			n += 1
+	return n
+
+
+func hero_capacity() -> int:
+	var total := 0
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b.is_ready():
+			total += b.hero_capacity()
+	return total
+
+
+# --- Fog of war --------------------------------------------------------------------------
+
+func update_fog() -> void:
+	var sources: Array = []
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		sources.append([b.global_position, Config.CASTLE_SIGHT if b.kind == "castle" else Config.BUILDING_SIGHT])
+	for n in get_tree().get_nodes_in_group("heroes"):
+		sources.append([(n as Node2D).global_position, Config.HERO_SIGHT])
+	for n in get_tree().get_nodes_in_group("flags"):
+		sources.append([(n as Node2D).global_position, Config.FLAG_SIGHT])
+	Game.fog.update(sources)
+	# Monsters outside sight are hidden; dens stay visible once discovered.
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		m.visible = Game.fog.is_visible(m.global_position)
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var d := n as Building
+		if not d.discovered and Game.fog.is_visible(d.global_position):
+			d.discovered = true
+			Game.say("%s found! Select it and add a reward." % d.display_name())
+		d.visible = d.discovered
+
+
+## Can the player see (and so select) this entity right now?
+func is_shown(e: Entity) -> bool:
+	if e is Monster:
+		return e.visible
+	if e is Building and (e as Building).is_den():
+		return (e as Building).discovered
+	return true
+
+
+# --- Player actions ---------------------------------------------------------------------
+
+## Why `kind` can't be built at `pos`, or "" if it can.
+func placement_error(kind: String, pos: Vector2) -> String:
+	if not Config.BUILD_ORDER.has(kind):
+		return "Unknown building"
+	if not Game.unlocked_buildings().has(kind):
+		return "You haven't unlocked this building yet"
+	if not in_build_radius(pos):
+		return "Too far from your castle"
+	if not Game.fog.is_explored(pos):
+		return "You can't build in unexplored land"
+	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
+		return "You can't build there"
+	# Keep buildings apart so their (tall) sprites don't cover each other.
+	var mine := Building.sprite_rect(kind, pos)
+	for group in ["buildings", "lairs"]:
+		for n in get_tree().get_nodes_in_group(group):
+			var b := n as Building
+			var other := Building.sprite_rect(b.kind, b.global_position)
+			var overlap := mine.intersection(other).get_area()
+			if overlap > 0.12 * minf(mine.get_area(), other.get_area()):
+				return "Too close to the %s" % b.display_name()
+	return ""
+
+
+func in_build_radius(pos: Vector2) -> bool:
+	if not is_instance_valid(castle):
+		return false
+	var d := pos - castle.global_position
+	d.y /= Config.BUILD_ELLIPSE_Y
+	return d.length() <= build_radius()
+
+
+func build_radius() -> float:
+	return Game.layout.build_radius if Game.layout != null else 490.0
+
+
+func max_building_level() -> int:
+	return int(Game.map_value("max_building_level", Config.MAX_BUILDING_LEVEL))
+
+
+func try_place_building(kind: String, pos: Vector2) -> String:
+	if Game.over:
+		return "The battle is over"
+	var err := placement_error(kind, pos)
+	if err != "":
+		return err
+	var cost: int = Config.BUILDINGS[kind]["cost"]
+	if Game.gold < cost:
+		return "Not enough gold"
+	Game.spend(cost)
+	var b := Building.new().setup(kind)
+	b.position = pos
+	world.add_child(b)
+	b.start_construction()
+	if is_instance_valid(terrain):
+		terrain.wear_ground(pos, 0.7 * float(Building.texture_for(kind).get_width()))
+	Game.selected = b
+	return "Building %s..." % b.display_name()
+
+
+func try_place_flag(pos: Vector2) -> String:
+	if Game.over:
+		return "The battle is over"
+	if not Game.world_rect.grow(-20.0).has_point(pos):
+		return "That's outside your lands"
+	if not Game.is_open(Game.cell_of(pos)):
+		return "Heroes can't reach that spot"
+	if Game.gold < Config.EXPLORE_FLAG_REWARD:
+		return "Not enough gold"
+	Game.spend(Config.EXPLORE_FLAG_REWARD)
+	var f := ExploreFlag.new()
+	f.position = pos
+	f.bounty = Config.EXPLORE_FLAG_REWARD
+	world.add_child(f)
+	update_fog()
+	return "Explore flag placed (%dg). Click it to raise the reward." % Config.EXPLORE_FLAG_REWARD
+
+
+## Cost of an action on a target (amount = the chosen bounty), or -1 if it isn't possible.
+func action_cost(target: Entity, action: String, amount: int) -> int:
+	match action:
+		"recruit":
+			var b := target as Building
+			return int(Config.HEROES[b.recruits()]["cost"])
+		"upgrade":
+			var b := target as Building
+			return Config.upgrade_cost(b.kind, b.level)
+		"bounty":
+			return amount
+	return -1
+
+
+## Why an action can't be used right now regardless of gold (shown on the button), or "".
+func action_blocked(target: Entity, action: String) -> String:
+	var b := target as Building
+	if b != null and b.constructing:
+		return "Building..."
+	match action:
+		"recruit":
+			if b.hero_count() >= b.hero_capacity():
+				return "Guild full"
+		"upgrade":
+			if Config.upgrade_cost(b.kind, b.level) < 0:
+				return "Max level"
+			if b.level >= max_building_level():
+				return "Locked"
+	return ""
+
+
+func try_action(target: Entity, action: String, amount: int) -> String:
+	if Game.over:
+		return "The battle is over"
+	if not is_instance_valid(target) or not target.is_alive():
+		return "That is no longer there"
+	if not target.actions().has(action):
+		return "You can't do that here"
+	var blocked := action_blocked(target, action)
+	if blocked != "":
+		return blocked
+	if action == "bounty" and not Config.is_bounty_amount(amount):
+		return "Invalid amount"
+	var cost := action_cost(target, action, amount)
+	if cost < 0:
+		return "You can't do that here"
+	if Game.gold < cost:
+		return "Not enough gold"
+	Game.spend(cost)
+	match action:
+		"recruit":
+			var guild := target as Building
+			var h := spawn_hero(guild.recruits(), guild)
+			return "%s the %s joins your kingdom!" % [h.hero_name, h.class_label()]
+		"upgrade":
+			var b := target as Building
+			b.level += 1
+			b.apply_level()
+			for n in get_tree().get_nodes_in_group("heroes"):
+				var h := n as Hero
+				if h.home == b:
+					h.refresh_abilities()
+			if b.stats.has("ability"):
+				return "%s upgraded! New ability: %s" % [b.display_name(), Config.ABILITIES[b.stats["ability"]]["name"]]
+			return "%s upgraded to level %d!" % [b.display_name(), b.level]
+		"bounty":
+			target.bounty += amount
+			if target is ExploreFlag:
+				return "Explore reward is now %dg" % target.bounty
+			return "Bounty is now %dg" % target.bounty
+	return ""
+
+
+func spawn_hero(cls: String, guild: Building) -> Hero:
+	var h := Hero.new().setup(cls, guild)
+	h.position = guild.door()
+	world.add_child(h)
+	Game.stats["recruited"] += 1
+	return h
+
+
+# --- Hero needs -------------------------------------------------------------------------
+
+## Tavern: a resting hero pays for drink and bed; the kingdom keeps the tavern's tax.
+func rest_at_tavern(hero: Hero, tavern: Building, delta: float) -> void:
+	var spend := minf(hero.gold, Config.TAVERN_GOLD_PER_SECOND * delta)
+	if spend <= 0.0:
+		return
+	hero.gold -= spend
+	Game.collect_tax(spend, float(tavern.stats["tax"]))
+	hero.hp = minf(hero.max_hp, hero.hp + float(tavern.stats["heal_rate"]) * delta)
+
+
+## The hero buys every gear upgrade it can afford; the kingdom keeps SHOP_TAX %.
+func buy_from(hero: Hero, smith: Building) -> void:
+	var spent := 0
+	for slot: String in ["weapon", "armor"]:
+		var item := hero.next_gear(slot, int(smith.stats["gear_tier"]))
+		if item.is_empty():
+			continue
+		var prev_tier: int = hero.gear[slot]
+		var prev: Dictionary = Config.GEAR[slot][prev_tier - 1] if prev_tier > 0 else {}
+		hero.gold -= int(item["cost"])
+		spent += int(item["cost"])
+		hero.gear[slot] = prev_tier + 1
+		if slot == "weapon":
+			hero.damage += float(item["damage"]) - float(prev.get("damage", 0.0))
+		else:
+			var gain := float(item["health"]) - float(prev.get("health", 0.0))
+			hero.max_hp += gain
+			hero.hp += gain
+		Game.float_text(hero.global_position + Vector2(0, -64), item["name"], Color(0.75, 0.85, 1.0))
+	if spent > 0:
+		Game.collect_tax(spent, Config.SHOP_TAX)
+
+
+func claim_flag(flag: ExploreFlag, hero: Hero) -> void:
+	if not is_instance_valid(flag) or not flag.is_alive():
+		return
+	var amount := flag.bounty
+	flag.claim()
+	hero.reward(amount, false)
+	Game.say("%s explored the area and earned %dg!" % [hero.hero_name, amount])
+
+
+# --- Deaths, rewards, end ------------------------------------------------------------------
+
+## Called by Entity right before it dies.
+func on_killed(target: Entity, killer: Entity) -> void:
+	if target is Monster or (target is Building and (target as Building).is_den()):
+		if target is Monster:
+			Game.add_gold(Config.KILL_REWARD_KINGDOM)
+			Game.stats["monsters_killed"] += 1
+		var hero := killer as Hero
+		if hero != null and is_instance_valid(hero) and hero.is_alive():
+			hero.reward(target.gold_reward + target.bounty, true)
+			if target.bounty > 0:
+				Game.say("%s claimed a %dg bounty!" % [hero.hero_name, target.bounty])
+		elif target.bounty > 0:
+			# Nobody claimed it: the unclaimed bounty goes back to the treasury.
+			Game.add_gold(target.bounty)
+		if target is Building:
+			var left := dens_left() - 1
+			Game.say("%s destroyed!" % target.display_name() + (" %d left." % left if left > 0 else ""))
+	elif target is Hero:
+		Game.stats["hero_deaths"] += 1
+		Game.say("%s has fallen!" % (target as Hero).hero_name)
+	elif target == castle:
+		finish(false)
+	elif target is Building:
+		Game.say("Your %s was destroyed!" % target.display_name())
+
+
+func on_building_completed(b: Building) -> void:
+	if b.recruits() != "" and not has_meta("guild_tip"):
+		set_meta("guild_tip", true)
+		Game.say("Your %s is ready! Click it to recruit heroes." % b.display_name())
+
+
+func finish(won: bool) -> void:
+	if Game.over:
+		return
+	Game.over = true
+	var text: String = Game.map_value("victory_text", Config.VICTORY_TEXT) if won 			else Game.map_value("defeat_text", Config.DEFEAT_TEXT)
+	finished.emit(won, text)

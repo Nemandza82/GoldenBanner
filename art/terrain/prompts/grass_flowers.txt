@@ -1,0 +1,4 @@
+Image 1 is our meadow grass texture (use exactly its colors, brightness and grass style), image 2 is a concept scene that defines the art style.
+Paint ONE seamless, tileable texture: the SAME dark meadow grass as image 1 filling the whole square image edge to edge, with a few tiny wildflowers scattered completely irregularly (white, pale yellow, a few purple), evenly lit, no vignette, no text, no border.
+
+STRICT SCALE: this texture is 256x256 game pixels drawn enlarged 4x, so every art pixel is a 4x4 block of image pixels. Details must be tiny: each flower is just 1-3 art pixels, flowers are sparse (about 40 in the whole image) and randomly placed, never in rows or a grid, grass tufts about 6 art pixels wide.

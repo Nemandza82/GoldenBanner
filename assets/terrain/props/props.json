@@ -1,0 +1,113 @@
+{
+ "conifer": [
+  "pine_0",
+  "pine_1",
+  "pine_2",
+  "pine_3",
+  "pine_4",
+  "pine_5"
+ ],
+ "young": [
+  "pine_6"
+ ],
+ "autumn": [
+  "oak_autumn_0",
+  "oak_autumn_1"
+ ],
+ "leafy": [
+  "oak_0"
+ ],
+ "dead": [
+  "dead_0",
+  "dead_1"
+ ],
+ "cliff": [
+  "cliff_0",
+  "cliff_1",
+  "cliff_2",
+  "cliff_3"
+ ],
+ "boulder": [
+  "boulder_0",
+  "boulder_1",
+  "boulder_2",
+  "boulder_3",
+  "boulder_4",
+  "boulder_5"
+ ],
+ "ruins": [
+  "ruins_0",
+  "ruins_1"
+ ],
+ "bridge_d": [
+  "bridge_d"
+ ],
+ "pillar": [
+  "pillar_0",
+  "pillar_1",
+  "pillar_2",
+  "pillar_3"
+ ],
+ "bridge_h": [
+  "bridge_h"
+ ],
+ "bridge_v": [
+  "bridge_v"
+ ],
+ "bush": [
+  "bush_0",
+  "bush_1",
+  "bush_2"
+ ],
+ "stump": [
+  "stump_0"
+ ],
+ "log": [
+  "log_0"
+ ],
+ "rock": [
+  "rock_0",
+  "rock_1",
+  "rock_2",
+  "rock_3"
+ ],
+ "flatstone": [
+  "flatstone_0",
+  "flatstone_1"
+ ],
+ "bones": [
+  "bones_0",
+  "bones_1",
+  "bones_2"
+ ],
+ "skull": [
+  "skull_0",
+  "skull_1",
+  "antlers_0"
+ ],
+ "tuft": [
+  "tuft_0",
+  "tuft_1"
+ ],
+ "flowers": [
+  "flowers_0",
+  "flowers_1",
+  "flowers_2"
+ ],
+ "mushrooms": [
+  "mushrooms_0",
+  "mushrooms_1"
+ ],
+ "reeds": [
+  "reeds_0",
+  "reeds_1"
+ ],
+ "bankrock": [
+  "bankrock_0",
+  "bankrock_1",
+  "bankrock_2"
+ ],
+ "branch": [
+  "branch_0"
+ ]
+}

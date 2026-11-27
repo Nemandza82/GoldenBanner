@@ -64,24 +64,25 @@ func _process(delta: float) -> void:
 			hit(_strike_target)
 		return
 	think(delta)
-	queue_redraw()
-
-
-func _draw() -> void:
-	if dead and fade < 1.0:
-		return
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2.ZERO, radius + 3.0, Color(0, 0, 0, 0.35))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func think(_delta: float) -> void:
 	pass
 
 
-## Applies the attack to t. Ranged units override this to shoot.
+## Applies the attack to t (damage lands at the end of the windup).
 func hit(t: Entity) -> void:
-	t.take_damage(damage, self)
+	t.take_damage(attack_damage(t), self)
+
+
+## Damage of one attack against t after modifiers; heroes add abilities and gear.
+func attack_damage(_t: Entity) -> float:
+	return damage
+
+
+## Drawn half-transparent (a vanished rogue).
+func is_ghost() -> bool:
+	return false
 
 
 func _die() -> void:
@@ -157,12 +158,12 @@ func engage(t: Entity, delta: float) -> void:
 		attack_anim_left = ATTACK_ANIM_TIME
 
 
-func nearest_in_group(group: String, max_dist: float) -> Entity:
+func nearest_in_group(group: String, max_dist: float, targetable_only: bool = false) -> Entity:
 	var best: Entity = null
 	var best_d := max_dist
 	for n in get_tree().get_nodes_in_group(group):
 		var e := n as Entity
-		if e == null or not e.is_alive():
+		if e == null or not e.is_alive() or (targetable_only and not e.is_targetable()):
 			continue
 		var d := global_position.distance_to(e.global_position) - e.radius
 		if d < best_d:

@@ -1,0 +1,6 @@
+Image 1 is our existing stone bridge sprite (match its exact style, stone colors, pixel size and level of detail), image 2 is a concept scene.
+Same art style: dark medieval pixel art, muted desaturated colors, crisp pixel clusters, dark outlines, lit from the upper left, high three-quarter isometric strategy-game camera.
+Layout: draw the objects separately on a flat pure bright green (#00FF00) background with wide green gaps, nothing touching, nothing cut by the image edge, no water, no ground, no shadows on the green, no text, no frame.
+Draw two old stone arch bridges with a single wide arch and low side walls, cobbled deck:
+1) LEFT object: a bridge whose deck runs HORIZONTALLY from the left to the right of the image (it spans a river that flows from top to bottom), so we see the long south side wall with the arch opening, long and narrow,
+2) RIGHT object: a bridge whose deck runs VERTICALLY from the bottom to the top of the image (it spans a river that flows from left to right), seen end-on: we look along the deck from its southern end, the deck goes up and away from us, the arch opening is seen from the side at the right.

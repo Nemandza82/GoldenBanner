@@ -1,0 +1,7 @@
+Image 1 is a concept scene with ruins and a stone bridge. Images after the first are our concept art: they define the exact style (dark medieval pixel art, moody muted desaturated colors, crisp pixel clusters, dark outlines like the concept objects), lit from the upper left, high three-quarter isometric camera like a strategy game (same camera as the buildings in our concept).
+Layout: draw every object separately on a flat pure bright green (#00FF00) background, with wide green gaps between objects, nothing touching, nothing cut by the image edge. No cast shadows on the green, no ground patches under the objects (except where stated), no text, no labels, no grid lines, no frame.
+Draw separate objects:
+1) a crumbling ancient ruin: two or three broken stone arches and fallen wall pieces overgrown with moss, standing on a small patch of mossy ground,
+2) a second smaller ruin: one broken arch with a pillar and rubble,
+3) an old stone arch bridge like the bridge in image 1, a single wide arch, with low side walls, its deck running DIAGONALLY from the lower left to the upper right of the image (as seen in an isometric view), long and narrow, nothing under it (no water, just green),
+4) three loose broken stone pillars / wall chunks of different sizes.

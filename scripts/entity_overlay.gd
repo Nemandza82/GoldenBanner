@@ -31,6 +31,7 @@ func _process(delta: float) -> void:
 	var has_bounty := entity.bounty > 0 and entity.is_alive()
 	_flag.visible = has_bounty
 	if has_bounty:
+		_flag.modulate = Color(0.7, 0.85, 1.0) if entity is ExploreFlag else Color.WHITE
 		_flag.position = Vector2(0, -entity.bar_height - 30.0 + sin(_t * 3.0) * 2.0)
 		_flag_label.text = "%dg" % entity.bounty
 		_flag_label.position = Vector2(-30, -42)
@@ -41,11 +42,11 @@ func _draw() -> void:
 	if not entity.is_alive():
 		return
 	var selected := Game.selected == entity
-	if selected:
+	if selected and not entity is Building:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
 		draw_arc(Vector2.ZERO, entity.radius + 8.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.35, 0.9), 2.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if entity.hp < entity.max_hp or selected or entity.bounty > 0:
+	if entity.show_hp_bar and (entity.hp < entity.max_hp or selected or entity.bounty > 0):
 		var w := clampf(entity.radius * 2.4, 22.0, 70.0)
 		var y := -entity.bar_height
 		draw_rect(Rect2(-w / 2.0 - 1, y - 1, w + 2, 5), Color(0, 0, 0, 0.8))

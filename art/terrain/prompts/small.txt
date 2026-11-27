@@ -1,0 +1,8 @@
+Image 1 shows our concept objects and image 2 our concept vegetation. Images after the first are our concept art: they define the exact style (dark medieval pixel art, moody muted desaturated colors, crisp pixel clusters, dark outlines like the concept objects), lit from the upper left, high three-quarter isometric camera like a strategy game (same camera as the buildings in our concept).
+Layout: draw every object separately on a flat pure bright green (#00FF00) background, with wide green gaps between objects, nothing touching, nothing cut by the image edge. No cast shadows on the green, no ground patches under the objects (except where stated), no text, no labels, no grid lines, no frame.
+Draw a sprite sheet of many small separate ground props, each small and simple, arranged in rows:
+row 1: three dark green bushes (one with red berries), two tree stumps, one fallen mossy log,
+row 2: four small grey rocks and pebble clusters, two flat mossy stones,
+row 3: three scattered bone piles (ribs, long bones), two skulls (animal and human), one antler,
+row 4: four grass tufts (dark green and dry yellow), three small wildflower clumps (white, yellow, purple), two mushroom clusters,
+row 5: two clumps of reeds, three riverbank stones (wet dark rocks), one small dead branch.

@@ -1,0 +1,6 @@
+Image 1 is a vegetation sheet from our concept art. Images after the first are our concept art: they define the exact style (dark medieval pixel art, moody muted desaturated colors, crisp pixel clusters, dark outlines like the concept objects), lit from the upper left, high three-quarter isometric camera like a strategy game (same camera as the buildings in our concept).
+Layout: draw every object separately on a flat pure bright green (#00FF00) background, with wide green gaps between objects, nothing touching, nothing cut by the image edge. No cast shadows on the green, no ground patches under the objects (except where stated), no text, no labels, no grid lines, no frame.
+Draw a sprite sheet of 12 separate trees in a 4 x 3 arrangement (all trees of similar on-screen size, full tree visible from tip to the bottom of the trunk):
+row 1: four different tall dark pines and spruces (dark blue-green needles, narrow conical shapes, varied),
+row 2: two more dark spruces (one smaller), one autumn oak with orange leaves, one autumn oak with ochre-yellow leaves,
+row 3: one dark green leafy oak, one bare dead tree with twisted branches, one leaning dead tree, one small young pine.

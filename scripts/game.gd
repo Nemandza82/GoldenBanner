@@ -5,24 +5,52 @@ signal gold_changed(gold: int)
 signal message(text: String)
 
 const NAV_CELL := 16
-const START_GOLD := 400
+const PROGRESS_PATH := "user://progress.cfg"
 
-var gold: int = START_GOLD
+var gold: int = Config.STARTING_GOLD
+## The generated map being played and its info (scripts/maps/<id>.gd info()).
+var layout: MapLayout = null
+var map_info: Dictionary = {}
+## Survive scene reloads (this is an autoload): campaign position and the seed for the next
+## start (-1 = random).
+var campaign_index: int = 0
+var next_seed: int = -1
+## Skirmish: a random map with everything unlocked (not part of the campaign).
+var skirmish: bool = false
+## Campaign progress, saved in PROGRESS_PATH: how many maps are unlocked, which are completed.
+var maps_unlocked: int = 1
+var maps_completed: Array[String] = []
+## Per-game counters (printed by the autoplay test, handy for balance).
+var stats: Dictionary = {}
 var over: bool = false
-## Node that world-space effects (floating text, arrows) are added to.
+## Seconds of play since the map started (pauses with the game).
+var elapsed: float = 0.0
+## Extra monster levels all dens add (grows over time, see Kingdom).
+var den_growth: int = 0
+## Node that world-space effects (floating text) are added to.
 var world: Node2D = null
-## Currently selected entity for the info card; may hold a freed instance.
+## The rules of the running map (actions, rewards, dens, victory).
+var kingdom: Kingdom = null
+var fog: FogOfWar = null
+## Currently selected entity for the selection panel; may hold a freed instance.
 var selected: Entity = null
 var nav: AStarGrid2D = null
 var world_rect: Rect2 = Rect2()
+var _tax_buffer: float = 0.0
 
 
 func reset(rect: Rect2, world_node: Node2D) -> void:
-	gold = START_GOLD
+	gold = int(map_value("starting_gold", Config.STARTING_GOLD))
 	over = false
+	elapsed = 0.0
+	den_growth = 0
+	_tax_buffer = 0.0
+	stats = {"hero_deaths": 0, "recruited": 0, "monsters_killed": 0, "income": 0, "taxes": 0}
+	kingdom = null
 	selected = null
 	world = world_node
 	world_rect = rect
+	fog = FogOfWar.new(rect, Config.FOG_CELL)
 	nav = AStarGrid2D.new()
 	var c0 := Vector2i((rect.position / NAV_CELL).floor())
 	var c1 := Vector2i((rect.end / NAV_CELL).ceil())
@@ -62,6 +90,59 @@ func spend(amount: int) -> bool:
 
 func say(text: String) -> void:
 	message.emit(text)
+
+
+## Seconds of peaceful time left (0 once monsters are allowed to move).
+func grace_remaining() -> float:
+	return maxf(0.0, float(map_value("grace_period", Config.GRACE_PERIOD)) - elapsed)
+
+
+## Buildings the player may build on this map (map info "buildings", campaign unlocks).
+func unlocked_buildings() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in map_value("buildings", Config.BUILD_ORDER):
+		out.append(k)
+	return out
+
+
+func load_progress() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PROGRESS_PATH) != OK:
+		return
+	maps_unlocked = maxi(1, int(cfg.get_value("campaign", "unlocked", 1)))
+	maps_completed.clear()
+	for m: String in cfg.get_value("campaign", "completed", []):
+		maps_completed.append(m)
+
+
+func save_progress() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("campaign", "unlocked", maps_unlocked)
+	cfg.set_value("campaign", "completed", maps_completed)
+	cfg.save(PROGRESS_PATH)
+
+
+## A campaign map was won: mark it completed and unlock the next one.
+func complete_map(index: int, map_id: String) -> void:
+	if not maps_completed.has(map_id):
+		maps_completed.append(map_id)
+	maps_unlocked = maxi(maps_unlocked, index + 2)
+	save_progress()
+
+
+## A value from the current map's info, or `fallback`.
+func map_value(key: String, fallback: Variant) -> Variant:
+	return map_info.get(key, fallback)
+
+
+## Puts `percent` % of an amount heroes spent (tavern, blacksmith) into the treasury.
+func collect_tax(spent: float, percent: float) -> void:
+	_tax_buffer += spent * percent / 100.0
+	if _tax_buffer >= 1.0:
+		var whole := int(_tax_buffer)
+		_tax_buffer -= whole
+		add_gold(whole)
+		stats["taxes"] = int(stats.get("taxes", 0)) + whole
 
 
 func float_text(pos: Vector2, text: String, color: Color) -> void:

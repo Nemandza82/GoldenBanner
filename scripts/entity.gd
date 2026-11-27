@@ -1,6 +1,6 @@
 class_name Entity
 extends Node2D
-## Base for everything that has HP and can carry a bounty.
+## Base for everything that has HP and can carry a bounty (units, buildings, dens, flags).
 
 signal died(entity: Entity)
 
@@ -8,12 +8,15 @@ var max_hp: float = 100.0
 var hp: float = 100.0
 ## Collision/interaction radius in world pixels.
 var radius: float = 12.0
-## Gold the player promised to whoever kills this entity.
+## Gold the player promised to whoever kills (or reaches) this entity.
 var bounty: int = 0
+## Gold a hero gets for the kill on top of the bounty.
+var gold_reward: int = 0
 ## Height of the HP bar / bounty flag above the entity origin (its feet).
 var bar_height: float = 60.0
 ## Seconds left of the white "got hit" flash (read by the view).
 var hit_flash: float = 0.0
+var show_hp_bar: bool = true
 var overlay: EntityOverlay
 
 
@@ -28,12 +31,32 @@ func is_alive() -> bool:
 	return hp > 0.0
 
 
+## Can monsters pick this as a target right now?
+func is_targetable() -> bool:
+	return is_alive()
+
+
 func display_name() -> String:
 	return ""
 
 
+## Short type line under the name in the selection panel.
+func subtitle() -> String:
+	return ""
+
+
+## Body text for the selection panel (BBCode allowed).
+func describe() -> String:
+	return ""
+
+
+## Selection-panel actions this entity offers (keys of Config.ACTIONS).
+func actions() -> Array[String]:
+	return []
+
+
 func take_damage(amount: float, attacker: Entity) -> void:
-	if not is_alive():
+	if not is_alive() or Game.over:
 		return
 	hp -= amount
 	hit_flash = 0.12
@@ -42,16 +65,11 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		_on_killed(attacker)
 
 
-func add_bounty(amount: int) -> void:
-	bounty += amount
-
-
 func _on_killed(killer: Entity) -> void:
-	if is_instance_valid(killer) and killer.has_method("on_kill"):
-		killer.call("on_kill", self, bounty)
+	if is_instance_valid(Game.kingdom):
+		Game.kingdom.on_killed(self, killer)
 	bounty = 0
-	var groups := get_groups()
-	for g in groups:
+	for g in get_groups():
 		remove_from_group(g)
 	died.emit(self)
 	_die()

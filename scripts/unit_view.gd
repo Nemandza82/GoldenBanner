@@ -22,6 +22,8 @@ func setup(u: Unit) -> void:
 	var tex := sprite_frames.get_frame_texture(first, 0)
 	offset = Vector2(0, -tex.get_height() / 2.0 + 3.0)
 	_update(true)
+	# Local (0, 0) is at the feet (offset above); the shadow follows frame, flip and fade.
+	CastShadow.attach(self, {"contact": true, "contact_size": Vector2(14, 5), "length": 0.35})
 
 
 static func frames_for(kind: String) -> SpriteFrames:
@@ -97,4 +99,4 @@ func _update(force: bool) -> void:
 			pause()
 			frame = 0
 	var flash := 1.0 + unit.hit_flash * 6.0
-	modulate = Color(flash, flash, flash, unit.fade)
+	modulate = Color(flash, flash, flash, unit.fade * (0.35 if unit.is_ghost() else 1.0))
