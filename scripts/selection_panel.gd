@@ -27,6 +27,9 @@ var _hp_back: Panel
 var _hp_fill: ColorRect
 var _hp_text: Label
 var _info: RichTextLabel
+## Hero XP toward the next level (thin bar under the HP bar).
+var _xp_back: ColorRect
+var _xp_fill: ColorRect
 var _stepper: HBoxContainer
 var _reward_label: Label
 var _actions_box: VBoxContainer
@@ -88,6 +91,14 @@ func _ready() -> void:
 	_hp_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hp_back.add_child(_hp_text)
 
+	_xp_back = ColorRect.new()
+	_xp_back.color = Color(0.12, 0.11, 0.1)
+	_xp_back.custom_minimum_size = Vector2(0, 5)
+	v.add_child(_xp_back)
+	_xp_fill = ColorRect.new()
+	_xp_fill.color = Color(0.85, 0.7, 0.3)
+	_xp_back.add_child(_xp_fill)
+
 	_info = RichTextLabel.new()
 	_info.bbcode_enabled = true
 	_info.fit_content = true
@@ -107,7 +118,7 @@ func _ready() -> void:
 	_stepper = HBoxContainer.new()
 	_stepper.add_theme_constant_override("separation", 6)
 	v.add_child(_stepper)
-	var lbl := Hud.make_label("Reward", 15, MUTED)
+	var lbl := Hud.make_label("Add:", 15, MUTED)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stepper.add_child(lbl)
 	_stepper.add_child(_step_button("-", -1))
@@ -305,6 +316,9 @@ func refresh() -> void:
 		_hp_fill.color = Color(0.75, 0.2, 0.15).lerp(Color(0.35, 0.72, 0.3), frac)
 		_hp_text.text = "%d / %d" % [int(ceilf(e.hp)), int(e.max_hp)]
 
+	_xp_back.visible = e is Hero
+	if e is Hero:
+		_xp_fill.size = Vector2(maxf(0.0, _xp_back.size.x * (e as Hero).xp_fraction()), 5)
 	_refresh_inside(e)
 	_stepper.visible = _buttons.has("bounty")
 	_reward_label.text = "%dg" % reward_amount()
@@ -330,7 +344,7 @@ func refresh() -> void:
 				desc = Config.describe_upgrade(bld.kind, bld.level)
 				if blocked == "Locked":
 					desc += "\nUnlocked on later maps."
-		var status := blocked if blocked != "" else "%dg" % cost
+		var status := blocked if blocked != "" else ("%dg" % cost if Game.gold >= cost else "%dg  Not enough gold" % cost)
 		var hotkey := " [%s]" % OS.get_keycode_string(HOTKEYS[a]) if HOTKEYS.has(a) else ""
 		b.text = "%s%s   %s\n%s" % [title, hotkey, status, desc]
 		b.tooltip_text = desc if blocked == "" else "%s\n(%s)" % [desc, blocked]

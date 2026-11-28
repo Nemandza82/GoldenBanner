@@ -33,6 +33,10 @@ const MAX_BUILDING_LEVEL := 1
 ## Fraction of max HP a freshly placed building starts with.
 const CONSTRUCTION_START_HEALTH := 0.1
 const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "blacksmith"]
+## Heroes are few and precious: one guild per hero type; a second guild of each type becomes
+## available at this castle level and costs SECOND_GUILD_COST_MULT times the first.
+const SECOND_GUILD_CASTLE_LEVEL := 3
+const SECOND_GUILD_COST_MULT := 2.0
 
 # --- Heroes -------------------------------------------------------------------------
 const HERO_RETREAT_FRACTION := 0.3
@@ -47,10 +51,59 @@ const DEFEND_RANGE := 450.0
 const BOUNTY_DISTANCE_BIAS := 300.0
 ## A hero this close to an explore flag claims it.
 const EXPLORE_REACH := 24.0
-## Level N needs N * this many experience points (kills).
-const HERO_LEVEL_KILLS := 3
-const HERO_LEVEL_HEALTH := 20.0
-const HERO_LEVEL_DAMAGE := 3.0
+# --- Hero levels (1-10). Levels persist for the whole map; every level matters. -----------
+const HERO_MAX_LEVEL := 10
+## Total XP needed to reach level i + 2 (index 0 = level 2). Additive pace (each level needs
+## 40 more XP than the last) so a good hero reaches level 5 mid-map and 7-8 only as a veteran.
+const XP_TO_LEVEL: Array[int] = [40, 120, 240, 400, 600, 840, 1120, 1440, 1800]
+## XP for a kill: XP_PER_MONSTER_LEVEL * monster level, scaled by the level difference:
+## +XP_ABOVE per level the monster is above the hero, -XP_BELOW per level below (veterans gain
+## little from small fry), clamped to XP_DIFF_RANGE.
+const XP_PER_MONSTER_LEVEL := 10.0
+const XP_ABOVE := 0.25
+const XP_BELOW := 0.3
+const XP_DIFF_RANGE := [0.1, 2.0]
+## Veteran pride: from VETERAN_FROM_LEVEL a hero ignores rewards below
+## VETERAN_BOUNTY_PER_LEVEL gold per level above VETERAN_FROM_LEVEL - 1.
+const VETERAN_FROM_LEVEL := 4
+const VETERAN_BOUNTY_PER_LEVEL := 25
+## A destroyed den gives this much XP to every hero within XP_SHARE_RADIUS of it.
+const XP_DEN := 150
+const XP_SHARE_RADIUS := 450.0
+## Reaching an explore flag.
+const XP_FLAG := 10
+## Expertise by level (like a proficiency bonus): [from level, damage bonus, dodge chance].
+const EXPERTISE := [[1, 0.0, 0.0], [5, 0.15, 0.05], [9, 0.3, 0.1]]
+## Training at these levels: +STAT_BOOST of max HP (brave heroes) or damage (greedy ones).
+const STAT_BOOST_LEVELS: Array[int] = [4, 8]
+const STAT_BOOST := 0.15
+## Personal features by class and level (stack with the guild's abilities).
+const HERO_FEATURES := {
+	"warrior": {
+		3: {"id": "second_wind", "name": "Second Wind", "description": "Once per fight, heals 30% when below 35% HP."},
+		5: {"id": "extra_attack", "name": "Extra Attack", "description": "Attacks much faster (x1.65)."},
+		7: {"id": "tough", "name": "Tough as Iron", "description": "Takes 15% less damage."},
+		9: {"id": "unbreakable", "name": "Unbreakable", "description": "20% chance to shrug off a hit."},
+	},
+	"rogue": {
+		3: {"id": "quick_escape", "name": "Quick Escape", "description": "Flees much faster."},
+		5: {"id": "sneak_attack", "name": "Sneak Attack", "description": "Big extra damage against foes already fighting another hero; grows every 2 levels."},
+		7: {"id": "slippery", "name": "Slippery", "description": "Dodges half the bites of raiding packs."},
+		9: {"id": "elusive", "name": "Elusive", "description": "15% chance to dodge any hit."},
+	},
+}
+const SECOND_WIND_BELOW := 0.35
+const SECOND_WIND_HEAL := 0.3
+## Seconds without taking damage before Second Wind is ready again (a new fight).
+const SECOND_WIND_RESET := 10.0
+const EXTRA_ATTACK_SPEED := 1.65
+const TOUGH_DAMAGE_TAKEN := 0.85
+const UNBREAKABLE_CHANCE := 0.2
+const QUICK_ESCAPE_SPEED := 1.6
+## Sneak Attack damage per 2 hero levels (from level 5: level 5-6 = 3 steps).
+const SNEAK_PER_2_LEVELS := 4.0
+const SLIPPERY_DODGE := 0.5
+const ELUSIVE_DODGE := 0.15
 ## Resting: an idle hero below this HP fraction walks (calmly) to rest; a resting or fleeing
 ## hero goes back out at its personal rest_until fraction (see HEROES "rest_until").
 const IDLE_REST_BELOW := 0.85
@@ -156,6 +209,8 @@ const BUILDINGS := {
 			{"max_hp": 400.0, "hero_capacity": 4},
 			{"upgrade_cost": 250, "max_hp": 600.0, "hero_capacity": 4, "ability": "shield_wall"},
 			{"upgrade_cost": 450, "max_hp": 850.0, "hero_capacity": 4, "ability": "cleave"},
+			# Level 4: one more hero slot (slots grow slowly); needs a level-3 castle.
+			{"upgrade_cost": 700, "max_hp": 1100.0, "hero_capacity": 5, "requires_castle": 3},
 		],
 	},
 	"tavern": {
@@ -170,6 +225,7 @@ const BUILDINGS := {
 			{"max_hp": 350.0, "hero_capacity": 4, "heal_rate": 30, "tax": 60},
 			{"upgrade_cost": 220, "max_hp": 500.0, "hero_capacity": 4, "heal_rate": 45, "tax": 75, "ability": "backstab"},
 			{"upgrade_cost": 400, "max_hp": 700.0, "hero_capacity": 4, "heal_rate": 60, "tax": 90, "ability": "vanish"},
+			{"upgrade_cost": 650, "max_hp": 900.0, "hero_capacity": 5, "heal_rate": 70, "tax": 90, "requires_castle": 3},
 		],
 	},
 	"blacksmith": {
@@ -204,9 +260,9 @@ const HEROES := {
 	"warrior": {
 		"name": "Warrior",
 		"description": "Sturdy melee fighter.",
-		"cost": 60,
-		"max_hp": 100.0,
-		"damage": 12.0,
+		"cost": 110,
+		"max_hp": 130.0,
+		"damage": 14.0,
 		"attack_range": 8.0,
 		"attack_cooldown": 1.0,
 		"attack_windup": 0.22,
@@ -215,6 +271,8 @@ const HEROES := {
 		"greed": 1.0,
 		"explore": 1.0,
 		"retreat": 0.3,
+		# Max HP gained per level (hit die).
+		"hp_per_level": 11.0,
 		# Personality, rolled per hero within these ranges (shown in the hero panel):
 		# greed (bounty appeal), retreat (flee below this HP), rest_until (go back out at this HP).
 		"greed_range": [0.8, 1.3],
@@ -224,9 +282,9 @@ const HEROES := {
 	"rogue": {
 		"name": "Rogue",
 		"description": "Deadly and greedy: lives for bounties, bolts when it gets crowded.",
-		"cost": 70,
-		"max_hp": 65.0,
-		"damage": 15.0,
+		"cost": 125,
+		"max_hp": 85.0,
+		"damage": 18.0,
 		"attack_range": 6.0,
 		"attack_cooldown": 0.8,
 		"attack_windup": 0.15,
@@ -235,6 +293,7 @@ const HEROES := {
 		"greed": 2.0,
 		"explore": 1.0,
 		"retreat": 0.5,
+		"hp_per_level": 7.0,
 		"greed_range": [1.7, 2.5],
 		"retreat_range": [0.45, 0.6],
 		"rest_until_range": [0.9, 1.0],

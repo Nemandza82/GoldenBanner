@@ -1,0 +1,9 @@
+Image 1 is the approved concept of a tavern building for an isometric dark-medieval pixel-art strategy game. Images 2 and 3 are finished in-game buildings from the same game (castle and warriors' guild): copy their camera angle (classic 2:1 isometric, same height and tilt), their pixel-art rendering style, dark outline, palette and lighting (soft light from the upper left, warm glowing windows).
+
+Draw ONE game sprite of the tavern from image 1, keeping its design exactly: the same building seen from exactly the same side, orientation and viewpoint as in image 1 (do not mirror or rotate it: the cloth-awning terrace with tables stays on the left, the arched wooden double door, lanterns, barrels and the hanging sign stay on the right). Keep every detail: timber-framed stone walls, dark red clay tile roof with a dormer window, TWO stone chimneys with grey smoke rising from the tall one, beige cloth awning on wooden posts over the left terrace, wooden tables with mugs and benches, low wooden fence around the terrace, hanging wooden sign with a beer mug on an iron bracket, two hanging iron lanterns by the door, barrels, wooden crate, cart wheel leaning on the wall, warm lit windows.
+
+Important:
+- NO trees, NO bushes, NO grass, NO cobblestone, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts, fence and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the building, no shadow on the background, no gradient, no text, no labels.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole building fills about 85% of the image width, centered, nothing cropped (smoke may reach near the top).

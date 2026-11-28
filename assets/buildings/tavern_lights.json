@@ -1,176 +1,122 @@
 [
  {
   "pos": [
-   167,
-   90
+   99.3,
+   72.6
   ],
   "manual": true,
   "kind": "window",
   "color": [
    1.0,
-   0.564,
-   0.095
-  ],
-  "area": 26
- },
- {
-  "pos": [
-   66,
-   91
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.507,
-   0.063
-  ],
-  "area": 29
- },
- {
-  "pos": [
-   145,
-   91
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.557,
-   0.091
-  ],
-  "area": 41
- },
- {
-  "pos": [
-   90,
-   95
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.552,
-   0.071
-  ],
-  "area": 46
- },
- {
-  "pos": [
-   121,
-   96
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.546,
-   0.096
-  ],
-  "area": 21
- },
- {
-  "pos": [
-   62,
-   129
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.538,
-   0.105
+   0.658,
+   0.228
   ],
   "area": 32
  },
  {
   "pos": [
-   168,
-   133
+   172.4,
+   80.5
   ],
   "manual": true,
   "kind": "window",
   "color": [
    1.0,
-   0.556,
-   0.105
+   0.658,
+   0.228
   ],
-  "area": 26
+  "area": 21
  },
  {
   "pos": [
-   122,
-   136
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.554,
-   0.104
-  ],
-  "area": 78
- },
- {
-  "pos": [
-   98,
-   137
+   183.8,
+   111.9
   ],
   "manual": true,
   "kind": "lantern",
   "color": [
    1.0,
-   0.53,
-   0.135
+   0.658,
+   0.228
   ],
-  "area": 33
+  "area": 128
  },
  {
   "pos": [
-   38,
-   142
+   151.3,
+   124.1
   ],
   "manual": true,
-  "kind": "candle",
+  "kind": "lantern",
   "color": [
    1.0,
-   0.663,
-   0.208
+   0.658,
+   0.228
   ],
-  "area": 15
+  "area": 49
  },
  {
   "pos": [
-   184,
-   143
+   138.6,
+   125.7
   ],
   "manual": true,
-  "kind": "candle",
+  "kind": "window",
   "color": [
    1.0,
-   0.536,
-   0.142
+   0.658,
+   0.228
   ],
-  "area": 87
+  "area": 18
  },
  {
   "pos": [
-   158,
-   155
+   114.8,
+   126.8
   ],
   "manual": true,
-  "kind": "candle",
+  "kind": "window",
   "color": [
    1.0,
-   0.533,
-   0.151
+   0.658,
+   0.228
   ],
-  "area": 98
+  "area": 57
  },
  {
   "pos": [
-   41,
-   110
+   77.0,
+   127.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.658,
+   0.228
+  ],
+  "area": 26
+ },
+ {
+  "pos": [
+   217.7,
+   105.7
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   33.4,
+   138.8
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   68.4,
+   151.8
   ],
   "manual": true,
   "off": true

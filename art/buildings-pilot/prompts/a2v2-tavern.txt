@@ -1,0 +1,8 @@
+Image 1 is our tavern sprite, already mirrored into the correct orientation for our isometric dark-medieval pixel-art strategy game (main mass and roof ridge extending toward the upper-left, like the castle and guild in images 2 and 3). Because it was mirrored, its lighting now comes from the wrong side and its sign is mirrored.
+
+Redraw image 1 as a clean game sprite with these fixes, keeping the building design, layout, orientation and every detail exactly as in image 1:
+1. Lighting like images 2 and 3: soft daylight from the upper LEFT, so the left-facing walls are lighter and the right-facing walls darker; warm glowing windows and candles stay.
+2. Camera exactly like images 2 and 3: classic 2:1 isometric, parallel lines, no perspective convergence.
+3. The hanging sign shows a beer mug facing correctly (not mirrored).
+4. NO ground platform: remove the square paved slab and its side faces entirely. The walls, awning posts, tables, benches and barrel stand directly on nothing and end cleanly at the ground line; everything around and below is flat pure green #00FF00.
+Keep the same scale and framing (building about 85% of image width, centered, smoke may reach the top). Crisp pixel art like the references, dark outlines, no blur, no text, no shadow on the green.

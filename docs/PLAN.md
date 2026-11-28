@@ -23,6 +23,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Početni heroji samo na Green Valley (tutorial, 2 ratnika). Na ostalim mapama ih nema, niti
   ikakvih besplatnih heroja (izuzetno, uz poseban razlog mape i odobrenje korisnika); težina se podešava količinom i učestalošću neprijatelja, talasima,
   vremenom do prvog napada i početnim zlatom.
+- Zgrade bez podloge (B1 skripta + AI dorada ivica; jazbina samo skripta), leže direktno na terenu,
+  glavna masa gore levo. Nova krčma iz koncepta „Fearbane Tavern Asset Sheet“; stara krčma
+  (preslikana, bez podloge) sačuvana kao alternativa u assets/buildings/alt/.
+- Heroji moraju biti VREDNI (malo ih je, dragoceni su). Jedna gilda po vrsti; viši nivo zamka
+  otključava drugu gildu iste vrste (skuplja). Gilda: nivo 1 = 4 heroja, nivoi 2-3 sposobnosti
+  (bez novih mesta), nivo 4 = +1 heroj. Mesta ne smeju brzo da rastu.
 - Prva mapa mora biti laka; težina raste po mapama. Balans: cilj autoplay pobeda ~95% / 80% / 70% / 50-60%.
 
 ## Agenti i podela fajlova
@@ -53,6 +59,18 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Mehanika i balans su GOTOVI (autoplay pobede: GV 8/8, HH 7/8, SW 6/8, TB 4/8).
 - CLAUDE.md je ažuriran novom strukturom. QA agent radi (samo prijavljuje, izveštaj u scratchpad/qa2).
 - Otvoreno pitanje: osnovni ugođaj Lighting daylight 0.7 (blagi sumrak) ili 0.5 (tamnije, jača svetla).
+
+## Stanje (2026-11-28)
+- Mehanika ZAVRŠENA: Roblox brzine, novi AI heroja (ličnost, odmor u zgradama, Rogue pije),
+  talasi napada po mapi, veće mape kroz kampanju, QA lista, kamera van ivica.
+  Balans: GV 6/6, HH 8/8, SW 6/8, TB 5/8. Otvoreno: retki pad pri gašenju, preklapanje zastavica nagrada.
+- Svetla ZAVRŠENA (živi plamen, ugašena osnova, chunk-ovi terena).
+- Zgrade bez podloge + nova krčma (235 px) su u igri; podaci po zgradi u assets/buildings/<kind>_meta.json.
+  Napomena za build: .json fajlove dodati u include filter kad se napravi export_presets.cfg.
+- GOTOVO: pravila gilda (jedna po vrsti, druga na zamku Lv3, nivo 4 = 5 mesta), nivoi heroja 1-10
+  (skokovi na 3/5/7/9, ponos veterana), balans GV 8/8, HH 7/8, SW 6/8, TB 5/8.
+- Sledeće: korisnik igra i daje utisak; po želji QA agent na celu igru.
+- Čeka odluku korisnika: uvećanje zgrada; jedna gilda po vrsti sa kapacitetom 3/5/7 po nivou.
 
 ## Sledeći koraci
 1. Završiti senke i svetla (teren), priključiti svetla u building.gd (mehanika).

@@ -6,14 +6,14 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Spider Woods",
-		"description": ("Monsters nest deep in these woods and wear your heroes down. "
+		"description": ("Wolf packs nest deep in these woods and wear your heroes down. "
 			+ "Build a tavern where they can recover."),
 		"objective": "Destroy all monster lairs",
 		"size": Vector2(3104, 1760),
-		"starting_gold": 450,
+		"starting_gold": 520,
 		"max_building_level": 2,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
-		"raids": {"first": 190.0, "interval": 100.0, "size": 4, "growth": 2, "level": 2},
+		"raids": {"first": 180.0, "interval": 95.0, "size": 4, "growth": 3, "level": 1, "level_growth": 0.55},
 		"grace_period": 75.0,
 		"den_growth_interval": 140.0,
 		"den_growth_cap": 1,

@@ -1,37 +1,61 @@
 [
  {
   "pos": [
-   114.8,
-   78.3
+   108.9,
+   78.6
   ],
   "kind": "forge",
   "color": [
    1.0,
-   0.473,
-   0.08
+   0.467,
+   0.077
   ],
-  "area": 222
+  "area": 233
  },
  {
   "pos": [
-   71,
-   66
-  ],
-  "manual": true,
-  "off": true
- },
- {
-  "pos": [
-   64,
-   67
+   65.9,
+   66.0
   ],
   "manual": true,
   "off": true
  },
  {
   "pos": [
-   64,
-   81
+   58.9,
+   67.0
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   58.9,
+   81.0
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   38.0,
+   68.0
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   136.1,
+   70.1
+  ],
+  "manual": true,
+  "off": true
+ },
+ {
+  "pos": [
+   124.7,
+   93.3
   ],
   "manual": true,
   "off": true

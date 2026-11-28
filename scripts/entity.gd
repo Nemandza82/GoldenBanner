@@ -60,6 +60,8 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		return
 	hp -= amount
 	hit_flash = 0.12
+	if self is Building and is_instance_valid(Game.kingdom):
+		Game.kingdom.on_building_hit(self as Building)
 	if hp <= 0.0:
 		hp = 0.0
 		_on_killed(attacker)

@@ -59,17 +59,21 @@ func _ready() -> void:
 	# They live under the sprite, so a den hidden in the fog (invisible) emits nothing;
 	# construction and destruction switch them off (_set_lights).
 	BuildingLights.attach(sprite, kind)
-	# The sprite origin is already the middle of the ground footprint (see sprite_offset), so the
+	# The sprite origin is the ground center of the lot (meta "anchor", see sprite_offset), so the
 	# shadow's base line is y = 0. Not static: fog (dens), construction alpha and death change it.
-	CastShadow.attach(sprite, {"static": false, "base_y": 0.0, "length": 0.32})
-	# Selection ring around the plinth (the plinth diamond spans the sprite width).
+	# The art has no ground plinth, so (docs/ART-STANDARD.md, "Senke zgrada"):
+	# - "foot" clips the cast shadow to sprite parts above the footprint's front edges, so no
+	#   shadow appears in front of the walls;
+	# - the contact blob is the ellipse inscribed in the footprint diamond (radii = foot * 0.7),
+	#   so it never sticks out past the wall base.
+	CastShadow.attach(sprite, {"static": false, "base_y": 0.0, "length": 0.32,
+			"foot": foot, "contact": true, "contact_size": foot * 0.7})
+	# Selection ring on the ground around the footprint (meta "ring").
 	var ring := GroundRing.new()
 	ring.entity = self
-	var w := float(sprite.texture.get_width())
-	ring.radii = Vector2(w * 0.56, w * 0.29)
 	add_child(ring)
 	bar_height = -sprite.offset.y + sprite.texture.get_height() / 2.0 - 10.0
-	Game.block_diamond(global_position, foot)
+	_block_nav(true)
 	super()
 
 
@@ -77,9 +81,42 @@ static func texture_for(k: String) -> Texture2D:
 	return load("res://assets/buildings/%s.png" % k)
 
 
-## Diamond base: its bottom vertex is the sprite's bottom edge, its center lies w/4 above it.
+## Placement data written by tools/art/export_buildings.py (assets/buildings/<kind>_meta.json):
+## anchor (sprite px on the ground center), foot, blockers, door, ring, lot_half, wear (world px).
+static var _meta_cache: Dictionary = {}
+
+
+static func meta(k: String) -> Dictionary:
+	if _meta_cache.has(k):
+		return _meta_cache[k]
+	var m: Dictionary = {}
+	var path := "res://assets/buildings/%s_meta.json" % k
+	if FileAccess.file_exists(path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed is Dictionary:
+			m = parsed
+	if m.is_empty():
+		push_warning("Building meta missing: " + path)
+	_meta_cache[k] = m
+	return m
+
+
+static func _vec(v: Variant, fallback: Vector2) -> Vector2:
+	if v is Array and (v as Array).size() >= 2:
+		return Vector2(float(v[0]), float(v[1]))
+	return fallback
+
+
+## Building kind of a building texture (res://assets/buildings/<kind>.png).
+static func kind_of(tex: Texture2D) -> String:
+	return tex.resource_path.get_file().get_basename()
+
+
+## Sprite offset that puts the meta anchor (ground center of the lot) on the node origin.
 static func sprite_offset(tex: Texture2D) -> Vector2:
-	return Vector2(0, -tex.get_height() / 2.0 + tex.get_width() * 0.25)
+	var size := tex.get_size()
+	var anchor := _vec(meta(kind_of(tex)).get("anchor"), Vector2(size.x / 2.0, size.y - size.x * 0.25))
+	return size / 2.0 - anchor
 
 
 ## World rect the sprite of a `k` building standing at `pos` covers.
@@ -89,9 +126,40 @@ static func sprite_rect(k: String, pos: Vector2) -> Rect2:
 	return Rect2(pos + sprite_offset(tex) - size / 2.0, size)
 
 
+## Nav footprint: iso diamond half extents around the building position.
 static func footprint(k: String) -> Vector2:
 	var w := float(texture_for(k).get_width())
-	return Vector2(w * 0.38, w * 0.19)
+	return _vec(meta(k).get("foot"), Vector2(w * 0.38, w * 0.19))
+
+
+## Half width of the building's lot, for the spacing between buildings.
+static func lot_half(k: String) -> float:
+	return float(meta(k).get("lot_half", texture_for(k).get_width() * 0.5))
+
+
+## Radius of the trampled ground around a newly placed building.
+static func wear_radius(k: String) -> float:
+	return float(meta(k).get("wear", texture_for(k).get_width() * 0.7))
+
+
+## Selection ring [center relative to the position, radii].
+static func ring_of(k: String) -> Array:
+	var r: Dictionary = meta(k).get("ring", {})
+	var f := footprint(k)
+	return [_vec(r.get("center"), Vector2.ZERO), _vec(r.get("radii"), Vector2(f.x + 16.0, (f.x + 16.0) * 0.5))]
+
+
+## Blocks (or frees) the nav cells of the footprint and of props outside the walls.
+func _block_nav(solid: bool) -> void:
+	var parts: Array = [[Vector2.ZERO, foot]]
+	for b: Dictionary in meta(kind).get("blockers", []):
+		parts.append([_vec(b.get("pos"), Vector2.ZERO), _vec(b.get("half"), Vector2.ZERO)])
+	for part: Array in parts:
+		var at: Vector2 = global_position + (part[0] as Vector2)
+		if solid:
+			Game.block_diamond(at, part[1])
+		else:
+			Game.unblock_diamond(at, part[1])
 
 
 static func label_for(k: String) -> String:
@@ -156,8 +224,8 @@ func _process(delta: float) -> void:
 		if build_progress >= 1.0:
 			constructing = false
 			_set_lights(true)
-			Game.say("%s completed!" % display_name())
-			Game.kingdom.on_building_completed(self)
+			if not Game.kingdom.on_building_completed(self):
+				Game.say("%s completed!" % display_name())
 	elif is_den() and Game.grace_remaining() <= 0.0:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
@@ -178,7 +246,7 @@ func _die() -> void:
 	_set_lights(false)
 	_dying = 0.0
 	overlay.visible = false
-	Game.unblock_diamond(global_position, foot)
+	_block_nav(false)
 
 
 ## Turns the building's lights (PointLight2D + animated emission layer) on or off.
@@ -211,14 +279,14 @@ func monsters() -> Array[Monster]:
 	return out
 
 
-## Fixed point in front of the building where heroes rest, shop or gather.
+## Fixed point in front of the door where heroes rest, shop or gather (meta "door", walkable).
 func entrance() -> Vector2:
-	return global_position + Vector2(0, foot.y + 14.0)
+	return global_position + _vec(meta(kind).get("door"), Vector2(0, foot.y + 14.0))
 
 
-## Random spot in front of the building (spawns).
+## Random spot in front of the door (spawns).
 func door() -> Vector2:
-	return global_position + Vector2(randf_range(-20.0, 20.0), foot.y + 16.0)
+	return entrance() + Vector2(randf_range(-12.0, 12.0), randf_range(0.0, 4.0))
 
 
 func spawn_monster(lvl: int) -> Monster:

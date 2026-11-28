@@ -1,0 +1,27 @@
+ChatGPT image generation prompt: tavern for "Fearbane" (Golden Banner), matching the other buildings
+====================================================================================================
+Attach these images IN THIS ORDER (drag them into the chat before pasting the prompt):
+  1. concept/Fearbane Tavern Asset Sheet.png      (design of the tavern; use only the big isometric view, top-left)
+     or the crop art/buildings-pilot/refs/concept-tavern-main.png
+  2. art/env/src/castle-v2.png                    (camera angle, style and lighting reference)
+  3. art/env/src/guild_warrior-v2.png             (camera angle, style and lighting reference)
+  4. art/env/src/blacksmith-v2.png                (optional, extra style reference)
+For a rework of the OLD tavern instead of the concept tavern, attach art/buildings-pilot/src/tavern-a1-src.png
+(the old tavern, already mirrored to the correct orientation) as image 1 instead.
+
+--- paste from here ---
+Image 1 is the approved design of a tavern for my isometric dark-medieval pixel-art strategy game. Images 2-4 are finished in-game buildings from the same game. Create ONE game sprite of the tavern from image 1.
+
+Design: keep it exactly like image 1 and seen from the same side (do not mirror or rotate it): timber-framed stone tavern, dark red clay tile roof with a dormer window, two stone chimneys with grey smoke from the tall one, beige cloth awning on wooden posts over the terrace on the left with wooden tables, mugs and benches and a low wooden fence, arched wooden double door, two hanging iron lanterns, a hanging wooden sign with a beer mug on an iron bracket, barrels, a wooden crate and a cart wheel by the wall, warm glowing windows.
+
+Camera and style: exactly like images 2-4. Classic 2:1 isometric view with parallel lines (no perspective, no vanishing point), same height and tilt. The building's main mass extends toward the upper-left like in images 2-4. Same pixel-art rendering: crisp pixels (each art pixel a 4x4 block), dark outlines, desaturated stone, dark red-brown wood, soft light from the upper left, warm window and lantern light.
+
+Must:
+- NO ground platform, NO base slab, NO plinth, NO paving, NO grass, NO trees or bushes. The walls, posts, fence and props end cleanly at the ground line; the sprite will be placed on the game terrain.
+- Background: flat pure green #00FF00 everywhere around the building (chroma key), no shadow on the background, no gradient, no text, no labels, no border.
+- One building only, centered, filling about 85% of the image width, nothing cropped. Square image, as large as possible (at least 1024x1024).
+--- end ---
+
+Notes:
+- Lighting: the current buildings are lit from the upper left. docs/ART-STANDARD.md says NEW assets should be "lit from the front-right (lower right)", but a tavern lit like that does not match the existing buildings. Keep "upper left" until all buildings are redone, then replace that line with "soft light from the front-right (lower right of the image), shadows fall toward the upper left".
+- Save the result as PNG (lossless), then cut it with the standard pipeline (green keying from tools/art/slice_sheet.py, export at the in-game scale).

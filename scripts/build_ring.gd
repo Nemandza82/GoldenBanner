@@ -7,7 +7,7 @@ var radius: float = 490.0
 
 
 func _ready() -> void:
-	z_index = 35
+	z_index = 25  # below the fog (30): dimmed over unexplored land
 
 
 func _draw() -> void:

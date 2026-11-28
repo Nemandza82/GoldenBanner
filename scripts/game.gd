@@ -109,7 +109,7 @@ func load_progress() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(PROGRESS_PATH) != OK:
 		return
-	maps_unlocked = maxi(1, int(cfg.get_value("campaign", "unlocked", 1)))
+	maps_unlocked = clampi(int(cfg.get_value("campaign", "unlocked", 1)), 1, MapGen.CAMPAIGN.size())
 	maps_completed.clear()
 	for m: String in cfg.get_value("campaign", "completed", []):
 		maps_completed.append(m)
@@ -126,7 +126,7 @@ func save_progress() -> void:
 func complete_map(index: int, map_id: String) -> void:
 	if not maps_completed.has(map_id):
 		maps_completed.append(map_id)
-	maps_unlocked = maxi(maps_unlocked, index + 2)
+	maps_unlocked = mini(maxi(maps_unlocked, index + 2), MapGen.CAMPAIGN.size())
 	save_progress()
 
 

@@ -5,21 +5,20 @@ extends Node2D
 
 enum Mode { NONE, BUILD, FLAG }
 
-const CAMERA_SPEED := 520.0
 const PICK_RADIUS := 26.0
 
 var mode: Mode = Mode.NONE
 var build_kind: String = ""
-var camera: Camera2D
+var camera: CameraController
 var hud: Hud
 var kingdom: Kingdom
 var ghost: Sprite2D
 var ring: BuildRing
 var castle: Building
-var _drag: bool = false
 ## Command-line test hooks (after "--"): --autoplay, --speed=N, --shot=<file.png>,
 ## --shot-time=<sec>, --cam=x,y,zoom, --map=<id>, --seed=N (map and seed apply to the first start;
-## Play Again / Try Again roll a new seed), --layout-png=<file> (save a layout preview and quit).
+## Play Again / Try Again roll a new seed), --layout-png=<file> (save a layout preview and quit),
+## --daylight=<0..1> (Lighting.set_daylight, e.g. 0.1 for a night screenshot).
 var _autoplay: bool = false
 var _shot_path: String = ""
 var _shot_time: float = 6.0
@@ -54,6 +53,8 @@ func _ready() -> void:
 			_result_file = a.trim_prefix("--result-file=")
 		elif a.begins_with("--select="):
 			_select = a.trim_prefix("--select=")
+		elif a.begins_with("--daylight="):
+			Lighting.set_daylight(float(a.trim_prefix("--daylight=")))
 		elif a.begins_with("--layout-png="):
 			_layout_png = a.trim_prefix("--layout-png=")
 		elif _first_start and a.begins_with("--seed="):
@@ -123,7 +124,9 @@ func _ready() -> void:
 	ghost.z_index = 50
 	add_child(ghost)
 
-	camera = Camera2D.new()
+	# Outside the map is plain dark (the camera may pan a little past the edges).
+	RenderingServer.set_default_clear_color(Color(0.02, 0.02, 0.025))
+	camera = CameraController.new()
 	camera.position = layout.town + Vector2(0, -20)
 	add_child(camera)
 	camera.make_current()
@@ -134,6 +137,9 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	# Fill the top bar now (the world is paused behind the intro card).
+	hud.refresh(0, kingdom.hero_capacity(), kingdom.dens_left(), kingdom.dens_found())
+	camera.overscroll = hud.ui_margins()
 	hud.build_pressed.connect(_start_build)
 	hud.flag_pressed.connect(_start_flag)
 	hud.begin_pressed.connect(_begin)
@@ -152,6 +158,13 @@ func _ready() -> void:
 		for i in int(start[cls]):
 			kingdom.spawn_hero(cls, castle)
 	kingdom.update_fog()
+	if _autoplay:
+		# Reachability check (debug): can heroes walk from the castle to every den?
+		for d in get_tree().get_nodes_in_group("lairs"):
+			var den := d as Building
+			var path := Game.find_path(castle.entrance(), den.door())
+			var end := path[path.size() - 1] if path.size() > 0 else castle.global_position
+			print("  den %s reachable=%s (path end %d px from door)" % [den.global_position, end.distance_to(den.door()) < 80.0, int(end.distance_to(den.door()))])
 	if _autoplay or _shot_path != "":
 		hud.overlay.visible = false
 		_begin()
@@ -213,13 +226,7 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	_clock += delta
-	var dir := Vector2.ZERO
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): dir.x -= 1
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): dir.x += 1
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): dir.y -= 1
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): dir.y += 1
-	camera.position += dir * CAMERA_SPEED * delta / camera.zoom.x
-	_clamp_camera()
+	camera.overscroll = hud.ui_margins()
 	_update_ghost()
 
 	if not is_instance_valid(Game.selected) or not Game.selected.is_alive() or not kingdom.is_shown(Game.selected):
@@ -231,9 +238,7 @@ func _process(delta: float) -> void:
 
 
 func _clamp_camera() -> void:
-	var half := get_viewport_rect().size / camera.zoom / 2.0
-	var world := Game.world_rect
-	camera.position = camera.position.clamp(world.position + half, world.end - half)
+	camera.clamp_to_world()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -242,25 +247,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		match key.keycode:
 			KEY_ESCAPE: _cancel_or_deselect()
 			KEY_F: _start_flag()
-			KEY_SPACE:
-				if kingdom.started and not Game.over:
-					get_tree().paused = not get_tree().paused
-					hud.set_hint("PAUSED  ·  Space to resume" if get_tree().paused else "")
+			KEY_TAB:
+				# Jump to the last building that was attacked.
+				if kingdom.last_alert_pos.x != INF:
+					camera.look_at_point(kingdom.last_alert_pos)
 			_:
 				var i := key.keycode - KEY_1
 				var unlocked := Game.unlocked_buildings()
 				if i >= 0 and i < unlocked.size():
 					_start_build(unlocked[i])
 		return
-	var mm := event as InputEventMouseMotion
-	if mm and _drag:
-		camera.position -= mm.relative / camera.zoom.x
-		return
 	var mb := event as InputEventMouseButton
 	if mb == null:
-		return
-	if mb.button_index == MOUSE_BUTTON_MIDDLE:
-		_drag = mb.pressed
 		return
 	if not mb.pressed or get_tree().paused:
 		return
@@ -316,7 +314,7 @@ func _update_ghost() -> void:
 	var ok := true
 	if mode == Mode.BUILD:
 		ok = kingdom.placement_error(build_kind, ghost.position) == "" \
-				and Game.gold >= int(Config.BUILDINGS[build_kind]["cost"])
+				and Game.gold >= kingdom.building_cost(build_kind)
 	else:
 		ok = Game.is_open(Game.cell_of(ghost.position))
 	ghost.modulate = Color(0.6, 1.0, 0.6, 0.75) if ok else Color(1.0, 0.4, 0.4, 0.6)
@@ -429,7 +427,7 @@ func _buildings_of(kind: String) -> Array[Building]:
 const AUTOPLAY_TICK := 2.0
 const AUTOPLAY_TIME_LIMIT := 900.0
 ## The bot stops building more hero buildings at this many heroes.
-const AUTOPLAY_ARMY := 8
+const AUTOPLAY_ARMY := 12
 
 
 func _autoplay_tick() -> void:
@@ -457,8 +455,10 @@ func _autoplay_tick() -> void:
 		want = "tavern" if unlocked.has("tavern") and _buildings_of("tavern").size() < _buildings_of("guild_warrior").size() 				else "guild_warrior"
 	var saving := 0
 	if want != "":
-		var cost := int(Config.BUILDINGS[want]["cost"])
-		if Game.gold >= cost:
+		var cost := kingdom.building_cost(want)
+		if kingdom.build_blocked(want) != "":
+			cost = 0
+		elif Game.gold >= cost:
 			kingdom.try_place_building(want, _free_spot(want))
 		else:
 			saving = cost
@@ -513,8 +513,17 @@ func _autoplay_tick() -> void:
 		if spot.x != INF:
 			kingdom.try_place_flag(spot)
 			var flags := get_tree().get_nodes_in_group("flags")
-			if not flags.is_empty() and int(spare.call()) >= 200:
+			if not flags.is_empty() and int(spare.call()) >= 100:
 				kingdom.try_action(flags[flags.size() - 1] as Entity, "bounty", 50)
+	# Veterans ignore small rewards: lift existing flags above the pride of the best heroes.
+	var pride := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		pride = maxi(pride, (h as Hero).min_bounty())
+	for f in get_tree().get_nodes_in_group("flags"):
+		var fl := f as Entity
+		if fl.bounty < pride + 25 and int(spare.call()) >= 120:
+			kingdom.try_action(fl, "bounty", 50)
+			break
 	if int(Game.elapsed) % 20 < AUTOPLAY_TICK:
 		print("t=%ds fps=%d gold=%d heroes=%d wolves=%d dens=%d (found %d) castle=%d growth=%d" % [
 			int(Game.elapsed), Engine.get_frames_per_second(), Game.gold, heroes, get_tree().get_nodes_in_group("monsters").size(),
@@ -539,7 +548,7 @@ func _unexplored_spot() -> Vector2:
 	var candidates: Array[Vector2] = []
 	for cx in [-1.0, 1.0]:
 		for cy in [-1.0, 1.0]:
-			for f in [0.62, 0.72, 0.52]:
+			for f in [0.62, 0.82, 0.72, 0.52]:
 				candidates.append(Vector2(cx * half.x * f, cy * half.y * f))
 	var corner_count := candidates.size()
 	for r in [500.0, 700.0, 900.0, 1100.0]:
@@ -595,9 +604,21 @@ func _report(line: String) -> void:
 			f.store_line(full)
 
 
+func _hero_levels() -> String:
+	var mx := 0
+	var total := 0
+	var n := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		var lv := (h as Hero).level
+		mx = maxi(mx, lv)
+		total += lv
+		n += 1
+	return "lvl_max=%d lvl_avg=%.1f" % [mx, float(total) / maxi(n, 1)]
+
+
 func _result_stats() -> String:
 	var hp := castle.hp / castle.max_hp if is_instance_valid(castle) and castle.is_alive() else 0.0
-	return "castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
+	return _hero_levels() + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
 		Game.stats["income"], Game.stats["taxes"], Game.gold]

@@ -1,0 +1,9 @@
+Image 1 is our current tavern sprite for an isometric dark-medieval pixel-art strategy game. Images 2, 3 and 4 are the other buildings of the same game (castle, warriors' guild, blacksmith). Problem: the tavern's camera angle and orientation do not match the others. In images 2-4 the building's main mass and long roof ridge extend toward the UPPER-LEFT, the entrance faces the viewer at lower-right, and the camera is a classic 2:1 isometric view; the tavern instead extends toward the upper-right with a different vanishing feel.
+
+Redraw the SAME tavern (same design, same materials and details) with the camera angle, orientation and isometric projection of images 2-4: main mass and roof ridge extending toward the upper-left, entrance side facing lower-right, parallel isometric lines (no perspective convergence). Keep: two-storey building, lower storey grey stone with arched wooden door, upper storey timber-framed with plaster, dark red clay tile roof with a small front gable, square stone chimney with grey smoke plus a smaller brick chimney, red-and-cream striped cloth awning on wooden posts over an outdoor terrace, hanging wooden sign with a beer mug on a wooden bracket, wooden tables and benches with lit candles, a barrel by the door, warm glowing windows. Lighting and palette must match images 2-4 (soft light from the upper left, dark outlines, desaturated stone, warm window light).
+
+Important:
+- NO ground platform, NO base slab, NO plinth, NO paving, NO grass base: the walls, awning posts, tables and benches stand directly on nothing and end cleanly at the ground line, as a cut-out sprite to be placed on game terrain.
+- Background: flat pure green #00FF00 everywhere, no shadow on the background, no text.
+- Crisp pixel art like the references (art pixels about 4x4 screen pixels), no blur.
+- Building fills about 85% of the image width, centered, nothing cropped.

@@ -8,14 +8,14 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Troll Bridge",
-		"description": ("Brutes guard every crossing of the great river, and their wounds close by "
-			+ "themselves. Burn them down."),
+		"description": ("Wolf packs hold the crossings of the great river and raid the land beyond. "
+			+ "Find every den, on both banks, and clear them out."),
 		"objective": "Destroy all monster lairs",
 		"size": Vector2(3488, 1952),
 		"starting_gold": 700,
-		"max_building_level": 3,
+		"max_building_level": 4,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
-		"raids": {"first": 180.0, "interval": 90.0, "size": 5, "growth": 2, "level": 2},
+		"raids": {"first": 210.0, "interval": 100.0, "size": 4, "growth": 2, "level": 1, "level_growth": 0.65},
 		"grace_period": 90.0,
 		"den_growth_interval": 150.0,
 		"den_growth_cap": 1,
@@ -32,9 +32,8 @@ static func generate(kit: MapGen) -> void:
 		{"kind": "troll", "spawn_interval": 20.0, "max_alive": 2, "max_hp": 600.0, "min_level": 2, "max_level": 2},
 		{"kind": "troll", "spawn_interval": 20.0, "max_alive": 2, "max_hp": 600.0, "min_level": 2, "max_level": 2},
 		{"kind": "goblin", "spawn_interval": 16.0, "max_alive": 3, "min_level": 1, "max_level": 2},
-		{"kind": "goblin_shaman", "spawn_interval": 18.0, "max_alive": 2, "min_level": 1, "max_level": 2},
 		{"kind": "wolf", "spawn_interval": 14.0, "max_alive": 3, "min_level": 1, "max_level": 2},
-	], {"min_from_castle": kit.u(150), "min_from_dens": kit.u(110), "first_spawn": 10.0, "path_width": kit.u(22)})
+	], {"min_from_castle": kit.u(125), "min_from_dens": kit.u(110), "first_spawn": 10.0, "path_width": kit.u(22)})
 
 	kit.random_roads([2, 4])
 	kit.random_patches([4, 6])

@@ -16,6 +16,11 @@ var _income: float = 0.0
 var _growth_timer: float = -1.0
 var _fog_timer: float = 0.0
 var _was_peaceful: bool = true
+## Where the last "under attack" alert happened (Tab jumps there), INF = none yet.
+var last_alert_pos: Vector2 = Vector2(INF, INF)
+## Building instance id -> game time of its last alert (throttled per building).
+var _alert_times: Dictionary = {}
+const ALERT_INTERVAL := 15.0
 ## Raid waves (map info "raids"): game time of the next raid and how many came so far.
 var _next_raid: float = -1.0
 var _raids_sent: int = 0
@@ -81,7 +86,7 @@ func _process(delta: float) -> void:
 
 
 ## Raid waves from map info "raids": {"first": s, "interval": s, "size": n, "growth": n per raid,
-## "level": monster level}. A pack spawns at a random den (extra to its normal monsters) and
+## "level": monster level, "level_growth": levels per raid}. A pack spawns at a random den (extra to its normal monsters) and
 ## marches on the town; it is announced RAID_WARNING seconds ahead with its direction.
 const RAID_WARNING := 10.0
 
@@ -100,7 +105,8 @@ func _update_raids() -> void:
 		_raid_warned = true
 		Game.say("A pack of %d wolves is gathering in the %s!" % [size, _direction(den.global_position)])
 	if Game.elapsed >= _next_raid:
-		var lvl := int(raids.get("level", 1)) + Game.den_growth
+		# Raids escalate until the dens are gone: level_growth levels per raid sent.
+		var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
 		for i in size:
 			var m := den.spawn_monster(lvl)
 			m.den = null  # not counted against the den's own monsters
@@ -191,6 +197,9 @@ func placement_error(kind: String, pos: Vector2) -> String:
 		return "Unknown building"
 	if not Game.unlocked_buildings().has(kind):
 		return "You haven't unlocked this building yet"
+	var limit := build_blocked(kind)
+	if limit != "":
+		return limit
 	if not in_build_radius(pos):
 		return "Too far from your castle"
 	if not Game.fog.is_explored(pos):
@@ -198,17 +207,57 @@ func placement_error(kind: String, pos: Vector2) -> String:
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
 	# Keep buildings apart so their (tall) sprites don't cover each other.
-	# Plinths are isometric diamonds about as wide as the sprite: keep them apart with a margin.
-	var my_half := Building.texture_for(kind).get_width() * 0.5
+	# Each building has a lot (meta lot_half, the old plinth width): keep lots apart with a margin.
+	var my_half := Building.lot_half(kind)
 	for group in ["buildings", "lairs"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var b := n as Building
-			var half := my_half + b.sprite.texture.get_width() * 0.5 + 24.0
+			var half := my_half + Building.lot_half(b.kind) + 24.0
 			var d := (b.global_position - pos).abs()
 			# Extra depth so a building in front doesn't hide the one behind it.
 			if d.x / half + d.y / (half * 0.5 + 110.0) < 1.0:
 				return "Too close to the %s" % b.display_name()
 	return ""
+
+
+## How many buildings of `kind` stand (or are being built).
+func count_of(kind: String) -> int:
+	var n := 0
+	for b in get_tree().get_nodes_in_group("buildings"):
+		if (b as Building).kind == kind:
+			n += 1
+	return n
+
+
+func is_guild(kind: String) -> bool:
+	return Config.BUILDINGS[kind].has("recruits")
+
+
+## How many guilds of a kind may stand: one, two once the castle reaches
+## Config.SECOND_GUILD_CASTLE_LEVEL. Other buildings are not limited.
+func guild_limit() -> int:
+	var lvl := castle.level if is_instance_valid(castle) else 1
+	return 2 if lvl >= Config.SECOND_GUILD_CASTLE_LEVEL else 1
+
+
+## Why `kind` can't be built at all right now (regardless of the spot), or "".
+func build_blocked(kind: String) -> String:
+	if not is_guild(kind):
+		return ""
+	var n := count_of(kind)
+	if n >= 2 or (n >= 1 and guild_limit() < 2 and Config.SECOND_GUILD_CASTLE_LEVEL > max_building_level()):
+		return "Already built"
+	if n >= guild_limit():
+		return "Already built (2nd at Castle Lv%d)" % Config.SECOND_GUILD_CASTLE_LEVEL
+	return ""
+
+
+## Cost of the next building of `kind`: a second guild costs more.
+func building_cost(kind: String) -> int:
+	var base := int(Config.BUILDINGS[kind]["cost"])
+	if is_guild(kind) and count_of(kind) >= 1:
+		return int(base * Config.SECOND_GUILD_COST_MULT)
+	return base
 
 
 func in_build_radius(pos: Vector2) -> bool:
@@ -233,7 +282,7 @@ func try_place_building(kind: String, pos: Vector2) -> String:
 	var err := placement_error(kind, pos)
 	if err != "":
 		return err
-	var cost: int = Config.BUILDINGS[kind]["cost"]
+	var cost := building_cost(kind)
 	if Game.gold < cost:
 		return "Not enough gold"
 	Game.spend(cost)
@@ -242,7 +291,7 @@ func try_place_building(kind: String, pos: Vector2) -> String:
 	world.add_child(b)
 	b.start_construction()
 	if is_instance_valid(terrain):
-		terrain.wear_ground(pos, 0.7 * float(Building.texture_for(kind).get_width()))
+		terrain.wear_ground(pos, Building.wear_radius(kind))
 	Game.selected = b
 	return "Building %s..." % b.display_name()
 
@@ -293,6 +342,9 @@ func action_blocked(target: Entity, action: String) -> String:
 				return "Max level"
 			if b.level >= max_building_level():
 				return "Locked"
+			var need := int(Config.building_stats(b.kind, b.level + 1).get("requires_castle", 0))
+			if need > 0 and (not is_instance_valid(castle) or castle.level < need):
+				return "Needs Castle Lv%d" % need
 	return ""
 
 
@@ -387,6 +439,7 @@ func claim_flag(flag: ExploreFlag, hero: Hero) -> void:
 	var amount := flag.bounty
 	flag.claim()
 	hero.reward(amount, false)
+	hero.gain_xp(Config.XP_FLAG)
 	Game.say("%s explored the area and earned %dg!" % [hero.hero_name, amount])
 
 
@@ -401,6 +454,14 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		var hero := killer as Hero
 		if hero != null and is_instance_valid(hero) and hero.is_alive():
 			hero.reward(target.gold_reward + target.bounty, true)
+			if target is Monster:
+				hero.gain_xp(hero.xp_for_kill((target as Monster).level))
+		if target is Building:
+			# A den is a big deal: every hero close by learns from it.
+			for n in get_tree().get_nodes_in_group("heroes"):
+				var h := n as Hero
+				if h.is_alive() and h.global_position.distance_to(target.global_position) < Config.XP_SHARE_RADIUS:
+					h.gain_xp(Config.XP_DEN)
 			if target.bounty > 0:
 				Game.say("%s claimed a %dg bounty!" % [hero.hero_name, target.bounty])
 		elif target.bounty > 0:
@@ -411,13 +472,15 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			Game.say("%s destroyed!" % target.display_name() + (" %d left." % left if left > 0 else ""))
 	elif target is Hero:
 		Game.stats["hero_deaths"] += 1
-		Game.say("%s has fallen!" % (target as Hero).hero_name)
+		var fallen := target as Hero
+		Game.say("%s (level %d) has fallen!" % [fallen.hero_name, fallen.level])
 	elif target == castle:
 		finish(false)
 	elif target is Building:
 		Game.say("Your %s was destroyed!" % target.display_name())
 	if target is Building:
 		eject_heroes(target as Building)
+		rehome_heroes(target as Building)
 
 
 ## Heroes inside a destroyed building stumble out of the door, a little hurt.
@@ -425,6 +488,23 @@ func eject_heroes(b: Building) -> void:
 	for h in heroes_inside(b):
 		h.leave_building()
 		h.take_damage(h.max_hp * 0.15, null)
+
+
+## Heroes of a destroyed guild move to another guild of their class with room, else the castle
+## (so the hero count never exceeds the capacity).
+func rehome_heroes(b: Building) -> void:
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if h.home != b:
+			continue
+		var new_home: Building = castle if is_instance_valid(castle) else null
+		for g in get_tree().get_nodes_in_group("guilds"):
+			var gb := g as Building
+			if gb != b and gb.is_ready() and gb.recruits() == h.hero_class and gb.hero_count() < gb.hero_capacity():
+				new_home = gb
+				break
+		h.home = new_home
+		h.refresh_abilities()
 
 
 func heroes_inside(b: Building) -> Array[Hero]:
@@ -436,12 +516,27 @@ func heroes_inside(b: Building) -> Array[Hero]:
 	return out
 
 
-func on_building_completed(b: Building) -> void:
+## Throttled alert (once per ALERT_INTERVAL per building) when one of our buildings is hit.
+func on_building_hit(b: Building) -> void:
+	if b.is_den() or Game.over:
+		return
+	var id := b.get_instance_id()
+	if Game.elapsed - float(_alert_times.get(id, -1000.0)) < ALERT_INTERVAL:
+		return
+	_alert_times[id] = Game.elapsed
+	last_alert_pos = b.global_position
+	Game.say("Your %s is under attack!  [Tab] to look" % b.display_name())
+
+
+## Returns true when it already told the player (so the building skips its own message).
+func on_building_completed(b: Building) -> bool:
 	if b.recruits() != "" and not has_meta("guild_tip"):
 		set_meta("guild_tip", true)
 		Game.say("Your %s is ready! Click it to recruit heroes." % b.display_name())
 		if dens_found() < dens_left():
 			Game.say("Then plant an Explore flag [F] to send heroes looking for the dens.")
+		return true
+	return false
 
 
 func finish(won: bool) -> void:

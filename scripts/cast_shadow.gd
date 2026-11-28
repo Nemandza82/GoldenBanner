@@ -18,6 +18,9 @@ extends Node
 ##   base_y (0.0)    local y of the ground line if the origin is not at the base
 ##   contact (false) add a soft ellipse under the object (units)
 ##   contact_size (Vector2(26, 8)) ellipse radii in px
+##   foot (none)     buildings on bare terrain: half extents of the footprint diamond (local px,
+##                   origin = its center). Sprite parts below the diamond's front edges cast no
+##                   shadow, so nothing shows in front of the walls.
 ##   static (auto)   true = never moves (props): no per-frame update
 ## WorldMap.build calls CastShadow.set_root(world) so shadows live in the world node; otherwise
 ## the current scene is used.
@@ -25,6 +28,7 @@ extends Node
 const LAYER_NAME := "CastShadowLayer"
 const Z_LAYER := -13
 const LAYER_SHADER := preload("res://scripts/cast_shadow_layer.gdshader")
+const CLIP_SHADER := preload("res://scripts/cast_shadow_clip.gdshader")
 
 static var root_node: Node2D = null
 static var _contact_tex: Texture2D = null
@@ -67,6 +71,11 @@ static func layer_for(node: Node) -> CanvasGroup:
 func _ready() -> void:
 	var l := layer_for(self)
 	_shadow = Sprite2D.new()
+	if opts.has("foot"):
+		var m := ShaderMaterial.new()
+		m.shader = CLIP_SHADER
+		m.set_shader_parameter("foot", opts["foot"])
+		_shadow.material = m
 	l.add_child(_shadow)
 	if opts.get("contact", false):
 		_contact = Sprite2D.new()

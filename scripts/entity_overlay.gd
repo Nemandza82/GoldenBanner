@@ -43,7 +43,8 @@ func _draw() -> void:
 		return
 	var selected := Game.selected == entity
 	# The selection ring is a GroundRing (drawn below the sprite), see Unit / Building.
-	if entity.show_hp_bar and (entity.hp < entity.max_hp or selected or entity.bounty > 0):
+	# Units (heroes, monsters) always show their bar; buildings only when hurt/selected/bountied.
+	if entity.show_hp_bar and (entity is Unit or entity.hp < entity.max_hp or selected or entity.bounty > 0):
 		var w := clampf(entity.radius * 2.4, 22.0, 70.0)
 		var y := -entity.bar_height
 		draw_rect(Rect2(-w / 2.0 - 1, y - 1, w + 2, 5), Color(0, 0, 0, 0.8))
@@ -51,3 +52,11 @@ func _draw() -> void:
 		var col := Color(0.75, 0.15, 0.12) if entity.is_in_group("monsters") or entity.is_in_group("lairs") \
 				else Color(0.3, 0.75, 0.3)
 		draw_rect(Rect2(-w / 2.0, y, w * frac, 3), col)
+	# Heroes always show their level in a small badge at the left end of the bar.
+	if entity is Hero:
+		var lw := clampf(entity.radius * 2.4, 22.0, 70.0)
+		var p := Vector2(-lw / 2.0 - 13.0, -entity.bar_height - 5.0)
+		draw_rect(Rect2(p, Vector2(11, 11)), Color(0.08, 0.07, 0.05, 0.9))
+		draw_rect(Rect2(p, Vector2(11, 11)), Color(0.9, 0.75, 0.4, 0.9), false, 1.0)
+		var font := ThemeDB.fallback_font
+		draw_string(font, p + Vector2(0, 9), str((entity as Hero).level), HORIZONTAL_ALIGNMENT_CENTER, 11, 9, Color(1, 0.88, 0.5))

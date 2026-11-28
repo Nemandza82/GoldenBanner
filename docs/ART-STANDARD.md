@@ -18,7 +18,7 @@ da prođe kroz ovaj standard. Provera je automatska (`tools/art/check_assets.py`
 |---|---|
 | heroj (Warrior/Rogue) | visina ~58 (ćelija 64x64) |
 | vuk | ~71x40 iz profila |
-| zgrade | širina 195–250 |
+| zgrade (bez ploče) | širina 180–235 (zamak 214, ceh 202, krčma 235, kovačnica 180, jazbina 220) |
 | kamen kaldrme | 8–12 |
 | busen trave u teksturi | 4–8 |
 | bor/smrča | visina 110–150 (mladi bor 72) |
@@ -114,6 +114,43 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   tople i noću, a jačaju prema `Lighting.light_factor()`. Gameplay ciklusa
   dana i noći za sada nema.
 
+## Zgrade (bez ploče, od 2026-11-28)
+- Zgrade **nemaju ugrađenu ploču** (postolje, kaldrmu, travnatu podlogu): stoje direktno na terenu.
+  Ispod zida se vidi teren grada (`terrain.wear_ground` gazi mesto pri gradnji), a kontaktna senka
+  (`CastShadow` opcija `contact`, elipsa upisana u `foot`) i senka gore levo spajaju zgradu sa tlom.
+- Izvori: `art/env/src/<kind>-v3.png` (zelena pozadina). v2 (sa pločom) ostaje radi istorije.
+  Zamak, ceh i kovačnica: ploča isečena skriptom (`art/buildings-pilot/b1_cut.py`), pa ivice
+  podnožja očišćene AI edit-om. Jazbina: samo skripta (pećina i kamenje oko ulaza su deo dizajna).
+  Krčma je nova, po konceptu `concept/Fearbane Tavern Asset Sheet.png`. Čist AI edit „ukloni
+  ploču“ ne radi (Nano Banana je uvek ostavlja), zato prvo skripta.
+- Razmera: zgrade izvedene iz v2 zadržavaju v2 razmeru (zgrada se ne povećava kad ploča nestane);
+  krčma je 235 px široka da bi bila u istoj klasi kao ceh. 1 art px = 1 world px, bez skaliranja u igri.
+- `python tools/art/export_buildings.py [kind...]` pravi `assets/buildings/<kind>.png` i
+  `assets/buildings/<kind>_meta.json` (world px, u odnosu na poziciju zgrade):
+  - `anchor`: piksel sprite-a koji stoji na poziciji zgrade (centar dijamanta podnožja zida);
+  - `foot`: polovine dijamanta za navigaciju; `blockers`: dodatni dijamanti za prop-ove van
+    zidova (npr. terasa i bačve krčme);
+  - `door`: tačka ispred vrata (uvek prohodna; tu heroji ulaze/izlaze i čudovišta izlaze);
+  - `ring`: centar i radijusi kruga selekcije; `lot_half`: pola širine placa za razmak između
+    zgrada; `wear`: radijus izgaženog tla.
+  Mere (anchor, vrata, foot, blockers) su po vrsti u tabeli `KINDS` u skripti, u pikselima izvora.
+- Kod: `Building.meta(kind)` čita json; `sprite_offset`, `footprint`, `entrance`/`door`,
+  `lot_half`, `wear_radius`, `ring_of` i blokiranje navigacije idu iz njega. `GroundRing` više ne
+  meri ploču iz alfe.
+- Posle promene sprite-a: `export_buildings.py`, zatim `export_lights.py` (proveriti ručne unose
+  ako su se pozicije pomerile), pa `godot --headless --path . --import`.
+- **Senke zgrada (pravilo za sve sadašnje i buduće zgrade):** pošto nema ploče, ispred zgrade ne
+  sme da se vidi nikakva senka.
+  - Bačenu senku (gore levo) prave samo delovi sprite-a IZNAD prednjih ivica dijamanta podnožja.
+    `CastShadow.attach(..., {"foot": foot})` uključuje `scripts/cast_shadow_clip.gdshader`, koji
+    odbacuje sve ispod tih ivica.
+  - Kontaktna senka je elipsa upisana u dijamant (`contact_size = foot * 0.7`), pa ne viri ispred
+    zida.
+  - Nova zgrada dobija ovo automatski preko `building.gd`, ako joj je `foot` u meta fajlu tačan
+    (dijamant podnožja zida, ne šire). Proveriti screenshot-om da ispred zida nema tamne mrlje.
+- Alternativa: stara krčma (preslikana v2, bez ploče) je u `assets/buildings/alt/tavern_old.png`
+  sa svojim svetlima i meta podacima; u igri se ne koristi.
+
 ## Teren (engine)
 - Mapa je `MapLayout` (podaci, `scripts/map_layout.gd`) koji `Terrain` (`scripts/terrain.gd`)
   pretvara u teren dok igra radi:
@@ -149,7 +186,7 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
 3. **Provera:** `python tools/art/check_assets.py`. Prijavljuje upscale (mreža blokova),
    zamućenje, mek alpha, veličinu van tabele i šavove na tile-ovima. Exit code 1 znači da nešto
    nije po standardu.
-4. **Svetla zgrada:** `python tools/art/export_lights.py` (posle svake promene sprite-a zgrade;
+4. **Zgrade i svetla:** `python tools/art/export_buildings.py`, pa `python tools/art/export_lights.py` (posle svake promene sprite-a zgrade;
    ručni unosi u `<kind>_lights.json` se čuvaju).
    Pregled je u `art/buildings-lights-preview.png`.
 5. Posle novih fajlova pokrenuti `godot --headless --path . --import`.

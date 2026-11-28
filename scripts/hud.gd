@@ -22,6 +22,8 @@ const MAX_TOASTS := 3
 
 var panel: SelectionPanel
 var overlay: Control
+var _top_bar: PanelContainer
+var _build_bar: PanelContainer
 var _gold_label: Label
 var _heroes_label: Label
 var _objective: Label
@@ -135,6 +137,7 @@ func _centered_label(root: Control, y: float, size: int, color: Color) -> Label:
 
 func _build_top(root: Control) -> void:
 	var p := PanelContainer.new()
+	_top_bar = p
 	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.position.y = 8
@@ -164,6 +167,7 @@ func _build_top(root: Control) -> void:
 func _build_bottom(root: Control) -> void:
 	# Bottom-left, so the selection panel (bottom-right) never covers it.
 	var p := PanelContainer.new()
+	_build_bar = p
 	p.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	p.grow_horizontal = Control.GROW_DIRECTION_END
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -217,8 +221,15 @@ func _refresh_build_buttons() -> void:
 		var entry: Array = _build_buttons[id]
 		var b: Button = entry[0]
 		var cost: int = entry[1]
-		b.text = "%s\n%dg" % [b.get_meta("title"), cost]
-		b.disabled = Game.gold < cost
+		var blocked := ""
+		if Config.BUILDINGS.has(id) and Game.kingdom != null:
+			cost = Game.kingdom.building_cost(id)
+			blocked = Game.kingdom.build_blocked(id)
+		b.text = "%s\n%s" % [b.get_meta("title"), blocked if blocked != "" else "%dg" % cost]
+		b.disabled = blocked != "" or Game.gold < cost
+		var desc: String = Config.BUILDINGS[id]["description"] if Config.BUILDINGS.has(id) \
+				else "Click the map to plant a flag: the first hero to reach it earns the reward and reveals the land."
+		b.tooltip_text = desc + ("\n(Not enough gold)" if b.disabled else "")
 
 
 func _build_overlay(root: Control) -> void:
@@ -302,6 +313,12 @@ func show_intro() -> void:
 ## has_next: a later campaign map exists (victory then offers "Next Map").
 func show_result(won: bool, text: String, has_next: bool) -> void:
 	overlay.visible = true
+	_grace.text = ""
+	var st := Game.stats
+	text += "\n\nTime %d:%02d   ·   Wolves slain %d   ·   Heroes recruited %d, lost %d   ·   Gold earned %d" % [
+		int(Game.elapsed) / 60, int(Game.elapsed) % 60, int(st.get("monsters_killed", 0)),
+		int(st.get("recruited", 0)), int(st.get("hero_deaths", 0)),
+		int(st.get("income", 0)) + int(st.get("taxes", 0))]
 	_overlay_title.text = "VICTORY!" if won else "DEFEAT"
 	_overlay_title.add_theme_color_override("font_color", GOLD if won else Color(0.9, 0.32, 0.27))
 	_overlay_sub.text = _map_name()
@@ -331,6 +348,15 @@ func _objective_text() -> String:
 	return str(Game.map_value("objective", Config.OBJECTIVE))
 
 
+## How far (screen px) the camera may pan past each map edge so nothing stays hidden under
+## the UI: x = left, y = top, z = right (selection panel), w = bottom (build bar + hint).
+func ui_margins() -> Vector4:
+	var top := _top_bar.position.y + _top_bar.size.y + 8.0 if _top_bar else 60.0
+	var bottom := _build_bar.size.y + 12.0 + 30.0 if _build_bar else 90.0
+	var right := panel.custom_minimum_size.x + 24.0 if panel else 310.0
+	return Vector4(60.0, round(top), round(right), round(bottom))
+
+
 func toast(text: String) -> void:
 	if text == "":
 		return
@@ -350,8 +376,9 @@ func set_hint(text: String) -> void:
 
 
 func refresh(heroes: int, capacity: int, dens_left: int, dens_found: int) -> void:
+	_refresh_build_buttons()
 	_gold_label.text = "Gold: %d" % Game.gold
 	_heroes_label.text = "Heroes: %d/%d" % [heroes, capacity]
 	_objective.text = "%s  ·  %s  (%d left, %d found)" % [_map_name(), _objective_text(), dens_left, dens_found]
 	var grace := int(ceilf(Game.grace_remaining()))
-	_grace.text = "Peaceful time: %ds  ·  Build your kingdom!" % grace if grace > 0 else ""
+	_grace.text = "Peaceful time: %ds  ·  Build your kingdom!" % grace if grace > 0 and not overlay.visible else ""

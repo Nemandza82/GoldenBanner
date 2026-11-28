@@ -16,7 +16,7 @@ static func info() -> Dictionary:
 		"starting_gold": 350,
 		"max_building_level": 1,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
-		"raids": {"first": 300.0, "interval": 160.0, "size": 2, "growth": 1, "level": 1},
+		"raids": {"first": 300.0, "interval": 150.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.25},
 		# A gentle first map: long peace, slow-growing dens, two warriors at the castle.
 		"grace_period": 90.0,
 		"den_growth_interval": 180.0,

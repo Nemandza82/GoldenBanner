@@ -25,7 +25,10 @@ var hero_name: String = ""
 ## Carried gold (float: taverns charge per second).
 var gold: float = 0.0
 var level: int = 1
-var xp: int = 0
+var xp: float = 0.0
+## Personal features gained by level: id -> Config.HERO_FEATURES entry.
+var features: Dictionary = {}
+var _second_wind_used: bool = false
 var kills: int = 0
 ## Bought gear tier per slot ("weapon"/"armor"), 0 = none.
 var gear := {"weapon": 0, "armor": 0}
@@ -128,6 +131,8 @@ func think(delta: float) -> void:
 	# Small scratches heal in the field after a few calm seconds.
 	if Game.elapsed - _last_hurt > Config.REGEN_DELAY and hp < max_hp:
 		hp = minf(max_hp, hp + Config.REGEN_PER_SECOND * delta)
+	if Game.elapsed - _last_hurt > Config.SECOND_WIND_RESET:
+		_second_wind_used = false
 
 	# Flee to rest when badly hurt; rogues also bolt when monsters crowd them (unless already
 	# at their rest place, where they stand their ground).
@@ -269,7 +274,8 @@ func _go_rest(delta: float) -> void:
 		return
 	var arrived := _near(rest)
 	var biter := _biter()
-	var flee_speed := speed * (Config.FLEE_SPEED_MULT if state == State.RETREAT else 1.0)
+	var flee_mult: float = Config.QUICK_ESCAPE_SPEED if features.has("quick_escape") else Config.FLEE_SPEED_MULT
+	var flee_speed := speed * (flee_mult if state == State.RETREAT else 1.0)
 	if biter != null and (arrived or biter.speed >= flee_speed):
 		target = biter
 		engage(biter, delta)
@@ -371,6 +377,11 @@ func _pursuers(e: Entity) -> int:
 ## Best reward (monster, den or explore flag): reward * bias / (distance + bias distance),
 ## weighed by the hero's health (a hurt hero prefers to heal unless the reward is big or the
 ## target weak) and shared with other heroes (fewer pursuers = more attractive, capped).
+## Veteran pride: the smallest reward this hero still cares about (0 below veteran levels).
+func min_bounty() -> int:
+	return maxi(0, level - Config.VETERAN_FROM_LEVEL + 1) * Config.VETERAN_BOUNTY_PER_LEVEL
+
+
 func _find_bounty() -> Entity:
 	var best: Entity = null
 	var best_score := 0.0
@@ -384,6 +395,8 @@ func _find_bounty() -> Entity:
 			var others := _pursuers(e)
 			if others >= int(Config.MAX_PURSUERS[group]) and goal != e:
 				continue
+			if e.bounty < min_bounty():
+				continue  # veteran pride: too small to bother
 			var bias: float = def["explore"] if group == "flags" else greed
 			var dist := global_position.distance_to(e.global_position)
 			var factor := hurt
@@ -464,8 +477,11 @@ func quip(text: String) -> void:
 
 # --- Combat -----------------------------------------------------------------------------
 
-func attack_damage(_t: Entity) -> float:
-	var d := damage
+func attack_damage(t: Entity) -> float:
+	var d := damage * (1.0 + float(_expertise()[1]))
+	# Sneak Attack: extra damage against a foe already fighting another hero.
+	if features.has("sneak_attack") and t != null and _engaged_by_other(t):
+		d += Config.SNEAK_PER_2_LEVELS * ceilf(level / 2.0)
 	var backstab: Dictionary = abilities.get("backstab", {})
 	if not backstab.is_empty() and randf() < float(backstab["chance"]):
 		d *= float(backstab["multiplier"])
@@ -493,6 +509,23 @@ func take_damage(amount: float, attacker: Entity) -> void:
 	var shield: Dictionary = abilities.get("shield_wall", {})
 	if not shield.is_empty():
 		amount *= float(shield["damage_taken"])
+	# Personal features and expertise.
+	var dodge := float(_expertise()[2])
+	if features.has("elusive"):
+		dodge += Config.ELUSIVE_DODGE
+	if features.has("slippery") and attacker is Monster and (attacker as Monster).raider:
+		dodge += Config.SLIPPERY_DODGE
+	if features.has("unbreakable"):
+		dodge += Config.UNBREAKABLE_CHANCE
+	if randf() < dodge:
+		Game.float_text(global_position + Vector2(0, -58), "Dodge", Color(0.8, 0.9, 1.0))
+		return
+	if features.has("tough"):
+		amount *= Config.TOUGH_DAMAGE_TAKEN
+	if features.has("second_wind") and not _second_wind_used and hp - amount < max_hp * Config.SECOND_WIND_BELOW:
+		_second_wind_used = true
+		hp = minf(max_hp, hp + max_hp * Config.SECOND_WIND_HEAL)
+		Game.float_text(global_position + Vector2(0, -72), "Second Wind!", Color(0.6, 1.0, 0.6))
 	# Vanish: a rogue about to drop low disappears instead of taking the hit.
 	var vanish: Dictionary = abilities.get("vanish", {})
 	if not vanish.is_empty() and Game.elapsed >= _vanish_ready_at \
@@ -507,25 +540,96 @@ func take_damage(amount: float, attacker: Entity) -> void:
 
 
 ## Called by the kingdom when this hero killed something worth `reward` gold.
+## Gold (and a kill) from the kingdom; XP comes separately through gain_xp.
 func reward(amount: int, was_kill: bool) -> void:
 	gold += amount
 	if amount > 0:
 		Game.float_text(global_position + Vector2(0, -64), "+%dg" % amount, Color(1.0, 0.85, 0.35))
 	if was_kill:
 		kills += 1
-		gain_experience()
 
 
-## One point of experience; level N needs N * HERO_LEVEL_KILLS in total.
-func gain_experience() -> void:
-	xp += 1
-	if xp >= level * Config.HERO_LEVEL_KILLS:
-		level += 1
-		max_hp += Config.HERO_LEVEL_HEALTH
-		hp = minf(max_hp, hp + Config.HERO_LEVEL_HEALTH)
-		damage += Config.HERO_LEVEL_DAMAGE
-		Game.float_text(global_position + Vector2(0, -76), "Level %d!" % level, Color(0.6, 1.0, 0.6))
-		Game.say("%s reached level %d!" % [hero_name, level])
+## XP for killing a monster of `monster_level`: less from foes below the hero's level.
+func xp_for_kill(monster_level: int) -> float:
+	var diff := monster_level - level
+	var f := 1.0 + (Config.XP_ABOVE * diff if diff >= 0 else Config.XP_BELOW * diff)
+	f = clampf(f, Config.XP_DIFF_RANGE[0], Config.XP_DIFF_RANGE[1])
+	return Config.XP_PER_MONSTER_LEVEL * monster_level * f
+
+
+func gain_xp(amount: float) -> void:
+	xp += amount
+	while level < Config.HERO_MAX_LEVEL and xp >= xp_needed(level + 1):
+		_level_up()
+
+
+## Total XP needed to reach `lvl` (lvl >= 2).
+static func xp_needed(lvl: int) -> float:
+	return float(Config.XP_TO_LEVEL[clampi(lvl - 2, 0, Config.XP_TO_LEVEL.size() - 1)])
+
+
+## 0..1 progress toward the next level.
+func xp_fraction() -> float:
+	if level >= Config.HERO_MAX_LEVEL:
+		return 1.0
+	var lo := 0.0 if level <= 1 else xp_needed(level)
+	return clampf((xp - lo) / (xp_needed(level + 1) - lo), 0.0, 1.0)
+
+
+## [from level, damage bonus, dodge] of the hero's current expertise step.
+func _expertise() -> Array:
+	var best: Array = Config.EXPERTISE[0]
+	for e: Array in Config.EXPERTISE:
+		if level >= int(e[0]):
+			best = e
+	return best
+
+
+func _engaged_by_other(t: Entity) -> bool:
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if h != self and (h as Hero).target == t:
+			return true
+	return false
+
+
+## Every level: HP (class hit die) and a little damage; stat boosts at 4 and 8 (brave heroes
+## train toughness, greedy ones their blade); class features at 3, 5, 7 and 9. Full heal.
+func _level_up() -> void:
+	level += 1
+	max_hp += float(def["hp_per_level"])
+	damage += 1.0
+	var news := ""
+	if Config.STAT_BOOST_LEVELS.has(level):
+		if greed >= 1.3:
+			damage *= 1.0 + Config.STAT_BOOST
+			news = "sharper blade"
+		else:
+			max_hp *= 1.0 + Config.STAT_BOOST
+			news = "tougher"
+	var feats: Dictionary = Config.HERO_FEATURES.get(hero_class, {})
+	if feats.has(level):
+		var f: Dictionary = feats[level]
+		features[f["id"]] = f
+		news = f["name"]
+		if f["id"] == "extra_attack":
+			attack_cooldown /= Config.EXTRA_ATTACK_SPEED
+	hp = max_hp
+	Game.float_text(global_position + Vector2(0, -76), "Level %d!" % level, Color(0.6, 1.0, 0.6))
+	Game.say("%s reached level %d%s!" % [hero_name, level, (": " + news) if news != "" else ""])
+
+
+## The next level that brings a feature or a boost, as text ("Level 5: Extra Attack"), or "".
+func next_milestone() -> String:
+	var feats: Dictionary = Config.HERO_FEATURES.get(hero_class, {})
+	for l in range(level + 1, Config.HERO_MAX_LEVEL + 1):
+		if feats.has(l):
+			return "Level %d: %s" % [l, feats[l]["name"]]
+		if Config.STAT_BOOST_LEVELS.has(l):
+			return "Level %d: training (+%d%% %s)" % [l, int(Config.STAT_BOOST * 100.0), "damage" if greed >= 1.3 else "HP"]
+		for e: Array in Config.EXPERTISE:
+			if int(e[0]) == l:
+				return "Level %d: expertise (+%d%% damage)" % [l, int(float(e[1]) * 100.0)]
+	return ""
 
 
 # --- Selection panel ---------------------------------------------------------------------
@@ -563,7 +667,8 @@ func status_text() -> String:
 func describe() -> String:
 	var lines: Array[String] = [
 		"Status: %s" % status_text(),
-		"Level %d  ·  Kills %d  ·  Damage %d" % [level, kills, int(damage)],
+		"Level %d  ·  Kills %d  ·  Damage %d" % [level, kills, int(damage * (1.0 + float(_expertise()[1])))],
+		"XP %d / %d" % [int(xp), int(xp_needed(level + 1))] if level < Config.HERO_MAX_LEVEL else "Max level",
 		"Carrying %dg" % int(gold),
 		_personality(),
 	]
@@ -578,5 +683,15 @@ func describe() -> String:
 		names.append(abilities[a]["name"])
 	if not names.is_empty():
 		lines.append("[color=#9fd8ff]%s[/color]" % ", ".join(names))
+	var fnames: Array[String] = []
+	for f: String in features:
+		fnames.append(features[f]["name"])
+	if not fnames.is_empty():
+		lines.append("[color=#b6e39c]%s[/color]" % ", ".join(fnames))
+	var nxt := next_milestone()
+	if nxt != "":
+		lines.append("[color=#aaaab9]Next: %s[/color]" % nxt)
+	if min_bounty() > 0:
+		lines.append("[color=#e0b070]Veteran: ignores bounties under %dg[/color]" % min_bounty())
 	lines.append("[color=#aaaab9]%s[/color]" % def["description"])
 	return "\n".join(lines)
