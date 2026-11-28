@@ -66,7 +66,7 @@ def row(items, title, gap=26, pad=18):
     sprites = [(lab, *load(k)) for lab, k in items]
     above = max(m['anchor'][1] for _, _, m in sprites)
     below = max(s.height - m['anchor'][1] for _, s, m in sprites) + 30
-    W = sum(s.width for _, s, _ in sprites) + gap * (len(sprites) - 1) + pad * 2
+    W = sum(max(s.width, 150) for _, s, _ in sprites) + gap * (len(sprites) - 1) + pad * 2
     top = 52
     H = int(top + above + below)
     c = ground(W, H)
@@ -76,7 +76,8 @@ def row(items, title, gap=26, pad=18):
     x = pad
     base = top + above
     for lab, s, m in sprites:
-        ox, oy = x, int(base - m['anchor'][1])
+        slot = max(s.width, 150)
+        ox, oy = x + (slot - s.width) // 2, int(base - m['anchor'][1])
         shadow(c, s, m, ox, oy)
         c.alpha_composite(s, (ox, oy))
         if DEBUG:
@@ -87,7 +88,7 @@ def row(items, title, gap=26, pad=18):
             dx, dy = ax + m['door'][0], ay + m['door'][1]
             d.ellipse((dx - 3, dy - 3, dx + 3, dy + 3), outline=(0, 255, 255))
         d.text((x, top - 4 - 26 + 6 + 0), f'{lab}  {s.width}x{s.height}', fill=(235, 235, 235), font=FONT)
-        x += s.width + gap
+        x += slot + gap
     return c
 
 

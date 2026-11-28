@@ -129,6 +129,17 @@ static func set_test_progress(completed: Array[String]) -> void:
 		_progress[id] = {"completed": true, "best_time": 300.0 + 97.0 * _progress.size(), "wins": 1, "plays": 2}
 
 
+## Test hook: results are not written back.
+static func disable_saving() -> void:
+	read_only = true
+
+
+## Test hook: read and write progress in another file.
+static func use_progress_path(path: String) -> void:
+	progress_path = path
+	reload()
+
+
 static func reload() -> void:
 	_loaded = false
 	_ensure()
@@ -206,6 +217,25 @@ static func _load_progress() -> void:
 					p["best_time"] = -1.0
 				_progress[id] = p
 				break
+
+
+## Chronicle of the fallen (all maps): [{name, class, level, kills, map, time}], newest last.
+static func fallen() -> Array:
+	var cfg := ConfigFile.new()
+	if cfg.load(progress_path) != OK:
+		return []
+	return cfg.get_value("chronicle", "fallen", [])
+
+
+static func add_fallen(entry: Dictionary) -> void:
+	if read_only:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(progress_path)
+	var list: Array = cfg.get_value("chronicle", "fallen", [])
+	list.append(entry)
+	cfg.set_value("chronicle", "fallen", list)
+	cfg.save(progress_path)
 
 
 static func is_completed_raw(id: String) -> bool:

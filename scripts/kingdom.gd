@@ -101,15 +101,17 @@ func _update_raids() -> void:
 	var den := _raid_den()
 	if den == null:
 		return
-	var size := int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent
+	# Size grows per raid up to "size_cap"; past the cap only the level keeps growing.
+	var size := mini(int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent, int(raids.get("size_cap", 999)))
+	var pack := _raid_pack(den, size)
 	if not _raid_warned and Game.elapsed >= _next_raid - RAID_WARNING:
 		_raid_warned = true
-		Game.say("A pack of %d %s is gathering in the %s!" % [size, den.spawns_text(), _direction(den.global_position)])
+		Game.say("A pack of %d %s is gathering in the %s!" % [size, _pack_names(pack), _direction(den.global_position)])
 	if Game.elapsed >= _next_raid:
 		# Raids escalate until the dens are gone: level_growth levels per raid sent.
 		var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
-		for i in size:
-			var m := den.spawn_monster(lvl)
+		for kind: String in pack:
+			var m := den.spawn_monster(lvl, kind)
 			m.den = null  # not counted against the den's own monsters
 			m.raider = true
 		_raids_sent += 1
@@ -144,11 +146,40 @@ func _update_towers(delta: float) -> void:
 		_tower_cooldown[id] = maxf(cd, 0.0)
 
 
+## Is a raid pack in the field right now?
+func raid_active() -> bool:
+	for n in get_tree().get_nodes_in_group("monsters"):
+		if (n as Monster).raider:
+			return true
+	return false
+
+
 ## Seconds until the next raid wave (INF when this map has none).
 func seconds_to_raid() -> float:
 	if _next_raid < 0.0:
 		return INF
 	return maxf(0.0, _next_raid - Game.elapsed)
+
+
+## The kinds in a raid of `size`: the map's "pack" list repeated (e.g. ["wolf", "wolf", "bandit"]),
+## else the den's own spawn list.
+func _raid_pack(den: Building, size: int) -> Array[String]:
+	var src: Array = Game.map_value("raids", {}).get("pack", den.stats.get("enemies", ["wolf"]))
+	var out: Array[String] = []
+	for i in size:
+		var k: String = src[i % src.size()]
+		out.append(k if Config.ENEMIES.has(k) else Config.FALLBACK_ENEMY)
+	return out
+
+
+## "wolves and bandits" for a pack.
+func _pack_names(pack: Array[String]) -> String:
+	var names: Array[String] = []
+	for k in pack:
+		var n := Config.plural(k).to_lower()
+		if not names.has(n):
+			names.append(n)
+	return " and ".join(names)
 
 
 ## The den the next raid comes from (stable until it is sent).
@@ -275,14 +306,16 @@ func guild_limit() -> int:
 
 ## Why `kind` can't be built at all right now (regardless of the spot), or "".
 func build_blocked(kind: String) -> String:
-	# Data-driven requirement: "requires_castle" on the building definition.
-	var need := int(Config.BUILDINGS[kind].get("requires_castle", 0))
-	if need > 0 and (not is_instance_valid(castle) or castle.level < need):
-		return "Needs Castle Lv%d" % need
+	# The castle level decides when a known building can be built (Config "castle_level").
+	var need := int(Config.BUILDINGS[kind].get("castle_level", 1))
+	if need > max_castle_level():
+		return "Locked on this map"
+	if need > castle_level():
+		return "Requires Castle Lv%d" % need
 	if not is_guild(kind):
 		return ""
 	var n := count_of(kind)
-	if n >= 2 or (n >= 1 and guild_limit() < 2 and Config.SECOND_GUILD_CASTLE_LEVEL > max_building_level()):
+	if n >= 2 or (n >= 1 and Config.SECOND_GUILD_CASTLE_LEVEL > max_castle_level()):
 		return "Already built"
 	if n >= guild_limit():
 		return "Already built (2nd at Castle Lv%d)" % Config.SECOND_GUILD_CASTLE_LEVEL
@@ -309,8 +342,32 @@ func build_radius() -> float:
 	return Game.layout.build_radius if Game.layout != null else 490.0
 
 
-func max_building_level() -> int:
-	return int(Game.map_value("max_building_level", Config.MAX_BUILDING_LEVEL))
+## Highest castle level on this map (map info "max_castle_level").
+func max_castle_level() -> int:
+	return int(Game.map_value("max_castle_level", Config.MAX_CASTLE_LEVEL))
+
+
+func castle_level() -> int:
+	return castle.level if is_instance_valid(castle) else 1
+
+
+## Why the castle can't go to the next level yet ("Needs 2 buildings"), or "".
+func castle_requirement(next_level: int) -> String:
+	var req: Array = Config.building_stats("castle", next_level).get("requires_buildings", [0, 0])
+	var count := 0
+	var at_two := 0
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b == castle or not b.is_ready():
+			continue
+		count += 1
+		if b.level >= 2:
+			at_two += 1
+	if count < int(req[0]):
+		return "Needs %d buildings" % int(req[0])
+	if at_two < int(req[1]):
+		return "Needs a building at Lv2"
+	return ""
 
 
 func try_place_building(kind: String, pos: Vector2) -> String:
@@ -374,7 +431,7 @@ func action_blocked(target: Entity, action: String) -> String:
 		return "Building..."
 	match action:
 		"recruit":
-			if b.hero_count() + b.train_queue.size() >= b.hero_capacity():
+			if b.hero_count() + b.train_queue.size() + orphans_of(b.recruits()).size() >= b.hero_capacity():
 				return "Guild full"
 			if b.train_queue.size() >= 1 + Config.RECRUIT_QUEUE_MAX:
 				return "Queue full"
@@ -385,11 +442,16 @@ func action_blocked(target: Entity, action: String) -> String:
 				return "Upgrading..."
 			if Config.upgrade_cost(b.kind, b.level) < 0:
 				return "Max level"
-			if b.level >= max_building_level():
-				return "Locked"
-			var need := int(Config.building_stats(b.kind, b.level + 1).get("requires_castle", 0))
-			if need > 0 and (not is_instance_valid(castle) or castle.level < need):
-				return "Needs Castle Lv%d" % need
+			var nxt := b.level + 1
+			if b == castle:
+				if nxt > max_castle_level():
+					return "Locked on this map"
+				var why := castle_requirement(nxt)
+				if why != "":
+					return why
+			elif nxt > castle_level() and not (is_guild(b.kind) and nxt == 4):
+				# Buildings can't outgrow the castle (a guild's level 4 is the exception).
+				return "Requires Castle Lv%d" % nxt
 	return ""
 
 
@@ -546,6 +608,7 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		Game.stats["hero_deaths"] += 1
 		var fallen := target as Hero
 		Game.say("%s (level %d) has fallen!" % [fallen.hero_name, fallen.level])
+		_hero_fell(fallen)
 	elif target == castle:
 		finish(false)
 	elif target is Building:
@@ -570,12 +633,37 @@ func rehome_heroes(b: Building) -> void:
 		if h.home != b:
 			continue
 		var new_home: Building = castle if is_instance_valid(castle) else null
+		h.orphan = true
 		for g in get_tree().get_nodes_in_group("guilds"):
 			var gb := g as Building
 			if gb != b and gb.is_ready() and gb.recruits() == h.hero_class and gb.hero_count() < gb.hero_capacity():
 				new_home = gb
+				h.orphan = false
 				break
 		h.home = new_home
+		h.refresh_abilities()
+
+
+## Heroes of `cls` whose guild was destroyed and who have no new guild yet.
+func orphans_of(cls: String) -> Array[Hero]:
+	var out: Array[Hero] = []
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if h.orphan and h.hero_class == cls and h.is_alive():
+			out.append(h)
+	return out
+
+
+## A new guild takes in the orphans of its class, up to its capacity.
+func adopt_orphans(g: Building) -> void:
+	var cls := g.recruits()
+	if cls == "":
+		return
+	for h in orphans_of(cls):
+		if g.hero_count() >= g.hero_capacity():
+			break
+		h.home = g
+		h.orphan = false
 		h.refresh_abilities()
 
 
@@ -602,6 +690,11 @@ func on_building_hit(b: Building) -> void:
 
 ## A timed upgrade finished: guild heroes get the new abilities.
 func on_upgraded(b: Building) -> void:
+	if b == castle:
+		var unl := Config.castle_unlocks(b.level)
+		Game.say("The Castle is now a %s (level %d)!%s" % [Config.CASTLE_NAMES[b.level - 1], b.level,
+				(" New buildings: " + ", ".join(unl)) if not unl.is_empty() else ""])
+		return
 	for n in get_tree().get_nodes_in_group("heroes"):
 		var h := n as Hero
 		if h.home == b:
@@ -613,7 +706,51 @@ func on_upgraded(b: Building) -> void:
 
 
 ## Returns true when it already told the player (so the building skips its own message).
+## A hero died: loot bag, grave marker and an entry in the chronicle of the fallen.
+func _hero_fell(h: Hero) -> void:
+	var pos := h.global_position
+	var bag_gold := int(h.gold) + int(h.gear_value() * Config.LOOT_GEAR_SHARE)
+	if bag_gold > 0 or h.potions > 0:
+		var bag := LootBag.new()
+		bag.position = pos + Vector2(6, 4)
+		bag.gold = bag_gold
+		bag.potions = h.potions
+		bag.potion_heal = h.potion_heal
+		bag.owner_name = h.hero_name
+		world.add_child(bag)
+	var grave := GraveMarker.new()
+	grave.position = pos
+	grave.hero_name = h.hero_name
+	world.add_child(grave)
+	var entry := {
+		"name": h.hero_name, "class": h.class_label(), "level": h.level, "kills": h.kills,
+		"map": str(Game.map_value("name", "")), "time": int(Game.elapsed),
+	}
+	var fallen: Array = Game.stats.get("fallen", [])
+	fallen.append(entry)
+	Game.stats["fallen"] = fallen
+	Campaign.add_fallen(entry)
+
+
+## A hero picks up a loot bag: gold (and any reward on it), potions if it has room.
+func loot(bag: LootBag, h: Hero) -> void:
+	if not is_instance_valid(bag) or not bag.is_alive():
+		return
+	var got := bag.value()
+	h.gold += got
+	if bag.potions > 0 and h.potions < Config.POTION_MAX:
+		h.potions += 1
+		h.potion_heal = maxf(h.potion_heal, bag.potion_heal)
+	Game.say("%s looted %s (+%dg)" % [h.hero_name, bag.display_name(), got])
+	Game.stats["looted"] = int(Game.stats.get("looted", 0)) + 1
+	var line: String = h.def.get("loot_line", "")
+	if line != "":
+		h.quip(line)
+	bag.take()
+
+
 func on_building_completed(b: Building) -> bool:
+	adopt_orphans(b)
 	if b.recruits() != "" and not has_meta("guild_tip"):
 		set_meta("guild_tip", true)
 		Game.say("Your %s is ready! Click it to recruit heroes." % b.display_name())

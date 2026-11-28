@@ -478,9 +478,10 @@ func door() -> Vector2:
 	return entrance() + Vector2(randf_range(-12.0, 12.0), randf_range(0.0, 4.0))
 
 
-func spawn_monster(lvl: int) -> Monster:
+## kind: a specific monster kind (raid packs), else a random one from the lair's list.
+func spawn_monster(lvl: int, kind: String = "") -> Monster:
 	var enemies: Array = stats.get("enemies", [stats["enemy"]])
-	var m := Monster.new().setup(enemies.pick_random(), lvl, self)
+	var m := Monster.new().setup(kind if kind != "" else enemies.pick_random(), lvl, self)
 	m.position = door()
 	m.visible = false
 	get_parent().add_child(m)
@@ -527,6 +528,10 @@ func _describe_plain() -> String:
 	var cls := recruits()
 	if cls != "":
 		var training := "" if train_queue.is_empty() else "  (+%d in training)" % train_queue.size()
+		if is_instance_valid(Game.kingdom):
+			var homeless := Game.kingdom.orphans_of(cls).size()
+			if homeless > 0:
+				training += "  (+%d without a guild)" % homeless
 		lines.append("%ss: %d/%d%s" % [Config.HEROES[cls]["name"], hero_count(), hero_capacity(), training])
 	if kind == "tavern":
 		lines.append("Wounded heroes with gold rest here.\nHealing %d/s  ·  Tax %d%%" % [

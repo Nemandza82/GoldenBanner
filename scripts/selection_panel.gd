@@ -148,9 +148,24 @@ func reward_amount() -> int:
 	return Config.BOUNTY_AMOUNTS[reward_index]
 
 
+## The actions shown for e (same filter as the buttons).
+func _shown_actions(e: Entity) -> Array[String]:
+	var out: Array[String] = []
+	for a in e.actions():
+		if a == "upgrade" and Game.kingdom != null and Game.kingdom.max_castle_level() <= 1:
+			continue
+		out.append(a)
+	return out
+
+
 func select(e: Entity) -> void:
 	if e == target and visible:
-		return
+		var have: Array[String] = []
+		for k: String in _buttons:
+			have.append(k)
+		if have == _shown_actions(e):
+			return
+		visible = false  # actions changed: rebuild below
 	target = e
 	for b in _buttons.values():
 		(b as Button).queue_free()
@@ -160,7 +175,7 @@ func select(e: Entity) -> void:
 		return
 	for a in e.actions():
 		# No upgrades at all on this map (max level 1): don't show a locked button.
-		if a == "upgrade" and Game.kingdom != null and Game.kingdom.max_building_level() <= 1:
+		if a == "upgrade" and Game.kingdom != null and Game.kingdom.max_castle_level() <= 1:
 			continue
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT

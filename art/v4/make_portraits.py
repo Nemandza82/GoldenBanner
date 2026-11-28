@@ -10,9 +10,9 @@ C = 'concept/Fearbane '
 JOBS = {  # kind: (sheet, x0, y0, width) -> height follows the 96x104 aspect
     'rogue': (C + 'Hero Units Rogue.png', 190, 150, 400, 0),
     'ranger': (C + 'Hero Units Concept Sheet.png', 428, 150, 270, 0),
-    'bandit': (C + 'Mountain Cave Creeps.png', 125, 488, 185, 0.7),
-    'cave_troll': (C + 'Mountain Cave Creeps.png', 205, 232, 190, 0.7),
-    'skeleton': (C + 'Graveyard Creature Compendium.png', 140, 232, 190, 0),
+    'bandit': (C + 'Mountain Cave Creeps.png', 358, 556, 108, 0.7),
+    'cave_troll': (C + 'Mountain Cave Creeps.png', 205, 238, 190, 0.7),
+    'skeleton': (C + 'Graveyard Creature Compendium.png', 140, 238, 190, 0),
     'wraith': (C + 'Graveyard Creature Compendium.png', 205, 735, 215, 0),
 }
 only = sys.argv[1:]

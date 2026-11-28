@@ -30,8 +30,18 @@ var _layout_png: String = ""
 ## selects the first such entity (and centers the camera on it) just before the screenshot.
 var _select: String = ""
 var _result_file: String = ""
+## Regression probe: a hurt hero attacked at the castle door must not flicker in and out.
+var _probe_door: bool = false
+## Regression probe: heroes of a destroyed guild move into the rebuilt guild and count.
+var _probe_orphans: bool = false
+## Test hook --roster: open the hero roster (for screenshots).
+var _open_roster: bool = false
+var _probe_hero: Hero = null
+var _probe_t: float = -1.0
 var _terrain: Terrain = null
 static var _first_start: bool = true
+## [Session] Esc menu and the menu buttons on the intro/result card (scripts/ui/game_menus.gd).
+var _menus: GameMenus = null
 
 
 func _ready() -> void:
@@ -49,6 +59,12 @@ func _ready() -> void:
 			_cam_override = a.trim_prefix("--cam=")
 		elif a.begins_with("--speed="):
 			Engine.time_scale = float(a.trim_prefix("--speed="))
+		elif a == "--roster":
+			_open_roster = true
+		elif a == "--probe-orphans":
+			_probe_orphans = true
+		elif a == "--probe-door":
+			_probe_door = true
 		elif a.begins_with("--result-file="):
 			_result_file = a.trim_prefix("--result-file=")
 		elif a.begins_with("--select="):
@@ -63,6 +79,14 @@ func _ready() -> void:
 			map_arg = a.trim_prefix("--map=")
 		elif _first_start and a == "--skirmish":
 			Game.skirmish = true
+	# [Session] Started from the menus (scripts/session.gd): mode, map and seed come from the
+	# Session; the command-line args above only drive direct (test) starts.
+	if Session.active():
+		_first_start = false
+		Game.skirmish = Session.is_skirmish()
+		if not Game.skirmish and MapGen.CAMPAIGN.has(Session.map_id):
+			Game.campaign_index = MapGen.CAMPAIGN.find(Session.map_id)
+		seed_value = Session.seed_for_start()
 	if _first_start:
 		# Continue the campaign where the player left off (the newest unlocked map).
 		Game.load_progress()
@@ -79,15 +103,19 @@ func _ready() -> void:
 	var map_id := MapGen.CAMPAIGN[Game.campaign_index]
 	if Game.skirmish and not MapGen.CAMPAIGN.has(map_arg):
 		map_id = MapGen.CAMPAIGN[seed_value % MapGen.CAMPAIGN.size()]
-	var layout := MapGen.generate_map(map_id, seed_value, MapGen.skirmish_size(seed_value) if Game.skirmish else Vector2.ZERO)
+	if Session.active() and not Game.skirmish:
+		map_id = Session.map_id # [Session] the world map node's map
+	var layout := MapGen.generate_map(map_id, seed_value, Session.map_size(seed_value, Game.skirmish))
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
 	if Game.skirmish:
 		# Everything unlocked, nothing to introduce.
 		Game.map_info["name"] = "Skirmish: %s" % Game.map_info["name"]
 		Game.map_info["buildings"] = Config.BUILD_ORDER.duplicate()
-		Game.map_info["max_building_level"] = 3
+		Game.map_info["max_castle_level"] = 3
 		Game.map_info["new"] = []
+	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
+	Difficulty.apply(layout, Game.map_info, Session.difficulty(Game.skirmish))
 	Game.reset(layout.rect(), self)
 	print("map=%s seed=%d theme=%s dens=%d bridges=%d" % [map_id, seed_value, layout.theme,
 		layout.dens.size(), layout.bridges.size()])
@@ -137,6 +165,8 @@ func _ready() -> void:
 
 	hud = Hud.new()
 	add_child(hud)
+	_menus = GameMenus.new().setup(hud, self) # [Session]
+	add_child(_menus)
 	# Fill the top bar now (the world is paused behind the intro card).
 	hud.refresh(0, kingdom.hero_capacity(), kingdom.dens_left(), kingdom.dens_found())
 	camera.overscroll = hud.ui_margins()
@@ -144,6 +174,9 @@ func _ready() -> void:
 	hud.flag_pressed.connect(_start_flag)
 	hud.begin_pressed.connect(_begin)
 	hud.pause_pressed.connect(_toggle_pause)
+	hud.roster.hero_picked.connect(func(h: Hero) -> void:
+		Game.selected = h
+		camera.look_at_point(h.global_position))
 	hud.restart_pressed.connect(_restart.bind(false))
 	hud.next_pressed.connect(_restart.bind(true))
 	hud.mode_pressed.connect(func() -> void:
@@ -247,6 +280,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match key.keycode:
 			KEY_ESCAPE: _cancel_or_deselect()
 			KEY_F: _start_flag()
+			KEY_H:
+				hud.roster.toggle()
 			KEY_TAB:
 				# Jump to the last building that was attacked.
 				if kingdom.last_alert_pos.x != INF:
@@ -362,10 +397,14 @@ func _pick(pos: Vector2) -> Entity:
 
 func _on_finished(won: bool, text: String) -> void:
 	_cancel()
-	var has_next := not Game.skirmish and Game.campaign_index < MapGen.CAMPAIGN.size() - 1
-	if won and not Game.skirmish and not _autoplay:
+	# [Session] From the menus the campaign continues on the world map (no linear "Next Map").
+	var has_next := not Session.active() and not Game.skirmish and Game.campaign_index < MapGen.CAMPAIGN.size() - 1
+	if won and not Game.skirmish and not _autoplay and not Session.active():
 		Game.complete_map(Game.campaign_index, MapGen.CAMPAIGN[Game.campaign_index])
+	Session.report_result(won, Game.elapsed)
 	hud.show_result(won, text, has_next)
+	if _menus != null:
+		_menus.show_result_buttons()
 	_report("RESULT: %s at t=%ds %s" % ["victory" if won else "defeat", int(Game.elapsed), _result_stats()])
 	if _autoplay:
 		get_tree().quit()
@@ -374,6 +413,14 @@ func _on_finished(won: bool, text: String) -> void:
 # --- Test hooks -------------------------------------------------------------------------
 
 func _test_hooks(delta: float) -> void:
+	if _open_roster and _shot_path != "" and _clock >= _shot_time - 1.0:
+		_open_roster = false
+		hud.roster.toggle()
+	if _probe_door:
+		_run_door_probe(delta)
+	if _probe_orphans:
+		_probe_orphans = false
+		_run_orphan_probe()
 	if _autoplay and not Game.over:
 		_auto_next -= delta
 		if _auto_next <= 0.0:
@@ -394,6 +441,63 @@ func _test_hooks(delta: float) -> void:
 		img.save_png(_shot_path)
 		print("screenshot saved: ", _shot_path)
 		_shot_path = ""
+		get_tree().quit()
+
+
+## Builds a guild, gives it 4 warriors + 2 more (6 heroes of the class), destroys it, rebuilds it:
+## the new guild must take 4, the other 2 wait without a guild and recruiting must be blocked.
+func _run_orphan_probe() -> void:
+	var g1 := _instant_guild()
+	var heroes: Array[Hero] = []
+	for i in 6:
+		var h := kingdom.spawn_hero("warrior", g1)
+		heroes.append(h)
+	g1.take_damage(99999.0, null)
+	var orphans_after_loss := kingdom.orphans_of("warrior").size()
+	var g2 := _instant_guild()
+	kingdom.on_building_completed(g2)
+	var in_new := g2.hero_count()
+	var left := kingdom.orphans_of("warrior").size()
+	var blocked := kingdom.action_blocked(g2, "recruit")
+	var ok := orphans_after_loss == 6 and in_new == 4 and left == 2 and blocked == "Guild full"
+	print("PROBE orphans: orphaned=%d adopted=%d still_homeless=%d recruit=\"%s\" -> %s" % [
+		orphans_after_loss, in_new, left, blocked, "PASS" if ok else "FAIL"])
+	# Panel: the Cancel Upgrade button must disappear as soon as the upgrade finishes.
+	Game.selected = g2
+	g2.start_upgrade(0)
+	g2.upgrade_left = 0.3
+	await get_tree().create_timer(0.15).timeout
+	var during := hud.panel._buttons.has("cancel_upgrade")
+	await get_tree().create_timer(0.6).timeout
+	var after := hud.panel._buttons.has("cancel_upgrade")
+	print("PROBE cancel button: during=%s after=%s level=%d -> %s" % [during, after, g2.level,
+		"PASS" if during and not after and g2.level == 2 else "FAIL"])
+	get_tree().quit()
+
+
+func _instant_guild() -> Building:
+	var b := Building.new().setup("guild_warrior")
+	b.position = _free_spot("guild_warrior")
+	add_child(b)
+	return b
+
+
+func _run_door_probe(delta: float) -> void:
+	if _probe_t < 0.0:
+		_probe_t = 0.0
+		_probe_hero = kingdom.spawn_hero("warrior", castle)
+		_probe_hero.global_position = castle.entrance() + Vector2(0, 10)
+		_probe_hero.hp = _probe_hero.max_hp * 0.2
+		for i in 2:
+			var w := Monster.new().setup("wolf", 1, null)
+			w.position = castle.entrance() + Vector2(30 + i * 10, 20)
+			add_child(w)
+		return
+	_probe_t += delta
+	if _probe_t >= 20.0:
+		var n := _probe_hero.door_transitions if is_instance_valid(_probe_hero) else -1
+		print("PROBE door: transitions=%d alive=%s inside=%s -> %s" % [n, is_instance_valid(_probe_hero) and _probe_hero.is_alive(),
+				is_instance_valid(_probe_hero) and _probe_hero.inside != null, "PASS" if n >= 0 and n <= 3 else "FAIL"])
 		get_tree().quit()
 
 
@@ -621,7 +725,8 @@ func _hero_levels() -> String:
 
 func _result_stats() -> String:
 	var hp := castle.hp / castle.max_hp if is_instance_valid(castle) and castle.is_alive() else 0.0
-	return _hero_levels() + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
+	return _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
+			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
 		Game.stats["income"], Game.stats["taxes"], Game.gold]

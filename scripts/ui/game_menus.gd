@@ -1,0 +1,154 @@
+class_name GameMenus
+extends CanvasLayer
+## In-game menus that lead back to the menu screens (kept out of hud.gd):
+## - a row of buttons on the HUD's intro / result card: World Map or New Random Map, Main Menu;
+## - the Esc menu (Resume / World Map / Main Menu), which pauses the game while open.
+## main.gd adds it after the HUD and calls show_result_buttons() when the game ends.
+
+var _hud: Hud
+var _world: Node
+var _row: HBoxContainer
+var _menu: Control
+var _was_paused: bool = false
+
+
+func setup(hud: Hud, world: Node) -> GameMenus:
+	_hud = hud
+	_world = world
+	return self
+
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_esc_menu()
+	# The intro card's old campaign/skirmish switch is replaced by the menus.
+	if Session.active() and _hud._mode_button != null:
+		_hud._mode_button.visible = false
+	_row = HBoxContainer.new()
+	_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_row.add_theme_constant_override("separation", 14)
+	var card_box := _hud._overlay_button.get_parent()
+	card_box.add_child(_row)
+	_fill_row(false)
+	_test_hooks()
+
+
+## Buttons under the result card's main button (Play Again / Try Again stay on the HUD).
+func show_result_buttons() -> void:
+	_fill_row(true)
+
+
+func _fill_row(after_game: bool) -> void:
+	for c in _row.get_children():
+		c.queue_free()
+	if Session.mode == "campaign":
+		_row_button("World Map" if after_game else "Back to World Map", Session.go_world_map)
+	elif Session.mode == "skirmish":
+		if after_game:
+			_row_button("New Random Map", Session.new_random_map)
+		else:
+			_row_button("Back", Session.go_random_setup)
+	_row_button("Main Menu", Session.go_main_menu)
+
+
+func _row_button(text: String, action: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(190, 38)
+	b.add_theme_font_size_override("font_size", 17)
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(action)
+	_row.add_child(b)
+
+
+# --- Esc menu -------------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
+		return
+	if _menu.visible:
+		_close()
+		get_viewport().set_input_as_handled()
+		return
+	# Esc first cancels a build/flag mode or the selection (main.gd); only then the menu opens.
+	if _hud.overlay.visible or Game.over:
+		return
+	if int(_world.get("mode")) != 0 or is_instance_valid(Game.selected):
+		return
+	_open()
+	get_viewport().set_input_as_handled()
+
+
+func _open() -> void:
+	_was_paused = get_tree().paused
+	get_tree().paused = true
+	_menu.visible = true
+
+
+func _close() -> void:
+	_menu.visible = false
+	get_tree().paused = _was_paused
+
+
+func _build_esc_menu() -> void:
+	_menu = ColorRect.new()
+	(_menu as ColorRect).color = Color(0.02, 0.02, 0.02, 0.6)
+	_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.theme = UiTheme.make()
+	_menu.visible = false
+	add_child(_menu)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(center)
+	var card := PanelContainer.new()
+	center.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.custom_minimum_size.x = 320
+	card.add_child(v)
+	var title := UiTheme.label("PAUSED", 36, UiTheme.GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var sub := UiTheme.label(str(Game.map_value("name", "")), 17, Color(0.78, 0.62, 0.45))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
+	var d := UiTheme.divider(240)
+	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(d)
+	var resume := _menu_button(v, "Resume")
+	resume.pressed.connect(_close)
+	if Session.mode == "campaign":
+		_menu_button(v, "World Map").pressed.connect(Session.go_world_map)
+	_menu_button(v, "Main Menu").pressed.connect(Session.go_main_menu)
+	var hint := UiTheme.label("Esc to resume  ·  progress on this map is lost when you leave", 13, UiTheme.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(hint)
+
+
+func _menu_button(parent: Control, text: String) -> Button:
+	var b := UiTheme.button(text, 22, Vector2(260, 50))
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	parent.add_child(b)
+	return b
+
+
+# --- Test hooks -----------------------------------------------------------------------------
+
+## --ui-end=win|lose: end the game after 2 s (result card); --ui-esc: begin and open the Esc menu.
+func _test_hooks() -> void:
+	var args := Session.ui_args
+	if args.has("ui-end"):
+		# A faked result is never saved (except into a test progress file).
+		if not args.has("ui-progress-path"):
+			Campaign.disable_saving()
+		get_tree().create_timer(2.0).timeout.connect(func() -> void:
+			if Game.kingdom != null:
+				Game.elapsed = 754.0
+				Game.kingdom.finish(str(args["ui-end"]) != "lose"))
+	if args.has("ui-esc"):
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			_hud.overlay.visible = false
+			_hud.begin_pressed.emit()
+			_open())

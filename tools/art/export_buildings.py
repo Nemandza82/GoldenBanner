@@ -91,9 +91,17 @@ LEVEL_KINDS = {
     'cave_l1': {'width': 170, 'anchor': (1034, 1265), 'door': (1331, 1434), 'foot_src': (780, 390), 'lot': 180},
     'cave_l2': {'width': 200, 'anchor': (1034, 1341), 'door': (1178, 1536), 'foot_src': (820, 410), 'lot': 210},
     'cave_l3': {'width': 225, 'anchor': (1034, 1331), 'door': (1024, 1485), 'foot_src': (800, 400), 'lot': 235},
+    # Castle I Keep / II Castle / III Stronghold (art/castle-levels/): L2 is castle-v3 (the
+    # established look, same anchor/door as 'castle') re-exported ~17% bigger, L1/L3 generated
+    # from it. Every level keeps the Stronghold's lot and wear, so the town reserves room for the
+    # castle to grow (Kingdom spacing and wear use the level-1 meta). 'castle' (old size) stays
+    # only as the UI icon.
+    'castle_l1': {'width': 215, 'anchor': (1020, 1470), 'door': (1560, 1720), 'foot_src': (820, 410), 'lot': 290},
+    'castle_l2': {'width': 250, 'anchor': (1000, 1341), 'door': (1240, 1600), 'foot_src': (770, 385), 'lot': 290},
+    'castle_l3': {'width': 280, 'anchor': (1015, 1320), 'door': (1275, 1470), 'foot_src': (850, 425), 'lot': 290},
 }
 for _k, _c in LEVEL_KINDS.items():
-    _c.setdefault('tone', TONE[_k.rsplit('_l', 1)[0]])
+    _c.setdefault('tone', TONE.get(_k.rsplit('_l', 1)[0]))
 KINDS.update(LEVEL_KINDS)
 
 

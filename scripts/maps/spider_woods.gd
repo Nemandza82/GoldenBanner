@@ -11,9 +11,9 @@ static func info() -> Dictionary:
 		"objective": "Destroy all monster lairs",
 		"size": Vector2(3104, 1760),
 		"starting_gold": 520,
-		"max_building_level": 2,
+		"max_castle_level": 2,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
-		"raids": {"first": 180.0, "interval": 95.0, "size": 4, "growth": 3, "level": 1, "level_growth": 0.55},
+		"raids": {"first": 180.0, "interval": 124.0, "size": 5, "growth": 3, "level": 1, "level_growth": 0.7, "pack": ["wolf", "bandit", "wolf", "bandit", "cave_troll"], "size_cap": 12},
 		"grace_period": 75.0,
 		"den_growth_interval": 140.0,
 		"den_growth_cap": 1,

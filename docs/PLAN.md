@@ -86,6 +86,19 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   biomi, težine do Extra Hard sa bossom, npr. zmaj nivoa 20; treba art za bossove), biomi terena
   groblje/planina iz koncepata.
 
+## Predlog dizajna (docs/GAMEPLAY-DESIGN-PROPOSAL.md)
+- NIŠTA iz predloga se ne ubacuje dok se korisnik i glavna sesija ne dogovore stavku po stavku.
+- Odobreno do sada: zamak otključava zgrade (dva sloja: kampanja „šta“, zamak „kada“), uloge
+  neprijatelja kao podaci, vrednost heroja (hronika palih, plen po ličnosti, Rite of Return),
+  spasavanje na mapama 8 i 14 sme da oslobodi heroje (quest).
+- Zamak ima 3 nivoa (kao StarCraft tier 1/2/3): Lv1 Keep (Warriors' Guild, Tavern, Guard Tower),
+  Lv2 Castle (Blacksmith, Marketplace, Rangers' Guild, Temple), Lv3 Stronghold (Wizard Tower,
+  Knights' Hall, Berserker Lodge, Monastery, druga gilda). Gilda Lv4 (+1 mesto) je skupa
+  nadogradnja same gilde, ne zavisi od zamka. Nivo zgrade ≤ nivo zamka (Lv4 gilde izuzetak).
+- Bossovi (koncept „Fearbane Creeps - Bone Abbot and Bog Mother.png“ postoji) čekaju svoj red u
+  dogovoru oko predloga.
+- Balans čeka.
+
 ## Sledeći koraci
 1. Završiti senke i svetla (teren), priključiti svetla u building.gd (mehanika).
 2. Završiti balans sve 4 mape, tabela pre/posle.

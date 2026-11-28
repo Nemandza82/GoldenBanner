@@ -21,8 +21,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	# Test hooks: --ui-progress=<id,id,...> (fake progress, not saved), --ui-progress-path=<cfg>.
 	if Session.ui_args.has("ui-progress-path"):
-		Campaign.progress_path = str(Session.ui_args["ui-progress-path"])
-		Campaign.reload()
+		Campaign.use_progress_path(str(Session.ui_args["ui-progress-path"]))
 	if Session.ui_args.has("ui-progress"):
 		var ids: Array[String] = []
 		for s in str(Session.ui_args["ui-progress"]).split(",", false):
@@ -32,6 +31,7 @@ func _ready() -> void:
 	_view = _MapView.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_view.texture = load(Campaign.world_map_texture_path())
+	_view.zoom = clampf(float(Campaign.data().get("map_zoom", 1.0)), 1.0, _MapView.MAX_ZOOM)
 	_view.node_clicked.connect(_select)
 	_view.node_activated.connect(func(id: String) -> void:
 		_select(id)
@@ -40,6 +40,8 @@ func _ready() -> void:
 	_build_header()
 	_build_card()
 	_select(str(Session.ui_args.get("ui-select", "")) if Session.ui_args.has("ui-select") else _initial_node())
+	# Once laid out: pan so the selected location is not hidden under the card.
+	_focus_selected.call_deferred()
 	if Session.ui_args.has("ui-play"):
 		get_tree().create_timer(1.0).timeout.connect(_on_play)
 
@@ -122,6 +124,19 @@ func _build_card() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(spacer)
+	# Chronicle of the fallen (all maps, newest first).
+	var fallen := Campaign.fallen()
+	if not fallen.is_empty():
+		v.add_child(UiTheme.label("CHRONICLE OF THE FALLEN", 14, Color(0.75, 0.6, 0.45)))
+		var lines: Array[String] = []
+		for i in range(fallen.size() - 1, maxi(-1, fallen.size() - 7), -1):
+			var f: Dictionary = fallen[i]
+			lines.append("%s the %s, level %d, %d kills, %s" % [f.get("name", "?"), f.get("class", "?"),
+					int(f.get("level", 1)), int(f.get("kills", 0)), f.get("map", "")])
+		var chron := UiTheme.label("\n".join(lines), 14)
+		chron.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chron.custom_minimum_size.x = CARD_WIDTH - 40.0
+		v.add_child(chron)
 	_play = UiTheme.button("Play", 24, Vector2(240, 54))
 	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_play.pressed.connect(_on_play)
@@ -140,8 +155,7 @@ func _select(id: String) -> void:
 	var playable := Campaign.is_playable(n)
 	_card_name.text = str(n.get("name", id))
 	var map_name := str(MapGen.map_info(str(n["map"])).get("name", "")) if playable else ""
-	_card_sub.text = "  ·  ".join(PackedStringArray([s for s in [map_name, "Difficulty: %s" % str(n.get("difficulty", "Normal"))] if s != ""])) \
-		if false else _subtitle(map_name, str(n.get("difficulty", "Normal")))
+	_card_sub.text = _subtitle(map_name, str(n.get("difficulty", "Normal")))
 	var p := Campaign.progress_of(id)
 	if not playable:
 		_card_status.text = "Coming soon"
@@ -172,6 +186,12 @@ func _select(id: String) -> void:
 	_play.text = "Play Again" if done else "Play"
 
 
+func _focus_selected() -> void:
+	var n := Campaign.node(_selected)
+	if not n.is_empty():
+		_view.focus(Campaign.node_pos(n), CARD_WIDTH + 40.0)
+
+
 func _subtitle(map_name: String, difficulty: String) -> String:
 	return ("%s  ·  Difficulty: %s" % [map_name, difficulty]) if map_name != "" else "Difficulty: %s" % difficulty
 
@@ -191,8 +211,15 @@ class _MapView extends Control:
 	const HIT_RADIUS := 42.0
 	const ICON_HEIGHT := 70.0
 
+	const MAX_ZOOM := 2.2
+	const KEY_PAN_SPEED := 700.0
+
 	var texture: Texture2D
 	var selected: String = ""
+	var zoom: float = 1.0
+	var pan: Vector2 = Vector2.ZERO
+	var _drag_from: Vector2 = Vector2(INF, INF)
+	var _dragged: bool = false
 	var _hover: String = ""
 	var _icons: Dictionary = {}
 	var _time: float = 0.0
@@ -207,13 +234,33 @@ class _MapView extends Control:
 
 	func _process(delta: float) -> void:
 		_time += delta
+		var dir := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
+		if Input.is_physical_key_pressed(KEY_A): dir.x -= 1.0
+		if Input.is_physical_key_pressed(KEY_D): dir.x += 1.0
+		if Input.is_physical_key_pressed(KEY_W): dir.y -= 1.0
+		if Input.is_physical_key_pressed(KEY_S): dir.y += 1.0
+		if dir != Vector2.ZERO:
+			pan -= dir.normalized() * KEY_PAN_SPEED * delta
 		queue_redraw()
 
-	## Image -> screen transform: [scale, offset] so the image covers the control.
+	## Image -> screen transform: [scale, offset]. The image always covers the control; with
+	## zoom > 1 (campaign.json "map_zoom", mouse wheel) it is bigger and can be panned (drag,
+	## WASD / arrows), so the map has room for many locations.
 	func _fit() -> Array:
 		var ts := texture.get_size()
-		var s := maxf(size.x / ts.x, size.y / ts.y)
-		return [s, (size - ts * s) * 0.5]
+		var s := maxf(size.x / ts.x, size.y / ts.y) * zoom
+		pan = _clamp_pan(pan, ts * s)
+		return [s, (size - ts * s) * 0.5 + pan]
+
+	func _clamp_pan(p: Vector2, img: Vector2) -> Vector2:
+		var room := ((img - size) * 0.5).max(Vector2.ZERO)
+		return p.clamp(-room, room)
+
+	## Pans so that a location is in view (left of the card, `right_margin` px).
+	func focus(frac: Vector2, right_margin: float) -> void:
+		var target := Vector2((size.x - right_margin) * 0.5, size.y * 0.5)
+		pan += target - to_screen(frac)
+		_fit()
 
 	func to_screen(frac: Vector2) -> Vector2:
 		var f := _fit()
@@ -233,16 +280,36 @@ class _MapView extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		if mm:
+			if _drag_from.x != INF and (_dragged or mm.position.distance_to(_drag_from) > 6.0):
+				_dragged = true
+				pan += mm.relative
 			_hover = _node_at(mm.position)
 			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover != "" else Control.CURSOR_ARROW
 		var mb := event as InputEventMouseButton
-		if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var id := _node_at(mb.position)
-			if id != "":
-				if mb.double_click:
-					node_activated.emit(id)
-				else:
-					node_clicked.emit(id)
+		if mb == null:
+			return
+		if mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			# Zoom around the cursor.
+			var f := _fit()
+			var frac := (mb.position - (f[1] as Vector2)) / (texture.get_size() * float(f[0]))
+			zoom = clampf(zoom * (1.1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1), 1.0, MAX_ZOOM)
+			pan += mb.position - to_screen(frac)
+			return
+		if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if mb.pressed:
+				_drag_from = mb.position
+				_dragged = false
+				if mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
+					var id2 := _node_at(mb.position)
+					if id2 != "":
+						node_activated.emit(id2)
+			else:
+				if not _dragged and mb.button_index == MOUSE_BUTTON_LEFT:
+					var id := _node_at(mb.position)
+					if id != "":
+						node_clicked.emit(id)
+				_drag_from = Vector2(INF, INF)
+				_dragged = false
 
 	func _draw() -> void:
 		if texture == null:

@@ -49,6 +49,23 @@ func _ready() -> void:
 			random_settings["difficulty"] = Difficulty.parse(a.trim_prefix("--difficulty="))
 
 
+## Test hook: --ui-shot=<file.png> [--ui-shot-time=<sec>] saves a screenshot of whatever
+## screen is showing after that many real seconds (default 2) and quits.
+var _clock: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if not ui_args.has("ui-shot"):
+		return
+	_clock += delta / maxf(Engine.time_scale, 0.001)
+	if _clock >= float(ui_args.get("ui-shot-time", "2")):
+		var path := str(ui_args["ui-shot"])
+		ui_args.erase("ui-shot")
+		get_viewport().get_texture().get_image().save_png(path)
+		print("screenshot saved: ", path)
+		get_tree().quit()
+
+
 ## True when the menus were skipped: the command line has game arguments (--map, --autoplay,
 ## --shot, ...) and no --ui* menu arguments.
 func direct_start() -> bool:

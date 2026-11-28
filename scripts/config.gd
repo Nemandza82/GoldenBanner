@@ -17,7 +17,7 @@ const EXPLORE_FLAG_REWARD := 50
 const SHOP_TAX := 50
 ## Wounded heroes with at least this much gold rest at a tavern and pay per second.
 const TAVERN_MIN_GOLD := 10
-const TAVERN_GOLD_PER_SECOND := 3.0
+const TAVERN_GOLD_PER_SECOND := 1.5
 
 # --- Map / building ---------------------------------------------------------------
 ## Defaults; each map's info() (scripts/maps/<id>.gd) can override them.
@@ -28,8 +28,11 @@ const DEFEAT_TEXT := "Your castle has fallen."
 const GRACE_PERIOD := 45.0
 ## Buildings must stand inside an isometric ellipse (layout.build_radius wide, this flat).
 const BUILD_ELLIPSE_Y := 0.6
-## Highest building level reachable (maps override with max_building_level).
-const MAX_BUILDING_LEVEL := 1
+## Highest castle level reachable (maps override with max_castle_level). Building levels can
+## not exceed the castle level, except a guild's level 4 (+1 hero slot).
+const MAX_CASTLE_LEVEL := 1
+## Names of the castle levels.
+const CASTLE_NAMES := ["Keep", "Castle", "Stronghold"]
 ## Fraction of max HP a freshly placed building starts with.
 const CONSTRUCTION_START_HEALTH := 0.1
 const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "guard_tower", "marketplace", "blacksmith"]
@@ -46,7 +49,7 @@ const SECOND_GUILD_COST_MULT := 2.0
 # --- Heroes -------------------------------------------------------------------------
 const HERO_RETREAT_FRACTION := 0.3
 ## Free healing at the castle (HP per second).
-const HERO_HEAL_PER_SECOND := 15.0
+const HERO_HEAL_PER_SECOND := 4.0
 const HERO_WANDER_RADIUS := 200.0
 ## Heroes always fight back against monsters this close.
 const SELF_DEFENSE_RANGE := 50.0
@@ -119,7 +122,7 @@ const ELUSIVE_DODGE := 0.15
 ## hero goes back out at its personal rest_until fraction (see HEROES "rest_until").
 const IDLE_REST_BELOW := 0.85
 ## Passive regeneration (HP/s) after REGEN_DELAY seconds without taking damage.
-const REGEN_PER_SECOND := 1.5
+const REGEN_PER_SECOND := 1.0
 const REGEN_DELAY := 5.0
 ## Speed multiplier of a hero fleeing from monsters.
 const FLEE_SPEED_MULT := 1.35
@@ -134,6 +137,27 @@ const ROGUE_DRINK_CHANCE := 0.06
 const ROGUE_DRINK_TIME := [15.0, 40.0]
 const ROGUE_DRINK_GOLD_PER_SECOND := 1.0
 const ROGUE_DRINK_MIN_GOLD := 5
+## Other heroes also stop by the tavern for a drink or a meal now and then (HEROES
+## "drink_chance" per idle second, "drink_time"), more likely shortly after a fight or a
+## level-up (x DRINK_AFTER_FIGHT_MULT within DRINK_AFTER_FIGHT seconds), never during a raid.
+const DRINK_AFTER_FIGHT := 20.0
+const DRINK_AFTER_FIGHT_MULT := 3.0
+## Loot from fallen heroes: a bag with their gold, unused potions and LOOT_GEAR_SHARE of what
+## their gear cost. It lies for LOOT_LIFETIME seconds. Who fetches it depends on the class
+## (HEROES "loot_bias", "loot_max_dist", "loot_safe", "loot_no_crowd", "loot_mode"):
+## greedy heroes (greed >= LOOT_GREEDY) detour for it by the reward formula.
+const LOOT_GEAR_SHARE := 0.5
+const LOOT_LIFETIME := 120.0
+const LOOT_GREEDY := 1.6
+## "Safe" means no monster within this distance of the bag.
+const LOOT_SAFE_RADIUS := 150.0
+const LOOT_REACH := 22.0
+## Entering buildings (no flicker at the door): a hero goes in only after ENTER_CALM seconds
+## without a monster in melee range, stays at least MIN_STAY seconds (unless thrown out or
+## broke), and can't go back in for REENTER_COOLDOWN seconds after leaving.
+const ENTER_CALM := 1.5
+const MIN_STAY := 2.0
+const REENTER_COOLDOWN := 3.0
 ## Rogues bolt when this many monsters are within CROWD_RADIUS.
 const ROGUE_CROWD := 2
 const CROWD_RADIUS := 110.0
@@ -256,11 +280,13 @@ const BUILDINGS := {
 		"actions": ["upgrade"],
 		"levels": [
 			{"max_hp": 1500.0, "income": 3},
-			{"upgrade_cost": 300, "upgrade_time": 90.0, "max_hp": 2000.0, "income": 5},
-			{"upgrade_cost": 600, "upgrade_time": 180.0, "max_hp": 2600.0, "income": 8},
+			{"upgrade_cost": 300, "upgrade_time": 90.0, "max_hp": 2000.0, "income": 5, "requires_buildings": [2, 0]},
+			{"upgrade_cost": 600, "upgrade_time": 180.0, "max_hp": 2600.0, "income": 8, "requires_buildings": [4, 1]},
 		],
 	},
 	"guild_warrior": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 1,
 		"name": "Warriors' Guild",
 		"description": "Trains warriors: sturdy fighters who hunt monsters and defend your buildings.",
 		"cost": 200,
@@ -273,10 +299,12 @@ const BUILDINGS := {
 			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 600.0, "hero_capacity": 4, "ability": "shield_wall"},
 			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 850.0, "hero_capacity": 4, "ability": "cleave"},
 			# Level 4: one more hero slot (slots grow slowly); needs a level-3 castle.
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 1100.0, "hero_capacity": 5, "requires_castle": 3},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 1100.0, "hero_capacity": 5},
 		],
 	},
 	"tavern": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 1,
 		"name": "Tavern",
 		"description": "Rogues are hired here. Wounded heroes with gold rest here and pay for it; you keep the tax.",
 		"cost": 180,
@@ -285,13 +313,15 @@ const BUILDINGS := {
 		"recruits": "rogue",
 		"actions": ["recruit", "upgrade"],
 		"levels": [
-			{"max_hp": 350.0, "hero_capacity": 4, "heal_rate": 30, "tax": 60},
-			{"upgrade_cost": 220, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4, "heal_rate": 45, "tax": 75, "ability": "backstab"},
-			{"upgrade_cost": 400, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4, "heal_rate": 60, "tax": 90, "ability": "vanish"},
-			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5, "heal_rate": 70, "tax": 90, "requires_castle": 3},
+			{"max_hp": 350.0, "hero_capacity": 4, "heal_rate": 6, "tax": 60},
+			{"upgrade_cost": 220, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4, "heal_rate": 9, "tax": 75, "ability": "backstab"},
+			{"upgrade_cost": 400, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4, "heal_rate": 12, "tax": 90, "ability": "vanish"},
+			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5, "heal_rate": 14, "tax": 90},
 		],
 	},
 	"blacksmith": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 2,
 		"name": "Blacksmith",
 		"description": "Forges weapons and armor. Each level unlocks a better tier that heroes buy with their gold.",
 		"cost": 250,
@@ -306,6 +336,8 @@ const BUILDINGS := {
 		],
 	},
 	"guild_ranger": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 2,
 		"name": "Rangers' Guild",
 		"description": "Trains rangers: cautious archers who keep their distance and love exploring.",
 		"cost": 250,
@@ -318,10 +350,12 @@ const BUILDINGS := {
 			{"max_hp": 350.0, "hero_capacity": 4},
 			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4, "ability": "eagle_eye"},
 			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4, "ability": "volley"},
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5, "requires_castle": 3},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5},
 		],
 	},
 	"guard_tower": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 1,
 		"name": "Guard Tower",
 		"description": "Shoots arrows at monsters that come close. Cheap, steady defense.",
 		"cost": 150,
@@ -337,6 +371,8 @@ const BUILDINGS := {
 		],
 	},
 	"marketplace": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 2,
 		"name": "Marketplace",
 		"description": "Adds income, and heroes buy healing potions here with their own gold.",
 		"cost": 200,
@@ -399,6 +435,10 @@ const HEROES := {
 		"retreat": 0.3,
 		# Max HP gained per level (hit die).
 		"hp_per_level": 11.0,
+		# Loot: takes a bag only when it is on the way (close by).
+		"loot_bias": 0.6, "loot_max_dist": 150.0,
+		# Tavern visits: chance per idle second and stay (s).
+		"drink_chance": 0.015, "drink_time": [8.0, 20.0],
 		# Personality, rolled per hero within these ranges (shown in the hero panel):
 		# greed (bounty appeal), retreat (flee below this HP), rest_until (go back out at this HP).
 		"greed_range": [0.8, 1.3],
@@ -421,6 +461,9 @@ const HEROES := {
 		"explore": 1.0,
 		"retreat": 0.5,
 		"hp_per_level": 7.0,
+		# Loot: always, even mid-hunt, unless the bag sits in a crowd of monsters.
+		"loot_bias": 2.5, "loot_no_crowd": true, "loot_line": "Finders keepers.",
+		"drink_chance": 0.06, "drink_time": [15.0, 40.0],
 		"greed_range": [1.7, 2.5],
 		"retreat_range": [0.45, 0.6],
 		"rest_until_range": [0.9, 1.0],
@@ -441,6 +484,9 @@ const HEROES := {
 		"explore": 2.0,
 		"retreat": 0.4,
 		"hp_per_level": 8.0,
+		# Loot: only when no monster is near the bag.
+		"loot_bias": 1.0, "loot_safe": true,
+		"drink_chance": 0.012, "drink_time": [8.0, 20.0],
 		"greed_range": [0.8, 1.2],
 		"retreat_range": [0.35, 0.5],
 		"rest_until_range": [0.9, 1.0],
@@ -530,6 +576,15 @@ static func abilities_for(kind: String, level: int) -> Array[String]:
 
 
 ## Short description of what the next level improves, e.g. "Health 400→600".
+## Buildings a castle of `level` unlocks (castle_level == level), by name.
+static func castle_unlocks(level: int) -> Array[String]:
+	var out: Array[String] = []
+	for k: String in BUILD_ORDER:
+		if int(BUILDINGS[k].get("castle_level", 1)) == level:
+			out.append(BUILDINGS[k]["name"])
+	return out
+
+
 static func describe_upgrade(kind: String, level: int) -> String:
 	var now := building_stats(kind, level)
 	var nxt := building_stats(kind, level + 1)
@@ -543,6 +598,12 @@ static func describe_upgrade(kind: String, level: int) -> String:
 	if level < levels.size() and levels[level].has("ability"):
 		var a: Dictionary = ABILITIES[levels[level]["ability"]]
 		text += "\nUnlocks %s: %s" % [a["name"], a["description"]]
+	if kind == "castle":
+		var unl := castle_unlocks(level + 1)
+		text += "\nUnlocks: %s  ·  buildings up to Lv%d" % [", ".join(unl) if not unl.is_empty() else "second guilds", level + 1]
+		var req: Array = levels[level].get("requires_buildings", [0, 0])
+		if int(req[0]) > 0:
+			text += "\nNeeds %d buildings%s" % [int(req[0]), (" (%d at Lv2+)" % int(req[1])) if int(req[1]) > 0 else ""]
 	return text
 
 

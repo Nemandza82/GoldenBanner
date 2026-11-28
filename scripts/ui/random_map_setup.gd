@@ -48,7 +48,7 @@ func _ready() -> void:
 	v.add_child(sizes)
 	for id: String in Session.SIZE_ORDER:
 		var b := _toggle("%s  ·  %s" % [id, SIZE_LABELS[id]], Vector2(150, 44))
-		b.pressed.connect(_set_size.bind(id))
+		b.pressed.connect(_choose_size.bind(id))
 		sizes.add_child(b)
 		_size_buttons[id] = b
 	_size_info = UiTheme.label("", 15, UiTheme.MUTED)
@@ -63,7 +63,7 @@ func _ready() -> void:
 	v.add_child(diffs)
 	for i in Difficulty.NAMES.size():
 		var b := _toggle(Difficulty.NAMES[i], Vector2(118, 44))
-		b.pressed.connect(_set_difficulty.bind(i))
+		b.pressed.connect(_choose_difficulty.bind(i))
 		diffs.add_child(b)
 		_diff_buttons.append(b)
 	_diff_blurb = UiTheme.label("", 15, UiTheme.MUTED)
@@ -111,9 +111,9 @@ func _ready() -> void:
 	_refresh()
 	# Test hooks: --ui-size=XL --ui-difficulty=hard --ui-play (press Start).
 	if Session.ui_args.has("ui-size"):
-		_set_size(str(Session.ui_args["ui-size"]).to_upper())
+		_choose_size(str(Session.ui_args["ui-size"]).to_upper())
 	if Session.ui_args.has("ui-difficulty"):
-		_set_difficulty(Difficulty.parse(str(Session.ui_args["ui-difficulty"])))
+		_choose_difficulty(Difficulty.parse(str(Session.ui_args["ui-difficulty"])))
 	if Session.ui_args.has("ui-play"):
 		get_tree().create_timer(1.0).timeout.connect(_on_start)
 
@@ -136,13 +136,13 @@ func _toggle(text: String, min_size: Vector2) -> Button:
 	return b
 
 
-func _set_size(id: String) -> void:
+func _choose_size(id: String) -> void:
 	if Session.SIZES.has(id):
 		_settings["size"] = id
 	_refresh()
 
 
-func _set_difficulty(level: int) -> void:
+func _choose_difficulty(level: int) -> void:
 	_settings["difficulty"] = clampi(level, 0, Difficulty.NAMES.size() - 1)
 	_refresh()
 

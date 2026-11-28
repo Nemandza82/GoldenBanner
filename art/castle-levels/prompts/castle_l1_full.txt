@@ -1,0 +1,11 @@
+Image 1 is the finished in-game sprite of the player's castle (Level II "Castle") in an isometric dark-medieval pixel-art strategy game. Image 2 is the original concept of the same castle (for materials and mood only).
+
+Draw ONE game sprite of the SAME castle at its earlier, smaller Level I "Keep": the same design language and stone, but much smaller and simpler. A single square stone keep tower with crenellated battlements and a few narrow arched windows (one warm lit window), the dark red banner with the golden emblem hanging on the keep's right front wall and a small red pennant flag on a pole on top. Around it only a SHORT low crenellated stone curtain wall on the left front, and on the right front a wooden palisade of sharpened log stakes with a simple wooden gate frame. A small arched wooden door at the keep's base on the lower right, with one wall torch on each side of the door. A wooden lean-to shed with a plank roof against the keep and a wooden scaffold/hoarding on top of the low wall, a couple of barrels. It must read as the humble beginning of the castle in image 1: clearly smaller (about half the bulk), fewer towers, more wood.
+
+Keep EXACTLY the same camera as image 1 (classic 2:1 isometric, same height and tilt, same orientation, do not mirror or rotate): the main mass sits toward the upper left and the gate faces the viewer on the lower right side. Same pixel-art rendering, dark outline, same dark weathered blue-grey stone blocks with olive moss, same dark red banner with the golden emblem, same lighting as image 1 (soft light from the upper left, warm torch flames by the gate).
+
+Important:
+- NO trees, NO bushes, NO grass, NO cobblestone, NO stairs leading off, NO ground platform, NO base slab, NO plinth, NO tile under it. The building stands directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

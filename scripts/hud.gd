@@ -21,6 +21,7 @@ const TOAST_TIME := 3.5
 const MAX_TOASTS := 3
 
 var panel: SelectionPanel
+var roster: HeroRoster
 var overlay: Control
 var _top_bar: PanelContainer
 var _build_bar: PanelContainer
@@ -51,6 +52,8 @@ func _ready() -> void:
 	_build_bottom(root)
 	panel = SelectionPanel.new()
 	root.add_child(panel)
+	roster = HeroRoster.new()
+	root.add_child(roster)
 	_build_overlay(root)
 	Game.gold_changed.connect(func(_g: int) -> void: _refresh_build_buttons())
 	Game.message.connect(toast)
@@ -109,6 +112,8 @@ func _make_theme() -> Theme:
 	t.set_color("font_hover_color", "Button", Color(1, 0.9, 0.65))
 	t.set_color("font_pressed_color", "Button", Color(1, 0.9, 0.65))
 	t.set_color("font_disabled_color", "Button", Color(0.5, 0.46, 0.4))
+	# Greyed icons on unavailable (e.g. castle-locked) buttons.
+	t.set_color("icon_disabled_color", "Button", Color(0.35, 0.35, 0.35, 0.8))
 	t.set_color("font_color", "Label", TEXT)
 	t.set_color("font_outline_color", "Label", Color.BLACK)
 	t.set_constant("outline_size", "Label", 4)
@@ -153,6 +158,12 @@ func _build_top(root: Control) -> void:
 	_heroes_label = make_label("", 20)
 	_heroes_label.custom_minimum_size.x = 120
 	box.add_child(_heroes_label)
+	var rb := Button.new()
+	rb.text = "Roster [H]"
+	rb.focus_mode = Control.FOCUS_NONE
+	rb.add_theme_font_size_override("font_size", 15)
+	rb.pressed.connect(func() -> void: roster.toggle())
+	box.add_child(rb)
 
 	_objective = _centered_label(root, 58, 15, Color(0.86, 0.85, 0.9))
 	_grace = _centered_label(root, 80, 16, Color(0.55, 0.9, 0.55))
@@ -227,11 +238,13 @@ func _refresh_build_buttons() -> void:
 		if Config.BUILDINGS.has(id) and Game.kingdom != null:
 			cost = Game.kingdom.building_cost(id)
 			blocked = Game.kingdom.build_blocked(id)
-		b.text = "%s\n%s" % [b.get_meta("title"), blocked if blocked != "" else "%dg" % cost]
+		var locked := blocked.begins_with("Requires") or blocked.begins_with("Locked")
+		b.text = "%s\n%s" % [b.get_meta("title"), (("[locked] " if locked else "") + blocked) if blocked != "" else "%dg" % cost]
 		b.disabled = blocked != "" or Game.gold < cost
 		var desc: String = Config.BUILDINGS[id]["description"] if Config.BUILDINGS.has(id) \
 				else "Click the map to plant a flag: the first hero to reach it earns the reward and reveals the land."
-		b.tooltip_text = desc + ("\n(Not enough gold)" if b.disabled else "")
+		var reason := blocked if blocked != "" else ("Not enough gold" if b.disabled else "")
+		b.tooltip_text = desc + ("\n(%s)" % reason if reason != "" else "")
 
 
 func _build_overlay(root: Control) -> void:
@@ -324,6 +337,12 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 	_overlay_title.text = "VICTORY!" if won else "DEFEAT"
 	_overlay_title.add_theme_color_override("font_color", GOLD if won else Color(0.9, 0.32, 0.27))
 	_overlay_sub.text = _map_name()
+	var fallen: Array = st.get("fallen", [])
+	if not fallen.is_empty():
+		text += "\n\nThe fallen:"
+		for f: Dictionary in fallen:
+			text += "\n%s the %s, level %d, %d kills (fell at %d:%02d)" % [
+				f["name"], f["class"], int(f["level"]), int(f["kills"]), int(f["time"]) / 60, int(f["time"]) % 60]
 	_overlay_text.text = text
 	for c in _overlay_extra.get_children():
 		c.queue_free()

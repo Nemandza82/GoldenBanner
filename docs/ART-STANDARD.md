@@ -19,6 +19,7 @@ da prođe kroz ovaj standard. Provera je automatska (`tools/art/check_assets.py`
 | heroj (Warrior/Rogue) | visina ~58 (ćelija 64x64) |
 | vuk | ~71x40 iz profila |
 | zgrade (bez ploče) | širina 180–235 (zamak 214, ceh 202, krčma 235, kovačnica 180, jazbina 220) |
+| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 175/200/215; ceh rendžera 170/200/215; groblje 180/205/225; pećina 170/200/225 (širina) |
 | kamen kaldrme | 8–12 |
 | busen trave u teksturi | 4–8 |
 | bor/smrča | visina 110–150 (mladi bor 72) |
@@ -43,6 +44,23 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
     desaturisana u plavo-sivu.
 - Prema konceptu je tamnih četinara najviše, jesenji hrastovi su retki akcenti (~4–9%) i ima
   malo suvih stabala.
+
+## Tone match (usklađivanje tona)
+- Neki koncepti su svetliji i zasićeniji od igre (pećina: svetao kamen i jarka mahovina; teren groblja:
+  ljubičasta izmaglica). `tools/art/tone_match.py` vuče asset ka referentnom izgledu igre: u Lab
+  prostoru usklađuje srednju vrednost i rasipanje svetline (L), pomera prosečni ton boje (a/b, težinski
+  po hromi, pa sive ostaju sive) i skalira hromu. Radi po pikselu (bez zamućenja), alpha se ne menja, a
+  nacrtana svetla (plamen, upaljeni prozori) su zaštićena da ih `export_lights.py` i dalje nađe.
+- Reference (`--ref`): `game` (zgrade iz igre + koncept terena + glavni koncept zgrada, podrazumevano),
+  `buildings`, `terrain` ili bilo koji png. Statistike se keširaju u `tools/art/tone_ref.json`
+  (obrisati ga posle promene referenci).
+- Upotreba: `python tools/art/tone_match.py in.png out.png [--strength 0.8] [--ref game] [--lum 1]
+  [--chroma 1] [--cast 1] [--sat 1] [--green]`; `--stats img.png ...` poredi sliku sa referencom.
+  Iz Pythona: `from tone_match import tone_match; out = tone_match(rgba, strength=0.8)`.
+  Za neprozirne isečke koncepta crna pozadina se ne računa.
+- U pipeline-u: `export_buildings.py` ga primenjuje na nove vrste (tabela `TONE`: kula 0,3, pijaca
+  0,6, ceh rendžera 0,4, pećina 0,85 sa `ref=buildings, cast=0.3, sat=0.6`; groblje ostaje tamno kao
+  generisano). Isečci koncepta pećine su tone-match-ovani i pre generisanja (kao reference).
 
 ## Svetlo i senke
 - **Svetlo dolazi spreda desno** (dole desno na ekranu, klasičan RTS). **Senke padaju gore levo**,
@@ -144,10 +162,29 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   - Bačenu senku (gore levo) prave samo delovi sprite-a IZNAD prednjih ivica dijamanta podnožja.
     `CastShadow.attach(..., {"foot": foot})` uključuje `scripts/cast_shadow_clip.gdshader`, koji
     odbacuje sve ispod tih ivica.
-  - Kontaktna senka je elipsa upisana u dijamant (`contact_size = foot * 0.7`), pa ne viri ispred
-    zida.
+  - Senku bacaju samo delovi sprite-a iznad srednje linije otiska (shader odbacuje sve ispod `y = 0`).
+  - Kontaktna senka je elipsa `foot * 0.55`, pomerena nagore za `foot.y * 0.3`, pa ne viri ispred
+    zida (provereno screenshot-om na cehu i kovačnici 2026-11-28).
   - Nova zgrada dobija ovo automatski preko `building.gd`, ako joj je `foot` u meta fajlu tačan
     (dijamant podnožja zida, ne šire). Proveriti screenshot-om da ispred zida nema tamne mrlje.
+- **Izgled po nivou:** vrsta sa više izgleda ima `assets/buildings/<kind>_l1.png`, `_l2`, `_l3` (svaki
+  sa svojim `_meta.json` i svetlima). `Building.art_key(kind, level)` bira fajl (nivo bez svog fajla
+  uzima najbliži niži; vrsta bez arta uzima placeholder iz `Config`). `Building.texture_for(kind, lvl)`,
+  `Building.meta(kind, lvl)`, `footprint/lot_half/wear_radius/ring_of(kind, lvl)`; na instanci `look`
+  (trenutni ključ) i `refresh_look()` (posle promene nivoa, `apply_level` ga zove): menja teksturu,
+  `foot`, blokiranje navigacije, svetla i senku. Jazbine koriste `lair_level` iz spec-a.
+  Postojeće vrste za sada imaju jedan izgled.
+- **Nove zgrade (2026-11-28):** kula (`guard_tower`), pijaca (`marketplace`), ceh rendžera
+  (`guild_ranger`, nivo 4 = izgled III), groblje (`graveyard`) i pećina (`cave`), svaka sa 3 nivoa po
+  konceptima `Fearbane Buildings Concepts 2`, `Graveyard Building Concept`, `Mountain Cave Building
+  Concept`. Izvori, promptovi, isečci i skripte su u `art/buildings-new/` (`crops.py`,
+  `make_prompts.py`, `gen.py`, `light_fixes.py`, `icons.py`, `sheets.py`), izvori za export
+  `art/env/src/<kind>_l<N>-v3.png`; podaci u `LEVEL_KINDS` u `export_buildings.py`. Model je ovaj put
+  dao sprite-ove bez ploče, pa B1 sečenje nije trebalo (dva sprite-a: `main_only` uklanja odvojene AI
+  ostatke). UI ikone: `assets/ui/icon_<kind>.png` (64x64, iz ikona koncepta).
+- **Provera u igri:** `godot --path . res://tools/art/building_preview.tscn -- --out=<dir>
+  [--rows=castle,guard_tower@2;...]` stavlja prave `Building` čvorove (isti sprite, svetla, senke) na
+  teren grada i snima 1x screenshot po redu.
 - Alternativa: stara krčma (preslikana v2, bez ploče) je u `assets/buildings/alt/tavern_old.png`
   sa svojim svetlima i meta podacima; u igri se ne koristi.
 
