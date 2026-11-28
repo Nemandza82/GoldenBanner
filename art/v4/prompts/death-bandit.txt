@@ -1,0 +1,6 @@
+Image 1 is a pixel-art sprite sheet of a mountain bandit with iron skullcap, fur mantle, hand axe and small round buckler: rows by facing direction, 4 frames per row.
+
+Create a NEW sprite sheet with only TWO rows, 4 frames per row, same creature size and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (right, side view):
+a DEATH animation: frame 1: hit, staggering back, axe slipping from his hand; frame 2: falling to his knees; frame 3: collapsing; frame 4: lying dead on the ground, axe and buckler beside him.
+Same creature in every frame, identical design and colors to image 1. Each frame is one compact group (dropped items lie right next to the body).
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

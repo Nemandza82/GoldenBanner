@@ -16,7 +16,15 @@ var raider: bool = false
 func setup(kind: String, lvl: int, from_den: Building) -> Monster:
 	enemy_kind = kind
 	unit_kind = kind
+	if not Config.ENEMIES.has(kind):
+		kind = Config.FALLBACK_ENEMY
+		enemy_kind = kind
+		unit_kind = kind
 	def = Config.ENEMIES[kind]
+	placeholder = def.get("placeholder", {})
+	ranged = def.get("ranged", false)
+	projectile = def.get("projectile", "bolt")
+	projectile_speed = def.get("projectile_speed", 260.0)
 	level = maxi(1, lvl)
 	den = from_den
 	var bonus := level - 1
@@ -38,6 +46,25 @@ func _ready() -> void:
 	super()
 
 
+## Gold a bandit stole from heroes; returned to the kingdom (or the killer) when it dies.
+var carried_gold: int = 0
+
+
+func hit(t: Entity) -> void:
+	super(t)
+	var steal := int(def.get("steal_gold", 0))
+	var h := t as Hero
+	if steal > 0 and h != null and h.is_alive() and h.gold >= 1.0:
+		var taken := mini(int(h.gold), steal)
+		h.gold -= taken
+		carried_gold += taken
+		Game.float_text(h.global_position + Vector2(0, -60), "-%dg" % taken, Color(1.0, 0.5, 0.4))
+
+
+func ignores_armor() -> bool:
+	return def.get("ignores_armor", false)
+
+
 func display_name() -> String:
 	return "Lv %d %s" % [level, def["name"]]
 
@@ -56,7 +83,14 @@ func actions() -> Array[String]:
 
 
 func think(delta: float) -> void:
+	# Trolls regenerate.
+	var regen: float = def.get("regen", 0.0)
+	if regen > 0.0 and hp < max_hp:
+		hp = minf(max_hp, hp + regen * delta)
 	var aggro: float = Config.RAIDER_AGGRO if raider else def["aggro"]
+	# Hero hunters (bandits, wraiths) notice heroes from much farther away.
+	if def.get("prefers_heroes", false) and not raider:
+		aggro *= 2.0
 	var t := nearest_in_group("heroes", aggro, true)
 	if t == null:
 		t = nearest_in_group("buildings", INF)

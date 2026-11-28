@@ -4,7 +4,7 @@ placement metadata assets/buildings/<kind>_meta.json.
 
 v3 sources (see docs/ART-STANDARD.md, "Zgrade"): the v2 plinth was cut off by script
 (art/buildings-pilot/b1_cut.py) and the wall bases cleaned by AI (castle, guild, blacksmith);
-the lair is the script cut only; the tavern is new (concept/Fearbane Tavern Asset Sheet.png).
+the lair is the script cut only; the tavern is new (concept/Fearbane Buildings Tavern Asset Sheet.png).
 v2 sources stay in art/env/src for history.
 
 Meta (all in world px; "anchor" in sprite px from the top-left):
@@ -18,17 +18,22 @@ Meta (all in world px; "anchor" in sprite px from the top-left):
   wear        radius of the trampled ground painted around a placed building
 The contact shadow at the wall base is drawn in game from "foot" (Building, CastShadow contact).
 
+Kinds with a look per level are exported as <kind>_l<N> (LEVEL_KINDS; Building.art_key picks them).
+New kinds are tone-matched to the game look (tools/art/tone_match.py, per kind in TONE).
+
 Usage: python tools/art/export_buildings.py [kind...]   then python tools/art/export_lights.py
 """
 import json
 import os
 import sys
 
+import cv2
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, 'tools/art')
 from slice_sheet import key_green, find_sprites  # noqa: E402
+from tone_match import tone_match  # noqa: E402
 
 # scale: world px per source px. anchor/door in source px. foot/blockers in world px.
 # The kinds cut from v2 keep the v2 scale (same size as before). anchor = center of the wall-base
@@ -53,6 +58,55 @@ KINDS = {
                    'foot': (81.7, 40.9), 'lot': 215, 'out': 'alt/tavern_old'},
 }
 
+# Kinds with a look per level (<kind>_l<N>, see Building.art_key): new sprites generated from
+# the concepts (concept/Fearbane Buildings Concepts 2.png, Graveyard / Mountain Cave Building
+# Concept), sources and prompts in art/buildings-new/. Sizes read right next to the castle
+# (214x204), guild (202x157) and tavern (235x177): towers tall and narrow ('height'), the others
+# ~guild size, level III a bit bigger than I.
+# foot_src: footprint half extents in SOURCE px (converted with the sprite scale);
+# tone: tools/art/tone_match.py settings (strength, lum, chroma, cast) toward the game look;
+# main_only: drop detached blobs (AI leftovers) and keep only the largest connected part.
+TONE = {
+    'guard_tower': {'strength': 0.3},
+    'marketplace': {'strength': 0.6},
+    'guild_ranger': {'strength': 0.4},
+    'cave': {'strength': 0.85, 'ref': 'buildings', 'cast': 0.3, 'sat': 0.6},   # the cave concept is too light
+    'graveyard': None,                                     # stays dark as generated
+}
+LEVEL_KINDS = {
+    'guard_tower_l1': {'height': 150, 'anchor': (1024, 1725), 'door': (1229, 1894), 'foot_src': (300, 150), 'lot': 100},
+    'guard_tower_l2': {'height': 170, 'anchor': (1075, 1741), 'door': (896, 1715), 'foot_src': (420, 210), 'lot': 100,
+                       'main_only': True},
+    'guard_tower_l3': {'height': 190, 'anchor': (1024, 1536), 'door': (1459, 1638), 'foot_src': (600, 300), 'lot': 150},
+    'marketplace_l1': {'width': 175, 'anchor': (1009, 1275), 'door': (1001, 1638), 'foot_src': (650, 325), 'lot': 185},
+    'marketplace_l2': {'width': 200, 'anchor': (1024, 1382), 'door': (1229, 1280), 'foot_src': (750, 375), 'lot': 210},
+    'marketplace_l3': {'width': 215, 'anchor': (1024, 1290), 'door': (1306, 1357), 'foot_src': (780, 390), 'lot': 225},
+    'guild_ranger_l1': {'width': 170, 'anchor': (1024, 1306), 'door': (1485, 1715), 'foot_src': (650, 325), 'lot': 180},
+    'guild_ranger_l2': {'width': 200, 'anchor': (1024, 1372), 'door': (1178, 1434), 'foot_src': (760, 380), 'lot': 210,
+                        'main_only': True},
+    'guild_ranger_l3': {'width': 215, 'anchor': (1050, 1178), 'door': (1280, 1485), 'foot_src': (760, 380), 'lot': 225},
+    'graveyard_l1': {'width': 180, 'anchor': (1009, 1116), 'door': (1485, 1434), 'foot_src': (860, 430), 'lot': 190},
+    'graveyard_l2': {'width': 205, 'anchor': (1009, 1254), 'door': (1408, 1434), 'foot_src': (840, 420), 'lot': 215},
+    'graveyard_l3': {'width': 225, 'anchor': (1024, 1152), 'door': (1434, 1434), 'foot_src': (870, 435), 'lot': 235},
+    'cave_l1': {'width': 170, 'anchor': (1034, 1265), 'door': (1331, 1434), 'foot_src': (780, 390), 'lot': 180},
+    'cave_l2': {'width': 200, 'anchor': (1034, 1341), 'door': (1178, 1536), 'foot_src': (820, 410), 'lot': 210},
+    'cave_l3': {'width': 225, 'anchor': (1034, 1331), 'door': (1024, 1485), 'foot_src': (800, 400), 'lot': 235},
+}
+for _k, _c in LEVEL_KINDS.items():
+    _c.setdefault('tone', TONE[_k.rsplit('_l', 1)[0]])
+KINDS.update(LEVEL_KINDS)
+
+
+def main_part(rgba: np.ndarray) -> np.ndarray:
+    """Keeps only the largest connected part (closed by 9 px, like find_sprites)."""
+    a = (rgba[..., 3] > 0).astype(np.uint8)
+    closed = cv2.morphologyEx(a, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(closed, 8)
+    big = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
+    out = rgba.copy()
+    out[lab != big, 3] = 0
+    return out
+
 
 def crop(rgba: np.ndarray) -> tuple[int, int, int, int]:
     boxes = find_sprites(rgba, 40)
@@ -68,20 +122,27 @@ def inside(p: np.ndarray, half: tuple) -> float:
 def export(kind: str) -> None:
     cfg = KINDS[kind]
     rgba = key_green(Image.open(f'art/env/src/{kind}-v3.png'))
+    if cfg.get('main_only'):
+        rgba = main_part(rgba)
     x0, y0, x1, y1 = crop(rgba)
     spr = Image.fromarray(rgba[y0:y1, x0:x1])
-    w = cfg.get('width') or round((x1 - x0) * cfg['scale'])
+    if cfg.get('height'):
+        w = round(spr.width * cfg['height'] / spr.height)
+    else:
+        w = cfg.get('width') or round((x1 - x0) * cfg['scale'])
     h = round(spr.height * w / spr.width)
     s = w / spr.width
     spr = spr.resize((w, h), Image.LANCZOS)
     a = np.asarray(spr.getchannel('A'))
     spr.putalpha(Image.fromarray(np.where(a >= 110, 255, 0).astype(np.uint8)))
+    if cfg.get('tone'):
+        spr = Image.fromarray(tone_match(np.asarray(spr), **cfg['tone']))
     out = cfg.get('out', kind)
     os.makedirs(os.path.dirname(f'assets/buildings/{out}.png'), exist_ok=True)
     spr.save(f'assets/buildings/{out}.png')
 
     anchor = np.array([(cfg['anchor'][0] - x0) * s, (cfg['anchor'][1] - y0) * s])
-    foot = cfg['foot']
+    foot = cfg['foot'] if 'foot' in cfg else (round(cfg['foot_src'][0] * s, 1), round(cfg['foot_src'][1] * s, 1))
     blockers = [{'pos': list(p), 'half': list(hf)} for p, hf in cfg.get('blockers', [])]
     # Door: the painted door threshold, pushed toward the viewer (down) until it is clear of the
     # footprint (with a margin), so heroes can always reach it.

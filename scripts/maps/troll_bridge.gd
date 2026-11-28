@@ -19,7 +19,7 @@ static func info() -> Dictionary:
 		"grace_period": 90.0,
 		"den_growth_interval": 150.0,
 		"den_growth_cap": 1,
-		"buildings": ["guild_warrior", "tavern", "blacksmith"],
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith"],
 		"new": [
 			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Upgrades to level 3: Cleave, Vanish"},
 		],
@@ -29,9 +29,9 @@ static func info() -> Dictionary:
 static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(86))
 	kit.place_dens([
-		{"kind": "troll", "spawn_interval": 20.0, "max_alive": 2, "max_hp": 600.0, "min_level": 2, "max_level": 2},
-		{"kind": "troll", "spawn_interval": 20.0, "max_alive": 2, "max_hp": 600.0, "min_level": 2, "max_level": 2},
-		{"kind": "goblin", "spawn_interval": 16.0, "max_alive": 3, "min_level": 1, "max_level": 2},
+		{"kind": "troll", "lair": "cave", "lair_level": 2, "spawn_interval": 20.0, "max_alive": 2, "max_hp": 500.0, "min_level": 1, "max_level": 1},
+		{"kind": "troll", "lair": "cave", "lair_level": 2, "spawn_interval": 20.0, "max_alive": 2, "max_hp": 500.0, "min_level": 1, "max_level": 1},
+		{"kind": "goblin", "lair": "graveyard", "spawn_interval": 16.0, "max_alive": 3, "min_level": 1, "max_level": 2},
 		{"kind": "wolf", "spawn_interval": 14.0, "max_alive": 3, "min_level": 1, "max_level": 2},
 	], {"min_from_castle": kit.u(125), "min_from_dens": kit.u(110), "first_spawn": 10.0, "path_width": kit.u(22)})
 

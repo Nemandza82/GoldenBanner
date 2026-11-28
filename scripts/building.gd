@@ -15,6 +15,15 @@ var sprite: Sprite2D
 var spawn_timer: float = 0.0
 ## Dens stay hidden in the fog until a hero or building sees them.
 var discovered: bool = false
+## Heroes being trained here (hero classes, first = in training) and the time left on it.
+var train_queue: Array[String] = []
+var train_left: float = 0.0
+## Timed upgrade to level + 1 (stats apply when finished); upgrade_paid is refunded partly
+## on cancel.
+var upgrading: bool = false
+var upgrade_left: float = 0.0
+var upgrade_total: float = 0.0
+var upgrade_paid: int = 0
 var _dying: float = -1.0
 
 
@@ -22,15 +31,29 @@ var _dying: float = -1.0
 func setup(k: String, spec: Dictionary = {}) -> Building:
 	kind = k
 	foot = footprint(kind)
-	if kind == "lair":
+	if Config.LAIRS.has(kind):
 		stats = Config.DEN.duplicate()
 		stats.merge(spec, true)
-		# Monster kinds without art yet spawn the fallback monster (and the den is named for it).
-		var enemy: String = stats.get("kind", stats["enemy"])
-		if not Config.ENEMIES.has(enemy):
-			enemy = Config.FALLBACK_ENEMY
-			stats["name"] = Config.DEN["name"]
-		stats["enemy"] = enemy
+		var lair: Dictionary = Config.LAIRS[kind]
+		stats["name"] = spec.get("name", lair["name"]) if kind != "lair" else lair["name"]
+		# What it spawns: the lair type's list; a wolf den entry may name a single kind
+		# (kinds without a definition fall back to Config.FALLBACK_ENEMY).
+		var enemies: Array[String] = []
+		var single: String = spec.get("kind", "")
+		if kind == "lair" and single != "":
+			enemies.append(single if Config.ENEMIES.has(single) else Config.FALLBACK_ENEMY)
+		else:
+			for e: String in lair["enemies"]:
+				enemies.append(e if Config.ENEMIES.has(e) else Config.FALLBACK_ENEMY)
+		stats["enemies"] = enemies
+		stats["enemy"] = enemies[0]
+		# Lair level I-III: more HP, stronger and more numerous spawns.
+		var ll := clampi(int(spec.get("lair_level", 1)), 1, 3) - 1
+		stats["lair_level"] = ll + 1
+		stats["max_hp"] = float(stats["max_hp"]) * (1.0 + Config.LAIR_LEVEL["hp"] * ll)
+		stats["min_level"] = int(stats["min_level"]) + Config.LAIR_LEVEL["monster_levels"] * ll
+		stats["max_level"] = int(stats["max_level"]) + Config.LAIR_LEVEL["monster_levels"] * ll
+		stats["max_alive"] = int(stats["max_alive"]) + Config.LAIR_LEVEL["max_alive"] * ll
 		max_hp = stats["max_hp"]
 		radius = stats["radius"]
 		gold_reward = stats["gold_reward"]
@@ -52,33 +75,107 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 
 func _ready() -> void:
 	sprite = Sprite2D.new()
-	sprite.texture = texture_for(kind)
-	sprite.offset = sprite_offset(sprite.texture)
 	add_child(sprite)
-	# Painted fire/lamp glow as real lights (unlit base art + animated emission + PointLight2D).
-	# They live under the sprite, so a den hidden in the fog (invisible) emits nothing;
-	# construction and destruction switch them off (_set_lights).
-	BuildingLights.attach(sprite, kind)
-	# The sprite origin is the ground center of the lot (meta "anchor", see sprite_offset), so the
-	# shadow's base line is y = 0. Not static: fog (dens), construction alpha and death change it.
-	# The art has no ground plinth, so (docs/ART-STANDARD.md, "Senke zgrada"):
-	# - "foot" clips the cast shadow to sprite parts above the footprint's front edges, so no
-	#   shadow appears in front of the walls;
-	# - the contact blob is the ellipse inscribed in the footprint diamond (radii = foot * 0.7),
-	#   so it never sticks out past the wall base.
-	CastShadow.attach(sprite, {"static": false, "base_y": 0.0, "length": 0.32,
-			"foot": foot, "contact": true, "contact_size": foot * 0.7})
+	# Texture, placement data, lights and shadow of the current level's look (_apply_look).
+	_apply_look(art_key(kind, art_level()))
 	# Selection ring on the ground around the footprint (meta "ring").
 	var ring := GroundRing.new()
 	ring.entity = self
 	add_child(ring)
-	bar_height = -sprite.offset.y + sprite.texture.get_height() / 2.0 - 10.0
 	_block_nav(true)
 	super()
 
 
-static func texture_for(k: String) -> Texture2D:
-	return load("res://assets/buildings/%s.png" % k)
+# --- Art per kind and level ----------------------------------------------------------------
+# Files in assets/buildings/ (tools/art/export_buildings.py): a kind with ONE look has
+# <kind>.png + <kind>_meta.json; a kind with a look per level has <kind>_l1.png, <kind>_l2.png,
+# ... (each with its own _meta.json and lights). The file stem is the "art key". A level without
+# its own file uses the closest lower level's look; a kind without art uses its placeholder.
+
+const ART_DIR := "res://assets/buildings/"
+static var _art_cache: Dictionary = {}
+
+## Art key of the look currently shown (set by _apply_look).
+var look: String = ""
+
+
+## Art key (file stem in assets/buildings) of kind `k` at level `lvl`. An art key passed as `k`
+## resolves to itself.
+static func art_key(k: String, lvl: int = 1) -> String:
+	var ck := "%s@%d" % [k, lvl]
+	if _art_cache.has(ck):
+		return _art_cache[ck]
+	var key := ""
+	for l in range(lvl, 0, -1):
+		if ResourceLoader.exists(ART_DIR + "%s_l%d.png" % [k, l]):
+			key = "%s_l%d" % [k, l]
+			break
+	if key == "":
+		key = Config.art_kind(k)
+	_art_cache[ck] = key
+	return key
+
+
+## True when kind `k` has its own art (one look or per level), i.e. no placeholder.
+static func has_art(k: String) -> bool:
+	return ResourceLoader.exists(ART_DIR + k + ".png") or ResourceLoader.exists(ART_DIR + k + "_l1.png")
+
+
+## Sprite texture of kind `k` at level `lvl` (or of an art key).
+static func texture_for(k: String, lvl: int = 1) -> Texture2D:
+	return load(ART_DIR + art_key(k, lvl) + ".png")
+
+
+## Level whose look is shown: the building level, for dens their lair level (I-III).
+func art_level() -> int:
+	return int(stats.get("lair_level", level))
+
+
+## Switches to the current level's look if it changed (apply_level calls it). Nav blocking,
+## lights and shadow follow the new footprint.
+func refresh_look() -> void:
+	if sprite == null:
+		return
+	var key := art_key(kind, art_level())
+	if key == look:
+		return
+	var blocked := is_alive()
+	if blocked:
+		_block_nav(false)
+	_apply_look(key)
+	if blocked:
+		_block_nav(true)
+
+
+func _apply_look(key: String) -> void:
+	look = key
+	sprite.texture = texture_for(key)
+	sprite.offset = sprite_offset(sprite.texture)
+	foot = footprint(key)
+	var old_lights := BuildingLights.of(sprite)
+	if old_lights != null:
+		old_lights.remove()
+	var old_shadow := sprite.get_node_or_null("CastShadow")
+	if old_shadow != null:
+		sprite.remove_child(old_shadow)
+		old_shadow.queue_free()
+	# Painted fire/lamp glow as real lights (unlit base art + animated emission + PointLight2D).
+	# They live under the sprite, so a den hidden in the fog (invisible) emits nothing;
+	# construction and destruction switch them off (_set_lights).
+	var bl := BuildingLights.attach(sprite, key)
+	if bl != null and (constructing or not is_alive()):
+		bl.set_enabled(false)
+	# The sprite origin is the ground center of the lot (meta "anchor", see sprite_offset), so the
+	# shadow's base line is y = 0. Not static: fog (dens), construction alpha and death change it.
+	# The art has no ground plinth, so (docs/ART-STANDARD.md, "Senke zgrada"):
+	# - "foot" clips the cast shadow to sprite parts above the footprint's centre line, so no
+	#   shadow appears in front of the walls;
+	# - the contact blob is an ellipse inside the footprint diamond, shifted up behind the front
+	#   walls, so it never sticks out past the wall base.
+	CastShadow.attach(sprite, {"static": false, "base_y": 0.0, "length": 0.32,
+			"foot": foot, "contact": true, "contact_size": foot * 0.55,
+			"contact_offset": Vector2(0.0, -foot.y * 0.3)})
+	bar_height = -sprite.offset.y + sprite.texture.get_height() / 2.0 - 10.0
 
 
 ## Placement data written by tools/art/export_buildings.py (assets/buildings/<kind>_meta.json):
@@ -86,11 +183,12 @@ static func texture_for(k: String) -> Texture2D:
 static var _meta_cache: Dictionary = {}
 
 
-static func meta(k: String) -> Dictionary:
+static func meta(kind_or_key: String, lvl: int = 1) -> Dictionary:
+	var k := art_key(kind_or_key, lvl)
 	if _meta_cache.has(k):
 		return _meta_cache[k]
 	var m: Dictionary = {}
-	var path := "res://assets/buildings/%s_meta.json" % k
+	var path := ART_DIR + "%s_meta.json" % k
 	if FileAccess.file_exists(path):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if parsed is Dictionary:
@@ -107,7 +205,7 @@ static func _vec(v: Variant, fallback: Vector2) -> Vector2:
 	return fallback
 
 
-## Building kind of a building texture (res://assets/buildings/<kind>.png).
+## Art key of a building texture (res://assets/buildings/<key>.png).
 static func kind_of(tex: Texture2D) -> String:
 	return tex.resource_path.get_file().get_basename()
 
@@ -120,39 +218,39 @@ static func sprite_offset(tex: Texture2D) -> Vector2:
 
 
 ## World rect the sprite of a `k` building standing at `pos` covers.
-static func sprite_rect(k: String, pos: Vector2) -> Rect2:
-	var tex := texture_for(k)
+static func sprite_rect(k: String, pos: Vector2, lvl: int = 1) -> Rect2:
+	var tex := texture_for(k, lvl)
 	var size := tex.get_size()
 	return Rect2(pos + sprite_offset(tex) - size / 2.0, size)
 
 
 ## Nav footprint: iso diamond half extents around the building position.
-static func footprint(k: String) -> Vector2:
-	var w := float(texture_for(k).get_width())
-	return _vec(meta(k).get("foot"), Vector2(w * 0.38, w * 0.19))
+static func footprint(k: String, lvl: int = 1) -> Vector2:
+	var w := float(texture_for(k, lvl).get_width())
+	return _vec(meta(k, lvl).get("foot"), Vector2(w * 0.38, w * 0.19))
 
 
 ## Half width of the building's lot, for the spacing between buildings.
-static func lot_half(k: String) -> float:
-	return float(meta(k).get("lot_half", texture_for(k).get_width() * 0.5))
+static func lot_half(k: String, lvl: int = 1) -> float:
+	return float(meta(k, lvl).get("lot_half", texture_for(k, lvl).get_width() * 0.5))
 
 
 ## Radius of the trampled ground around a newly placed building.
-static func wear_radius(k: String) -> float:
-	return float(meta(k).get("wear", texture_for(k).get_width() * 0.7))
+static func wear_radius(k: String, lvl: int = 1) -> float:
+	return float(meta(k, lvl).get("wear", texture_for(k, lvl).get_width() * 0.7))
 
 
 ## Selection ring [center relative to the position, radii].
-static func ring_of(k: String) -> Array:
-	var r: Dictionary = meta(k).get("ring", {})
-	var f := footprint(k)
+static func ring_of(k: String, lvl: int = 1) -> Array:
+	var r: Dictionary = meta(k, lvl).get("ring", {})
+	var f := footprint(k, lvl)
 	return [_vec(r.get("center"), Vector2.ZERO), _vec(r.get("radii"), Vector2(f.x + 16.0, (f.x + 16.0) * 0.5))]
 
 
 ## Blocks (or frees) the nav cells of the footprint and of props outside the walls.
 func _block_nav(solid: bool) -> void:
 	var parts: Array = [[Vector2.ZERO, foot]]
-	for b: Dictionary in meta(kind).get("blockers", []):
+	for b: Dictionary in meta(look if look != "" else kind).get("blockers", []):
 		parts.append([_vec(b.get("pos"), Vector2.ZERO), _vec(b.get("half"), Vector2.ZERO)])
 	for part: Array in parts:
 		var at: Vector2 = global_position + (part[0] as Vector2)
@@ -166,8 +264,18 @@ static func label_for(k: String) -> String:
 	return Config.DEN["name"] if k == "lair" else Config.BUILDINGS[k]["name"]
 
 
+## "bandits and cave trolls" for a lair's spawn list.
+func spawns_text() -> String:
+	var names: Array[String] = []
+	for e: String in stats.get("enemies", [stats.get("enemy", "wolf")]):
+		var n := Config.plural(e).to_lower()
+		if not names.has(n):
+			names.append(n)
+	return " and ".join(names)
+
+
 func is_den() -> bool:
-	return kind == "lair"
+	return Config.LAIRS.has(kind)
 
 
 func display_name() -> String:
@@ -202,12 +310,15 @@ func apply_level() -> void:
 	hp += float(s["max_hp"]) - max_hp
 	max_hp = s["max_hp"]
 	stats = s
+	refresh_look()
 
 
 func _process(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
 	var a := 0.55 if constructing else 1.0
-	sprite.modulate = Color(1.0 + hit_flash * 3.0, 1.0 + hit_flash * 2.0, 1.0 + hit_flash * 2.0, a)
+	# A building under upgrade is slightly dimmed (work in progress).
+	var dim := 0.8 if upgrading else 1.0
+	sprite.modulate = Color(dim + hit_flash * 3.0, dim + hit_flash * 2.0, dim + hit_flash * 2.0, a) * Config.art_tint(kind)
 	if _dying >= 0.0:
 		_dying += delta
 		modulate.a = maxf(0.0, 1.0 - _dying / 1.5)
@@ -226,13 +337,91 @@ func _process(delta: float) -> void:
 			_set_lights(true)
 			if not Game.kingdom.on_building_completed(self):
 				Game.say("%s completed!" % display_name())
-	elif is_den() and Game.grace_remaining() <= 0.0:
+	elif upgrading:
+		upgrade_left -= delta
+		if upgrade_left <= 0.0:
+			_finish_upgrade()
+	elif not train_queue.is_empty() and not is_den():
+		train_left -= delta
+		if train_left <= 0.0:
+			var cls: String = train_queue.pop_front()
+			var h := Game.kingdom.spawn_hero(cls, self)
+			Game.say("%s the %s is ready!" % [h.hero_name, h.class_label()])
+			if not train_queue.is_empty():
+				train_left = train_time(train_queue[0])
+	if is_den() and not constructing and Game.grace_remaining() <= 0.0:
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = stats["spawn_interval"]
 			if monsters().size() < int(stats["max_alive"]):
 				var lvl := randi_range(int(stats["min_level"]), int(stats["max_level"])) + Game.den_growth
 				spawn_monster(lvl)
+
+
+## Seconds to train a hero of `cls`.
+static func train_time(cls: String) -> float:
+	return float(Config.HEROES[cls].get("train_time", 15.0))
+
+
+func queue_hero(cls: String) -> void:
+	if train_queue.is_empty():
+		train_left = train_time(cls)
+	train_queue.append(cls)
+
+
+## Removes the last queued hero; returns its class ("" if none).
+func unqueue_hero() -> String:
+	if train_queue.is_empty():
+		return ""
+	var cls: String = train_queue.pop_back()
+	if train_queue.is_empty():
+		train_left = 0.0
+	return cls
+
+
+func start_upgrade(paid: int) -> void:
+	upgrading = true
+	upgrade_paid = paid
+	upgrade_total = float(Config.building_stats(kind, level + 1).get("upgrade_time", 60.0))
+	upgrade_left = upgrade_total
+
+
+func cancel_upgrade() -> int:
+	upgrading = false
+	var refund := int(upgrade_paid * Config.UPGRADE_CANCEL_REFUND)
+	upgrade_paid = 0
+	return refund
+
+
+func _finish_upgrade() -> void:
+	upgrading = false
+	upgrade_paid = 0
+	level += 1
+	apply_level()
+	Game.kingdom.on_upgraded(self)
+
+
+## 0..1 progress of what the building is busy with (upgrade, else training), -1 if idle.
+func activity_fraction() -> float:
+	if upgrading and upgrade_total > 0.0:
+		return 1.0 - upgrade_left / upgrade_total
+	if not train_queue.is_empty():
+		var total := train_time(train_queue[0])
+		return 1.0 - train_left / total
+	return -1.0
+
+
+## Panel line for the current activity, or "".
+func activity_text() -> String:
+	if upgrading:
+		return "Upgrading to Lv%d  %d/%d s" % [level + 1, int(upgrade_total - upgrade_left), int(upgrade_total)]
+	if not train_queue.is_empty():
+		var total := train_time(train_queue[0])
+		var t := "Training %s  %d/%d s" % [Config.HEROES[train_queue[0]]["name"], int(total - train_left), int(total)]
+		if train_queue.size() > 1:
+			t += "  (+%d queued)" % (train_queue.size() - 1)
+		return t
+	return ""
 
 
 func take_damage(amount: float, attacker: Entity) -> void:
@@ -281,7 +470,7 @@ func monsters() -> Array[Monster]:
 
 ## Fixed point in front of the door where heroes rest, shop or gather (meta "door", walkable).
 func entrance() -> Vector2:
-	return global_position + _vec(meta(kind).get("door"), Vector2(0, foot.y + 14.0))
+	return global_position + _vec(meta(look if look != "" else kind).get("door"), Vector2(0, foot.y + 14.0))
 
 
 ## Random spot in front of the door (spawns).
@@ -290,7 +479,8 @@ func door() -> Vector2:
 
 
 func spawn_monster(lvl: int) -> Monster:
-	var m := Monster.new().setup(stats["enemy"], lvl, self)
+	var enemies: Array = stats.get("enemies", [stats["enemy"]])
+	var m := Monster.new().setup(enemies.pick_random(), lvl, self)
 	m.position = door()
 	m.visible = false
 	get_parent().add_child(m)
@@ -309,22 +499,35 @@ func subtitle() -> String:
 
 func describe() -> String:
 	if is_den():
-		var monster := Config.plural(stats["enemy"])
-		return "Spawns %s until destroyed.\n%s out: %d\nKill reward (to the hero): %dg\n%s" % [
-			monster.to_lower(), monster, monsters().size(), gold_reward, Config.bounty_line(bounty)]
+		return "Lair level %s. Spawns %s until destroyed.\nMonsters out: %d\nKill reward (to the hero): %dg\n%s" % [
+			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], spawns_text(), monsters().size(), gold_reward,
+			Config.bounty_line(bounty)]
 	if constructing:
 		return "Construction: %d%%" % int(build_progress * 100.0)
+	var busy := activity_text()
+	if busy != "":
+		return "[color=#ffd250]%s[/color]
+%s" % [busy, _describe_plain()]
+	return _describe_plain()
+
+
+func _describe_plain() -> String:
 	match kind:
 		"castle":
 			return "Your seat of power. Earns %d gold per second.\nIf it falls, the battle is lost." % int(stats["income"])
 		"blacksmith":
-			var tier := int(stats["gear_tier"])
-			return "Heroes buy weapons and armor here with their own gold.\nAvailable: %s, %s" % [
-				Config.GEAR["weapon"][tier - 1]["name"], Config.GEAR["armor"][tier - 1]["name"]]
+			return "Heroes buy weapons and armor here with their own gold.\n" + Config.shop_list(kind, int(stats["gear_tier"]))
+		"marketplace":
+			return "Earns %d gold per second. Heroes buy healing potions here.\n" % int(stats["income"]) \
+					+ Config.shop_list(kind, int(stats["potion_tier"]))
+		"guard_tower":
+			return "Shoots nearby monsters.\nDamage %d  ·  Range %d  ·  every %.1f s" % [
+				int(stats["damage"]), int(stats["range"]), float(stats["cooldown"])]
 	var lines: Array[String] = []
 	var cls := recruits()
 	if cls != "":
-		lines.append("%ss: %d/%d" % [Config.HEROES[cls]["name"], hero_count(), hero_capacity()])
+		var training := "" if train_queue.is_empty() else "  (+%d in training)" % train_queue.size()
+		lines.append("%ss: %d/%d%s" % [Config.HEROES[cls]["name"], hero_count(), hero_capacity(), training])
 	if kind == "tavern":
 		lines.append("Wounded heroes with gold rest here.\nHealing %d/s  ·  Tax %d%%" % [
 			int(stats["heal_rate"]), int(stats["tax"])])
@@ -340,4 +543,8 @@ func actions() -> Array[String]:
 	var out: Array[String] = []
 	for a: String in stats["actions"]:
 		out.append(a)
+	if not train_queue.is_empty():
+		out.append("cancel_train")
+	if upgrading:
+		out.append("cancel_upgrade")
 	return out

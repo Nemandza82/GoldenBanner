@@ -1,0 +1,379 @@
+extends Control
+## Campaign world map: the painted map with the locations of data/campaign.json (Campaign)
+## joined by paths. Locked locations are dimmed with a lock, conquered ones fly a golden banner.
+## Clicking a location opens its card (description, what is new, difficulty, best result, Play).
+
+const CARD_WIDTH := 370.0
+
+var _view: _MapView
+var _card_name: Label
+var _card_sub: Label
+var _card_status: Label
+var _card_desc: Label
+var _card_new_title: Label
+var _card_new: Label
+var _play: Button
+var _selected: String = ""
+
+
+func _ready() -> void:
+	theme = UiTheme.make()
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Test hooks: --ui-progress=<id,id,...> (fake progress, not saved), --ui-progress-path=<cfg>.
+	if Session.ui_args.has("ui-progress-path"):
+		Campaign.progress_path = str(Session.ui_args["ui-progress-path"])
+		Campaign.reload()
+	if Session.ui_args.has("ui-progress"):
+		var ids: Array[String] = []
+		for s in str(Session.ui_args["ui-progress"]).split(",", false):
+			ids.append(s)
+		Campaign.set_test_progress(ids)
+
+	_view = _MapView.new()
+	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_view.texture = load(Campaign.world_map_texture_path())
+	_view.node_clicked.connect(_select)
+	_view.node_activated.connect(func(id: String) -> void:
+		_select(id)
+		_on_play())
+	add_child(_view)
+	_build_header()
+	_build_card()
+	_select(str(Session.ui_args.get("ui-select", "")) if Session.ui_args.has("ui-select") else _initial_node())
+	if Session.ui_args.has("ui-play"):
+		get_tree().create_timer(1.0).timeout.connect(_on_play)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
+		Session.go_main_menu()
+
+
+## The node last played (after a game), else the suggested next one.
+func _initial_node() -> String:
+	if Session.node_id != "" and not Campaign.node(Session.node_id).is_empty():
+		return Session.node_id
+	return Campaign.suggested_node()
+
+
+func _build_header() -> void:
+	var p := PanelContainer.new()
+	p.position = Vector2(20, 18)
+	add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	p.add_child(v)
+	v.add_child(UiTheme.label("WORLD MAP", 30, UiTheme.GOLD))
+	v.add_child(UiTheme.label("Choose a realm", 17, UiTheme.MUTED))
+	var done := 0
+	var total := 0
+	for n in Campaign.nodes():
+		if Campaign.is_playable(n):
+			total += 1
+			if Campaign.is_completed(str(n["id"])):
+				done += 1
+	v.add_child(UiTheme.label("Realms freed: %d of %d" % [done, total], 16, Color(0.78, 0.62, 0.45)))
+
+	var back := UiTheme.button("Main Menu", 18, Vector2(170, 42))
+	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	back.offset_left = 20.0
+	back.offset_top = -62.0
+	back.offset_bottom = -20.0
+	back.offset_right = 190.0
+	back.pressed.connect(Session.go_main_menu)
+	add_child(back)
+
+
+func _build_card() -> void:
+	var p := PanelContainer.new()
+	p.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	p.offset_left = -CARD_WIDTH - 20.0
+	p.offset_right = -20.0
+	p.offset_top = 20.0
+	p.offset_bottom = -20.0
+	add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	_card_name = UiTheme.label("", 34, UiTheme.GOLD)
+	_card_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_card_name)
+	_card_sub = UiTheme.label("", 17, Color(0.78, 0.62, 0.45))
+	_card_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_card_sub)
+	var d := UiTheme.divider(CARD_WIDTH - 60.0)
+	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(d)
+	_card_status = UiTheme.label("", 17)
+	_card_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_card_status)
+	_card_desc = UiTheme.label("", 17)
+	_card_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_desc.custom_minimum_size.x = CARD_WIDTH - 40.0
+	v.add_child(_card_desc)
+	_card_new_title = UiTheme.label("NEW HERE", 14, Color(0.75, 0.6, 0.45))
+	v.add_child(_card_new_title)
+	_card_new = UiTheme.label("", 17, UiTheme.GOLD)
+	_card_new.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card_new.custom_minimum_size.x = CARD_WIDTH - 40.0
+	v.add_child(_card_new)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(spacer)
+	_play = UiTheme.button("Play", 24, Vector2(240, 54))
+	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play.pressed.connect(_on_play)
+	v.add_child(_play)
+
+
+func _select(id: String) -> void:
+	var n := Campaign.node(id)
+	if n.is_empty():
+		return
+	_selected = id
+	_view.selected = id
+	_view.queue_redraw()
+	var unlocked := Campaign.is_unlocked(id)
+	var done := Campaign.is_completed(id)
+	var playable := Campaign.is_playable(n)
+	_card_name.text = str(n.get("name", id))
+	var map_name := str(MapGen.map_info(str(n["map"])).get("name", "")) if playable else ""
+	_card_sub.text = "  ·  ".join(PackedStringArray([s for s in [map_name, "Difficulty: %s" % str(n.get("difficulty", "Normal"))] if s != ""])) \
+		if false else _subtitle(map_name, str(n.get("difficulty", "Normal")))
+	var p := Campaign.progress_of(id)
+	if not playable:
+		_card_status.text = "Coming soon"
+		_card_status.add_theme_color_override("font_color", UiTheme.MUTED)
+	elif done:
+		var best := float(p.get("best_time", -1.0))
+		var parts: Array[String] = ["Conquered"]
+		if best >= 0.0:
+			parts.append("Best time %d:%02d" % [int(best) / 60, int(best) % 60])
+		if int(p.get("wins", 1)) > 1:
+			parts.append("Won %d times" % int(p["wins"]))
+		_card_status.text = "  ·  ".join(PackedStringArray(parts))
+		_card_status.add_theme_color_override("font_color", Color(0.55, 0.9, 0.55))
+	elif unlocked:
+		_card_status.text = "Not yet conquered"
+		_card_status.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
+	else:
+		var names: Array[String] = []
+		for par in Campaign.parents(id):
+			names.append(str(par.get("name", "")))
+		_card_status.text = "Locked: free %s first" % " or ".join(PackedStringArray(names))
+		_card_status.add_theme_color_override("font_color", Color(0.85, 0.45, 0.38))
+	_card_desc.text = str(n.get("description", ""))
+	var items := Campaign.new_items(n)
+	_card_new_title.visible = not items.is_empty()
+	_card_new.text = "\n".join(PackedStringArray(items.map(func(s: String) -> String: return "·  " + s)))
+	_play.disabled = not (playable and unlocked)
+	_play.text = "Play Again" if done else "Play"
+
+
+func _subtitle(map_name: String, difficulty: String) -> String:
+	return ("%s  ·  Difficulty: %s" % [map_name, difficulty]) if map_name != "" else "Difficulty: %s" % difficulty
+
+
+func _on_play() -> void:
+	var n := Campaign.node(_selected)
+	if n.is_empty() or not Campaign.is_playable(n) or not Campaign.is_unlocked(_selected):
+		return
+	Session.start_campaign(_selected)
+
+
+## The painted map (scaled to cover the screen), paths and locations.
+class _MapView extends Control:
+	signal node_clicked(id: String)
+	signal node_activated(id: String)
+
+	const HIT_RADIUS := 42.0
+	const ICON_HEIGHT := 70.0
+
+	var texture: Texture2D
+	var selected: String = ""
+	var _hover: String = ""
+	var _icons: Dictionary = {}
+	var _time: float = 0.0
+
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		for n in Campaign.nodes():
+			var path := str(n.get("icon", ""))
+			if path != "" and ResourceLoader.exists(path):
+				_icons[str(n["id"])] = load(path)
+
+	func _process(delta: float) -> void:
+		_time += delta
+		queue_redraw()
+
+	## Image -> screen transform: [scale, offset] so the image covers the control.
+	func _fit() -> Array:
+		var ts := texture.get_size()
+		var s := maxf(size.x / ts.x, size.y / ts.y)
+		return [s, (size - ts * s) * 0.5]
+
+	func to_screen(frac: Vector2) -> Vector2:
+		var f := _fit()
+		return f[1] + frac * texture.get_size() * float(f[0])
+
+	func _node_at(p: Vector2) -> String:
+		var best := ""
+		var best_d := HIT_RADIUS
+		for n in Campaign.nodes():
+			var c := to_screen(Campaign.node_pos(n)) + Vector2(0, -ICON_HEIGHT * 0.35)
+			var d := c.distance_to(p)
+			if d < best_d:
+				best_d = d
+				best = str(n["id"])
+		return best
+
+	func _gui_input(event: InputEvent) -> void:
+		var mm := event as InputEventMouseMotion
+		if mm:
+			_hover = _node_at(mm.position)
+			mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if _hover != "" else Control.CURSOR_ARROW
+		var mb := event as InputEventMouseButton
+		if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var id := _node_at(mb.position)
+			if id != "":
+				if mb.double_click:
+					node_activated.emit(id)
+				else:
+					node_clicked.emit(id)
+
+	func _draw() -> void:
+		if texture == null:
+			return
+		var f := _fit()
+		draw_texture_rect(texture, Rect2(f[1], texture.get_size() * float(f[0])), false)
+		# Soft vignette so the edges and the UI panels sit on darker ground.
+		_vignette()
+		for n in Campaign.nodes():
+			for next_id: String in n.get("next", []):
+				var m := Campaign.node(next_id)
+				if not m.is_empty():
+					_path(n, m)
+		for n in Campaign.nodes():
+			_location(n)
+
+	func _vignette() -> void:
+		var steps := 10
+		for i in steps:
+			var t := float(i) / steps
+			var a := 0.06 * (1.0 - t)
+			var inset := t * 90.0
+			var r := Rect2(Vector2(inset, inset), size - Vector2(inset, inset) * 2.0)
+			draw_rect(r, Color(0, 0, 0, a), false, 18.0)
+
+	func _path(a: Dictionary, b: Dictionary) -> void:
+		var p0 := to_screen(Campaign.node_pos(a))
+		var p2 := to_screen(Campaign.node_pos(b))
+		var mid := (p0 + p2) * 0.5
+		var normal := (p2 - p0).orthogonal().normalized()
+		var bend := 0.12 if (str(a["id"]).hash() + str(b["id"]).hash()) % 2 == 0 else -0.12
+		var p1 := mid + normal * p0.distance_to(p2) * bend
+		var open := Campaign.is_completed(str(a["id"]))
+		var col := Color(0.92, 0.76, 0.42, 0.95) if open else Color(0.42, 0.37, 0.3, 0.75)
+		var pts := PackedVector2Array()
+		var n := 48
+		for i in n + 1:
+			var t := float(i) / n
+			pts.append(p0.lerp(p1, t).lerp(p1.lerp(p2, t), t))
+		# Dashes along the curve, skipping the ends hidden under the location icons.
+		var dash := 0
+		for i in range(4, n - 3):
+			dash += 1
+			if dash % 3 == 0:
+				continue
+			draw_line(pts[i], pts[i + 1], Color(0, 0, 0, 0.6), 6.0)
+			draw_line(pts[i], pts[i + 1], col, 3.0)
+
+	func _location(n: Dictionary) -> void:
+		var id := str(n["id"])
+		var p := to_screen(Campaign.node_pos(n))
+		var playable := Campaign.is_playable(n)
+		var unlocked := playable and Campaign.is_unlocked(id)
+		var done := Campaign.is_completed(id)
+		var font := UiTheme.FONT
+		# Ground ring (selected: pulsing gold).
+		var ring_col := Color(0.92, 0.76, 0.42) if unlocked else Color(0.35, 0.33, 0.3)
+		var rx := 34.0
+		if id == selected:
+			var pulse := 0.5 + 0.5 * sin(_time * 3.5)
+			_ellipse(p, rx + 8.0 + pulse * 4.0, Color(1.0, 0.82, 0.45, 0.35 + 0.35 * pulse), 3.0)
+		elif id == _hover:
+			_ellipse(p, rx + 6.0, Color(1.0, 0.85, 0.55, 0.5), 2.0)
+		_filled_ellipse(p, rx, Color(0, 0, 0, 0.45))
+		_ellipse(p, rx, ring_col, 2.0)
+		# Location sprite.
+		var tex: Texture2D = _icons.get(id)
+		if tex != null:
+			var ts := tex.get_size()
+			var s := ICON_HEIGHT / ts.y
+			var w := ts.x * s
+			if w > ICON_HEIGHT * 1.4:
+				s = ICON_HEIGHT * 1.4 / ts.x
+			var r := Rect2(p - Vector2(ts.x * s * 0.5, ts.y * s - 10.0), ts * s)
+			var mod := Color.WHITE if unlocked else Color(0.32, 0.31, 0.3, 0.9)
+			draw_texture_rect(tex, r, false, mod)
+		# State badges: conquered = golden banner, locked = padlock.
+		if done:
+			_banner(p + Vector2(18, -ICON_HEIGHT - 6))
+		elif not unlocked:
+			_lock(p + Vector2(0, -ICON_HEIGHT * 0.45))
+		# Name plate.
+		var name := str(n.get("name", id))
+		var fs := 20
+		var tw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var base := p + Vector2(-tw * 0.5, rx * 0.6 + 26.0)
+		var name_col := UiTheme.GOLD_BRIGHT if unlocked else Color(0.6, 0.57, 0.52)
+		draw_string_outline(font, base, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0.02, 0.015, 0.01, 0.95))
+		draw_string(font, base, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, name_col)
+		var tag := "Conquered" if done else ("Coming soon" if not playable else ("" if unlocked else "Locked"))
+		if tag != "":
+			var tw2 := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			var b2 := base + Vector2((tw - tw2) * 0.5, 18.0)
+			var tag_col := Color(0.6, 0.88, 0.55) if done else Color(0.62, 0.58, 0.52)
+			draw_string_outline(font, b2, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Color(0.02, 0.015, 0.01, 0.95))
+			draw_string(font, b2, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tag_col)
+
+	func _ellipse(c: Vector2, rx: float, col: Color, width: float) -> void:
+		var pts := PackedVector2Array()
+		for i in 41:
+			var a := TAU * i / 40.0
+			pts.append(c + Vector2(cos(a) * rx, sin(a) * rx * 0.42))
+		draw_polyline(pts, col, width, true)
+
+	func _filled_ellipse(c: Vector2, rx: float, col: Color) -> void:
+		var pts := PackedVector2Array()
+		for i in 40:
+			var a := TAU * i / 40.0
+			pts.append(c + Vector2(cos(a) * rx, sin(a) * rx * 0.42))
+		draw_colored_polygon(pts, col)
+
+	## A small golden banner on a pole (the kingdom's mark on conquered land).
+	func _banner(foot: Vector2) -> void:
+		var top := foot + Vector2(0, -34)
+		draw_line(foot + Vector2(1, 1), top + Vector2(1, 1), Color(0, 0, 0, 0.7), 3.0)
+		draw_line(foot, top, Color(0.35, 0.25, 0.15), 2.5)
+		var wave := sin(_time * 2.4) * 1.5
+		var flag := PackedVector2Array([top + Vector2(1, 1), top + Vector2(19, 3 + wave), top + Vector2(15, 10 + wave),
+			top + Vector2(19, 17 + wave), top + Vector2(1, 19)])
+		draw_colored_polygon(flag, Color(0.78, 0.58, 0.18))
+		draw_polyline(flag + PackedVector2Array([flag[0]]), Color(0.3, 0.18, 0.06), 1.5)
+		draw_circle(top, 2.5, Color(1.0, 0.86, 0.5))
+		# Check mark on the flag.
+		draw_polyline(PackedVector2Array([top + Vector2(5, 10), top + Vector2(8, 13), top + Vector2(13, 6)]), Color(0.2, 0.1, 0.02), 2.0)
+
+	## A dark iron padlock.
+	func _lock(c: Vector2) -> void:
+		draw_arc(c + Vector2(0, -5), 6.5, PI, TAU, 12, Color(0.05, 0.05, 0.05), 5.0)
+		draw_arc(c + Vector2(0, -5), 6.5, PI, TAU, 12, Color(0.62, 0.58, 0.5), 2.5)
+		var body := Rect2(c + Vector2(-10, -5), Vector2(20, 16))
+		draw_rect(body.grow(1.5), Color(0.05, 0.05, 0.05))
+		draw_rect(body, Color(0.5, 0.45, 0.36))
+		draw_circle(c + Vector2(0, 2), 2.5, Color(0.08, 0.07, 0.06))
+		draw_line(c + Vector2(0, 2), c + Vector2(0, 7), Color(0.08, 0.07, 0.06), 2.0)

@@ -1,0 +1,2 @@
+Pixel-art sprite of a single wooden arrow flying horizontally, pointing RIGHT (east): dark iron arrowhead on the right, thin brown wooden shaft, small off-white feather fletching on the left. Drawn as clean dark-medieval pixel art, a 48x8 game-pixel sprite drawn enlarged so every art pixel is a 16x16 block, with a dark 1-pixel outline. Exactly one arrow, centered, perfectly horizontal.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no shadow, no text.

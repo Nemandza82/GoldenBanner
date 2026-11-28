@@ -100,7 +100,7 @@ func _ready() -> void:
 	_build_terrain(layout)
 	castle = _place("castle", layout.town)
 	for d in layout.dens:
-		var den := Building.new().setup("lair", d)
+		var den := Building.new().setup(d.get("lair", "lair"), d)
 		den.position = d["pos"]
 		add_child(den)
 
@@ -441,13 +441,14 @@ func _autoplay_tick() -> void:
 	#    and another hero building whenever all are full. The bot saves gold for the next one.
 	var hero_buildings: Array[Building] = _buildings_of("guild_warrior")
 	hero_buildings.append_array(_buildings_of("tavern"))
+	hero_buildings.append_array(_buildings_of("guild_ranger"))
 	var all_full := true
 	for g in hero_buildings:
-		if not g.is_ready() or g.hero_count() < g.hero_capacity():
+		if not g.is_ready() or g.hero_count() + g.train_queue.size() < g.hero_capacity():
 			all_full = false
 	var want := ""
-	var wanted := {"guild_warrior": 0, "tavern": 3, "blacksmith": 6}
-	for kind: String in ["guild_warrior", "tavern", "blacksmith"]:
+	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7}
+	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith"]:
 		if unlocked.has(kind) and _buildings_of(kind).is_empty() and heroes >= int(wanted[kind]):
 			want = kind
 			break
@@ -461,12 +462,13 @@ func _autoplay_tick() -> void:
 		elif Game.gold >= cost:
 			kingdom.try_place_building(want, _free_spot(want))
 		else:
-			saving = cost
+			# Only hero buildings are worth saving for; towers and shops come from spare gold.
+			saving = cost if kingdom.is_guild(want) else 0
 	# 2. Recruit into the emptiest hero building while there is room (always first priority).
 	var guilds := hero_buildings.duplicate()
 	guilds.sort_custom(func(x: Building, y: Building) -> bool: return x.hero_count() < y.hero_count())
 	for g: Building in guilds:
-		if g.is_ready() and g.hero_count() < g.hero_capacity():
+		if g.is_ready() and kingdom.action_blocked(g, "recruit") == "":
 			var cost := kingdom.action_cost(g, "recruit", 0)
 			if Game.gold >= cost:
 				kingdom.try_action(g, "recruit", 0)
@@ -474,14 +476,15 @@ func _autoplay_tick() -> void:
 	# Gold above what we are saving for may go to upgrades, bounties and flags.
 	var spare := func() -> int: return Game.gold - saving
 	# 3. Upgrades once the army is decent: castle (income) first, then guilds, then the smithy.
-	if heroes >= 4:
+	# Upgrades take long: start them in calm moments (no raid due soon, nothing in training).
+	if heroes >= 4 and kingdom.seconds_to_raid() > 40.0:
 		var order: Array[Building] = [castle]
 		for g: Building in guilds:
 			order.append(g)
 		order.append_array(_buildings_of("blacksmith"))
 		for bld in order:
 			var cost := kingdom.action_cost(bld, "upgrade", 0)
-			if is_instance_valid(bld) and cost > 0 and kingdom.action_blocked(bld, "upgrade") == "" 					and int(spare.call()) >= cost + 60:
+			if is_instance_valid(bld) and cost > 0 and kingdom.action_blocked(bld, "upgrade") == "" and bld.train_queue.is_empty() 					and int(spare.call()) >= cost + 60:
 				kingdom.try_action(bld, "upgrade", 0)
 				break
 	# 4. Bounties: known dens get a growing reward (the way to win); a wolf hitting a building

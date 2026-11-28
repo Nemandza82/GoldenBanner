@@ -78,7 +78,7 @@ def auto_kind(name: str, rgba: np.ndarray, part: np.ndarray) -> str:
     if name == 'blacksmith' and area > 60:
         return 'forge'
     if hot >= 2 and h >= w:
-        if name == 'lair':
+        if name == 'lair' or name.startswith(('cave_', 'graveyard_')):
             return 'den_torch'
         return 'candle' if area <= 14 else 'torch'
     return 'window'

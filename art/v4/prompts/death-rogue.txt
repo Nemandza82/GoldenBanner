@@ -1,0 +1,6 @@
+Image 1 is a pixel-art sprite sheet of a hooded rogue: rows by facing direction, 4 frames per row.
+
+Create a NEW sprite sheet with only TWO rows, 4 frames per row, same character size and style as image 1. Row 1 faces south (toward the viewer), row 2 faces south-east (down-right):
+a DEATH animation: frame 1: hit, staggering back, daggers flying from his hands; frame 2: falling to his knees clutching his coin pouch; frame 3: collapsing forward; frame 4: lying dead on the ground, his coin pouch burst open with a few gold coins spilled beside him.
+Same character in every frame (charcoal grey hooded cloak with gold trim, dark red scarf, dark leather).
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

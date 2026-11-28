@@ -14,6 +14,8 @@ const WALK_REF_SPEED := 60.0
 static var _cache: Dictionary = {}
 
 var unit: Unit
+## Tint for stand-in art.
+var _tint: Color = Color.WHITE
 var _base: String = ""
 var _dir: String = ""
 
@@ -21,6 +23,14 @@ var _dir: String = ""
 func setup(u: Unit) -> void:
 	unit = u
 	sprite_frames = frames_for(u.unit_kind)
+	# No art yet: borrow another unit's frames, tinted / scaled (Config "placeholder").
+	if sprite_frames.get_animation_names().is_empty():
+		var ph: Dictionary = u.placeholder
+		sprite_frames = frames_for(ph.get("art", "wolf"))
+		_tint = ph.get("tint", Color.WHITE)
+		scale = Vector2.ONE * float(ph.get("scale", 1.0))
+	if sprite_frames.get_animation_names().is_empty():
+		sprite_frames = frames_for("wolf")  # last resort: never crash on missing art
 	var first: String = sprite_frames.get_animation_names()[0]
 	var tex := sprite_frames.get_frame_texture(first, 0)
 	offset = Vector2(0, -tex.get_height() / 2.0 + 3.0)
@@ -103,4 +113,4 @@ func _update(force: bool) -> void:
 			pause()
 			frame = 0
 	var flash := 1.0 + unit.hit_flash * 6.0
-	modulate = Color(flash, flash, flash, unit.fade * (0.35 if unit.is_ghost() else 1.0))
+	modulate = Color(flash, flash, flash, unit.fade * (0.35 if unit.is_ghost() else 1.0)) * _tint

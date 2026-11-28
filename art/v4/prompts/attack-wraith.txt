@@ -1,0 +1,8 @@
+Image 1 is a pixel-art walking sprite sheet of a floating hooded wraith in tattered dark slate-grey robes with pale teal edges, glowing cyan eyes and skeletal clawed hands, no legs: 5 rows, one row per facing direction (labels on the left: south, south-east, east, north-east, north), 4 frames per row.
+Image 2 is our concept art of this creature.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row, 4 frames per row, same character size and spacing.
+Each row is now an attack facing that row's direction, a CURSE CAST: frame 1: draws both clawed hands back to its chest; frame 2: rises up, a small pale-cyan glow gathering between its hands; frame 3: thrusts both hands forward toward the facing direction, a bright cyan orb of ghost-light leaving its claws (the orb still touching its hands); frame 4: hands still forward, the glow fading.
+In the north rows we see its back while it attacks away from the viewer; in the south row it attacks toward the viewer; east is a true side profile.
+Same creature in every frame, identical design and colors to image 1.
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines or slash trails. Remove all text and labels. Only the sprites on green.

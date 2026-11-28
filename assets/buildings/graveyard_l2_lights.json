@@ -1,0 +1,58 @@
+[
+ {
+  "pos": [
+   128.1,
+   75.3
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.624,
+   0.158
+  ],
+  "area": 99
+ },
+ {
+  "pos": [
+   90.6,
+   84.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.607,
+   0.109
+  ],
+  "area": 26
+ },
+ {
+  "pos": [
+   171.3,
+   121.3
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.601,
+   0.12
+  ],
+  "area": 60
+ },
+ {
+  "pos": [
+   119.7,
+   132.1
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.587,
+   0.118
+  ],
+  "area": 110
+ }
+]

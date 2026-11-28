@@ -1,0 +1,92 @@
+{
+ "guard_tower_l1": [
+  "art\\buildings-new\\refs\\guard_tower_l1-x4.png",
+  "art\\buildings-new\\refs\\guard_tower_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guard_tower_l2": [
+  "art\\buildings-new\\refs\\guard_tower_l2-x4.png",
+  "art\\buildings-new\\refs\\guard_tower_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guard_tower_l3": [
+  "art\\buildings-new\\refs\\guard_tower_l3-x4.png",
+  "art\\buildings-new\\refs\\guard_tower_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "marketplace_l1": [
+  "art\\buildings-new\\refs\\marketplace_l1-x4.png",
+  "art\\buildings-new\\refs\\marketplace_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "marketplace_l2": [
+  "art\\buildings-new\\refs\\marketplace_l2-x4.png",
+  "art\\buildings-new\\refs\\marketplace_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "marketplace_l3": [
+  "art\\buildings-new\\refs\\marketplace_l3-x4.png",
+  "art\\buildings-new\\refs\\marketplace_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_ranger_l1": [
+  "art\\buildings-new\\refs\\guild_ranger_l1-x4.png",
+  "art\\buildings-new\\refs\\guild_ranger_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_ranger_l2": [
+  "art\\buildings-new\\refs\\guild_ranger_l2-x4.png",
+  "art\\buildings-new\\refs\\guild_ranger_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_ranger_l3": [
+  "art\\buildings-new\\refs\\guild_ranger_l3-x4.png",
+  "art\\buildings-new\\refs\\guild_ranger_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "graveyard_l1": [
+  "art\\buildings-new\\refs\\graveyard_l1-x4.png",
+  "art\\buildings-new\\refs\\graveyard_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "graveyard_l2": [
+  "art\\buildings-new\\refs\\graveyard_l2-x4.png",
+  "art\\buildings-new\\refs\\graveyard_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "graveyard_l3": [
+  "art\\buildings-new\\refs\\graveyard_l3-x4.png",
+  "art\\buildings-new\\refs\\graveyard_main.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "cave_l1": [
+  "art\\buildings-new\\refs\\cave_l1-x4.png",
+  "art\\buildings-new\\refs\\cave_main-tm.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "cave_l2": [
+  "art\\buildings-new\\refs\\cave_l2-x4.png",
+  "art\\buildings-new\\refs\\cave_main-tm.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "cave_l3": [
+  "art\\buildings-new\\refs\\cave_l3-x4.png",
+  "art\\buildings-new\\refs\\cave_main-tm.png",
+  "art/env/src/castle-v3.png",
+  "art/env/src/lair-v3.png"
+ ]
+}

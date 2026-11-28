@@ -38,6 +38,12 @@ var _stuck_time: float = 0.0
 var view: UnitView
 
 
+## Ranged attackers shoot a missile ("arrow" | "bolt") instead of striking.
+var ranged: bool = false
+var projectile: String = "arrow"
+var projectile_speed: float = Config.ARROW_SPEED
+## Stand-in art for kinds without sprites: {"art": kind, "tint": Color, "scale": float}.
+var placeholder: Dictionary = {}
 ## Selection ring radii on the ground (footprint of the unit).
 var ring_radii: Vector2 = Vector2(16, 8)
 
@@ -83,7 +89,16 @@ func think(_delta: float) -> void:
 
 ## Applies the attack to t (damage lands at the end of the windup).
 func hit(t: Entity) -> void:
-	t.take_damage(attack_damage(t), self)
+	if ranged:
+		shoot(t, attack_damage(t))
+	else:
+		t.take_damage(attack_damage(t), self)
+
+
+## Fires a missile at t; the damage lands when it arrives.
+func shoot(t: Entity, dmg: float) -> void:
+	var world: Node = Game.world if is_instance_valid(Game.world) else get_parent()
+	Projectile.launch(world, global_position, 34.0, t, self, dmg, projectile, projectile_speed)
 
 
 ## Damage of one attack against t after modifiers; heroes add abilities and gear.

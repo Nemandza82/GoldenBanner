@@ -17,8 +17,9 @@ static func info() -> Dictionary:
 		"grace_period": 75.0,
 		"den_growth_interval": 150.0,
 		"den_growth_cap": 1,
-		"buildings": ["guild_warrior", "tavern"],
+		"buildings": ["guild_warrior", "tavern", "guard_tower"],
 		"new": [
+			{"icon": "res://assets/buildings/blacksmith.png", "caption": "NEW BUILDING", "text": "Guard Tower: shoots monsters near town"},
 			{"icon": "res://assets/buildings/tavern.png", "caption": "NEW BUILDING", "text": "Tavern: recruit Rogues, heroes rest here"},
 			{"icon": "res://assets/ui/portrait_rogue.png", "caption": "NEW HERO", "text": "Rogue: greedy, bolts when crowded"},
 		],

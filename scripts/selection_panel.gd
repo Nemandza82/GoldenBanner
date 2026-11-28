@@ -208,11 +208,20 @@ func _process(delta: float) -> void:
 		refresh()
 
 
+## Portrait of a unit kind (assets/ui/portrait_<kind>.png), else its stand-in's, else none.
+static func portrait(kind: String, ph: Dictionary = {}) -> Texture2D:
+	for k: String in [kind, ph.get("art", "")]:
+		var path := "res://assets/ui/portrait_%s.png" % k
+		if k != "" and ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+
 func _portrait_for(e: Entity) -> Texture2D:
 	if e is Hero:
-		return PORTRAITS[(e as Hero).hero_class]
+		return portrait((e as Hero).hero_class, (e as Hero).placeholder)
 	if e is Monster:
-		return PORTRAITS.get((e as Monster).enemy_kind, null)
+		return portrait((e as Monster).enemy_kind, (e as Monster).placeholder)
 	if e is Building:
 		return (e as Building).sprite.texture
 	return FLAG_TEX
@@ -260,7 +269,7 @@ func _inside_entry(h: Hero) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
 	var pic := TextureRect.new()
-	pic.texture = PORTRAITS[h.hero_class]
+	pic.texture = portrait(h.hero_class, h.placeholder)
 	pic.custom_minimum_size = Vector2(36, 40)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -316,9 +325,15 @@ func refresh() -> void:
 		_hp_fill.color = Color(0.75, 0.2, 0.15).lerp(Color(0.35, 0.72, 0.3), frac)
 		_hp_text.text = "%d / %d" % [int(ceilf(e.hp)), int(e.max_hp)]
 
-	_xp_back.visible = e is Hero
+	# Thin progress bar: hero XP, or a building's training / upgrade progress.
+	var prog := -1.0
 	if e is Hero:
-		_xp_fill.size = Vector2(maxf(0.0, _xp_back.size.x * (e as Hero).xp_fraction()), 5)
+		prog = (e as Hero).xp_fraction()
+	elif e is Building:
+		prog = (e as Building).activity_fraction()
+	_xp_back.visible = prog >= 0.0
+	if prog >= 0.0:
+		_xp_fill.size = Vector2(maxf(0.0, _xp_back.size.x * prog), 5)
 	_refresh_inside(e)
 	_stepper.visible = _buttons.has("bounty")
 	_reward_label.text = "%dg" % reward_amount()
@@ -334,17 +349,22 @@ func refresh() -> void:
 		if a == "recruit":
 			var hero_def: Dictionary = Config.HEROES[bld.recruits()]
 			title = "Recruit %s" % hero_def["name"]
-			desc = hero_def["description"]
+			desc = "%s Trains for %d s." % [hero_def["description"], int(Building.train_time(bld.recruits()))]
 		elif a == "upgrade":
 			if cost < 0:
 				title = "Upgrade"
 				desc = "This building is fully upgraded."
 			else:
 				title = "Upgrade to Lv%d" % (bld.level + 1)
-				desc = Config.describe_upgrade(bld.kind, bld.level)
+				desc = Config.describe_upgrade(bld.kind, bld.level) + "
+Takes %d s%s." % [
+					int(Config.building_stats(bld.kind, bld.level + 1).get("upgrade_time", 60.0)),
+					"; recruiting pauses meanwhile" if bld.recruits() != "" else ""]
 				if blocked == "Locked":
 					desc += "\nUnlocked on later maps."
 		var status := blocked if blocked != "" else ("%dg" % cost if Game.gold >= cost else "%dg  Not enough gold" % cost)
+		if cost == 0 and blocked == "":
+			status = ""
 		var hotkey := " [%s]" % OS.get_keycode_string(HOTKEYS[a]) if HOTKEYS.has(a) else ""
 		b.text = "%s%s   %s\n%s" % [title, hotkey, status, desc]
 		b.tooltip_text = desc if blocked == "" else "%s\n(%s)" % [desc, blocked]

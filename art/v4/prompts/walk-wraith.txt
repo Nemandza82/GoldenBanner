@@ -1,0 +1,7 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and size; ignore its grey colors, its legs and daggers.
+Images 2 and 3 show the WRAITH from our concept art (a painting and small sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions and spacing, but replace the character in every frame with this wraith, in full color: a floating hooded spirit in long tattered ghostly robes of dark slate grey fading to pale teal at the shredded edges, a black void under the hood with two small glowing pale-cyan eyes, long thin skeletal grey hands with claws. NO legs and NO feet: the robe ends in wispy torn tatters that hover just above the ground. The figure is solid and opaque (not transparent), with a dark outline.
+Hovering cycle: the 4 frames gently bob up and down and the tattered robe hem and sleeves flutter differently in each frame.
+Frames facing north show the back of the hood and robe; west and east are true side profiles leaning forward with the hands reaching ahead.
+Pixel-art style, palette and dark outline of image 3, muted cold dark colors. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no glow halos or particles. Remove all text and labels. Only the sprites on green.

@@ -52,6 +52,13 @@ func _draw() -> void:
 		var col := Color(0.75, 0.15, 0.12) if entity.is_in_group("monsters") or entity.is_in_group("lairs") \
 				else Color(0.3, 0.75, 0.3)
 		draw_rect(Rect2(-w / 2.0, y, w * frac, 3), col)
+	# Buildings training a hero or being upgraded show a small gold progress bar above them.
+	if entity is Building and (entity as Building).activity_fraction() >= 0.0:
+		var bw := 60.0
+		var by := -entity.bar_height - 9.0
+		var af := (entity as Building).activity_fraction()
+		draw_rect(Rect2(-bw / 2.0 - 1, by - 1, bw + 2, 5), Color(0, 0, 0, 0.8))
+		draw_rect(Rect2(-bw / 2.0, by, bw * af, 3), Color(0.95, 0.78, 0.3) if (entity as Building).upgrading else Color(0.6, 0.8, 1.0))
 	# Heroes always show their level in a small badge at the left end of the bar.
 	if entity is Hero:
 		var lw := clampf(entity.radius * 2.4, 22.0, 70.0)

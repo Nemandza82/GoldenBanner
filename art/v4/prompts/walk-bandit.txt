@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing, size and pose; ignore its grey colors, its shield and sword.
+Images 2 and 3 show the BANDIT / OUTLAW enemies from our concept art (a painting and small sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions and spacing, but replace the character in every frame with ONE mountain bandit (outlaw), in full color, slightly smaller and leaner than the template figure:
+a scruffy bearded man with a dull iron skullcap over a grey mail coif, a ragged brown fur mantle over a dirty dark-red tunic and brown leather jerkin, a crude HAND AXE in his right hand, a small round wooden buckler with an iron boss in his left hand, wrapped dark trousers, worn boots. Muted, dirty, dark-medieval colors.
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the legs must clearly alternate.
+Frames facing north show his back (fur mantle); west and east are true side profiles.
+Pixel-art style, palette, dark outline and pixel size of image 3. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

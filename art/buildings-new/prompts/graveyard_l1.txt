@@ -1,0 +1,10 @@
+Image 1 is the approved concept of the Level I "Burial Ground" graveyard (a monster lair) for an isometric dark-medieval pixel-art strategy game; image 2 is a larger concept view of the same building family (for detail and materials only; follow image 1 for the shape of this level). Images 3 and 4 are finished in-game sprites from the same game (the castle and the wolf den): copy their camera angle (classic 2:1 isometric, same height and tilt), their pixel-art rendering style, dark outline, palette and lighting (soft light from the upper left, warm glowing windows and flames).
+
+Draw ONE game sprite of the Level I "Burial Ground" graveyard (a monster lair) exactly as designed in image 1: a small square burial plot enclosed by a low black iron spiked fence with small stone corner posts, one large stone cross, a few small gravestones and crosses, a fresh dirt grave mound, dark mossy grass inside the fence.
+Keep the same side, orientation and viewpoint as image 1 (do not mirror or rotate it). The main mass sits toward the upper left, the entrance faces the viewer on the lower right side. Keep it dark and gloomy: dark grey stone, deep muted moss, only the windows and lanterns glow.
+
+Important:
+- NO trees, NO bushes, NO grass tufts around it, NO cobblestone, NO ground platform, NO base slab, NO plinth, NO tile under it. The enclosure walls and fence stand directly on nothing; the ground INSIDE the enclosure may show dark grass and dirt, but there is NO ground outside the walls, no slab and no thick base with side faces.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

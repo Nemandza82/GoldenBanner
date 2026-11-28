@@ -1,0 +1,8 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout and facing; ignore its grey colors and the human figure.
+Images 2 and 3 show the CAVE TROLL from our concept art (a painting and small sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions and spacing, but replace the figure in every frame with this cave troll, in full color: a massive hunched brute, much bulkier than a man: huge rounded shoulders and back, long heavy arms with big knuckles nearly dragging on the ground, short thick bent legs, small head pushed forward with long stringy grey-black hair and a wide snarling mouth, warty grey-brown stony skin, iron bands with rivets on the forearms, a ragged loincloth. Make each troll about as tall as the template figure but TWICE AS WIDE and heavy. Keep the exact design of images 2 and 3.
+Walking cycle: a slow heavy lumbering walk; frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; knuckles swing.
+Frames facing north show his broad humped back and hair; west and east are true side profiles, hunched forward.
+Pixel-art style, dark outline and pixel size of image 3, but darker and less saturated, dark-medieval dusk colors (grey-brown, not bright). Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

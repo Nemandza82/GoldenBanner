@@ -1,0 +1,12 @@
+Image 1 is a pixel-art walking sprite sheet of a hooded woman ranger with a longbow: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is our concept art of the same ranger, including frames of her drawing and shooting her bow.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 8 rows in the same order, the same facing direction in each row, 4 frames per row, same character size and spacing.
+Each row is now a BOW SHOT aimed toward that row's facing direction:
+frame 1: plants her feet, takes an arrow from the quiver and nocks it, bow held in front,
+frame 2: raises the bow and starts drawing the string,
+frame 3: full draw, bow arm extended toward the facing direction, string pulled back to her cheek, arrow on the string,
+frame 4: release: the string is snapped forward, the arrow is gone (already flying), her drawing hand flicks back.
+For north rows we see her back with the quiver while she aims away from the viewer; for south rows she aims toward the viewer; east and west are side profiles with the bow fully visible.
+Same character in every frame (moss-green hooded cloak, brown leather, quiver of arrows, wooden longbow).
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines, no flying arrows. Remove all text and labels. Only the sprites on green.

@@ -1,0 +1,8 @@
+Image 1 is a pixel-art walking sprite sheet of an undead skeleton warrior with a rusty helmet, red rags, a notched sword and a dark-red kite shield: 5 rows, one row per facing direction (labels on the left: south, south-east, east, north-east, north), 4 frames per row.
+Image 2 is our concept art of this creature.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row, 4 frames per row, same character size and spacing.
+Each row is now an attack facing that row's direction, a SWORD SLASH: frame 1: shield up, sword drawn back; frame 2: sword raised high; frame 3: slashes the sword down and forward toward the facing direction; frame 4: sword low after the strike, shield up.
+In the north rows we see its back while it attacks away from the viewer; in the south row it attacks toward the viewer; east is a true side profile.
+Same creature in every frame, identical design and colors to image 1.
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines or slash trails. Remove all text and labels. Only the sprites on green.

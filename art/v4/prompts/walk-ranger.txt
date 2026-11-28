@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors and its daggers.
+Images 2, 3 and 4 show the RANGER from our concept art (her portrait, a turnaround row: front, three-quarter, side, back, and her large sprite with bow-shot frames).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this ranger, in full color:
+a lean woman archer with a long dark braid, a MOSS / OLIVE GREEN hooded cloak (hood up) reaching to her knees, brown leather jerkin and bracers, a brown leather quiver full of arrows on her back with white-feathered fletching sticking up over her shoulder, a wooden longbow held in her left hand (pointing down while walking), dark brown trousers and boots. No daggers.
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the legs must clearly alternate.
+Frames facing north show her back: green hood and cloak with the quiver and arrows clearly visible; west and east are true side profiles with the bow in front.
+Pixel-art style, palette, dark outline and pixel size of images 2-4, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

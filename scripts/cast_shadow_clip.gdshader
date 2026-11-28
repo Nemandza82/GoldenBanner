@@ -12,8 +12,10 @@ void vertex() {
 }
 
 void fragment() {
-	float front = foot.y * (1.0 - min(abs(local_pos.x) / max(foot.x, 1.0), 1.0));
-	if (local_pos.y > front) {
+	// Only sprite parts above the footprint's centre line cast: anything lower would be projected
+	// down/right, i.e. in front of the walls (the meta footprint can be wider than the real walls).
+	// The cut-off part is hidden behind the building itself.
+	if (local_pos.y > 0.0) {
 		discard;
 	}
 	COLOR = texture(TEXTURE, UV) * COLOR;

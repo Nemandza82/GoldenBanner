@@ -1,0 +1,10 @@
+Image 1 is the approved concept of the Level III "Trade Hall" marketplace for an isometric dark-medieval pixel-art strategy game; image 2 is a larger concept view of the same building family (for detail and materials only; follow image 1 for the shape of this level). Images 3 and 4 are finished in-game sprites from the same game (the castle and the warriors' guild): copy their camera angle (classic 2:1 isometric, same height and tilt), their pixel-art rendering style, dark outline, palette and lighting (soft light from the upper left, warm glowing windows and flames).
+
+Draw ONE game sprite of the Level III "Trade Hall" marketplace exactly as designed in image 1: a bigger two-storey timber-framed stone trade hall with a red clay tile roof, a dormer, a stone chimney and a red flag, an arched door, a red-and-white striped awning stall and beige awnings in front with crates of fruit, barrels, a potion stand, warm lanterns and lit windows.
+Keep the same side, orientation and viewpoint as image 1 (do not mirror or rotate it). The main mass sits toward the upper left, the entrance faces the viewer on the lower right side. Use the same dark, desaturated dusk palette as images 3 and 4 (muted colours, not bright or saturated).
+
+Important:
+- NO trees, NO bushes, NO grass tufts around it, NO cobblestone, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

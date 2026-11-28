@@ -10,6 +10,8 @@ Options: --scale N   downscale factor (box filter) from sheet pixels to game pix
          --cell W,H  output cell size in game pixels (default: fits the picked frames)
          --min-h PX  ignore blobs shorter than this in sheet pixels (text labels)
          --tight     save every pick tightly cropped (props, icons) instead of in a shared cell
+         --grid C,R  treat the sheet as C columns x R rows: everything in a cell is one sprite
+                     (keeps dropped weapons, coins and other detached bits with their frame)
 """
 import argparse
 import os
@@ -52,6 +54,21 @@ def find_sprites(rgba: np.ndarray, min_h: int) -> list[tuple[int, int, int, int]
     return [b for _, row in rows for b in sorted(row, key=lambda b: b[0])]
 
 
+def grid_sprites(rgba: np.ndarray, cols: int, rows: int) -> list[tuple[int, int, int, int]]:
+    """One box per grid cell: union of all blobs whose centre lies in that cell."""
+    alpha = (rgba[..., 3] > 0).astype(np.uint8)
+    n, _, stats, _ = cv2.connectedComponentsWithStats(alpha, 8)
+    H, W = alpha.shape
+    cells: dict[tuple[int, int], list[int]] = {}
+    for x, y, w, h, area in stats[1:]:
+        if area < 60:
+            continue
+        key = (min(int((y + h / 2) / H * rows), rows - 1), min(int((x + w / 2) / W * cols), cols - 1))
+        b = cells.get(key)
+        cells[key] = [x, y, x + w, y + h] if b is None else [min(b[0], x), min(b[1], y), max(b[2], x + w), max(b[3], y + h)]
+    return [tuple(cells[k]) for k in sorted(cells)]
+
+
 def parse_pick(spec: str) -> list[tuple[str, list[tuple[int, bool]]]]:
     anims = []
     for part in filter(None, (p.strip() for p in spec.split(";"))):
@@ -78,11 +95,15 @@ def main() -> None:
     ap.add_argument("--scale", type=float, default=3.0)
     ap.add_argument("--cell")
     ap.add_argument("--min-h", type=int, default=90)
+    ap.add_argument("--grid", help="C,R: one sprite per grid cell")
     ap.add_argument("--tight", action="store_true", help="save each pick cropped tightly, named <anim>.png")
     args = ap.parse_args()
 
     rgba = key_green(Image.open(args.sheet))
-    sprites = find_sprites(rgba, args.min_h)
+    if args.grid:
+        sprites = grid_sprites(rgba, *map(int, args.grid.split(",")))
+    else:
+        sprites = find_sprites(rgba, args.min_h)
     print(f"{len(sprites)} sprites")
 
     if args.index:

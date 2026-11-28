@@ -24,7 +24,7 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   ikakvih besplatnih heroja (izuzetno, uz poseban razlog mape i odobrenje korisnika); težina se podešava količinom i učestalošću neprijatelja, talasima,
   vremenom do prvog napada i početnim zlatom.
 - Zgrade bez podloge (B1 skripta + AI dorada ivica; jazbina samo skripta), leže direktno na terenu,
-  glavna masa gore levo. Nova krčma iz koncepta „Fearbane Tavern Asset Sheet“; stara krčma
+  glavna masa gore levo. Nova krčma iz koncepta „Fearbane Buildings Tavern Asset Sheet“; stara krčma
   (preslikana, bez podloge) sačuvana kao alternativa u assets/buildings/alt/.
 - Heroji moraju biti VREDNI (malo ih je, dragoceni su). Jedna gilda po vrsti; viši nivo zamka
   otključava drugu gildu iste vrste (skuplja). Gilda: nivo 1 = 4 heroja, nivoi 2-3 sposobnosti
@@ -71,6 +71,20 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   (skokovi na 3/5/7/9, ponos veterana), balans GV 8/8, HH 7/8, SW 6/8, TB 5/8.
 - Sledeće: korisnik igra i daje utisak; po želji QA agent na celu igru.
 - Čeka odluku korisnika: uvećanje zgrada; jedna gilda po vrsti sa kapacitetom 3/5/7 po nivou.
+
+## Talas sadržaja (2026-11-28, u toku)
+- Zgrade: Guard Tower, Marketplace, Rangers' Guild (3 nivoa izgleda), staništa Graveyard i Cave
+  (3 nivoa); tools/art/tone_match.py usklađuje ton novih asseta sa glavnim konceptima.
+- Jedinice: novi Rogue (charcoal), Ranger, kripovi bandit, cave_troll (pećina), skeleton, wraith (groblje).
+- Mehanika: zastavica ne otkriva maglu, lista predmeta u kovačnici, oprema u panelu; logika kule,
+  pijace, Rangera i novih kripova.
+- Meni: glavni meni, kampanja kao mapa sveta (graf otključavanja: pređena mapa otvara 1-2 nove,
+  sve otvorene se mogu ponovo igrati), ekran za random mapu (veličina S/M/L/XL, težina).
+- Istraživač dizajna: docs/GAMEPLAY-DESIGN-PROPOSAL.md (dorada postojećeg; razmotriti da nivo zamka
+  otključava zgrade, a mapa ograničava nivo zamka).
+- SLEDEĆE posle ovoga: „pro“ random generator po uzoru na HoMM3 (zone, čuvani prolazi i blaga,
+  biomi, težine do Extra Hard sa bossom, npr. zmaj nivoa 20; treba art za bossove), biomi terena
+  groblje/planina iz koncepata.
 
 ## Sledeći koraci
 1. Završiti senke i svetla (teren), priključiti svetla u building.gd (mehanika).

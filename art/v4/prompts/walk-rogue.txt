@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors.
+Images 2, 3 and 4 show the ROGUE from our concept art (a large sprite, a turnaround row: front, three-quarter, side, back, and a running/attack row).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this rogue from images 2-4, in full color:
+a lean sly man with a short dark beard, a CHARCOAL / DARK SLATE-GREY hooded cloak (hood up) with ornate GOLD embroidered trim along the hood and cloak edges, a DARK RED (wine) scarf around the neck, dark leather armor with crossing brown belts and brass buckles, a tan coin pouch on his belt, a short dagger in each hand, brown leather boots. The cloak lining shows dark red at the hem.
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the legs must clearly alternate.
+Frames facing north show his back: the charcoal hood and cloak with gold trim and a red scarf edge; west and east are true side profiles with the cloak trailing behind.
+Pixel-art style, palette, dark outline and pixel size of images 2-4. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

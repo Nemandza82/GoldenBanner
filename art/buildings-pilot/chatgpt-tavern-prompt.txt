@@ -1,7 +1,7 @@
 ChatGPT image generation prompt: tavern for "Fearbane" (Golden Banner), matching the other buildings
 ====================================================================================================
 Attach these images IN THIS ORDER (drag them into the chat before pasting the prompt):
-  1. concept/Fearbane Tavern Asset Sheet.png      (design of the tavern; use only the big isometric view, top-left)
+  1. concept/Fearbane Buildings Tavern Asset Sheet.png      (design of the tavern; use only the big isometric view, top-left)
      or the crop art/buildings-pilot/refs/concept-tavern-main.png
   2. art/env/src/castle-v2.png                    (camera angle, style and lighting reference)
   3. art/env/src/guild_warrior-v2.png             (camera angle, style and lighting reference)

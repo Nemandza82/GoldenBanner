@@ -121,7 +121,7 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
 - Izvori: `art/env/src/<kind>-v3.png` (zelena pozadina). v2 (sa pločom) ostaje radi istorije.
   Zamak, ceh i kovačnica: ploča isečena skriptom (`art/buildings-pilot/b1_cut.py`), pa ivice
   podnožja očišćene AI edit-om. Jazbina: samo skripta (pećina i kamenje oko ulaza su deo dizajna).
-  Krčma je nova, po konceptu `concept/Fearbane Tavern Asset Sheet.png`. Čist AI edit „ukloni
+  Krčma je nova, po konceptu `concept/Fearbane Buildings Tavern Asset Sheet.png`. Čist AI edit „ukloni
   ploču“ ne radi (Nano Banana je uvek ostavlja), zato prvo skripta.
 - Razmera: zgrade izvedene iz v2 zadržavaju v2 razmeru (zgrada se ne povećava kad ploča nestane);
   krčma je 235 px široka da bi bila u istoj klasi kao ceh. 1 art px = 1 world px, bez skaliranja u igri.

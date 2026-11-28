@@ -42,6 +42,9 @@ var retreat_at: float = 0.3
 var rest_until: float = 1.0
 ## The reward this hero is going for (other heroes count pursuers); may be freed.
 var goal: Entity = null
+## Healing potions carried and how much the one carried heals.
+var potions: int = 0
+var potion_heal: float = 0.0
 ## The building this hero is resting inside (hidden, untargetable), or null; may be freed.
 var inside: Building = null
 ## Drinking rogues stay inside until this time (Game.elapsed).
@@ -58,6 +61,10 @@ func setup(cls: String, guild: Building) -> Hero:
 	unit_kind = cls
 	home = guild
 	def = Config.HEROES[cls]
+	placeholder = def.get("placeholder", {})
+	ranged = def.get("ranged", false)
+	projectile = "arrow"
+	projectile_speed = Config.ARROW_SPEED
 	return self
 
 
@@ -119,6 +126,8 @@ func refresh_abilities() -> void:
 		return
 	for a in Config.abilities_for(home.kind, home.level):
 		abilities[a] = Config.ABILITIES[a]
+	if is_inside_tree():
+		refresh_combat_stats()
 
 
 # --- AI ---------------------------------------------------------------------------------
@@ -133,6 +142,14 @@ func think(delta: float) -> void:
 		hp = minf(max_hp, hp + Config.REGEN_PER_SECOND * delta)
 	if Game.elapsed - _last_hurt > Config.SECOND_WIND_RESET:
 		_second_wind_used = false
+	# Drink a potion in the field when badly hurt.
+	if potions > 0 and hp < max_hp * Config.POTION_USE_AT:
+		potions -= 1
+		hp = minf(max_hp, hp + potion_heal)
+		Game.float_text(global_position + Vector2(0, -70), "Potion", Color(0.6, 1.0, 0.7))
+	# Rangers keep their distance: step back from a foe that gets too close (unless cornered).
+	if ranged and state != State.RETREAT and _kite(delta):
+		return
 
 	# Flee to rest when badly hurt; rogues also bolt when monsters crowd them (unless already
 	# at their rest place, where they stand their ground).
@@ -165,7 +182,9 @@ func think(delta: float) -> void:
 				Game.kingdom.buy_from(self, shop)
 			return
 		# Warriors hunt anything nearby for free; a rogue only fights when cornered (above).
-		if not is_rogue():
+		if ranged:
+			t = _weakest_monster(def["aggro"])
+		elif not is_rogue():
 			t = nearest_in_group("monsters", def["aggro"], true)
 			if t == null:
 				t = _nearest_known_den(def["aggro"])
@@ -346,6 +365,54 @@ func _rest_inside(delta: float) -> void:
 			leave_building()
 
 
+## Ranger kiting: backs away from the nearest monster inside kite distance. Returns true when it
+## moved this frame.
+func _kite(delta: float) -> bool:
+	var kd: float = def.get("kite_distance", 0.0)
+	if kd <= 0.0:
+		return false
+	var m := nearest_in_group("monsters", kd, true)
+	if m == null or (m as Unit).ranged:
+		return false
+	var away := (global_position - m.global_position).normalized()
+	var spot := global_position + away * 60.0
+	if not Game.is_open(Game.cell_of(spot)):
+		return false  # cornered: stand and shoot
+	move_to(spot, delta)
+	facing = -away
+	return true
+
+
+## The weakest visible monster within max_dist (rangers prefer easy targets).
+func _weakest_monster(max_dist: float) -> Entity:
+	var best: Entity = null
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if m.is_targetable() and m.visible and global_position.distance_to(m.global_position) < max_dist:
+			if best == null or m.hp < best.hp:
+				best = m
+	return best
+
+
+## Sight radius for the fog of war (Eagle Eye adds to it).
+func sight() -> float:
+	var s := Config.HERO_SIGHT
+	var eye: Dictionary = abilities.get("eagle_eye", {})
+	if not eye.is_empty():
+		s += float(eye["sight_bonus"])
+	return s
+
+
+## Applies range bonuses (Eagle Eye ability, Steady Aim feature) and attack speed features.
+func refresh_combat_stats() -> void:
+	attack_range = float(def["attack_range"])
+	var eye: Dictionary = abilities.get("eagle_eye", {})
+	if not eye.is_empty():
+		attack_range += float(eye["range_bonus"])
+	if features.has("steady_aim"):
+		attack_range += 20.0
+
+
 ## A monster in melee range that is attacking this hero, or null.
 func _biter() -> Monster:
 	for n in get_tree().get_nodes_in_group("monsters"):
@@ -444,6 +511,11 @@ func _nearest_known_den(max_dist: float) -> Entity:
 
 ## A blacksmith with gear this hero wants and can afford right now, or null.
 func _find_shopping() -> Building:
+	# A healing potion first (Marketplace), then gear (Blacksmith).
+	if potions < Config.POTION_MAX:
+		var market := _nearest_ready("marketplace")
+		if market != null and not next_potion(int(market.stats["potion_tier"])).is_empty():
+			return market
 	var smith: Building = null
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
@@ -455,6 +527,24 @@ func _find_shopping() -> Building:
 		if not next_gear(slot, int(smith.stats["gear_tier"])).is_empty():
 			return smith
 	return null
+
+
+func _nearest_ready(kind: String) -> Building:
+	var best: Building = null
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b.kind == kind and b.is_ready() and (best == null or _closer(b, best)):
+			best = b
+	return best
+
+
+## The best potion a marketplace of `tier` sells that this hero can afford, or {}.
+func next_potion(tier: int) -> Dictionary:
+	for t in range(mini(tier, Config.POTIONS.size()), 0, -1):
+		var p: Dictionary = Config.POTIONS[t - 1]
+		if gold >= int(p["cost"]):
+			return p
+	return {}
 
 
 ## The next gear item in `slot` a smithy of `tier` sells that this hero can afford, or {}.
@@ -491,6 +581,22 @@ func attack_damage(t: Entity) -> float:
 
 func hit(t: Entity) -> void:
 	var d := attack_damage(t)
+	if ranged:
+		# Deadeye: a double-damage shot now and then. Volley: up to N targets.
+		if features.has("deadeye") and randf() < 0.2:
+			d *= 2.0
+		shoot(t, d)
+		var volley: Dictionary = abilities.get("volley", {})
+		if not volley.is_empty():
+			var extra := int(volley["targets"]) - 1
+			for n in get_tree().get_nodes_in_group("monsters"):
+				if extra <= 0:
+					break
+				var m := n as Monster
+				if m != t and m.is_alive() and m.visible and gap_to(m) <= attack_range:
+					shoot(m, attack_damage(m))
+					extra -= 1
+		return
 	var center := t.global_position
 	t.take_damage(d, self)
 	var cleave: Dictionary = abilities.get("cleave", {})
@@ -506,8 +612,9 @@ func hit(t: Entity) -> void:
 func take_damage(amount: float, attacker: Entity) -> void:
 	if not is_alive() or is_vanished():
 		return
+	var pierce := attacker is Monster and (attacker as Monster).ignores_armor()
 	var shield: Dictionary = abilities.get("shield_wall", {})
-	if not shield.is_empty():
+	if not shield.is_empty() and not pierce:
 		amount *= float(shield["damage_taken"])
 	# Personal features and expertise.
 	var dodge := float(_expertise()[2])
@@ -517,10 +624,12 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		dodge += Config.SLIPPERY_DODGE
 	if features.has("unbreakable"):
 		dodge += Config.UNBREAKABLE_CHANCE
+	if features.has("camouflage") and attacker is Unit and not (attacker as Unit).ranged:
+		dodge += 0.15
 	if randf() < dodge:
 		Game.float_text(global_position + Vector2(0, -58), "Dodge", Color(0.8, 0.9, 1.0))
 		return
-	if features.has("tough"):
+	if features.has("tough") and not pierce:
 		amount *= Config.TOUGH_DAMAGE_TAKEN
 	if features.has("second_wind") and not _second_wind_used and hp - amount < max_hp * Config.SECOND_WIND_BELOW:
 		_second_wind_used = true
@@ -611,8 +720,9 @@ func _level_up() -> void:
 		var f: Dictionary = feats[level]
 		features[f["id"]] = f
 		news = f["name"]
-		if f["id"] == "extra_attack":
+		if f["id"] == "extra_attack" or f["id"] == "double_shot":
 			attack_cooldown /= Config.EXTRA_ATTACK_SPEED
+		refresh_combat_stats()
 	hp = max_hp
 	Game.float_text(global_position + Vector2(0, -76), "Level %d!" % level, Color(0.6, 1.0, 0.6))
 	Game.say("%s reached level %d%s!" % [hero_name, level, (": " + news) if news != "" else ""])
@@ -649,6 +759,22 @@ func _personality() -> String:
 	return "[color=#c9a878]%s[/color]" % ", ".join(parts)
 
 
+## "Weapon: Steel Sword (+6 dmg)  ·  Armor: Padded Jerkin (base)" for any class.
+func gear_text() -> String:
+	var base: Dictionary = Config.BASE_GEAR.get(hero_class, {"weapon": "Weapon", "armor": "Clothes"})
+	var parts: Array[String] = []
+	for slot: String in ["weapon", "armor"]:
+		var label := "Weapon" if slot == "weapon" else "Armor"
+		var t: int = gear[slot]
+		if t > 0:
+			var it: Dictionary = Config.GEAR[slot][t - 1]
+			var fx := "+%d dmg" % int(it["damage"]) if slot == "weapon" else "+%d HP" % int(it["health"])
+			parts.append("%s: %s (%s)" % [label, it["name"], fx])
+		else:
+			parts.append("%s: %s (base)" % [label, base[slot]])
+	return "\n".join(parts)
+
+
 ## Status line for the panel, e.g. "Heading to the Tavern" / "Resting at the Castle".
 func status_text() -> String:
 	if inside != null and state == State.DRINK:
@@ -672,12 +798,9 @@ func describe() -> String:
 		"Carrying %dg" % int(gold),
 		_personality(),
 	]
-	var items: Array[String] = []
-	for slot: String in ["weapon", "armor"]:
-		if gear[slot] > 0:
-			items.append(Config.GEAR[slot][gear[slot] - 1]["name"])
-	if not items.is_empty():
-		lines.append("Gear: " + ", ".join(items))
+	lines.append(gear_text())
+	if potions > 0:
+		lines.append("Potions: %d (heals %d)" % [potions, int(potion_heal)])
 	var names: Array[String] = []
 	for a: String in abilities:
 		names.append(abilities[a]["name"])

@@ -92,6 +92,20 @@ static func _data(k: String) -> Array:
 	return _cache[k]
 
 
+## Removes this node with its PointLight2Ds and emission sprite (they hang under the sprite),
+## e.g. before attaching the lights of another look (building level change).
+func remove() -> void:
+	for l in _lights:
+		if is_instance_valid(l):
+			l.queue_free()
+	_lights.clear()
+	if is_instance_valid(_emit):
+		_emit.queue_free()
+	if get_parent():
+		get_parent().remove_child(self)
+	queue_free()
+
+
 ## Lights on/off (construction, destruction). The emission layer goes with them.
 func set_enabled(on: bool) -> void:
 	enabled = on
@@ -148,6 +162,9 @@ func _ready() -> void:
 		_emit.material = _mat
 		sprite.add_child(_emit)
 	_apply(_time)
+	# switched off before it entered the tree (e.g. attached to a building under construction)
+	if not enabled:
+		set_enabled(false)
 
 
 ## One PointLight2D per flame/forge; steady lights (windows, lanterns) close together share one

@@ -1,0 +1,91 @@
+[
+ {
+  "pos": [
+   173.0,
+   135.9
+  ],
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.514,
+   0.137
+  ],
+  "area": 299
+ },
+ {
+  "pos": [
+   72.0,
+   146.4
+  ],
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.559,
+   0.138
+  ],
+  "area": 421
+ },
+ {
+  "pos": [
+   148.4,
+   101.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   122.2,
+   101.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   91.8,
+   112.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   79.1,
+   115.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   160.0,
+   115.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   113.8,
+   120.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   144.8,
+   123.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

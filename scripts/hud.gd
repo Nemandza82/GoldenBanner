@@ -181,7 +181,8 @@ func _build_bottom(root: Control) -> void:
 	p.add_child(box)
 	var hotkey := 1
 	for kind in Game.unlocked_buildings():
-		var b := _bar_button(box, "res://assets/buildings/%s.png" % kind)
+		var b := _bar_button(box, "")
+		b.icon = Building.texture_for(kind)  # own art, or the stand-in until it exists
 		b.pressed.connect(func() -> void: build_pressed.emit(kind))
 		var cost: int = Config.BUILDINGS[kind]["cost"]
 		b.set_meta("title", "%s  [%d]" % [Building.label_for(kind), hotkey])
@@ -205,11 +206,12 @@ func _build_bottom(root: Control) -> void:
 
 func _bar_button(box: HBoxContainer, icon_path: String) -> Button:
 	var b := Button.new()
-	b.icon = load(icon_path)
+	if icon_path != "":
+		b.icon = load(icon_path)
 	b.expand_icon = true
-	b.custom_minimum_size = Vector2(178, 62)
-	b.add_theme_constant_override("icon_max_width", 46)
-	b.add_theme_font_size_override("font_size", 15)
+	b.custom_minimum_size = Vector2(128, 62)
+	b.add_theme_constant_override("icon_max_width", 34)
+	b.add_theme_font_size_override("font_size", 13)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_NONE
 	box.add_child(b)

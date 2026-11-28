@@ -1,0 +1,11 @@
+Image 1 is a pixel-art walking sprite sheet of a hooded rogue with two daggers: 8 rows, one row per facing direction (labels or row order: south, south-east, east, north-east, north, north-west, west, south-west), 4 frames per row.
+Image 2 is our concept art of the same rogue, showing his dagger attack.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 8 rows in the same order, the same facing direction in each row, 4 frames per row, same size and spacing.
+Each row is now a quick DAGGER STAB facing that row's direction:
+frame 1: crouches low, both daggers pulled back,
+frame 2: lunges forward stabbing with the right dagger toward the facing direction,
+frame 3: slashes with the left dagger, body stretched forward,
+frame 4: hops back into the sneaky crouch.
+Same character in every frame (charcoal grey hooded cloak with gold trim, dark red scarf, dark leather, coin pouch). Rows facing north show his back while he stabs away from the viewer.
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion trails or slash effects. Remove all text and labels. Only the sprites on green.

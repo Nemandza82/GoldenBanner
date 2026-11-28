@@ -18,6 +18,7 @@ extends Node
 ##   base_y (0.0)    local y of the ground line if the origin is not at the base
 ##   contact (false) add a soft ellipse under the object (units)
 ##   contact_size (Vector2(26, 8)) ellipse radii in px
+##   contact_offset (Vector2.ZERO) shift of the ellipse (buildings: up, behind the front walls)
 ##   foot (none)     buildings on bare terrain: half extents of the footprint diamond (local px,
 ##                   origin = its center). Sprite parts below the diamond's front edges cast no
 ##                   shadow, so nothing shows in front of the walls.
@@ -143,7 +144,7 @@ func _place() -> void:
 	if _contact:
 		_contact.visible = on
 		_contact.modulate.a = a
-		_contact.global_position = t.global_position + Vector2(0, b * sc.y)
+		_contact.global_position = t.global_position + Vector2(0, b * sc.y) + (opts.get("contact_offset", Vector2.ZERO) as Vector2) * sc
 
 
 static func _contact_texture() -> Texture2D:

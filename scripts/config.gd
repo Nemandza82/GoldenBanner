@@ -32,7 +32,12 @@ const BUILD_ELLIPSE_Y := 0.6
 const MAX_BUILDING_LEVEL := 1
 ## Fraction of max HP a freshly placed building starts with.
 const CONSTRUCTION_START_HEALTH := 0.1
-const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "blacksmith"]
+const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "guard_tower", "marketplace", "blacksmith"]
+## Recruiting and upgrades take time. A guild trains one hero at a time with up to
+## RECRUIT_QUEUE_MAX waiting (paid when queued, counted against capacity at once); recruiting
+## pauses while the guild is being upgraded. Upgrade times are per level ("upgrade_time").
+const RECRUIT_QUEUE_MAX := 2
+const UPGRADE_CANCEL_REFUND := 0.75
 ## Heroes are few and precious: one guild per hero type; a second guild of each type becomes
 ## available at this castle level and costs SECOND_GUILD_COST_MULT times the first.
 const SECOND_GUILD_CASTLE_LEVEL := 3
@@ -84,6 +89,12 @@ const HERO_FEATURES := {
 		5: {"id": "extra_attack", "name": "Extra Attack", "description": "Attacks much faster (x1.65)."},
 		7: {"id": "tough", "name": "Tough as Iron", "description": "Takes 15% less damage."},
 		9: {"id": "unbreakable", "name": "Unbreakable", "description": "20% chance to shrug off a hit."},
+	},
+	"ranger": {
+		3: {"id": "steady_aim", "name": "Steady Aim", "description": "Shoots 20 px farther."},
+		5: {"id": "double_shot", "name": "Double Shot", "description": "Shoots much faster (x1.65)."},
+		7: {"id": "camouflage", "name": "Camouflage", "description": "15% chance to dodge melee attacks."},
+		9: {"id": "deadeye", "name": "Deadeye", "description": "20% chance for a double-damage shot."},
 	},
 	"rogue": {
 		3: {"id": "quick_escape", "name": "Quick Escape", "description": "Flees much faster."},
@@ -170,7 +181,59 @@ const ENEMIES := {
 		"bar_height": 40.0,
 		"gold_reward": 8,
 	},
+	# Mountain cave: bandits swarm and rob heroes; cave trolls are slow, tough and regenerate.
+	"bandit": {
+		"name": "Bandit",
+		"plural": "Bandits",
+		"description": "Hunts your heroes and steals their gold. Kill it to get the loot back.",
+		"max_hp": 50.0, "damage": 6.0, "attack_range": 6.0, "attack_cooldown": 1.1, "attack_windup": 0.25,
+		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
+		"steal_gold": 8, "prefers_heroes": true,
+		"placeholder": {"art": "rogue", "tint": Color(0.85, 0.7, 0.55)},
+	},
+	"cave_troll": {
+		"name": "Cave Troll",
+		"plural": "Cave Trolls",
+		"description": "Huge and slow, and its wounds close by themselves.",
+		"max_hp": 160.0, "damage": 14.0, "attack_range": 10.0, "attack_cooldown": 1.5, "attack_windup": 0.35,
+		"speed": 40.0, "aggro": 140.0, "radius": 18.0, "bar_height": 70.0, "gold_reward": 30,
+		"regen": 3.0,
+		"placeholder": {"art": "warrior", "tint": Color(0.6, 0.75, 0.55), "scale": 1.3},
+	},
+	# Graveyard: skeletons march relentlessly; wraiths float and hurl teal bolts that ignore armor.
+	"skeleton": {
+		"name": "Skeleton",
+		"plural": "Skeletons",
+		"description": "Relentless undead warriors risen from old graves.",
+		"max_hp": 55.0, "damage": 8.0, "attack_range": 6.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"speed": 40.0, "aggro": 140.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
+		"undead": true,
+		"placeholder": {"art": "warrior", "tint": Color(0.85, 0.85, 0.8)},
+	},
+	"wraith": {
+		"name": "Wraith",
+		"plural": "Wraiths",
+		"description": "A floating ghost that hurls teal bolts; its magic ignores armor and shields.",
+		"max_hp": 70.0, "damage": 11.0, "attack_range": 90.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
+		"speed": 60.0, "aggro": 175.0, "radius": 11.0, "bar_height": 56.0, "gold_reward": 22,
+		"undead": true, "ignores_armor": true, "prefers_heroes": true,
+		"ranged": true, "projectile": "bolt", "projectile_speed": 260.0,
+		"placeholder": {"art": "rogue", "tint": Color(0.55, 0.9, 0.85, 0.85)},
+	},
 }
+
+## Lair types (building kinds). Each spawns a random kind from "enemies" (repeat a kind to
+## make it more common). Map den entries choose one with "lair" and its strength with
+## "lair_level" (1-3: more HP, stronger and more numerous spawns per level).
+const LAIRS := {
+	"lair": {"name": "Wolf Den", "enemies": ["wolf"]},
+	"cave": {"name": "Mountain Cave", "enemies": ["bandit", "bandit", "cave_troll"],
+		"placeholder": {"art": "lair", "tint": Color(0.85, 0.78, 0.65)}},
+	"graveyard": {"name": "Graveyard", "enemies": ["skeleton", "skeleton", "wraith"],
+		"placeholder": {"art": "lair", "tint": Color(0.7, 0.8, 0.9)}},
+}
+## Per lair level above 1: extra den HP fraction, extra monster levels, extra max alive.
+const LAIR_LEVEL := {"hp": 0.5, "monster_levels": 1, "max_alive": 1}
 
 # --- Fog of war ------------------------------------------------------------------
 const FOG_CELL := 32
@@ -193,8 +256,8 @@ const BUILDINGS := {
 		"actions": ["upgrade"],
 		"levels": [
 			{"max_hp": 1500.0, "income": 3},
-			{"upgrade_cost": 300, "max_hp": 2000.0, "income": 5},
-			{"upgrade_cost": 600, "max_hp": 2600.0, "income": 8},
+			{"upgrade_cost": 300, "upgrade_time": 90.0, "max_hp": 2000.0, "income": 5},
+			{"upgrade_cost": 600, "upgrade_time": 180.0, "max_hp": 2600.0, "income": 8},
 		],
 	},
 	"guild_warrior": {
@@ -207,10 +270,10 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 400.0, "hero_capacity": 4},
-			{"upgrade_cost": 250, "max_hp": 600.0, "hero_capacity": 4, "ability": "shield_wall"},
-			{"upgrade_cost": 450, "max_hp": 850.0, "hero_capacity": 4, "ability": "cleave"},
+			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 600.0, "hero_capacity": 4, "ability": "shield_wall"},
+			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 850.0, "hero_capacity": 4, "ability": "cleave"},
 			# Level 4: one more hero slot (slots grow slowly); needs a level-3 castle.
-			{"upgrade_cost": 700, "max_hp": 1100.0, "hero_capacity": 5, "requires_castle": 3},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 1100.0, "hero_capacity": 5, "requires_castle": 3},
 		],
 	},
 	"tavern": {
@@ -223,9 +286,9 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 350.0, "hero_capacity": 4, "heal_rate": 30, "tax": 60},
-			{"upgrade_cost": 220, "max_hp": 500.0, "hero_capacity": 4, "heal_rate": 45, "tax": 75, "ability": "backstab"},
-			{"upgrade_cost": 400, "max_hp": 700.0, "hero_capacity": 4, "heal_rate": 60, "tax": 90, "ability": "vanish"},
-			{"upgrade_cost": 650, "max_hp": 900.0, "hero_capacity": 5, "heal_rate": 70, "tax": 90, "requires_castle": 3},
+			{"upgrade_cost": 220, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4, "heal_rate": 45, "tax": 75, "ability": "backstab"},
+			{"upgrade_cost": 400, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4, "heal_rate": 60, "tax": 90, "ability": "vanish"},
+			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5, "heal_rate": 70, "tax": 90, "requires_castle": 3},
 		],
 	},
 	"blacksmith": {
@@ -238,11 +301,69 @@ const BUILDINGS := {
 		"actions": ["upgrade"],
 		"levels": [
 			{"max_hp": 400.0, "gear_tier": 1},
-			{"upgrade_cost": 250, "max_hp": 550.0, "gear_tier": 2},
-			{"upgrade_cost": 450, "max_hp": 750.0, "gear_tier": 3},
+			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 550.0, "gear_tier": 2},
+			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 750.0, "gear_tier": 3},
+		],
+	},
+	"guild_ranger": {
+		"name": "Rangers' Guild",
+		"description": "Trains rangers: cautious archers who keep their distance and love exploring.",
+		"cost": 250,
+		"build_time": 9.0,
+		"radius": 54.0,
+		"recruits": "ranger",
+		"actions": ["recruit", "upgrade"],
+		"placeholder": {"art": "guild_warrior", "tint": Color(0.7, 0.9, 0.65)},
+		"levels": [
+			{"max_hp": 350.0, "hero_capacity": 4},
+			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4, "ability": "eagle_eye"},
+			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4, "ability": "volley"},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5, "requires_castle": 3},
+		],
+	},
+	"guard_tower": {
+		"name": "Guard Tower",
+		"description": "Shoots arrows at monsters that come close. Cheap, steady defense.",
+		"cost": 150,
+		"build_time": 6.0,
+		"radius": 30.0,
+		"actions": ["upgrade"],
+		"tower": true,
+		"placeholder": {"art": "blacksmith", "tint": Color(0.75, 0.75, 0.8)},
+		"levels": [
+			{"max_hp": 300.0, "damage": 8.0, "range": 175.0, "cooldown": 1.5},
+			{"upgrade_cost": 150, "upgrade_time": 45.0, "max_hp": 450.0, "damage": 13.0, "range": 190.0, "cooldown": 1.3},
+			{"upgrade_cost": 300, "upgrade_time": 90.0, "max_hp": 650.0, "damage": 20.0, "range": 210.0, "cooldown": 1.1},
+		],
+	},
+	"marketplace": {
+		"name": "Marketplace",
+		"description": "Adds income, and heroes buy healing potions here with their own gold.",
+		"cost": 200,
+		"build_time": 8.0,
+		"radius": 54.0,
+		"shop": "potion",
+		"actions": ["upgrade"],
+		"placeholder": {"art": "tavern", "tint": Color(0.95, 0.85, 0.6)},
+		"levels": [
+			{"max_hp": 350.0, "income": 2, "potion_tier": 1},
+			{"upgrade_cost": 200, "upgrade_time": 60.0, "max_hp": 500.0, "income": 3, "potion_tier": 2},
+			{"upgrade_cost": 350, "upgrade_time": 120.0, "max_hp": 700.0, "income": 4, "potion_tier": 3},
 		],
 	},
 }
+
+## Healing potions sold at the Marketplace (tier = marketplace level). A hero carries
+## POTION_MAX and drinks one in the field below POTION_USE_AT of its HP.
+const POTIONS := [
+	{"name": "Minor Healing Potion", "cost": 15, "heal": 40},
+	{"name": "Healing Potion", "cost": 25, "heal": 60},
+	{"name": "Greater Healing Potion", "cost": 40, "heal": 80},
+]
+const POTION_MAX := 1
+const POTION_USE_AT := 0.4
+## Tower arrows and ranger arrows fly at this speed (px/s).
+const ARROW_SPEED := 350.0
 
 ## Level stats in the order upgrade descriptions list them: [key, label, suffix].
 const LEVEL_STATS := [
@@ -252,6 +373,9 @@ const LEVEL_STATS := [
 	["heal_rate", "Healing", "/s"],
 	["tax", "Tax", "%"],
 	["gear_tier", "Gear tier", ""],
+	["potion_tier", "Potion tier", ""],
+	["damage", "Damage", ""],
+	["range", "Range", ""],
 ]
 
 # --- Heroes -------------------------------------------------------------------------
@@ -261,6 +385,8 @@ const HEROES := {
 		"name": "Warrior",
 		"description": "Sturdy melee fighter.",
 		"cost": 110,
+		# Seconds of training in the guild after paying.
+		"train_time": 15.0,
 		"max_hp": 130.0,
 		"damage": 14.0,
 		"attack_range": 8.0,
@@ -283,6 +409,7 @@ const HEROES := {
 		"name": "Rogue",
 		"description": "Deadly and greedy: lives for bounties, bolts when it gets crowded.",
 		"cost": 125,
+		"train_time": 12.0,
 		"max_hp": 85.0,
 		"damage": 18.0,
 		"attack_range": 6.0,
@@ -298,10 +425,37 @@ const HEROES := {
 		"retreat_range": [0.45, 0.6],
 		"rest_until_range": [0.9, 1.0],
 	},
+	"ranger": {
+		"name": "Ranger",
+		"description": "Cautious archer: keeps its distance, picks easy targets, loves exploring.",
+		"cost": 145,
+		"train_time": 14.0,
+		"max_hp": 90.0,
+		"damage": 11.0,
+		"attack_range": 90.0,
+		"attack_cooldown": 1.3,
+		"attack_windup": 0.2,
+		"speed": 70.0,
+		"aggro": 225.0,
+		"greed": 1.0,
+		"explore": 2.0,
+		"retreat": 0.4,
+		"hp_per_level": 8.0,
+		"greed_range": [0.8, 1.2],
+		"retreat_range": [0.35, 0.5],
+		"rest_until_range": [0.9, 1.0],
+		"ranged": true,
+		## Rangers back off when a foe gets this close (kiting).
+		"kite_distance": 45.0,
+		"placeholder": {"art": "rogue", "tint": Color(0.7, 0.95, 0.7)},
+	},
 }
 
 ## Abilities granted by guild upgrades to that guild's heroes.
 const ABILITIES := {
+	"eagle_eye": {"name": "Eagle Eye", "description": "Rangers shoot and see farther.",
+		"range_bonus": 30.0, "sight_bonus": 70.0},
+	"volley": {"name": "Volley", "description": "Rangers shoot up to 3 enemies at once.", "targets": 3},
 	"shield_wall": {"name": "Shield Wall", "description": "Warriors take 25% less damage.", "damage_taken": 0.75},
 	"cleave": {"name": "Cleave", "description": "Warrior attacks also hit nearby enemies for half damage.",
 		"radius": 30.0, "fraction": 0.5},
@@ -311,6 +465,12 @@ const ABILITIES := {
 		"at_fraction": 0.25, "duration": 5.0, "cooldown": 30.0},
 }
 
+## Gear every hero starts with (shown in the panel as "(base)"); bought tiers replace it.
+const BASE_GEAR := {
+	"warrior": {"weapon": "Worn Sword", "armor": "Padded Jerkin"},
+	"rogue": {"weapon": "Rusty Dagger", "armor": "Leather Hood"},
+	"ranger": {"weapon": "Hunting Bow", "armor": "Travel Cloak"},
+}
 ## Blacksmith gear: a hero buys tier N (weapon and armor separately) once the smithy reaches
 ## level N. Bonuses replace the previous tier's.
 const GEAR := {
@@ -328,8 +488,10 @@ const GEAR := {
 
 # --- Selection-panel actions ----------------------------------------------------------
 const ACTIONS := {
-	"recruit": {"name": "Recruit", "description": "Hire a hero."},
+	"recruit": {"name": "Recruit", "description": "Hire a hero: trained in the guild, walks out when ready."},
 	"upgrade": {"name": "Upgrade", "description": "Improve this building."},
+	"cancel_train": {"name": "Cancel Training", "description": "Stop the last hero in the queue (full refund)."},
+	"cancel_upgrade": {"name": "Cancel Upgrade", "description": "Stop the upgrade (75% refund)."},
 	"bounty": {"name": "Add Reward", "description": "Bigger rewards attract heroes from farther away."},
 }
 
@@ -403,6 +565,46 @@ static func plural(kind: String) -> String:
 ## The player's bounty on something, as a panel line.
 static func bounty_line(bounty: int) -> String:
 	return "[color=#ffd250]Bounty: %dg[/color]" % bounty if bounty > 0 else "Bounty: none (add a reward below)"
+
+
+## Shop item list for the panel (BBCode): items up to `tier` are for sale, higher tiers are
+## shown greyed with the shop level they need.
+static func shop_list(kind: String, tier: int) -> String:
+	var lines: Array[String] = []
+	if kind == "blacksmith":
+		for t in GEAR["weapon"].size():
+			var w: Dictionary = GEAR["weapon"][t]
+			var a: Dictionary = GEAR["armor"][t]
+			var row := "Tier %d: %s %dg (+%d dmg), %s %dg (+%d HP)" % [
+				t + 1, w["name"], int(w["cost"]), int(w["damage"]), a["name"], int(a["cost"]), int(a["health"])]
+			if t + 1 > tier:
+				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, t + 1]
+			lines.append(row)
+	elif kind == "marketplace":
+		for t in POTIONS.size():
+			var p: Dictionary = POTIONS[t]
+			var row := "%s %dg (heals %d)" % [p["name"], int(p["cost"]), int(p["heal"])]
+			if t + 1 > tier:
+				row = "[color=#77736b]%s  (Marketplace Lv%d)[/color]" % [row, t + 1]
+			lines.append(row)
+	return "\n".join(lines)
+
+
+## Stand-in art for a building kind without its own sprite yet ("placeholder" in BUILDINGS or
+## LAIRS), else the kind itself.
+static func art_kind(kind: String) -> String:
+	if Building.has_art(kind):
+		return kind
+	var def: Dictionary = BUILDINGS.get(kind, LAIRS.get(kind, {}))
+	return def.get("placeholder", {}).get("art", kind)
+
+
+## Tint for a building drawn with stand-in art (white when it has its own sprite).
+static func art_tint(kind: String) -> Color:
+	if Building.has_art(kind):
+		return Color.WHITE
+	var def: Dictionary = BUILDINGS.get(kind, LAIRS.get(kind, {}))
+	return def.get("placeholder", {}).get("tint", Color.WHITE)
 
 
 static func is_bounty_amount(amount: int) -> bool:

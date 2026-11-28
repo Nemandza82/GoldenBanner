@@ -75,6 +75,7 @@ func _process(delta: float) -> void:
 			Game.say("The monster lairs grow stronger!")
 
 	_update_raids()
+	_update_towers(delta)
 
 	_fog_timer -= delta
 	if _fog_timer <= 0.0:
@@ -103,7 +104,7 @@ func _update_raids() -> void:
 	var size := int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent
 	if not _raid_warned and Game.elapsed >= _next_raid - RAID_WARNING:
 		_raid_warned = true
-		Game.say("A pack of %d wolves is gathering in the %s!" % [size, _direction(den.global_position)])
+		Game.say("A pack of %d %s is gathering in the %s!" % [size, den.spawns_text(), _direction(den.global_position)])
 	if Game.elapsed >= _next_raid:
 		# Raids escalate until the dens are gone: level_growth levels per raid sent.
 		var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
@@ -114,7 +115,40 @@ func _update_raids() -> void:
 		_raids_sent += 1
 		_raid_warned = false
 		_next_raid = Game.elapsed + float(raids["interval"])
-		Game.say("Wolves are raiding the town!")
+		Game.say("Monsters are raiding the town!")
+
+
+## Guard towers shoot the nearest visible monster in range on their cooldown.
+var _tower_cooldown: Dictionary = {}
+
+
+func _update_towers(delta: float) -> void:
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if not b.stats.get("tower", false) or not b.is_ready():
+			continue
+		var id := b.get_instance_id()
+		var cd := float(_tower_cooldown.get(id, 0.0)) - delta
+		if cd <= 0.0:
+			var tgt: Monster = null
+			var best := float(b.stats["range"])
+			for m in get_tree().get_nodes_in_group("monsters"):
+				var mo := m as Monster
+				var d := mo.global_position.distance_to(b.global_position)
+				if mo.is_alive() and mo.visible and d < best:
+					best = d
+					tgt = mo
+			if tgt != null:
+				cd = float(b.stats["cooldown"])
+				Projectile.launch(world, b.global_position, 70.0, tgt, b, float(b.stats["damage"]), "arrow", Config.ARROW_SPEED)
+		_tower_cooldown[id] = maxf(cd, 0.0)
+
+
+## Seconds until the next raid wave (INF when this map has none).
+func seconds_to_raid() -> float:
+	if _next_raid < 0.0:
+		return INF
+	return maxf(0.0, _next_raid - Game.elapsed)
 
 
 ## The den the next raid comes from (stable until it is sent).
@@ -164,9 +198,8 @@ func update_fog() -> void:
 		var b := n as Building
 		sources.append([b.global_position, Config.CASTLE_SIGHT if b.kind == "castle" else Config.BUILDING_SIGHT])
 	for n in get_tree().get_nodes_in_group("heroes"):
-		sources.append([(n as Node2D).global_position, Config.HERO_SIGHT])
-	for n in get_tree().get_nodes_in_group("flags"):
-		sources.append([(n as Node2D).global_position, Config.FLAG_SIGHT])
+		sources.append([(n as Node2D).global_position, (n as Hero).sight()])
+	# Explore flags reveal nothing by themselves: the land is seen when a hero gets there.
 	Game.fog.update(sources)
 	# Monsters outside sight are hidden; dens stay visible once discovered.
 	for n in get_tree().get_nodes_in_group("monsters"):
@@ -242,6 +275,10 @@ func guild_limit() -> int:
 
 ## Why `kind` can't be built at all right now (regardless of the spot), or "".
 func build_blocked(kind: String) -> String:
+	# Data-driven requirement: "requires_castle" on the building definition.
+	var need := int(Config.BUILDINGS[kind].get("requires_castle", 0))
+	if need > 0 and (not is_instance_valid(castle) or castle.level < need):
+		return "Needs Castle Lv%d" % need
 	if not is_guild(kind):
 		return ""
 	var n := count_of(kind)
@@ -325,6 +362,8 @@ func action_cost(target: Entity, action: String, amount: int) -> int:
 			return Config.upgrade_cost(b.kind, b.level)
 		"bounty":
 			return amount
+		"cancel_train", "cancel_upgrade":
+			return 0
 	return -1
 
 
@@ -335,9 +374,15 @@ func action_blocked(target: Entity, action: String) -> String:
 		return "Building..."
 	match action:
 		"recruit":
-			if b.hero_count() >= b.hero_capacity():
+			if b.hero_count() + b.train_queue.size() >= b.hero_capacity():
 				return "Guild full"
+			if b.train_queue.size() >= 1 + Config.RECRUIT_QUEUE_MAX:
+				return "Queue full"
+		"cancel_train", "cancel_upgrade":
+			return ""
 		"upgrade":
+			if b.upgrading:
+				return "Upgrading..."
 			if Config.upgrade_cost(b.kind, b.level) < 0:
 				return "Max level"
 			if b.level >= max_building_level():
@@ -369,19 +414,30 @@ func try_action(target: Entity, action: String, amount: int) -> String:
 	match action:
 		"recruit":
 			var guild := target as Building
-			var h := spawn_hero(guild.recruits(), guild)
-			return "%s the %s joins your kingdom!" % [h.hero_name, h.class_label()]
+			var cls := guild.recruits()
+			guild.queue_hero(cls)
+			var wait := ""
+			if guild.upgrading:
+				wait = " (after the upgrade)"
+			return "Training a %s at the %s%s..." % [Config.HEROES[cls]["name"], guild.display_name(), wait]
 		"upgrade":
 			var b := target as Building
-			b.level += 1
-			b.apply_level()
-			for n in get_tree().get_nodes_in_group("heroes"):
-				var h := n as Hero
-				if h.home == b:
-					h.refresh_abilities()
-			if b.stats.has("ability"):
-				return "%s upgraded! New ability: %s" % [b.display_name(), Config.ABILITIES[b.stats["ability"]]["name"]]
-			return "%s upgraded to level %d!" % [b.display_name(), b.level]
+			b.start_upgrade(cost)
+			return "Upgrading the %s to level %d (%d s)..." % [b.display_name(), b.level + 1, int(b.upgrade_total)]
+		"cancel_train":
+			var b := target as Building
+			var cls := b.unqueue_hero()
+			if cls == "":
+				return "Nobody in training"
+			Game.add_gold(int(Config.HEROES[cls]["cost"]))
+			return "Training cancelled (refunded %dg)" % int(Config.HEROES[cls]["cost"])
+		"cancel_upgrade":
+			var b := target as Building
+			if not b.upgrading:
+				return "No upgrade in progress"
+			var refund := b.cancel_upgrade()
+			Game.add_gold(refund)
+			return "Upgrade cancelled (refunded %dg)" % refund
 		"bounty":
 			target.bounty += amount
 			if target is ExploreFlag:
@@ -413,6 +469,15 @@ func rest_at_tavern(hero: Hero, tavern: Building, delta: float) -> void:
 ## The hero buys every gear upgrade it can afford; the kingdom keeps SHOP_TAX %.
 func buy_from(hero: Hero, smith: Building) -> void:
 	var spent := 0
+	if smith.stats.get("shop", "") == "potion":
+		var p := hero.next_potion(int(smith.stats["potion_tier"]))
+		if not p.is_empty() and hero.potions < Config.POTION_MAX:
+			hero.gold -= int(p["cost"])
+			hero.potions += 1
+			hero.potion_heal = float(p["heal"])
+			Game.collect_tax(int(p["cost"]), Config.SHOP_TAX)
+			Game.float_text(hero.global_position + Vector2(0, -64), p["name"], Color(0.75, 1.0, 0.8))
+		return
 	for slot: String in ["weapon", "armor"]:
 		var item := hero.next_gear(slot, int(smith.stats["gear_tier"]))
 		if item.is_empty():
@@ -467,6 +532,13 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		elif target.bounty > 0:
 			# Nobody claimed it: the unclaimed bounty goes back to the treasury.
 			Game.add_gold(target.bounty)
+		# Gold a bandit stole goes to its killer, else back to the treasury.
+		var loot := (target as Monster).carried_gold if target is Monster else 0
+		if loot > 0:
+			if hero != null and is_instance_valid(hero) and hero.is_alive():
+				hero.gold += loot
+			else:
+				Game.add_gold(loot)
 		if target is Building:
 			var left := dens_left() - 1
 			Game.say("%s destroyed!" % target.display_name() + (" %d left." % left if left > 0 else ""))
@@ -526,6 +598,18 @@ func on_building_hit(b: Building) -> void:
 	_alert_times[id] = Game.elapsed
 	last_alert_pos = b.global_position
 	Game.say("Your %s is under attack!  [Tab] to look" % b.display_name())
+
+
+## A timed upgrade finished: guild heroes get the new abilities.
+func on_upgraded(b: Building) -> void:
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if h.home == b:
+			h.refresh_abilities()
+	if b.stats.has("ability"):
+		Game.say("%s upgraded! New ability: %s" % [b.display_name(), Config.ABILITIES[b.stats["ability"]]["name"]])
+	else:
+		Game.say("%s upgraded to level %d!" % [b.display_name(), b.level])
 
 
 ## Returns true when it already told the player (so the building skips its own message).

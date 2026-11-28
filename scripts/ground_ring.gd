@@ -15,7 +15,7 @@ func _ready() -> void:
 	visible = false
 	var b := entity as Building
 	if b != null:
-		var fit := Building.ring_of(b.kind)
+		var fit := Building.ring_of(b.look)
 		position = fit[0]
 		radii = fit[1]
 
