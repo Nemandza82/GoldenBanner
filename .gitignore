@@ -7,3 +7,6 @@ __pycache__/
 art/v4/tm/
 art/v5/tm/
 art/v6/tm/
+
+# Source art sheets (AI generations) live outside git: ../GoldenBanner-art (back it up separately)
+art/**/*.png

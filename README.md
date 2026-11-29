@@ -33,6 +33,12 @@ godot --path . -e                           # editor (F5 pokreće igru)
 Mape kampanje: `green_valley`, `howling_hills`, `spider_woods`, `troll_bridge`, `gallows_hill`,
 `wolfvale`, `stonebridge`, `kings_rest`.
 
+## Izvorni art (van git-a)
+Izvorni AI sheetovi i slike iz `art/**/*.png` nisu u git-u (`.gitignore`). Gotovi asseti u
+`assets/` jesu. Rezervna kopija izvora je u `../GoldenBanner-art/` (ista struktura kao `art/`),
+pa je čuvaj zasebno (npr. Google Drive). Na novom računaru kopiraj je nazad u `art/` pre
+ponovnog exporta.
+
 ## Dokumentacija
 - [docs/PLAN.md](docs/PLAN.md): odluke, stanje i sledeći koraci
 - [docs/ART-STANDARD.md](docs/ART-STANDARD.md): art standard i pipeline
