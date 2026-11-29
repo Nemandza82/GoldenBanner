@@ -375,17 +375,9 @@ func _process(delta: float) -> void:
 			Game.say("%s the %s is ready!" % [h.hero_name, h.class_label()])
 			if not train_queue.is_empty():
 				train_left = train_time(train_queue[0])
-	if is_den() and not constructing and Game.grace_remaining() <= 0.0:
+	if is_den() and not constructing and Game.grace_remaining() <= 0.0 and lair_state != "sealed":
 		if str(stats.get("boss", "")) != "" and not boss_spawned:
-			boss_spawned = true
-			var boss := spawn_monster(int(stats.get("boss_level", 1)), stats["boss"])
-			# Campaign maps may give the boss its own numbers ("boss_stats": {max_hp, damage}).
-			var bs: Dictionary = stats.get("boss_stats", {})
-			if bs.has("max_hp"):
-				boss.max_hp = float(bs["max_hp"])
-				boss.hp = boss.max_hp
-			if bs.has("damage"):
-				boss.damage = float(bs["damage"])
+			spawn_boss_now()
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = stats["spawn_interval"]
@@ -462,6 +454,50 @@ func activity_text() -> String:
 	return ""
 
 
+## Quest lair state (Scenario, docs/CAMPAIGN-DESIGN.md 0.2): "awake" (normal), "dormant" (keeps
+## its monsters at home, sends no waves, heroes leave it alone unless it has a bounty; the first
+## blow wakes it) or "sealed" (no spawns, can't be harmed or bountied, does not count; only an
+## event wakes it).
+var lair_state: String = "awake"
+var _state_label: Label = null
+
+
+func set_lair_state(s: String) -> void:
+	lair_state = s
+	if s == "sealed":
+		bounty = 0
+	if s != "awake" and _state_label == null:
+		_state_label = Label.new()
+		_state_label.add_theme_font_size_override("font_size", 15)
+		_state_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		_state_label.add_theme_constant_override("outline_size", 4)
+		_state_label.position = Vector2(-40, -foot.y - 70)
+		_state_label.z_index = 40
+		add_child(_state_label)
+	if _state_label != null:
+		_state_label.visible = s != "awake"
+		_state_label.text = "Sealed" if s == "sealed" else "Sleeping"
+		_state_label.add_theme_color_override("font_color", Color(0.75, 0.7, 0.95) if s == "sealed" else Color(0.7, 0.85, 1.0))
+	if s == "awake":
+		spawn_timer = minf(spawn_timer, 3.0)
+
+
+## Sends out this lair's boss now (also from a quest event: Scenario spawn_boss).
+func spawn_boss_now() -> void:
+	if str(stats.get("boss", "")) == "" or boss_spawned:
+		return
+	boss_spawned = true
+	var boss := spawn_monster(int(stats.get("boss_level", 1)), stats["boss"])
+	# Campaign maps may give the boss its own numbers ("boss_stats": {max_hp, damage}).
+	var bs: Dictionary = stats.get("boss_stats", {})
+	if bs.has("max_hp"):
+		boss.max_hp = float(bs["max_hp"])
+		boss.hp = boss.max_hp
+	if bs.has("damage"):
+		boss.damage = float(bs["damage"])
+	boss.visible = true
+
+
 ## Boss lairs can't be harmed while their boss lives (or has not come out yet): the boss must
 ## fall for the map to be won.
 func guarded() -> bool:
@@ -480,10 +516,16 @@ func living_boss() -> Monster:
 
 
 func is_targetable() -> bool:
+	if lair_state == "sealed" or (lair_state == "dormant" and bounty <= 0):
+		return false
 	return is_alive() and not guarded()
 
 
 func take_damage(amount: float, attacker: Entity) -> void:
+	if is_den() and lair_state == "sealed":
+		return
+	if is_den() and lair_state == "dormant":
+		set_lair_state("awake")  # the first blow wakes it
 	if is_den() and guarded():
 		return
 	if is_den() and bool(Game.map_value("soak", false)):
@@ -599,6 +641,11 @@ func subtitle() -> String:
 
 
 func describe() -> String:
+	if is_den() and lair_state == "sealed":
+		return "[color=#bfb3f2]Sealed.[/color] Something keeps this place shut; it can't be harmed or bountied for now."
+	if is_den() and lair_state == "dormant":
+		return ("[color=#b3d9ff]Sleeping.[/color] Its monsters stay at home and heroes leave it alone. A bounty sends "
+			+ "heroes in, and the first blow wakes it.\n") + Config.bounty_line(bounty)
 	if is_den():
 		return "Lair level %s. Spawns %s until destroyed.\nMonsters out: %d\nKill reward (to the hero): %dg\n%s" % [
 			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], spawns_text(), monsters().size(), gold_reward,
@@ -654,7 +701,7 @@ func _describe_plain() -> String:
 
 func actions() -> Array[String]:
 	if is_den():
-		return ["bounty"]
+		return [] if lair_state == "sealed" else ["bounty"]
 	var out: Array[String] = []
 	for a: String in stats["actions"]:
 		out.append(a)

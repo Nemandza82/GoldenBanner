@@ -35,6 +35,20 @@ static func validate(g: ZoneGen) -> Array[String]:
 					errs.append("boss zone %s borders the start" % z["id"])
 		if float(z.get("area", 0.0)) < float(z.get("area_goal", 0.0)) * 0.45:
 			errs.append("zone %s too small (%d%% of its goal)" % [z["id"], int(100.0 * float(z["area"]) / float(z["area_goal"]))])
+	# Template requirements: named markers and lair tags (campaign events rely on them).
+	var req: Dictionary = g.tpl.get("require", {})
+	var markers: Dictionary = g.kit.data.get("markers", {})
+	for m: String in req.get("markers", []):
+		if not markers.has(m):
+			errs.append("missing marker %s" % m)
+	var tags := {}
+	for d in layout.dens:
+		if d.has("tag"):
+			tags[d["tag"]] = int(tags.get(d["tag"], 0)) + 1
+	var want_tags: Dictionary = req.get("tags", {})
+	for t: String in want_tags:
+		if int(tags.get(t, 0)) != int(want_tags[t]):
+			errs.append("lair tag %s: %d, want %d" % [t, int(tags.get(t, 0)), int(want_tags[t])])
 	# Big maps: obstacle budget (props are streamed, but the nav mask and generation scale).
 	var mpx := g.size.x * g.size.y / 1000000.0
 	if layout.obstacles.size() > int(mpx * 60.0) + 200:
@@ -77,7 +91,7 @@ static func closed(layout: MapLayout, debug_png: String = "") -> Array[String]:
 				blocked[y * w + x] = 1
 	for wl: Dictionary in layout.data.get("walls", []):
 		var r: float = wl["radius"]
-		fill.call(wl["center"], Vector2(r * 0.7, r * 0.56), 1)
+		fill.call(wl["center"], Vector2(r * 0.8, r * 0.64), 1)  # terrain paints them with wobble 0.18
 	for f in layout.forests:
 		var r: float = f["radius"]
 		fill.call(f["center"], Vector2(r * 0.7, r * 0.56), 1)

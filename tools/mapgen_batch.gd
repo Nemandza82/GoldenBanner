@@ -19,16 +19,26 @@ func _initialize() -> void:
 		ids = ZoneTemplate.ids()
 	else:
 		ids.append_array(want.split(","))
+	# --campaign=<map id,...|all>: campaign layouts (scripts/mapgen/campaign/).
+	var campaign := args.has("campaign")
+	if campaign:
+		ids.clear()
+		if str(args["campaign"]) in ["all", "1"]:
+			for f in DirAccess.get_files_at(ZoneGen.CAMPAIGN_DIR):
+				if f.ends_with(".gd"):
+					ids.append(f.get_basename())
+		else:
+			ids.append_array(str(args["campaign"]).split(","))
 	var seeds := int(args.get("seeds", "20"))
 	var from := int(args.get("from", "0"))
 	var png_dir := str(args.get("png", ""))
 	var png_count := int(args.get("png-count", "6"))
 	var closed := args.has("closed")
 	var diff := Difficulty.parse(str(args.get("difficulty", "normal")))
-	var csv := PackedStringArray(["template,size,seed,ok,attempt,ms,zones,links,dens,forests,walls,obstacles,leaks,errors"])
+	var csv := PackedStringArray(["template,size,seed,ok,attempt,ms,zones,links,dens,forests,walls,obstacles,leaks,errors,front_threat,softened"])
 	var all_ok := true
 	for id in ids:
-		var tpl := ZoneTemplate.load_template(id)
+		var tpl: Dictionary = (load(ZoneGen.CAMPAIGN_DIR + id + ".gd") as GDScript).call("template") if campaign else ZoneTemplate.load_template(id)
 		var sizes: Array = [str(args["size"]).to_upper()] if args.has("size") else tpl.get("sizes", ["M"])
 		for sz: String in sizes:
 			var size: Vector2 = _size(sz)
@@ -41,11 +51,13 @@ func _initialize() -> void:
 			for k in seeds:
 				var s := from + k
 				var t0 := Time.get_ticks_msec()
-				var layout := ZoneGen.generate(tpl, s, size, {"difficulty": diff})
+				var layout := ZoneGen.campaign_layout(id, s) if campaign else ZoneGen.generate(tpl, s, size, {"difficulty": diff})
 				var ms := Time.get_ticks_msec() - t0
 				var gen: Dictionary = layout.data["gen"]
 				var errs: Array = gen["errors"]
-				var leaks: Array[String] = ZoneCheck.closed(layout) if closed else []
+				var leaks: Array[String] = []
+				if closed:
+					leaks = ZoneCheck.closed(layout)
 				if not leaks.is_empty():
 					leak_n += 1
 				var ok := errs.is_empty() and leaks.is_empty()
@@ -59,13 +71,14 @@ func _initialize() -> void:
 				attempts += int(gen["attempt"])
 				csv.append("%s,%s,%d,%s,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s" % [id, sz, s, ok, gen["attempt"], ms, layout.zones.size(),
 					layout.links.size(), layout.dens.size(), layout.forests.size(), (layout.data.get("walls", []) as Array).size(),
-					layout.obstacles.size(), " ".join(leaks), " | ".join(errs).replace(",", ";")])
+					layout.obstacles.size(), " ".join(leaks), " | ".join(errs).replace(",", ";")] + ",%s,%s" % [
+					(gen["stats"] as Dictionary).get("front_threat", ""), (gen["stats"] as Dictionary).get("front_softened", "")])
 				if png_dir != "" and k < png_count:
 					DirAccess.make_dir_recursive_absolute(png_dir)
 					var scale := clampf(1400.0 / size.x, 0.08, 0.4)
 					LayoutPreview.render(layout, scale).save_png("%s/%s_%s_%d.png" % [png_dir, id, sz, s])
 				if k == 0:
-					var again := ZoneGen.generate(tpl, s, size, {"difficulty": diff})
+					var again := ZoneGen.campaign_layout(id, s) if campaign else ZoneGen.generate(tpl, s, size, {"difficulty": diff})
 					if digest(again) != digest(layout):
 						print("NOT DETERMINISTIC: %s %s seed %d" % [id, sz, s])
 						all_ok = false

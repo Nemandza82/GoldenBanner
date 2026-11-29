@@ -17,11 +17,11 @@ const REALMS := [
 
 static func template() -> Dictionary:
 	var zones: Array = [
-		{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.2, "at": [-0.44, 0.0]},
-		{"id": "ring_1", "type": "wild", "tier": 1, "biome": "any", "size": 0.9, "hint": [-0.31, -0.17]},
-		{"id": "ring_2", "type": "wild", "tier": 1, "biome": "any", "size": 0.9, "hint": [-0.31, 0.17]},
-		{"id": "ring_3", "type": "wild", "tier": 1, "biome": "any", "size": 0.8, "hint": [-0.42, -0.37]},
-		{"id": "ring_4", "type": "wild", "tier": 1, "biome": "any", "size": 0.8, "hint": [-0.42, 0.37]},
+		{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 0.7, "at": [-0.45, 0.0]},
+		{"id": "ring_1", "type": "wild", "tier": 1, "biome": "any", "size": 0.65, "hint": [-0.31, -0.17]},
+		{"id": "ring_2", "type": "wild", "tier": 1, "biome": "any", "size": 0.65, "hint": [-0.31, 0.17]},
+		{"id": "ring_3", "type": "wild", "tier": 1, "biome": "any", "size": 0.6, "hint": [-0.42, -0.37]},
+		{"id": "ring_4", "type": "wild", "tier": 1, "biome": "any", "size": 0.6, "hint": [-0.42, 0.37]},
 		{"id": "crossing", "type": "wild", "tier": 2, "biome": "any", "size": 1.0, "hint": [-0.16, 0.0]},
 		{"id": "heart", "type": "wild", "tier": 5, "biome": "any", "size": 1.3, "hint": [0.22, 0.0]},
 		{"id": "throne", "type": "boss", "tier": 5, "biome": "mountain", "size": 1.3, "hint": [0.41, 0.0],

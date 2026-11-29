@@ -8,6 +8,30 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Stonebridge",
+		# --- Quests ---
+		"story": {"intro": "Between two rivers, the Bandit Lord takes his toll on every bridge.",
+			"outro": "The Bandit Lord has fallen. The bridges of Stonebridge are free."},
+		"objectives": [
+			{"id": "lord", "kind": "kill", "target": "bandit_lord", "text": "Slay the Bandit Lord"},
+			{"id": "rich", "kind": "gold", "amount": 6000, "text": "Hold 6000 gold", "bonus": true},
+		],
+		"events": [
+			{"id": "toll1", "when": {"lairs_destroyed": {"tag": "toll_cave", "count": 1}}, "do": [{"say": "The toll is yours: a freed bridge pays its way."}, {"set": "toll_1"}]},
+			{"id": "toll2", "when": {"lairs_destroyed": {"tag": "toll_cave", "count": 2}}, "do": [{"say": "Another bridge is free."}, {"set": "toll_2"}]},
+			{"id": "toll3", "when": {"lairs_destroyed": {"tag": "toll_cave", "count": 3}}, "do": [{"say": "Every toll bridge is yours."}, {"set": "toll_3"}]},
+			{"id": "toll_pay1", "when": {"time": {"at": 0, "every": 30}}, "once": false, "if": {"flag": "toll_1"}, "do": [{"reward": {"gold": 10, "quiet": true}}]},
+			{"id": "toll_pay2", "when": {"time": {"at": 0, "every": 30}}, "once": false, "if": {"flag": "toll_2"}, "do": [{"reward": {"gold": 10, "quiet": true}}]},
+			{"id": "toll_pay3", "when": {"time": {"at": 0, "every": 30}}, "once": false, "if": {"flag": "toll_3"}, "do": [{"reward": {"gold": 10, "quiet": true}}]},
+			{"id": "lord_comes", "when": {"any": [{"lairs_destroyed": {"tag": "toll_cave", "count": 1}}, {"gold_reached": {"amount": 3000}}]},
+				"do": [{"boss_sortie": {"id": "bandit_lord", "time": 120}},
+					{"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "lair:lord_hold", "behavior": "raid"}},
+					{"say": "The Bandit Lord comes for what is his!", "style": "banner"}]},
+			{"id": "robbers1", "when": {"gold_reached": {"amount": 2000}},
+				"do": [{"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "lair:bandit_cave", "behavior": "raid"}}, {"say": "Your riches draw robbers!"}]},
+			{"id": "robbers2", "when": {"gold_reached": {"amount": 4000}},
+				"do": [{"spawn": {"kind": "bandit", "count": 4, "level": 3, "at": "lair:bandit_cave", "behavior": "raid"}}, {"say": "Robbers come for your gold again!"}]},
+			{"id": "shadow", "when": {"time": {"at": 1320}}, "do": [{"fx": "dragon_shadow"}]},
+		],
 		"description": ("The Bandit Lord taxes every crossing of the rivers. His bandits and archers rob your "
 			+ "heroes, his trolls smash your walls and wyverns from the cliffs strike over the water. Corner "
 			+ "him in his hold, and expect him to come back."),

@@ -7,6 +7,26 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Howling Hills",
+		# --- Quests ---
+		"lair_hp_mult": 2.4,
+		"story": {"intro": "The hills howl every night, my lord. The villages beg you to hold until spring.",
+			"outro": "Spring comes to the hills, and the howling fades."},
+		"objectives": [
+			{"id": "survive", "kind": "survive", "time": 1080, "text": "Hold out until spring"},
+			{"id": "clear", "kind": "destroy_lairs", "tag": "*", "text": "...or destroy every lair"},
+			{"id": "win", "kind": "any_of", "of": ["survive", "clear"], "hud": false},
+		],
+		"lair_states": {"dire_den": "dormant"},
+		"events": [
+			{"id": "boars", "when": {"time": {"at": 240}}, "do": [{"say": "Boars charge: let a Warrior take the hit.", "style": "hint"}]},
+			{"id": "howl", "when": {"time": {"at": 480}}, "if": {"lair_alive": "dire_den"},
+				"do": [{"set_lair": {"id": "dire_den", "state": "awake"}}, {"say": "The howling grows. The Dire Den wakes.", "style": "banner"}]},
+			{"id": "night_pack", "when": {"time": {"at": 720}},
+				"do": [{"raid_now": {"from": "all", "size": 4, "warn": 15}}, {"say": "The night pack is coming!", "style": "banner"}]},
+			{"id": "dire_wolf", "when": {"time": {"at": 960}},
+				"do": [{"spawn": {"kind": "dire_wolf", "count": 1, "level": 2, "at": "lair:dire_den", "behavior": "raid", "id": "pack_leader"}},
+					{"say": "A Dire Wolf leads the last hunt. Put a bounty on it!", "style": "hint"}]},
+		],
 		"description": ("The howling never stops in these hills. Dire wolves lead the packs, wild boars root "
 			+ "in the thickets and both grow bolder with every moon, raiding your town. Grow your castle "
 			+ "and clear out every den."),
@@ -17,7 +37,7 @@ static func info() -> Dictionary:
 		"max_castle_level": 2,
 		"guild_lv4": false,
 		# Easy, but the packs now raid the town (see Kingdom._update_raids).
-		"raids": {"first": 210.0, "interval": 140.0, "size": 4, "growth": 2, "level": 1, "level_growth": 0.7,
+		"raids": {"first": 240.0, "interval": 150.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
 			"pack": ["wolf", "wolf", "dire_wolf", "wolf", "wild_boar"], "size_cap": 10},
 		"grace_period": 100.0,
 		"den_growth_interval": 160.0,

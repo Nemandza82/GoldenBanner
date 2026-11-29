@@ -372,11 +372,25 @@ func _engage_with_charge(delta: float) -> void:
 
 ## Heroes it notices > a building close by > a worker > the nearest building anywhere.
 func _pick_classic() -> Entity:
+	# Quest hunters (Scenario spawn behavior "hunt:<id>") go for their quarry while it lives.
+	if has_meta("hunt") and is_instance_valid(Game.kingdom) and Game.kingdom.scenario != null:
+		var q := Game.kingdom.scenario.unit_by_id(str(get_meta("hunt")))
+		if q == null and str(get_meta("hunt")) == "caravan":
+			var cs := get_tree().get_nodes_in_group("caravans")
+			q = cs[0] as Unit if not cs.is_empty() else null
+		if q == null:
+			for n in get_tree().get_nodes_in_group("heroes"):
+				if (n as Hero).hero_name == str(get_meta("hunt")) and (n as Hero).is_targetable():
+					q = n as Hero
+		if q != null and q.is_targetable():
+			return q
 	var aggro: float = Config.RAIDER_AGGRO if raider else def["aggro"]
 	# Hero hunters (bandits, wraiths) notice heroes from much farther away.
 	if def.get("prefers_heroes", false) and not raider:
 		aggro *= 2.0
 	var t := nearest_in_group("heroes", aggro, true)
+	if t == null:
+		t = nearest_in_group("caravans", aggro * 1.2, true)  # quest caravans are fair game
 	if t == null:
 		t = nearest_in_group("buildings", aggro)
 	if t == null:

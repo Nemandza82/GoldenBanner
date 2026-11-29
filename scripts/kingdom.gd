@@ -25,6 +25,10 @@ const ALERT_INTERVAL := 15.0
 var _next_raid: float = -1.0
 var _raids_sent: int = 0
 var _raid_warned: bool = false
+## Wave timers of the stronger creep tiers (Config.RAID_TIERS): tier -> next wave time; and how
+## many waves each tier has joined (their allowance grows with it). The weak tier uses _next_raid.
+var _tier_next: Dictionary = {}
+var _tier_waves: Dictionary = {}
 ## Zone maps (Phase 3): which zones are awake (raid and grow). Null on classic maps.
 var zones: ZoneState = null
 
@@ -94,7 +98,8 @@ func _process(delta: float) -> void:
 		_fog_timer = Config.FOG_UPDATE
 		update_fog()
 
-	if dens_left() == 0 or _share_victory():
+	# Maps with quest objectives (Scenario) win and lose by them; others by clearing the lairs.
+	if (scenario == null or not scenario.has_objectives()) and (dens_left() == 0 or _share_victory()):
 		finish(true)
 
 
@@ -105,6 +110,10 @@ func _process(delta: float) -> void:
 ## shared between the lairs, so the attack comes from all sides together; each lair's group
 ## marches at its slowest member's speed so it arrives as one. Announced RAID_WARNING s ahead.
 const RAID_WARNING := 12.0
+## Quest objectives and events (scripts/scenario.gd); null on maps without them.
+var scenario: Scenario = null
+## Quest events may hold the waves back (Scenario pause_raids) until this time.
+var raids_paused_until: float = -1.0
 ## Wave log for the wave probe: [{"t", "den", "n"}] per lair group sent.
 var wave_log: Array = []
 
@@ -115,41 +124,181 @@ func _update_raids() -> void:
 		return
 	if _next_raid < 0.0:
 		_next_raid = float(raids["first"])
-	if not _raid_warned and Game.elapsed >= _next_raid - RAID_WARNING:
+	for tier: String in Config.RAID_TIERS:
+		if not _tier_next.has(tier):
+			_tier_next[tier] = float(_tier_def(tier, raids)["first"])
+	if Game.elapsed < raids_paused_until:
+		var hold := Game.elapsed + RAID_WARNING + 1.0
+		_next_raid = maxf(_next_raid, hold)
+		for tier: String in _tier_next:
+			_tier_next[tier] = maxf(float(_tier_next[tier]), hold)
+		_raid_warned = false
+		return
+	# The next wave: the earliest tier timer, joined by every tier due within RAID_MERGE of it.
+	var t0 := _next_raid
+	for tier: String in _tier_next:
+		t0 = minf(t0, float(_tier_next[tier]))
+	var tiers := _tiers_due(t0)
+	if not _raid_warned and Game.elapsed >= t0 - RAID_WARNING:
 		_raid_warned = true
-		Game.say("The monsters are gathering at their lairs! An attack comes from %s." % _sides_text())
-	if Game.elapsed >= _next_raid:
-		_send_wave(raids)
+		_warn_wave(tiers)
+	if Game.elapsed >= t0:
+		_send_wave(raids, tiers)
 		_raids_sent += 1
 		_raid_warned = false
-		_next_raid = Game.elapsed + float(raids["interval"])
+		var now := Game.elapsed
+		if tiers.has("weak"):
+			_next_raid = now + float(raids["interval"])
+		for tier in tiers:
+			if tier != "weak":
+				_tier_waves[tier] = int(_tier_waves.get(tier, 0)) + 1
+				_tier_next[tier] = now + float(_tier_def(tier, raids)["interval"])
 
 
-## Every lair sends its mustered monsters plus its share of the wave's extra raiders.
-func _send_wave(raids: Dictionary) -> void:
+## A tier's wave timing and size (Config.RAID_TIERS, map "raids" "tiers" overrides per key).
+func _tier_def(tier: String, raids: Dictionary) -> Dictionary:
+	var d: Dictionary = (Config.RAID_TIERS.get(tier, {}) as Dictionary).duplicate()
+	d.merge(raids.get("tiers", {}).get(tier, {}), true)
+	return d
+
+
+## The tiers whose timers fall within RAID_MERGE s of t0 (one big wave when they line up).
+func _tiers_due(t0: float) -> Array[String]:
+	var out: Array[String] = []
+	if _next_raid <= t0 + Config.RAID_MERGE:
+		out.append("weak")
+	for tier: String in _tier_next:
+		if float(_tier_next[tier]) <= t0 + Config.RAID_MERGE and _tier_has_lairs(tier):
+			out.append(tier)
+	if out.is_empty():
+		out.append("weak")
+	return out
+
+
+## True if an awake lair (or the map's raid pack) can send monsters of `tier`.
+func _tier_has_lairs(tier: String) -> bool:
+	for k: String in Game.map_value("raids", {}).get("pack", []):
+		if Config.creep_tier(k) == tier:
+			return true
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var b := n as Building
+		if b.is_alive() and b.lair_state == "awake" and den_awake(b):
+			for k: String in b.stats.get("enemies", []):
+				if Config.creep_tier(k) == tier:
+					return true
+	return false
+
+
+func _warn_wave(tiers: Array[String]) -> void:
+	var sides := _sides_text()
+	if tiers.has("strong") and tiers.size() >= 3:
+		_banner("A great host gathers! Every lair marches on you at once, from %s." % sides)
+	elif tiers.has("strong"):
+		_banner("Trolls and wyverns march with the next attack, from %s! Gather your heroes." % sides)
+	elif tiers.has("medium") and tiers.size() >= 2:
+		Game.say("A big attack gathers at the lairs! It comes from %s." % sides)
+	else:
+		Game.say("The monsters are gathering at their lairs! An attack comes from %s." % sides)
+
+
+func _banner(text: String) -> void:
+	if scenario != null:
+		scenario.say(text, "banner")
+	else:
+		Game.say(text)
+
+
+## Every lair sends its mustered monsters of the wave's tiers plus its share of the extra raiders.
+func _send_wave(raids: Dictionary, tiers: Array[String]) -> void:
 	var dens: Array[Building] = []
 	for n in get_tree().get_nodes_in_group("lairs"):
-		if (n as Building).is_alive() and den_awake(n as Building):
-			dens.append(n as Building)
+		var b := n as Building
+		if b.is_alive() and den_awake(b) and b.lair_state == "awake":
+			dens.append(b)
+	# Extra (weak) raiders grow per weak wave up to "size_cap"; past the cap only their level grows.
+	var extra := 0
+	if tiers.has("weak"):
+		extra = mini(int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent, int(raids.get("size_cap", 999)))
+		extra = int(ceilf(extra * Config.WAVE_EXTRA_MULT))
+	var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
+	_wave(dens, extra, lvl, raids, tiers)
+
+
+## A quest wave right now (Scenario raid_now): from every awake lair ("all") or those of a tag/id.
+## It brings every tier whose first wave time has come.
+func wave_from(sel: String, extra: int) -> void:
+	var raids: Dictionary = Game.map_value("raids", {})
+	var dens: Array[Building] = []
+	if sel == "all" or scenario == null:
+		for n in get_tree().get_nodes_in_group("lairs"):
+			var b := n as Building
+			if b.is_alive() and b.lair_state != "sealed":
+				dens.append(b)
+	else:
+		for b in scenario.lairs(sel):
+			if b.is_alive() and b.lair_state != "sealed":
+				dens.append(b)
+	var tiers: Array[String] = ["weak"]
+	for tier: String in Config.RAID_TIERS:
+		if Game.elapsed >= float(_tier_def(tier, raids)["first"]):
+			tiers.append(tier)
+	var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
+	_wave(dens, extra, lvl, raids, tiers)
+
+
+## How many monsters of a non-weak tier one wave may bring: "per_wave", one more every
+## "grow_waves" waves of that tier, up to "cap".
+func _tier_allowance(tier: String, raids: Dictionary) -> int:
+	var d := _tier_def(tier, raids)
+	var n := int(d.get("per_wave", 1)) + int(_tier_waves.get(tier, 0)) / maxi(1, int(d.get("grow_waves", 2)))
+	return mini(n, int(d.get("cap", n)))
+
+
+func _wave(dens: Array[Building], extra: int, lvl: int, raids: Dictionary, tiers: Array[String]) -> void:
 	if dens.is_empty():
 		return
-	# Extra raiders grow per wave up to "size_cap"; past the cap only their level keeps growing.
-	var extra := mini(int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent, int(raids.get("size_cap", 999)))
-	extra = int(ceilf(extra * Config.WAVE_EXTRA_MULT))
-	var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
 	var total := 0
+	# Monsters of a tier not in this wave (or past its allowance) stay home and guard their lair.
+	var left := {}
+	for tier: String in Config.RAID_TIERS:
+		left[tier] = _tier_allowance(tier, raids) if tiers.has(tier) else 0
 	for di in dens.size():
 		var den := dens[di]
 		var group: Array[Monster] = []
 		var mustered: Array[Monster] = []
 		for m in den.monsters():
 			if m.is_alive() and not m.raider and not m.is_boss() and not m.guardian:
+				var tier := Config.creep_tier(m.enemy_kind)
+				if tier == "elite":
+					continue
+				if tier != "weak":
+					if int(left.get(tier, 0)) <= 0:
+						continue
+					left[tier] = int(left[tier]) - 1
+				elif not tiers.has("weak"):
+					continue
 				mustered.append(m)
 		# Part of the muster joins the wave; the rest keeps guarding the lair.
 		for k in ceili(mustered.size() * Config.WAVE_DEN_SHARE):
 			group.append(mustered[k])
 		var share := extra / dens.size() + (1 if di < extra % dens.size() else 0)
-		var pack := _raid_pack(den, share)
+		var pack: Array[String] = []
+		for kind in _raid_pack(den, share):
+			var tier := Config.creep_tier(kind)
+			if tier == "weak":
+				pack.append(kind)
+			elif int(left.get(tier, 0)) > 0:
+				left[tier] = int(left[tier]) - 1
+				pack.append(kind)
+			else:
+				pack.append(_light_kind(den))
+		# Strong/medium tiers on their own timer also bring their allowance from the map's pack.
+		for tier: String in left:
+			if tiers.has(tier) and int(left[tier]) > 0 and di == dens.size() - 1:
+				for k: String in raids.get("pack", []):
+					if Config.creep_tier(k) == tier and int(left[tier]) > 0:
+						left[tier] = int(left[tier]) - 1
+						pack.append(k)
 		# A deep lair's raiders are at least its own level (zone maps).
 		var den_lvl := maxi(lvl, int(den.stats.get("min_level", 1)) + Game.den_growth)
 		for kind: String in pack:
@@ -170,6 +319,8 @@ func _send_wave(raids: Dictionary) -> void:
 		total += group.size()
 		wave_log.append({"t": Game.elapsed, "den": den.display_name(), "n": group.size(), "pos": den.global_position})
 	Game.stats["waves"] = int(Game.stats.get("waves", 0)) + 1
+	if total > 0:
+		print("WAVE t=%d tiers=%s n=%d" % [int(Game.elapsed), ",".join(tiers), total])
 	Game.say("RAID! %d monsters attack from %s!" % [total, _sides_text()])
 
 
@@ -182,6 +333,8 @@ func _sides_text() -> String:
 		var d := _direction((n as Node2D).global_position)
 		if not sides.has(d):
 			sides.append(d)
+	if sides.is_empty():
+		return "the wilds"
 	if sides.size() >= 4:
 		return "all sides"
 	if sides.size() == 1:
@@ -274,6 +427,15 @@ func _raid_pack(den: Building, size: int) -> Array[String]:
 	return out
 
 
+## A weak raider kind: the map pack's or the den's first light kind.
+func _light_kind(den: Building) -> String:
+	for src: Array in [Game.map_value("raids", {}).get("pack", []), den.stats.get("enemies", [])]:
+		for k: String in src:
+			if Config.creep_tier(k) == "weak" and Config.ENEMIES.has(k):
+				return k
+	return Config.FALLBACK_ENEMY
+
+
 ## "wolves and bandits" for a pack.
 func _pack_names(pack: Array[String]) -> String:
 	var names: Array[String] = []
@@ -300,7 +462,11 @@ func _direction(p: Vector2) -> String:
 
 
 func dens_left() -> int:
-	return get_tree().get_nodes_in_group("lairs").size()
+	var n := 0
+	for d in get_tree().get_nodes_in_group("lairs"):
+		if (d as Building).lair_state != "sealed":
+			n += 1
+	return n
 
 
 ## Big zone maps (map info "victory_lair_share" < 1, docs/MAPGEN-PLAN.md 5.5): won when every
@@ -769,16 +935,16 @@ func claim_flag(flag: ExploreFlag, hero: Hero) -> void:
 
 ## Called by Entity right before it dies.
 func on_killed(target: Entity, killer: Entity) -> void:
+	if scenario != null:
+		scenario.on_killed(target)
 	if target is Monster or (target is Building and (target as Building).is_den()):
 		if target is Monster:
 			Game.add_gold(Config.KILL_REWARD_KINGDOM)
 			Game.stats["monsters_killed"] += 1
 		var hero := killer as Hero
 		if hero != null and is_instance_valid(hero) and hero.is_alive():
-			hero.reward(target.gold_reward + target.bounty, true)
-			if target is Monster and not (target as Monster).is_boss():
-				hero.gain_xp(hero.xp_for_kill((target as Monster).level))
-			_share_with_healers(hero, target.gold_reward + target.bounty, target)
+			# The pot (gold + bounty) is shared by everyone who fought for it (Config BOUNTY_SHARE_*).
+			_pay_participants(target, hero, target.gold_reward + target.bounty)
 			var heal := hero.bonus_sum("kill_heal")
 			if heal > 0.0:
 				hero.hp = minf(hero.max_hp, hero.hp + hero.max_hp * heal)
@@ -837,6 +1003,49 @@ func on_killed(target: Entity, killer: Entity) -> void:
 func _den_xp(den: Building) -> float:
 	var lv := int(den.stats.get("max_level", 1)) + (Game.den_growth if den_awake(den) else 0)
 	return Config.XP_DEN * int(den.stats.get("lair_level", 1)) * (1.0 + maxi(0, lv - 2) / 5.0)
+
+
+## Shared payout: participants are heroes who damaged `target` in the last BOUNTY_SHARE_WINDOW s
+## (or healed one of them) and are within BOUNTY_SHARE_RADIUS; BOUNTY_SHARE_EQUAL of the pot is
+## split equally, the rest by contribution (healing x HEAL_CREDIT). The killer counts a kill and
+## full XP, the others SHARE_XP of it.
+func _pay_participants(target: Entity, killer: Hero, pot: int) -> void:
+	var now := Game.elapsed
+	var contrib := {}
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if not h.is_alive() or h.global_position.distance_to(target.global_position) > Config.BOUNTY_SHARE_RADIUS:
+			continue
+		var rec: Array = target.hits.get(h.get_instance_id(), [])
+		if not rec.is_empty() and now - float(rec[1]) <= Config.BOUNTY_SHARE_WINDOW:
+			contrib[h] = float(rec[0])
+	if not contrib.has(killer):
+		contrib[killer] = maxf(1.0, killer.damage)
+	# Healers who kept a participant up lately.
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var p := n as Hero
+		if contrib.has(p) or not p.is_alive() or p.global_position.distance_to(target.global_position) > Config.BOUNTY_SHARE_RADIUS:
+			continue
+		var healed := p.healed_recently(contrib.keys(), Config.BOUNTY_SHARE_WINDOW)
+		if healed > 0.0:
+			contrib[p] = healed * Config.HEAL_CREDIT
+	var total := 0.0
+	for h: Hero in contrib:
+		total += float(contrib[h])
+	var n_part := contrib.size()
+	var paid := 0
+	var order: Array = contrib.keys()
+	for i in order.size():
+		var h := order[i] as Hero
+		var part := int(pot * (Config.BOUNTY_SHARE_EQUAL / n_part + (1.0 - Config.BOUNTY_SHARE_EQUAL) * float(contrib[h]) / maxf(total, 0.001)))
+		if i == order.size() - 1:
+			part = pot - paid  # rounding leftovers to the last one
+		paid += part
+		h.reward(part, h == killer)
+		if target is Monster and not (target as Monster).is_boss():
+			var xp := h.xp_for_kill((target as Monster).level)
+			h.gain_xp(xp if h == killer else xp * Config.SHARE_XP)
+	Game.stats["shared_kills"] = int(Game.stats.get("shared_kills", 0)) + (1 if n_part > 1 else 0)
 
 
 ## Support heroes (priestess) who healed `hero` in the last 20 s close by take their "share"

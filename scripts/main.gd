@@ -59,6 +59,7 @@ var _time_limit: float = AUTOPLAY_TIME_LIMIT
 var _soak: bool = false
 var _probe_react: bool = false
 var _probe_waves: bool = false
+var _probe_caravan: String = ""
 var _soak_next: float = 300.0
 const SOAK_GROWTH := 150.0
 const SOAK_GOLD := 12
@@ -113,6 +114,10 @@ func _ready() -> void:
 			_time_limit = float(a.trim_prefix("--time-limit="))
 		elif a == "--no-cadence":
 			Unit.cadence_off = true
+		elif a.begins_with("--probe-caravan"):
+			_probe_caravan = a.trim_prefix("--probe-caravan").trim_prefix("=")
+			if _probe_caravan == "":
+				_probe_caravan = "run"
 		elif a == "--probe-waves":
 			_probe_waves = true
 		elif a == "--probe-react":
@@ -244,7 +249,8 @@ func _ready() -> void:
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
 	# Big zone maps: every boss and 80% of the lairs (provisional user decision, MAPGEN-PLAN 11).
-	if map_id.begins_with("zone:") and ZoneGen.size_name(layout.size) in ["L", "XL"]:
+	# Maps with their own objectives (info "objectives", campaign) keep them instead.
+	if map_id.begins_with("zone:") and ZoneGen.size_name(layout.size) in ["L", "XL"] and not Game.map_info.has("objectives"):
 		Game.map_info["victory_lair_share"] = 0.8
 		Game.map_info["objective"] = "Slay every boss and destroy most of the lairs (80%)"
 	# Zone maps: raids made of the monsters that live near the castle.
@@ -253,6 +259,11 @@ func _ready() -> void:
 		var raids: Dictionary = (Game.map_info["raids"] as Dictionary).duplicate()
 		raids["pack"] = zinfo["raid_pack"]
 		Game.map_info["raids"] = raids
+	if not Game.skirmish:
+		# Branch-aware intro: what a won map on the other branch already introduced is not new.
+		var seen := Campaign.seen_texts(map_id)
+		Game.map_info["new"] = (Game.map_info.get("new", []) as Array).filter(func(it: Dictionary) -> bool:
+			return not seen.has(str(it.get("text", ""))))
 	if Game.skirmish:
 		# Everything unlocked, nothing to introduce.
 		Game.map_info["name"] = "Skirmish: %s" % Game.map_info["name"]
@@ -262,6 +273,19 @@ func _ready() -> void:
 		# Long random maps: the lairs keep growing (monster levels up to the 20s), so heroes can
 		# reach the epic levels 11-20 (see Config.SKIRMISH_DEN_GROWTH_CAP).
 		Game.map_info["den_growth_cap"] = Config.SKIRMISH_DEN_GROWTH_CAP
+		# Zone maps: the lairs already climb by zone tier; time adds only a little on top.
+		if map_id.begins_with("zone:"):
+			Game.map_info["den_growth_cap"] = {"S": 2, "M": 3, "L": 5, "XL": 8}.get(ZoneGen.size_name(size), 3)
+			# Big maps start calmer: the land is wide and the lairs far apart.
+			var slow: float = {"L": 1.3, "XL": 1.5}.get(ZoneGen.size_name(size), 1.0)
+			if slow > 1.0 and Game.map_info.has("raids"):
+				var rd: Dictionary = (Game.map_info["raids"] as Dictionary).duplicate()
+				rd["first"] = float(rd.get("first", 330.0)) * slow
+				rd["interval"] = float(rd.get("interval", 170.0)) * slow
+				Game.map_info["raids"] = rd
+				Game.map_info["grace_period"] = float(Game.map_info.get("grace_period", 150.0)) * slow
+				# More to scout before the first lairs fall: a fuller purse to start with.
+				Game.map_info["starting_gold"] = int(float(Game.map_info.get("starting_gold", 600)) * (slow + 0.1))
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
 	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))
 	_place_boss_lair(layout)
@@ -313,9 +337,18 @@ func _ready() -> void:
 	if _resume.is_empty():
 		_spawn_camps(layout)
 		_spawn_treasures(layout)
+		_reveal_home(layout)
 	kingdom.terrain = _terrain
 	Game.kingdom = kingdom
 	kingdom.finished.connect(_on_finished)
+	# Quest objectives and events of the map (scripts/scenario.gd).
+	var scen := Scenario.new().setup()
+	add_child(scen)
+	kingdom.scenario = scen
+	if _resume.is_empty():
+		scen.apply_start_states()
+	else:
+		scen._count_tags()
 
 	var fog_view := FogView.new()
 	add_child(fog_view)
@@ -411,6 +444,7 @@ var _zone_check: bool = false
 ## --template=<id>: play a zone map of this template (direct test start).
 var _template_arg: String = ""
 var _load_shot: String = ""
+var _obj_refresh: float = 0.0
 var _terrain_sync: bool = false
 var _load_t0: int = 0
 var _load_last := ""
@@ -554,6 +588,11 @@ func _process(delta: float) -> void:
 	hud.refresh(get_tree().get_nodes_in_group("heroes").size(), kingdom.hero_capacity(),
 			kingdom.dens_left(), kingdom.dens_found())
 	_test_hooks(delta)
+	# Quest objectives in the HUD (twice a second).
+	_obj_refresh -= delta
+	if _obj_refresh <= 0.0 and kingdom.scenario != null and kingdom.scenario.has_objectives():
+		_obj_refresh = 0.5
+		hud.set_objectives(kingdom.scenario.hud_lines())
 
 
 func _clamp_camera() -> void:
@@ -775,6 +814,10 @@ func _test_hooks(delta: float) -> void:
 	if _probe_names and kingdom.started:
 		_probe_names = false
 		_run_names_probe()
+	if _probe_caravan != "" and kingdom.started:
+		var mode := _probe_caravan
+		_probe_caravan = ""
+		_run_caravan_probe(mode)
 	if _probe_waves and kingdom.started:
 		_probe_waves = false
 		_run_waves_probe()
@@ -1225,11 +1268,23 @@ func _autoplay_tick() -> void:
 		if d.discovered and d.bounty < 400 and heroes >= 3 and budget >= 120:
 			kingdom.try_action(d, "bounty", 100 if budget >= 250 else 50)
 			break
+	# Quest caravans: a guard bounty right away (the bot has to understand the objective).
+	for n in get_tree().get_nodes_in_group("caravans"):
+		var cv := n as Entity
+		if cv.bounty < 200 and Game.gold >= 100:
+			kingdom.try_action(cv, "bounty", 100)
 	if int(spare.call()) >= 75:
 		for n in get_tree().get_nodes_in_group("monsters"):
 			var m := n as Monster
 			if m.visible and m.bounty == 0 and is_instance_valid(m.target) and m.target is Building:
 				kingdom.try_action(m, "bounty", 25)
+				break
+	# 4b. Zone maps: open the guarded passes once the band is big enough (a bounty on a guard).
+	if kingdom.zones != null and heroes >= 5 and int(spare.call()) >= 60:
+		for n in get_tree().get_nodes_in_group("monsters"):
+			var m := n as Monster
+			if m.visible and m.camp >= 0 and m.bounty == 0:
+				kingdom.try_action(m, "bounty", 50)
 				break
 	# 5. Explore while dens are missing: corners first (dens tend to hide there), about one flag
 	#    per three idle heroes (at most 3 out at once).
@@ -1237,15 +1292,19 @@ func _autoplay_tick() -> void:
 	for h in get_tree().get_nodes_in_group("heroes"):
 		if (h as Hero).state == Hero.State.IDLE:
 			idle += 1
-	var max_flags := clampi(1 + idle / 3, 1, 3)
-	if kingdom.dens_found() < kingdom.dens_left() and heroes >= 2 			and get_tree().get_nodes_in_group("flags").size() < max_flags and int(spare.call()) >= 60:
+	# Big maps need more scouts out at once.
+	var flag_cap := 3 if Game.world_rect.size.x < 5000.0 else 6
+	var max_flags := clampi(1 + idle / 3, 1, flag_cap)
+	if kingdom.dens_found() < kingdom.dens_left() and heroes >= 2 			and get_tree().get_nodes_in_group("flags").size() < max_flags and (int(spare.call()) >= 60 or (get_tree().get_nodes_in_group("flags").is_empty() and Game.gold >= Config.EXPLORE_FLAG_REWARD)):
 		var spot := _unexplored_spot()
 		if spot.x == INF:
 			spot = _follow_wolf_spot()
 		if spot.x == INF:
 			spot = _any_unexplored_spot()
 		if spot.x != INF:
-			kingdom.try_place_flag(spot)
+			var placed := kingdom.try_place_flag(spot)
+			if OS.get_cmdline_user_args().has("--bot-debug"):
+				print("BOT flag at %s: %s (flags %d)" % [spot, placed, get_tree().get_nodes_in_group("flags").size()])
 			var flags := get_tree().get_nodes_in_group("flags")
 			if not flags.is_empty() and int(spare.call()) >= 100:
 				kingdom.try_action(flags[flags.size() - 1] as Entity, "bounty", 50)
@@ -1271,6 +1330,23 @@ func _autoplay_tick() -> void:
 		for d in get_tree().get_nodes_in_group("lairs"):
 			bounties.append("%d%s" % [(d as Building).bounty, "" if (d as Building).discovered else "?"])
 		print("    heroes: %s  den bounties: %s" % [states, ", ".join(bounties)])
+		var fl: Array[String] = []
+		for f in get_tree().get_nodes_in_group("flags"):
+			var fp := (f as Node2D).global_position
+			var near := INF
+			for h in get_tree().get_nodes_in_group("heroes"):
+				near = minf(near, (h as Node2D).global_position.distance_to(fp))
+			fl.append("%d px (hero %d px, explored=%s)" % [int(fp.distance_to(castle.global_position)), int(near), Game.fog.is_explored(fp)])
+		if not fl.is_empty():
+			print("    flags: " + ", ".join(fl))
+		var ld: Array[String] = []
+		for d in get_tree().get_nodes_in_group("lairs"):
+			var b := d as Building
+			ld.append("%d px %s%s" % [int(b.global_position.distance_to(castle.global_position)), "E" if Game.fog.is_explored(b.global_position) else "-", "D" if b.discovered else ""])
+		print("    lairs: " + ", ".join(ld))
+		for b in _bosses():
+			print("    boss %s hp=%d/%d lv%d raider=%s hidden=%s den=%s bounty=%d visible=%s" % [b.enemy_kind, int(b.hp), int(b.max_hp), b.level,
+				b.raider, b.in_lair, is_instance_valid(b.den), b.bounty, b.visible])
 		if kingdom.zones != null:
 			print("    zones: " + kingdom.zones.summary())
 
@@ -1280,6 +1356,12 @@ func _autoplay_tick() -> void:
 func _unexplored_spot() -> Vector2:
 	var best := Vector2(INF, INF)
 	var best_d := INF
+	# Zone maps: the edge of what the kingdom has seen (fog frontier), nearest first, in the
+	# lands that are awake (the bot uses only what a player sees).
+	if kingdom.zones != null:
+		best = _frontier_spot()
+		if best.x != INF:
+			return best
 	var half := Game.world_rect.size / 2.0
 	var candidates: Array[Vector2] = []
 	for cx in [-1.0, 1.0]:
@@ -1287,10 +1369,12 @@ func _unexplored_spot() -> Vector2:
 			for f in [0.62, 0.82, 0.72, 0.52]:
 				candidates.append(Vector2(cx * half.x * f, cy * half.y * f))
 	var corner_count := candidates.size()
+	# Rings grow with the map (an L map is 3.5x as wide as a small one).
+	var k := clampf(Game.world_rect.size.x / 2752.0, 1.0, 3.5)
 	for r in [500.0, 700.0, 900.0, 1100.0]:
 		for i in 24:
 			var a := TAU * i / 24.0
-			candidates.append(castle.global_position + Vector2(cos(a), sin(a) * 0.6) * r)
+			candidates.append(castle.global_position + Vector2(cos(a), sin(a) * 0.6) * r * k)
 	for idx in candidates.size():
 		if idx == corner_count and best.x != INF:
 			break
@@ -1299,6 +1383,9 @@ func _unexplored_spot() -> Vector2:
 			continue
 		if not Game.is_open(Game.cell_of(p)):
 			continue
+		# Zone maps: the bot explores the awake lands first (dormant ones are for later).
+		if kingdom.zones != null and kingdom.zones.zone_at(p) >= 0 and kingdom.zones.state[kingdom.zones.zone_at(p)] == ZoneState.DORMANT:
+			continue
 		var taken := false
 		for f in get_tree().get_nodes_in_group("flags"):
 			if (f as Node2D).global_position.distance_to(p) < 450.0:
@@ -1306,10 +1393,107 @@ func _unexplored_spot() -> Vector2:
 		if taken:
 			continue
 		var d := p.distance_to(castle.global_position)
+		# Big maps: skip the near belt (explored by the town's growth anyway), push outward.
+		if k > 1.5 and d < Game.world_rect.size.x * 0.3:
+			d += 100000.0
 		if d < best_d:
 			best_d = d
 			best = p
 	return best
+
+
+## Bot (zone maps): an unexplored walkable spot right next to explored land (the fog frontier),
+## nearest to the castle, not in a dormant zone and not near another flag.
+func _frontier_spot() -> Vector2:
+	var p := _frontier_pass(false)
+	# Nothing left to scout in the awake lands: on to the sleeping ones (passes, the boss).
+	if p.x == INF:
+		p = _frontier_pass(true)
+	if p.x == INF:
+		return p
+	# A player plants the flag well past the fog edge, not on it: push it outward (balance runs on
+	# big maps crept 200 px per flag otherwise).
+	var out := (p - castle.global_position).normalized()
+	for push in [700.0, 450.0, 250.0]:
+		var q: Vector2 = Game.nearest_open_point(p + out * push)
+		if Game.world_rect.grow(-80.0).has_point(q) and not Game.fog.is_explored(q) and q.distance_to(p) > push * 0.6:
+			return q
+	return p
+
+
+func _frontier_pass(dormant_too: bool) -> Vector2:
+	var cands: Array = []
+	var r := Game.world_rect.grow(-80.0)
+	var step := 128.0
+	var y := r.position.y
+	while y < r.end.y:
+		var x := r.position.x
+		while x < r.end.x:
+			var p := Vector2(x, y)
+			x += step
+			if Game.fog.is_explored(p) or not Game.is_open(Game.cell_of(p)):
+				continue
+			var seen := false
+			for o: Vector2 in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+				if Game.fog.is_explored(p + o) and Game.is_open(Game.cell_of(p + o)):
+					seen = true
+					break
+			if not seen:
+				continue
+			var zi := kingdom.zones.zone_at(p)
+			if zi >= 0 and kingdom.zones.state[zi] == ZoneState.DORMANT and not dormant_too:
+				continue
+			var taken := false
+			for f in get_tree().get_nodes_in_group("flags"):
+				if (f as Node2D).global_position.distance_to(p) < 450.0:
+					taken = true
+			if not taken:
+				# Roads lead out of the town to the passes (a player follows them too).
+				# Along a road: push out as far as the road is seen; elsewhere: nearest first.
+				var score := p.distance_to(castle.global_position)
+				# Big maps: scout outward first (fog pockets behind the town's woods can wait;
+				# nearest-first kept the flags within 3 km of the castle for 15 min on L maps).
+				if _near_road(p, 320.0) or Game.world_rect.size.x > 5000.0:
+					score = -score
+				cands.append([score, p])
+		y += step
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	# Only spots heroes can walk to (the frontier may lie behind a forest belt).
+	var tries := 0
+	for c: Array in cands:
+		tries += 1
+		if tries > 12:
+			break
+		var p: Vector2 = c[1]
+		# A player drops the flag well into the dark, not on its edge: try deeper first.
+		var deep: Vector2 = p + (p - castle.global_position).normalized() * 600.0
+		for q: Vector2 in [deep, p]:
+			if not Game.world_rect.grow(-80.0).has_point(q) or not Game.is_open(Game.cell_of(q)) or Game.fog.is_explored(q):
+				continue
+			var again := false
+			for old_q: Vector2 in _scout_history:
+				if old_q.distance_to(q) < 250.0:
+					again = true
+			if again:
+				continue
+			var path := Game.find_path(castle.entrance(), q)
+			if path.size() > 0 and path[path.size() - 1].distance_to(q) < 120.0:
+				_scout_history.append(q)
+				return q
+	return Vector2(INF, INF)
+
+
+## Bot: where it already sent scouts (a spot that stayed dark is not tried again and again).
+var _scout_history: Array[Vector2] = []
+
+
+func _near_road(p: Vector2, dist: float) -> bool:
+	for road: Dictionary in Game.layout.roads:
+		var pts: PackedVector2Array = road["points"]
+		for k in pts.size() - 1:
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])) < dist:
+				return true
+	return false
 
 
 ## Last resort for the bot's exploring: the walkable unexplored spot nearest to the castle
@@ -1405,7 +1589,13 @@ func _result_stats() -> String:
 		float(st.get("switches", 0)) / mm, float(st.get("hero_switches", 0)) / hm,
 		float(st.get("retargets", 0)) / mm, float(st.get("hero_retargets", 0)) / hm,
 		" (no cadence)" if Unit.cadence_off else ""]
-	return rate + Monster.stats_text() + " killers=%s hero_spent=%d " % [str(Game.stats.get("hero_killers", {})), int(Game.stats.get("hero_spent", 0.0))] + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
+	var quest := ""
+	if kingdom.scenario != null and kingdom.scenario.has_objectives():
+		var parts: Array[String] = []
+		for o: Dictionary in kingdom.scenario.objectives:
+			parts.append("%s=%s" % [o["id"], o["state"]])
+		quest = "quest[%s caravans=%s] " % [",".join(parts), str(kingdom.scenario.caravan_stats)]
+	return quest + rate + Monster.stats_text() + " killers=%s hero_spent=%d " % [str(Game.stats.get("hero_killers", {})), int(Game.stats.get("hero_spent", 0.0))] + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
 			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
@@ -1459,6 +1649,67 @@ func _run_boss_save_probe(phase: String) -> void:
 	var after := _bosses()
 	var ok := start == 1 and after.size() <= 1 and spawned and (after.is_empty() or after[0]._phases_done == [0])
 	print("PROBE boss after 20 s: %s lair_boss_spawned=%s -> %s" % [_boss_line(), spawned, "PASS" if ok else "FAIL"])
+	get_tree().quit()
+
+
+## --probe-caravan[=save|check]: Troll Bridge caravans on both routes with a guard bounty and
+## escorting heroes (no waves). "save" suspends mid-route (--suspend-file), "check" (with
+## --resume-file) verifies the caravan continues and arrives.
+func _run_caravan_probe(mode: String) -> void:
+	Game.gold = 9000
+	kingdom.raids_paused_until = INF
+	for n in get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var scen := kingdom.scenario
+	if mode == "check":
+		var cs := get_tree().get_nodes_in_group("caravans")
+		print("PROBE caravan resumed: caravans=%d stats=%s" % [cs.size(), scen.caravan_stats])
+		var t1 := Game.elapsed
+		while Game.elapsed - t1 < 400.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) < 1:
+			await get_tree().process_frame
+		print("PROBE caravan after resume: %s -> %s" % [scen.caravan_stats, "PASS" if int(scen.caravan_stats["arrived"]) >= 1 else "FAIL"])
+		get_tree().quit()
+		return
+	var g := _instant_guild()
+	for i in 4:
+		var h := kingdom.spawn_hero("warrior", g)
+		h.global_position = Game.nearest_open_point(scen.marker_pos("caravan_in") + Vector2(-80 - i * 20, 30))
+		while h.level < 6:
+			h._level_up()
+	for route: String in ["route_a", "route_b"]:
+		var before: int = int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"])
+		var t0 := Game.elapsed
+		scen._act({"caravan": {"routes": [route], "reward": 100, "kingdom_gold": 300, "id": "probe_" + route}}, "probe")
+		var cv := get_tree().get_nodes_in_group("caravans").back() as Caravan
+		kingdom.try_action(cv, "bounty", 200)
+		# The escort starts near the caravan (as heroes sent ahead would); the ambush comes later.
+		var k := 0
+		for h in get_tree().get_nodes_in_group("heroes"):
+			(h as Hero).global_position = Game.nearest_open_point(cv.global_position + Vector2(-60 - k * 20, 30))
+			k += 1
+		var ambush_at := Game.elapsed + 40.0
+		var ambushed := false
+		var waited := -1.0
+		var max_guards := 0
+		while Game.elapsed - t0 < 500.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) == before:
+			if not ambushed and Game.elapsed >= ambush_at:
+				ambushed = true
+				scen._act({"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "ambush_a" if route == "route_a" else "ambush_b", "behavior": "hunt:caravan"}}, "probe")
+			if is_instance_valid(cv):
+				if waited < 0.0 and cv._waited < 0.0:
+					waited = Game.elapsed - t0
+				max_guards = maxi(max_guards, cv.guards_now().size())
+				if mode == "save" and cv._next >= 3:
+					print("PROBE caravan saving mid-route (point %d/%d)" % [cv._next, cv.route.size()])
+					suspend()
+					get_tree().quit()
+					return
+			await get_tree().process_frame
+		print("PROBE caravan %s: %s after %.0f s (waited %.0f s for a guard, up to %d guards, %d route points)" % [route,
+			"ARRIVED" if int(scen.caravan_stats["arrived"]) > 0 and int(scen.caravan_stats["lost"]) == 0 else str(scen.caravan_stats),
+			Game.elapsed - t0, waited, max_guards, cv.route.size() if is_instance_valid(cv) else -1])
+	print("PROBE caravan: %s -> %s" % [scen.caravan_stats, "PASS" if int(scen.caravan_stats["arrived"]) == 2 else "FAIL"])
 	get_tree().quit()
 
 
@@ -1997,6 +2248,26 @@ func _place_boss_lair(layout: MapLayout) -> void:
 			var by_size: Array = Config.BOSS_LEVEL_BY_SIZE.get(ZoneGen.size_name(layout.size), Config.BOSS_LEVEL_BY_DIFFICULTY)
 			far["boss_level"] = int(by_size[clampi(diff, 0, by_size.size() - 1)])
 		print("boss lair: %s at %s" % [kind, far["pos"]])
+
+
+## Big random zone maps: the kingdom knows its own land (the start zone is revealed), so the
+## scouting starts at its borders instead of crawling across a wide home meadow.
+func _reveal_home(layout: MapLayout) -> void:
+	if not Game.skirmish or layout.zones.is_empty() or not ZoneGen.size_name(layout.size) in ["L", "XL"]:
+		return
+	var g: Dictionary = layout.data.get("zone_grid", {})
+	if g.is_empty():
+		return
+	var zone_of: PackedInt32Array = g["zone"]
+	var cell: float = g["cell"]
+	var gw: int = g["w"]
+	var home := -1
+	for i in layout.zones.size():
+		if str(layout.zones[i]["type"]) == "start":
+			home = i
+	for i in zone_of.size():
+		if zone_of[i] == home and (i % gw) % 3 == 0 and (i / gw) % 3 == 0:
+			Game.fog.reveal(layout.rect().position + Vector2(i % gw + 0.5, i / gw + 0.5) * cell, cell * 2.6)
 
 
 ## Zone maps: chests, shrines and ruins (layout.sites; their guards are camps too).

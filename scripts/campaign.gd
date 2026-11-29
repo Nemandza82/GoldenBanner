@@ -183,15 +183,28 @@ static func progress_of(id: String) -> Dictionary:
 	return _progress.get(id, {}) as Dictionary
 
 
-## What the node introduces: its own "new" list, else the map's info "new" texts.
+## What the node introduces: its own "new" list, else the map's info "new" texts. Things already
+## introduced by a map won on the other branch ([3 | 4], [6 | 7]) are left out.
 static func new_items(n: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	for s in n.get("new", []):
 		out.append(str(s))
 	if out.is_empty() and is_playable(n):
+		var seen := seen_texts(str(n["map"]))
 		for item: Dictionary in MapGen.map_info(str(n["map"])).get("new", []):
-			out.append("%s: %s" % [str(item.get("caption", "New")).capitalize(), str(item.get("text", ""))])
+			if not seen.has(str(item.get("text", ""))):
+				out.append("%s: %s" % [str(item.get("caption", "New")).capitalize(), str(item.get("text", ""))])
 	return out
+
+
+## "new" texts of every completed campaign map except `except_map` (branch-aware intro cards).
+static func seen_texts(except_map: String) -> Dictionary:
+	var seen := {}
+	for n in nodes():
+		if is_playable(n) and is_completed(str(n["id"])) and str(n["map"]) != except_map:
+			for item: Dictionary in MapGen.map_info(str(n["map"])).get("new", []):
+				seen[str(item.get("text", ""))] = true
+	return seen
 
 
 ## The node to select when the world map opens: the first unlocked, playable, not completed

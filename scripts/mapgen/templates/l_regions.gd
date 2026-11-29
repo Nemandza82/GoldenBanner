@@ -11,8 +11,8 @@ static func template() -> Dictionary:
 		"sizes": ["L"],
 		"start": {"anchor": "edge"},
 		"zones": [
-			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.3},
-			{"id": "near", "type": "wild", "tier": 1, "biome": "any", "size": 1.0, "count": [3, 3]},
+			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 0.8},
+			{"id": "near", "type": "wild", "tier": 1, "biome": "any", "size": 0.7, "count": [3, 3]},
 			{"id": "wood_a", "type": "wild", "tier": 2, "biome": "forest", "size": 1.0, "region": "forest"},
 			{"id": "wood_b", "type": "wild", "tier": 3, "biome": "forest", "size": 1.0, "region": "forest"},
 			{"id": "outpost", "type": "outpost", "tier": 2, "biome": "meadow", "size": 1.0},

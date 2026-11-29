@@ -47,7 +47,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"upgrade_paid": b.upgrade_paid, "train_queue": b.train_queue.duplicate(), "train_left": b.train_left,
 			"bounty": b.bounty, "discovered": b.discovered, "spawn_timer": b.spawn_timer,
 			"den_index": int(b.get_meta("den_index", -1)), "castle": b == k.castle,
-			"boss_spawned": b.boss_spawned,
+			"boss_spawned": b.boss_spawned, "lair_state": b.lair_state,
 		})
 	var h_data: Array = []
 	for n in tree.get_nodes_in_group("heroes"):
@@ -60,6 +60,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"retreat_at": h.retreat_at, "rest_until": h.rest_until, "features": h.features.keys(),
 			"home": buildings.find(h.home), "orphan": h.orphan, "inside": buildings.find(h.inside),
 			"state": int(h.state), "drink_left": maxf(0.0, h._drink_until - Game.elapsed), "bounty": h.bounty,
+			"portrait": h.get_meta("portrait", ""),
 		})
 	var heroes: Array = tree.get_nodes_in_group("heroes")
 	var workers: Array = tree.get_nodes_in_group("workers")
@@ -125,8 +126,10 @@ static func capture(main: Node2D) -> Dictionary:
 		"game": {"gold": Game.gold, "elapsed": Game.elapsed, "den_growth": Game.den_growth,
 			"stats": Game.stats.duplicate(true), "tax_buffer": Game._tax_buffer,
 			"ai_stats": Monster.ai_stats.duplicate()},
+		"scenario": k.scenario.save() if k.scenario != null else {},
 		"kingdom": {"income": k._income, "growth_timer": k._growth_timer, "was_peaceful": k._was_peaceful,
 			"next_raid": k._next_raid, "raids_sent": k._raids_sent, "raid_warned": k._raid_warned,
+			"tier_next": k._tier_next, "tier_waves": k._tier_waves,
 			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip"),
 			"zones": k.zones.save() if k.zones != null else {}},
 		"fog": Game.fog.explored,
@@ -172,6 +175,8 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 		b.discovered = bool(d["discovered"])
 		b.spawn_timer = float(d["spawn_timer"])
 		b.boss_spawned = bool(d.get("boss_spawned", false))
+		if str(d.get("lair_state", "awake")) != "awake":
+			b.set_lair_state(str(d["lair_state"]))
 		out.append(b)
 	return out
 
@@ -213,6 +218,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		h.refresh_abilities()
 		h.refresh_combat_stats()
 		h.state = int(d["state"]) as Hero.State
+		if str(d.get("portrait", "")) != "":
+			h.set_meta("portrait", str(d["portrait"]))
 		h._drink_until = float(data["game"]["elapsed"]) + float(d["drink_left"])
 		var inside: Building = at.call(int(d["inside"]))
 		if inside != null:
@@ -309,6 +316,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 	k._next_raid = float(kd["next_raid"])
 	k._raids_sent = int(kd["raids_sent"])
 	k._raid_warned = bool(kd["raid_warned"])
+	k._tier_next = (kd.get("tier_next", {}) as Dictionary).duplicate()
+	k._tier_waves = (kd.get("tier_waves", {}) as Dictionary).duplicate()
 	k._worker_ready_at = float(kd["worker_ready_at"])
 	if bool(kd["guild_tip"]):
 		k.set_meta("guild_tip", true)
@@ -319,3 +328,6 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		Game.fog.explored = explored
 		Game.fog.version += 1
 	(main.get("camera") as CameraController).look_at_point(data["camera"])
+	# Quest state (objectives, fired events, timers, caravans): after everything else exists.
+	if k.scenario != null and data.has("scenario"):
+		k.scenario.load_state(data["scenario"], float(data["game"]["elapsed"]))

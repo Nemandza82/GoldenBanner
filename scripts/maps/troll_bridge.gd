@@ -8,6 +8,34 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Troll Bridge",
+		# --- Quests ---
+		"story": {"intro": "Bertha's caravans are our only link to the east, and the road crosses the river. Trolls hold the crossings. Escort her caravans: put a guard bounty on each.",
+			"outro": "Bertha's goods flow west again. The river road is yours."},
+		"objectives": [
+			{"id": "caravans", "kind": "caravan", "runs": 3, "need": 2, "max_lost": 1, "text": "Escort Bertha's caravans"},
+		],
+		"events": [
+			{"id": "run1_warn", "when": {"time": {"at": 360}}, "do": [{"say": "Bertha's caravan reaches the {dir} road in a minute.", "style": "banner", "from": "caravan_in"}]},
+			{"id": "run1", "when": {"time": {"at": 420}},
+				"do": [{"caravan": {"run": 1, "routes": ["route_a", "route_b"], "reward": 120, "kingdom_gold": 300, "id": "caravan_1"}}, {"pause_raids": 240}]},
+			{"id": "ambush1", "when": {"time": {"at": 480}},
+				"do": [{"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "ambush_a", "behavior": "hunt:caravan"}}]},
+			{"id": "run2_warn", "when": {"time": {"at": 960}}, "do": [{"say": "The second caravan is a minute out.", "style": "banner", "from": "caravan_in"}]},
+			{"id": "run2", "when": {"time": {"at": 1020}},
+				"do": [{"caravan": {"run": 2, "routes": ["route_a", "route_b"], "reward": 160, "kingdom_gold": 400, "id": "caravan_2"}}, {"pause_raids": 240}]},
+			{"id": "ambush2", "when": {"time": {"at": 1090}},
+				"do": [{"spawn": {"kind": "cave_troll", "count": 2, "level": 2, "at": "bridge_1", "behavior": "hunt:caravan"}},
+					{"spawn": {"kind": "wyvern", "count": 1, "level": 2, "at": "edge", "behavior": "hunt:caravan"}},
+					{"say": "Trolls climb out of the river!"}]},
+			{"id": "run3_warn", "when": {"time": {"at": 1560}}, "do": [{"say": "The last caravan, Bertha's own, is a minute out.", "style": "banner", "from": "caravan_in"}]},
+			{"id": "run3", "when": {"time": {"at": 1620}},
+				"do": [{"caravan": {"run": 3, "routes": ["route_a", "route_b"], "reward": 200, "kingdom_gold": 500, "id": "caravan_3"}}, {"pause_raids": 240}]},
+			{"id": "ambush3", "when": {"time": {"at": 1690}},
+				"do": [{"spawn": {"kind": "cave_troll", "count": 1, "level": 3, "at": "bridge_2", "behavior": "hunt:caravan", "id": "old_troll",
+						"elite": {"hp": 4.0, "damage": 1.5, "scale": 1.4, "name": "Old Troll"}}},
+					{"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "ambush_b", "behavior": "hunt:caravan"}},
+					{"say": "The Old Troll rises from the river!", "style": "banner"}]},
+		],
 		"description": ("Cave trolls hold the crossings of the great river, a wyvern nests on the cliffs above "
 			+ "and bandits and wolves raid the land beyond the bridge. Raise towers, grow your castle to a "
 			+ "Stronghold and clear every lair, on both banks."),
@@ -18,7 +46,7 @@ static func info() -> Dictionary:
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		# Medium: mixed raids of bandits and wolves that grow slowly; trolls and wyverns join later.
-		"raids": {"first": 300.0, "interval": 165.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
+		"raids": {"first": 300.0, "interval": 180.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.4,
 			"pack": ["bandit", "wolf", "bandit_archer", "wolf", "bandit", "cave_troll", "wyvern"], "size_cap": 9},
 		"grace_period": 150.0,
 		"den_growth_interval": 200.0,

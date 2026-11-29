@@ -18,6 +18,8 @@ var bar_height: float = 60.0
 var hit_flash: float = 0.0
 var show_hp_bar: bool = true
 var overlay: EntityOverlay
+## Who hurt this entity: hero instance id -> [total damage, last time] (shared payouts).
+var hits: Dictionary = {}
 
 
 func _ready() -> void:
@@ -60,6 +62,10 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		return
 	hp -= amount
 	hit_flash = 0.12
+	if attacker is Hero and is_instance_valid(attacker):
+		var id := attacker.get_instance_id()
+		var rec: Array = hits.get(id, [0.0, 0.0])
+		hits[id] = [float(rec[0]) + amount, Game.elapsed]
 	if self is Building and is_instance_valid(Game.kingdom):
 		Game.kingdom.on_building_hit(self as Building)
 	if hp <= 0.0:

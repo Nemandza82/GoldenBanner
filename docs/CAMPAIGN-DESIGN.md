@@ -1,355 +1,400 @@
-# Dizajn kampanje: 8 mapa demoa
+# Dizajn kampanje: 8 mapa demoa (FINAL, v2)
 
-Ovo je dizajn, ne kod; odluke korisnika su u odeljku 6. Struktura ostaje kao u [PLAN.md](PLAN.md): 2 lake, 3 srednje, 3 teške mape. Ostaje i graf 1 → 2 → [3 | 4] → 5 → [6 | 7] → 8, kao i nivo zamka po mapi, redosled otključavanja i raspored sadržaja (koji heroji i neprijatelji se gde uvode). Menjaju se ciljevi i događaji. Na kraju dokumenta je katalog gradivnih blokova za sistem okidača.
+**FINAL (v2), 2026-11-29.** Revidirano po [CAMPAIGN-AUDIT.md](CAMPAIGN-AUDIT.md): urađeni su svi MORA i TREBALO BI, a LEPO BI BILO gde je jeftino. Odluke su u odeljku 6. One označene „privremeno, glavna sesija“ čekaju potvrdu korisnika.
 
-**Kako se mape prave (odluka korisnika 2026-11-29):**
+Ovo je dizajn, ne kod. Struktura ostaje kao u [PLAN.md](PLAN.md):
+- 2 lake, 3 srednje i 3 teške mape;
+- graf 1 → 2 → [3 | 4] → 5 → [6 | 7] → 8;
+- nivo zamka po mapi i raspored sadržaja.
+
+Menjaju se ciljevi i događaji.
+
+**Kako se mape prave (odluka korisnika):**
 - Mape 1-2 su fiksne: izabrani seed plus ručne dorade.
-- Mape 3-8 su polu-nasumični šabloni po zonama. Srednje su veličine M, teške veličine L.
-- Ako generator nije stabilan, svaka mapa kampanje dobija ručno napravljen fiksni dizajn.
+- Mape 3-8 su polu-nasumični šabloni po zonama: srednje su M, teške L.
+- Ako generator nije stabilan, sve mape kampanje dobijaju ručno napravljen fiksni dizajn. Zato nijedan događaj ne sme da zavisi od zona: sve se oslanja na stanja jazbina i markere (odeljak 0).
 
-Princip: na svakoj mapi drugačije pobeđuješ i svaka ima bar jedan trenutak koji „okrene“ tok. Sve se postiže indirektno, preko bountija, gradnje i ekonomije.
+**Princip:** na svakoj mapi drugačije pobeđuješ. Svaka mapa ima jedan svoj potpisni pritisak i jedan trenutak koji okrene tok. Sve se postiže indirektno, preko bountija, gradnje i ekonomije.
+
+## 0. Opšta pravila (važe za sve mape)
+
+### 0.1 Ciljevi mape zamenjuju „sve jazbine“
+- Ako mapa u `info()` zada `objectives`, pobedu i poraz određuju SAMO oni. Važi i za fiksne mape i za mape po zonama.
+- Pravilo „sve jazbine“ (`dens_left()==0`) i automatsko „80% na L“ važe samo za mape bez sopstvenih ciljeva, odnosno za random i skirmish.
+- Bossovi ostaju obavezni (PLAN): na mapi sa bossom, „ubij bossa“ je uvek deo pobede.
+- Poraz je uvek i pad zamka.
+
+### 0.2 Stanja jazbine (nova mehanika, nezavisna od zona)
+Svaka jazbina ima zastavicu `state`. Radi i na fiksnim mapama, jer ne koristi `ZoneState`.
+
+| Stanje | Rađa / talasi | Heroji sami napadaju | Bounty | Broji se za ciljeve | Oznaka | Budi je |
+|---|---|---|---|---|---|---|
+| `awake` | da | da (kao danas) | da | da | – | – |
+| `dormant` (uspavana) | drži teritoriju (leash), bez talasa | **ne** | **da**: igrač bira bountijem | ne, dok spava | bleda runska oznaka „Sleeping“ na jazbini | prvi udarac (bounty), ili događaj |
+| `sealed` (zapečaćena) | ne | ne, nije meta | ne | ne | tamni pečat/lanci na jazbini, tooltip „Sealed“ | samo događaj (`set_lair`) |
+
+Ovo rešava „igrač bira“ bez oslanjanja na to da heroji NE napadaju. Uspavana jazbina je nevidljiva za heroje bez bountija. Igrač otvara front tako što stavi bounty na nju.
+
+Daleka čudovišta spavaju (SimLod). Zato akcije `spawn`, `raid_now` i `set_lair` uvek izričito bude jedinke koje stvaraju ili pokreću.
+
+### 0.3 Markeri
+Svaki događaj koji ima mesto koristi **marker**, imenovanu tačku ili oblast: `abbey`, `nest`, `barrow`, `bridge_1..3`, `caravan_in`, `caravan_out`, `route_a..c`, `ambush_*`.
+- **Fiksne mape:** marker postavlja skripta mape.
+- **Zona mape:** marker postavlja šablon.
+- Validator u `mapgen_batch` proverava da šablon ima sve markere koje mapa traži („must markers“). Tag jazbine i marker su odvojeni, pa opatija nikad ne nosi tag `graveyard`.
+
+### 0.4 Snimanje
+Stanje okidača ide u **autosave i u suspend**, kroz jedan `scenario.save()` / `load()`. Snima se:
+- okinuti događaji i flagovi;
+- tajmeri `every`;
+- stanja jazbina;
+- ciljevi i skriveni ciljevi;
+- karavan na ruti i broj tura;
+- Lord u bekstvu (preostalo vreme);
+- zmaj u naletu (preostalo vreme kod zamka);
+- okinute HP faze bossova.
+
+Test za svaki događaj: Save & Quit usred njega, pa nastavak.
+
+### 0.5 Otključavanje i grana [3 | 4]
+- Otključavanja i uvodne kartice prate **pređene mape**, ne redni broj mape. Kartica prikazuje samo ono što je stvarno novo. Ako je nešto već viđeno na drugoj grani, piše „already known“ ili se izostavlja.
+- Tekstovi nikad ne broje („druga senka“), jer se 6 i 7 igraju bilo kojim redom.
+
+### 0.6 Bot
+Bot za autoplay mora da razume ciljeve pre balansa: bounty na karavan, bounty na bossa i bounty na uspavanu jazbinu kad cilj to traži. Bez toga merenje ne važi.
 
 ## 1. Luk kampanje
 
-**Ton:** mračni srednji vek, mala i umorna granična zemlja, indie. Bez velike epike: priča stoji u 2-3 rečenice na kartici mape, u porukama tokom igre i u Chronicle-u.
+**Ton:** mračni srednji vek, mala i umorna granična zemlja, indie. Priča stoji u 2-3 rečenice na kartici pre i posle mape, u porukama tokom igre i u Chronicle-u. Poruke javlja pripovedač **Reeve Aldwin**.
 
-**Nit:** stari kralj je pokopan u King's Rest. Otkad je umro, granica se raspada: vukovi silaze sa brda, banditi drže mostove, mrtvi ustaju. Igrač je novi gospodar koji pod Zlatnim stegom (Golden Banner) vraća zemlju korak po korak.
+**Nit:** stari kralj je pokopan u King's Rest. Otkad je umro, granica se raspada: vukovi silaze sa brda, banditi drže mostove, mrtvi ustaju. Igrač je novi gospodar koji pod Zlatnim stegom vraća zemlju. Polako se otkriva da sve bude jedan uzrok: pod kraljevim grobom spava troglavi zmaj, Bog Mother ga hrani, a Bone Abbot mu služi.
 
-Kroz kampanju se polako otkriva da sve pretnje bude jedan uzrok. Pod kraljevim grobom spava troglavi zmaj. Bog Mother ga hrani, a Bone Abbot mu služi.
+**Nagoveštaji:**
+- **Mapa 5:** u opatiji je zapis „the sleeper beneath the king“.
+- **Mape 6 i 7:** senka zmaja preleti preko mape („Something vast passes overhead.“). Tekst je isti na obe mape, bez brojanja.
+- **Mapa 8:** zmaj se budi tek kad padne Bog Mother.
 
-**Nagoveštaji (foreshadowing):**
-- **Mapa 5:** u opatiji se nalazi zapis „the sleeper beneath the king“.
-- **Mape 6 i 7:** senka zmaja jednom preleti preko mape. To je samo vizuelni događaj, bez štete.
-- **Mapa 8:** zmaj se budi tek kad padne Bog Mother. Igrač ga je „čuo“ celu kampanju, ali ga do tada nije video.
-
-**Likovi:** samo kao imena u porukama, uz anglosaksonska imena iz sheeta.
-- **Eleanor:** trgovkinja; njeni karavani idu preko Troll Bridge (mapa 4), a na mapi 7 se pominje samo u priči.
-- **William:** zatočeni vitez na mapi 8 (opcioni događaj).
-- **Pripovedač:** Reeve Aldwin, stari reeve (odobreno). Priču nose kratke kartice pre i posle mape i poruke tokom igre.
+**Likovi:**
+- **Bertha:** trgovkinja čiji karavani idu preko Troll Bridge. Ime je promenjeno jer je Eleanor ime Priestess heroja.
+- **William:** zatočeni vitez na mapi 8, opcioni sporedni događaj. Treba mu fiksni portret u `data/hero_portraits.json` (Knight lice) i ime u listi Knight imena.
+- **Reeve Aldwin:** pripovedač.
 
 ## 2. Mape
 
-Oznake: **T** je trenutak (min:s od početka mape), a **→** znači okidač → akcija. Brojke su okvirne i za njih je zadužen balans.
+Oznake: **T** je trenutak (min:s), **→** znači okidač → akcija. Brojke su okvirne i za njih je zadužen balans. Svaka mapa ima jedan **potpisni pritisak** koji se ne ponavlja na drugim mapama.
 
-### Mapa 1: Green Valley (lako, S, zamak Lv1)
+### Mapa 1: Green Valley (lako, S, fiksna, zamak Lv1)
 
-**Premisa:** mirna dolina u kojoj su se vukovi nakotili u dve jazbine. Seljaci su uplašeni, a kraljevstvo tek počinje.
+**Premisa:** mirna dolina u kojoj su se vukovi nakotili u dve jazbine.
 
-**Cilj:** uništi obe vučje jazbine. Klasičan cilj ovde ima smisla jer je ovo tutorijal.
-**Opciono:** „No hero lost“. Daje samo zvezdicu u Chronicle-u, bez uticaja na otključavanje.
+**Cilj:** uništi obe vučje jazbine. Klasičan cilj, jer je ovo tutorijal.
 
-**Događaji:**
-1. T 1:30 ako nema gilde → savet „Build a Warriors' Guild to recruit heroes.“
-2. Prvi vuk je viđen → savet o bountiju: „Place a bounty on the wolf: heroes hunt for gold.“
-3. Prva jazbina je otkrivena zastavicom → poruka plus mali nalaz u blizini, „kola trgovca“ (+100 zlata). To uči da se istraživanje isplati.
-4. Prva jazbina je uništena → druga jazbina „pobesni“ i odmah šalje mali talas (3 vuka), uz upozorenje 10 s ranije. Ovo je uvod u talase.
+**Opciono:** „No hero lost“, zvezdica u Chronicle-u.
 
-**Uči:** bounty, zastavice, gradnju i talase u malom.
-**Krivulja:** mirno (5 min) → prvi talas → mali vrhunac kad pada druga jazbina.
-**Veličina i šablon:** S, fiksna mapa (izabrani seed + ručne dorade), dve zone jazbina na suprotnim stranama.
-
-### Mapa 2: Howling Hills (lako, S, zamak Lv2)
-
-**Premisa:** brda zavijaju svake noći. Dire Den predvodi čopore, a sela traže da izdržiš do proleća.
-
-**Cilj, sa dve pobede (bilo koja važi):**
-- **(a) preživi 18:00** sa zamkom;
-- **(b) uništi sve jazbine** pre toga. Ovo je brža pobeda i daje bonus u Chronicle-u.
+**Potpis:** prvi talas kao posledica igračeve akcije.
 
 **Događaji:**
-1. Start → Dire Den je uspavan: drži teritoriju i ne šalje talase.
-2. T 8:00 → „The howling grows“: Dire Den se budi i od tada učestvuje u talasima.
-3. T 12:00 → upozorenje „From all sides!“, pa posle 15 s veliki sinhronizovani talas iz svih budnih jazbina.
-4. T 16:00 → poslednji talas sa Dire Wolf-om na čelu cilja Marketplace (vukovi „namirišu“ robu). Uz upozorenje stiže savet da se bounty stavi na Dire Wolf-a čim se pojavi, pa heroji presretnu talas. Ako heroji ubiju Dire Wolf-a pre 18:00, sledi poruka o kraju.
+1. T 1:30, ako nema gilde → savet „Build a Warriors' Guild to recruit heroes.“
+2. Prvi vuk otkriven → savet „Place a bounty on the wolf: heroes hunt for gold.“
+3. Prva jazbina otkrivena (bilo čiji vid) → poruka, a pored puta je škrinja (M3 sajt, +100 zlata). Uči da se istraživanje isplati.
+4. Prva jazbina uništena → druga jazbina šalje mali talas (3 vuka), uz upozorenje 10 s ranije.
 
-**Uči:**
-- Talasi i odbrana: Marketplace za zlato, Ranger iz pozadine, Monk koji leči.
-- Da „preživi“ može biti pobeda.
+**Krivulja:** mirno → mali talas → pad druge jazbine. Traje 10-15 min.
 
-**Krivulja:** mirno (do 8) → eskalacija (8-12) → vrhunac (12-18).
-**Veličina i šablon:** S, fiksna mapa (izabrani seed + ručne dorade), zona zamka u sredini, 3 zone jazbina oko nje. Dire Den je uvek najdalji.
+### Mapa 2: Howling Hills (lako, S, fiksna, zamak Lv2)
 
-### Mapa 3: Thornwood (srednje, M, zamak Lv2)
+**Premisa:** brda zavijaju svake noći, a sela traže da izdržiš do proleća.
 
-Ranije se zvala Spider Woods. Preimenovanje je odobreno, jer na mapi nema pauka.
+**Cilj, dve pobede (bilo koja):**
+- (a) preživi 18:00;
+- (b) uništi sve jazbine pre toga (brža pobeda, sa bonusom u Chronicle-u).
 
-**Premisa:** banditi su se ušančili u staroj šumi i pljačkaju puteve ka kraljevstvu. Šuma je drevna i spava, a ne voli uljeze.
-
-**Cilj:** **oteraj bandite**, odnosno uništi sve bandit logore (Bandit Cave i 2 manja logora). Gajevi NISU deo cilja: šuma je uspavana, i igrač bira da li će je dirati.
-
-**Opciono:**
-- Očisti elitni Sacred Grove. Nagrada je relikvija (+zlato) i zapis u Chronicle-u.
-- Manji događaj sa kavezom, opisan u događaju 2.
+**Potpis:** **noćni čopor**, jedan veliki talas sa svih strana.
 
 **Događaji:**
-1. Bandit Cave je otkrivena → svaki logor koji još stoji šalje jednu bandu u isto vreme ka gradu, uz upozorenje 12 s ranije („The outlaws know you are coming“).
-2. *(Opcioni sporedni događaj)* Bandit Cave je uništena → pored nje ostaje kavez sa zatočenom Priestess. Kad se kavez otvori, ona ide ka zamku, a usput je napada potera od 3 bandita. Igrač je štiti tako što stavi bounty na poteru. Ako stigne, pridružuje se besplatno kao heroj nivoa 1 (odobreno kao nagrada iz questa).
-3. Heroj prvi put udari bilo koji gaj → „The forest wakes“: svi gajevi se bude. Do tada su uspavani i samo čuvaju teritoriju. Tako igrač bira kad će otvoriti drugi front.
-4. Poslednji bandit logor je uništen → preživeli banditi beže u šumu i bude elitni gaj. Iz njega izlazi jedan Forest Spirit elitni čuvar koji jednom napadne grad. Ovo je mali vrhunac; boss nije.
+1. Start → Dire Den je `dormant`. Boar Thicket je budan od starta, pa veprovi dolaze u prvim talasima. U 4:00 stiže savet: „Boars charge: let a Warrior take the hit.“
+2. T 8:00 → „The howling grows“: Dire Den prelazi u `awake`. Ako je već uništen, ništa se ne dešava.
+3. T 12:00 → **noćni čopor**: upozorenje 15 s, pa veliki talas iz svih budnih jazbina.
+4. T 16:00 → poslednji talas predvodi Dire Wolf. Ide na Marketplace ako postoji, inače na zamak. Dire Wolf nastaje u Dire Den-u, a ako je on pao, na ivici mape. Savet: „Put a bounty on the Dire Wolf.“
 
-**Uči:**
-- Biranje fronta: ne mora da se napadne sve.
-- Uspavane jazbine.
-- Temple, Priestess i lečenje u borbi.
+**Uči:** odbranu, Marketplace, Ranger i Monk. Uči i da je „preživi“ pobeda.
 
-**Krivulja:** mirno istraživanje → bande sa svih strana posle otkrića pećine → bekstvo bandita i budna šuma (vrhunac).
-**Veličina i šablon:** M, zone: zamak, 3 bandit zone (srednja udaljenost), 3 gaja (uspavane zone), elitni gaj (najdalja zona).
+**Krivulja:** mirno (do 8) → eskalacija → vrhunac (12-18).
 
-### Mapa 4: Troll Bridge (srednje, M, zamak Lv3)
+### Mapa 3: Thornwood (srednje, M, šablon, zamak Lv2)
 
-**Premisa:** Eleanorini karavani su jedina veza sa istokom, a put ide preko reke. Trolovi drže prelaze, a wyvern lovi sa litica.
+Ranije se zvala Spider Woods.
 
-**Cilj:** **odbrani karavane.** Karavan prelazi mapu **3 puta**, jednom na svakih ~12 min. Interval je okviran i podešava se. Pobeda: bar 2 od 3 karavana pređu mapu. Poraz: zamak padne, ili padnu 2 karavana.
+**Premisa:** banditi su se ušančili u staroj šumi i pljačkaju puteve. Šuma je drevna i spava.
+
+**Cilj (u dva koraka):**
+1. Uništi sve bandit logore (Bandit Cave i 2 manja logora).
+2. Kad padne poslednji, u HUD-u se pojavljuje novi cilj: **ubij Elder Spirit-a**. Pobeda je tek kad on padne, pa pobeda i vrhunac nisu isti trenutak.
+
+**Opciono:** uspavani gajevi (`dormant`). Bounty na gaj ga budi i otvara drugi front. Nagrada je škrinja kod gaja i zapis u Chronicle-u. Ovo je pravi izbor igrača, jer heroji uspavane gajeve sami ne napadaju.
+
+**Potpis:** **pljačka**. Bande ne dolaze sa svih strana: dolaze po dve, kradu zlato od heroja i beže nazad u logor. Bandit koji padne vraća ukradeno.
+
+**Događaji:**
+1. Start → jedan mali gaj blizu grada je `awake`. To je garantovan uvod za Forest Spirit-a.
+2. Bandit Cave otkrivena, `not_before` 6:00 (grace + 3 min) → „The outlaws know you are coming“. Od tada svakih ~3 min dve bande krenu u pljačku.
+3. Poslednji bandit logor pao → preživeli banditi beže u šumu. Elitni gaj prelazi u `awake`, a iz njega izlazi **Elder Spirit** (elitni Forest Spirit, B10). Jednom napada grad, pa se vraća u gaj. Ovde se dodaje cilj iz koraka 2.
+
+**Uči:** Temple ili Monastery (isključivi, igrač bira jedan), lečenje u borbi, uspavane jazbine i izbor fronta.
+
+**Krivulja:** istraživanje → pljačke → Elder Spirit. Traje 20-25 min.
+
+### Mapa 4: Troll Bridge (srednje, M, šablon, zamak Lv3)
+
+**Premisa:** Berthini karavani su jedina veza sa istokom, a put ide preko reke. Trolovi drže prelaze, a wyvern lovi sa litica.
+
+**Cilj:**
+- **Odbrani karavane:** 3 ture. Pobeda je kad su **sve 3 ture rešene** i bar 2 karavana su prešla mapu.
+- Poraz je kad padnu 2 karavana (ili zamak).
+- Tura 3 se zato uvek odigra, osim kod poraza.
+- Jazbine nisu deo cilja.
+
+**Potpis:** **zasede na ruti**. Dok karavan ide, redovni talasi na grad su pauzirani, pa zaseda zamenjuje talas. To smanjuje skok težine.
 
 **Mehanika karavana:**
-- Karavan je NPC sa HP-om koji prelazi mapu zadatom rutom od istočne do zapadne ivice, kroz opasne zone, a usput svraća do zamka. Kad napusti mapu, kraljevstvo dobija zlato (+300 / +400 / +500), a čuvari dele svoj bounty.
-- Pre polaska stiže najava 60 s ranije, sa pravcem i rutom („Eleanor's caravan leaves the east road in 1 minute“). Ruta se na kratko vidi kao isprekidana linija, pa igrač može ranije da postavi kule i bounty-je duž nje.
-- **Indirektna zaštita**, sve kroz postojeće alate plus jedan novi:
-  - **Bounty za čuvanje na karavanu** (odobreno, postoji samo za karavan). Heroji idu do karavana, prate ga dok ne napusti mapu i biju napadače, a čuvari dele nagradu. Veći bounty privuče veću pratnju, pa se karavanska družina formira sama.
-  - Bounty na napadače iz zasede. Zasede su vidljive čim se pojave.
-  - Kule duž rute, a domet kule ne sme da dohvati jazbinu (postojeće pravilo).
-- **Eskalacija po turi:**
+- NPC sa HP-om, brzina kao worker. Ide od `caravan_in` (istok) do `caravan_out` (zapad) jednom od 2 varijante rute (`route_a` / `route_b`), preko mosta ili broda. Ne zaustavlja se kod zamka.
+- **Bounty za čuvanje** postoji samo za karavan. Heroji prate karavan dok ne napusti mapu, biju napadače i dele nagradu.
+- **Podrazumevano:** karavan čeka na ivici dok ne dobije bar jednog čuvara, najviše 90 s, pa krene sam. Poruka to kaže („Bertha's caravan waits for an escort“).
+- Najava stiže 60 s ranije, sa strelicom na ivici u pravcu polaska. Nema animacije crtanja rute.
+- Kad karavan napusti mapu, kraljevstvo dobija +300 / +400 / +500 zlata.
 
-  | Tura | Polazak | Ruta | Zaseda |
-  |---|---|---|---|
-  | 1 | T ~6:00 | kratka, preko južnog mosta | 3 bandita kod mosta |
-  | 2 | T ~18:00 | duža, preko severnog mosta pored litica | 2 trola iz vode na mostu + wyvern sa litica |
-  | 3 | T ~30:00 | najduža, brod kroz trolovsku zonu | Stari trol (vidi događaj 4) + 3 bandita |
+| Tura | Polazak | Zaseda |
+|---|---|---|
+| 1 | posle prvog redovnog talasa (talas u 5:00, tura oko 7:00) | 3 bandita kod prelaza |
+| 2 | ~10 min posle ture 1 (oko 17:00) | 2 trola iz vode + wyvern sa litica |
+| 3 | ~10 min posle ture 2 (oko 27:00) | **Old Troll** (elitni Cave Troll, B10, oko 4× HP) izlazi iz reke + 3 bandita |
 
-  Svaka tura ide jednom od 2-3 varijante rute (šablon garantuje bar dva prelaza), pa igrač ne može sve da pokrije unapred. Tabela gore pokazuje redosled eskalacije, a ne fiksnu rutu.
+Razmak je ~10 min, a ne 12, da mapa ostane u 18-28 min (privremeno, glavna sesija, vidi odeljak 6). Old Troll je u turi 3 uvek, ne zavisi od jazbina. Ako ga heroji ne ubiju, posle ture se vraća u reku.
+
+**Grana [3 | 4]:** mapa ne sme da traži Priestess. Lečenje dolazi od Monk-a (mapa 2), pa je prolazna i bez mape 3.
+
+**Testiranje:** obe rute, bot sa bountijem na karavan, zaglavljivanje na mostu i brodu, Save & Quit usred ture.
+
+**Uči:** planiranje (kule i bounty duž rute), drugu gildu (zamak Lv3), Berserker-a i odbranu pokretne mete.
+
+### Mapa 5: Gallows Hill (srednje, M, šablon, zamak Lv3)
+
+**Premisa:** tri groblja na brdu ne daju mrtvima mira. Opatija iznad njih je zapečaćena ruševina.
+
+**Cilj:** **ubij Bone Abbot-a.** Opatija je `sealed` dok sva 3 groblja ne padnu. Cilj je u HUD-u kao „???“ dok se Abbot ne pojavi.
+
+**Potpis:** **Night of the Dead**.
 
 **Događaji:**
-1. T−60 s za svaku turu → najava, privremeno prikazana ruta, kratak `say` sa pravcem.
-2. Karavan stigne do markera „ambush_n“ na ruti → zaseda iz tabele (`spawn` sa ponašanjem `hunt:caravan`).
-3. Karavan padne → poruka „The caravan is lost“. Gubi se zlato te ture, a ako je to drugi pali karavan, mapa je izgubljena (odluka korisnika).
-4. **Stari trol:** tura 3 krene **ili** padnu sve trolske jazbine (šta pre dođe) → „The river boils“: iz reke izlazi Stari trol (elitni Cave Troll, oko 4× HP, veći, bez novog arta). Ako je tura u toku, ide na karavan; inače ide na most i zamak. Do tada ga nigde nije bilo.
+1. Opatija otkrivena → „The abbey is sealed. The graves around it are not.“
+2. T 5:00 → savet „The dead shrug off steel: raise a Wizard Tower, and seek holy healers.“
+3. Dok groblje živi, svakih 6 min diže Wraith-a koji ide u napad.
+4. T 14:00 → **Night of the Dead**: veliki talas iz svih preostalih groblja.
+5. Sva 3 groblja pala → zvona, opatija prelazi u `awake`, ustaje Abbot. Prati ga jedan talas kostura na grad, a Abbot čuva opatiju. U opatiji je zapis o zmaju.
+
+**Opciono:** Hag's Marsh. Bog Hag je i u talasima, pa je njen uvod garantovan.
 
 **Uči:**
-- Planiranje unapred: kule i bounty-ji na ruti.
-- Druga gilda (zamak Lv3), Berserker.
-- Odbrana pokretne mete.
-- Prvi „boss koji se pojavi“.
+- Otpornost na fizičku štetu: Mage (magija), Priestess i Monk (holy).
+- **Knight je tenk**, ne kontra nemrtvima.
+- Pritisak vremena.
 
-**Krivulja:** čišćenje i priprema → tura 1 (lako) → tura 2 (dve pretnje odjednom) → tura 3 sa Starim trolom (vrhunac).
-**Veličina i šablon:** M, reka kao granica zona, istočni ulaz i zapadni izlaz karavana. Šablon garantuje 2-3 varijante rute (most, drugi most, brod) i da svaka ide kroz bar 2 opasne zone.
+**Krivulja:** istraživanje → Night of the Dead → Abbot. Traje 25-35 min, a Mage stiže oko 12-18 min, što bot treba da izmeri.
 
-**Testiranje:** ovo je jedina mapa sa karavanom, pa traži temeljno testiranje:
-- proba pratnje sa botom, po svakoj varijanti rute;
-- svaka tura mora da bude prolazna sa razumnim bountijem;
-- karavan ne sme da zaglavi na mostu ili brodu;
-- treba proveriti Save & Quit usred ture.
+### Mapa 6: Wolfvale (teško, L, šablon, zamak Lv3)
 
-### Mapa 5: Gallows Hill (srednje, M, zamak Lv3)
+**Premisa:** kralj vukova vlada dolinom. Brlog mu je daleko i nepoznat.
 
-**Premisa:** na brdu sa vešalima tri groblja ne daju mrtvima mira. Opatija iznad njih je ruševina i deluje prazno.
+**Cilj:** **ubij Wolf King-a.** Wolf King ne napušta brlog.
 
-**Cilj:** **ubij Bone Abbot-a.** Na početku ga nema: opatija je zapečaćena ruševina.
+**Potpis:** **pun mesec**.
 
 **Događaji:**
-1. Opatija je otkrivena → „The abbey is silent. The graves around it are not.“ Ovo je nagoveštaj da se sve vrti oko groblja.
-2. **Dok groblje živi**, svakih 6 min diže Wraith-a koji ide u napad.
-3. T 14:00 → „Night of the Dead“: veliki sinhronizovani talas iz svih preostalih groblja.
-4. **Sva 3 groblja su uništena** → zvona opatije zvone, opatija se otpečati i **ustaje Bone Abbot**. Odmah prati talas kostura na grad, a sam Abbot čuva opatiju. U opatiji je zapis „the sleeper beneath the king“, prvi nagoveštaj zmaja.
+1. Start → Drowned Fen je `dormant` (močvara, izbor igrača). Mala Leech bara uz put je `awake`, pa su Drowner, Leech i Toad garantovano uvedeni, a Leech je i u talasima.
+2. T 20:00 → **pun mesec**: kralj zavija iz brloga. Oblast brloga se otkriva, a sve vučje jazbine puštaju zajednički talas na grad.
+3. Kod brloga su bar 3 heroja **ili** je na kralju bounty → „The pack answers its king“: živi vukovi iz doline jure da brane brlog. Grad dobija predah, a pohod je završni vrhunac. Faze bossa (prizivanje na 66% i 33%) važe.
+4. T ~25:00 → senka zmaja.
 
-**Opciono:** Hag's Marsh. Bog Hag ostavlja kesu sa zlatom i napitkom.
+**Uči:** istraživanje na L mapi, pohod družinom (deljeni bounty) i biranje trenutka za pohod.
 
-**Uči:**
-- Fizička otpornost bossa, pa treba Mage i Wizard Tower.
-- Knight protiv nemrtvih.
-- Pritisak vremena: groblja rastu dok ih ne očistiš.
+**Krivulja:** čopori → pun mesec → pohod na brlog. Traje 35-45 min.
 
-**Krivulja:** istraživanje → Night of the Dead → Abbot ustaje (vrhunac).
-**Veličina i šablon:** M, 3 zone groblja na srednjoj udaljenosti, opatija u najdaljoj zoni iza groblja (zapečaćena kapija), močvara kao sporedna zona.
+### Mapa 7: Stonebridge (teško, L, šablon, zamak Lv3)
 
-### Mapa 6: Wolfvale (teško, L, zamak Lv3)
+**Premisa:** zemlja između dve reke. Bandit Lord naplaćuje putarinu na mostovima.
 
-**Premisa:** kralj vukova vlada dolinom. Njegovi čopori lutaju, a brlog mu se ne zna.
+**Cilj:** **ubij Bandit Lord-a** (privremeno, glavna sesija). Bossovi su obavezni, pa zlato nije put do pobede.
 
-**Cilj:** **ubij Wolf King-a.**
+**Bonus:** imaj 6000 zlata u riznici u trenutku pobede. Daje zvezdicu u Chronicle-u i nagradu za sledeću mapu, na primer +200 početnog zlata.
+
+**Potpis:** **mostovi**. Toll Cave-ovi drže mostove, a oslobođen most donosi putarinu.
 
 **Događaji:**
-1. Start → brlog Wolf King-a je skriven i nema ikonu dok se ne otkrije. Lovci pričaju o „tri kamena koji zavijaju“.
-2. Svaki uništen vučji brlog → Wolf King postaje jači (+1 nivo), a dolina zavija. Kad padne drugi brlog, „His howl comes from the north“ otkriva mali krug oko njegovog brloga. Igrač bira: rano i teško ga je naći, a kasnije je jači.
-3. T 20:00 → **Pun mesec:** Wolf King zavija sa svog brda i ostaje u brlogu (bossovi čuvaju staništa). Zavijanje otkriva oblast oko brloga, ako već nije otkrivena, a sve preostale vučje jazbine istovremeno puštaju veliki talas na grad, koji predvode Dire Wolf-ovi. Ovo je vrhunac kod kuće.
-4. Heroj priđe brlogu Wolf King-a (`hero_near`) → „The pack answers its king“: svi živi vukovi u dolini prestaju da napadaju grad i jure nazad da brane brlog. Grad dobija predah, ali pohod udara na kralja i ceo čopor odjednom. Ovo je završni vrhunac, za veliku družinu. Postojeće faze bossa (prizivanje vukova na 66% i 33%) i dalje važe.
-5. Heroj uđe u močvarnu zonu → Drowned Fen se budi. Do tada je uspavan, a ovde se uvode Drowner, Leech i Toad.
-6. T ~25:00 → senka zmaja preleti preko doline. Nema štete, samo poruka „Something vast passes over the valley.“
+1. Toll Cave pao (svaki ponaosob) → „The toll is yours“: oslobođeni most donosi putarinu, +10 zlata na 30 s.
+2. **Prvi** oslobođen most **ili** riznica na 3000 (šta pre dođe) → „The Bandit Lord comes for what is his“: Lord izlazi iz uporišta sa bandom i napada najbliži oslobođen most, pa grad. Ovim se mapa razlikuje od mape 5: boss ne izlazi posle „sve 3“.
+3. Lord na 50% → beži u uporište (postojeća mehanika). Uporište je `sealed` dok je Lord živ, pa ne može da padne dok on beži. Posle 90 s se vraća u napad na grad.
+4. Riznica pređe 2000 i 4000 (`once` po pragu) → bandit pljačkaši kreću na Marketplace ili zamak. Pljačkaš koji padne vraća zlato.
+5. T ~22:00 → senka zmaja.
 
-**Uči:**
-- Istraživanje na velikoj mapi.
-- Lov družinom: deljeni bounty na bossa.
-- Biranje trenutka.
+**Uči:** ekonomiju kao pritisak (bogatstvo privlači napad) i bossa koji beži i vraća se.
 
-**Krivulja:** lutanje i čopori → pun mesec, talas sa svih strana (vrhunac kod kuće) → pohod na brlog, gde ceo čopor brani kralja (završni vrhunac).
-**Veličina i šablon:** L, zone šuma, brda i močvara. Boss zona je najdalja, a kapija je čopor čuvara.
+### Mapa 8: King's Rest (finale, L, šablon, zamak Lv3, gilde Lv4)
 
-### Mapa 7: Stonebridge (teško, L, zamak Lv3)
+**Premisa:** stari kraljev grob. Močvara ga je progutala, mrtvi čuvaju kriptu, a ispod svega nešto diše.
 
-**Premisa:** zemlja između dve reke. Bandit Lord naplaćuje putarinu na svakom mostu, a Eleanorini karavani ne prolaze.
+**Cilj, redosled faza (privremeno, glavna sesija):**
+1. **Ubij Bog Mother.** Gnezdo zmaja je `sealed` dok je ona živa.
+2. Zmaj se budi → **ubij Three-Headed Dragon-a.** Cilj je „???“ do buđenja.
 
-**Cilj, sa dve pobede:**
-- **(a) skupi 6000 zlata u riznici** (ekonomski put: pijaca, putarina na oslobođenim mostovima, porez);
-- **(b) ubij Bandit Lord-a.** On se pojavljuje tek kad padnu sve 3 Toll Cave.
+**Opciono:** King's Barrow (kripta). Kad padne, otvara se kavez sa **Williamom**, koji se pridružuje besplatno kao Knight. To je jedini kavez u demou.
+
+**Potpis:** **buđenje zmaja**.
 
 **Događaji:**
-1. Riznica pređe 2000 i 4000 → „Word of your gold spreads“: sinhronizovani bandit talas koji cilja zamak i Marketplace i krade zlato. Bogatstvo privlači napad. Odgovor su kule kod pijace i bounty-ji na napadače: bandit sa ukradenim zlatom ga vraća kad padne.
-2. Sve 3 Toll Cave su uništene → **Bandit Lord izlazi iz uporišta** sa bandom. Na 50% HP beži, a posle 90 s se vraća u napad na grad (postojeća mehanika).
-3. Most `n` je oslobođen (njegov toll cave je pao) → „The toll is yours“: kraljevstvo naplaćuje putarinu na tom mostu, +10 zlata na svakih 30 s. Tako je put (b) pomoćnik puta (a), bez karavana.
-4. T 15:00 → wyverni sa litica se bude. Prvi letači idu preko reka, pa mostovi više nisu jedina odbrana.
-5. T ~22:00 → druga senka zmaja.
-
-**Uči:** ekonomiju kao pobedu, rizik bogatstva i bossa koji beži i vraća se.
-**Krivulja:** gradnja ekonomije → talasi na 2000 i 4000 → Bandit Lord ili cilj u zlatu.
-**Veličina i šablon:** L, dve reke dele 3 pojasa zona, 4-5 mostova kao kapije, uporište u najdaljoj zoni.
-
-### Mapa 8: King's Rest (finale, L, zamak Lv3, gilde Lv4)
-
-**Premisa:** stari kraljev grob. Močvara se proširila preko njega, mrtvi čuvaju kriptu, a ispod svega nešto diše.
-
-**Cilj, u dve faze (ciljevi se smenjuju u HUD-u):**
-1. **Ubij Bog Mother.**
-2. **Zmaj se budi → ubij Three-Headed Dragon-a.** Ovaj cilj je skriven („???“) dok se zmaj ne probudi.
-
-**Opciono:** King's Barrow (kripta). Kad se uništi, može da oslobodi viteza Williama kao Knight heroja. Spasavanje je opcioni sporedni događaj, a oslobođeni heroj je besplatan (odobreno).
-
-**Događaji:**
-1. T 10:00 → senka zmaja preleti preko mape, sa porukom „It stirs.“
-2. King's Barrow je uništen → *(opciono)* William izlazi i ide u zamak, uz potericu nemrtvih.
-3. Bog Mother je ubijena **ili** je T 40:00 (šta pre dođe) → „The earth trembles beneath King's Rest“: zmaj se budi. **Prvo leti na zamak** (napada zgrade), posle 60 s se vraća u gnezdo i čuva ga. Upozorenje stiže 20 s ranije. Veliki bounty na zmaja dok je kod zamka vraća heroje da ga brane. Igrač mora da preživi prvi udar, pa da organizuje pohod.
-4. Zmaj je na 66% i 33% → gubi glavu. Svaki put kreće sinhronizovani talas iz svih preostalih jazbina („Its servants answer“).
+1. T 10:00 → senka zmaja („It stirs.“).
+2. T 40:00, a Bog Mother je živa → „The swamp boils“: jedan dodatni talas iz močvarnih jazbina. Ovo je samo eskalacija; zmaj se ne budi.
+3. King's Barrow pao → kavez se otvara, William izlazi i ide u zamak, uz poteru od 3 nemrtva.
+4. Bog Mother ubijena → „The earth trembles beneath King's Rest“, a upozorenje stiže 20 s ranije. Gnezdo prelazi u `awake`. Zmaj leti na zamak, **ostaje 60 s od dolaska** i napada zgrade, pa se vraća u gnezdo i čuva ga. Bounty na zmaja dok je kod zamka vraća heroje kući.
+5. Zmaj na 33% → „Its servants answer“: **jedan** talas iz preostalih jazbina. Na 66% je samo gubitak glave, bez talasa, da grad ne ostane bez branilaca dok je pohod daleko.
 
 **Uči:** sve odjednom. Završni test družina: tenk, iscelitelj, strelci i mag.
-**Krivulja:** finale u dva čina: Bog Mother → buđenje zmaja, preživljavanje prvog udara i završni pohod.
-**Veličina i šablon:** L, sve porodice. Kripta je na srednjoj udaljenosti, Bog Mother u močvarnoj zoni, gnezdo zmaja u najdaljoj i zapečaćeno do buđenja.
+
+**Krivulja:** Bog Mother → buđenje i nalet zmaja → završni pohod. Traje 40-50 min.
 
 ### Pregled
 
-| # | Mapa | Glavni cilj | Ključni okidač |
-|---|---|---|---|
-| 1 | Green Valley | uništi 2 jazbine | prva jazbina pada → talas iz druge |
-| 2 | Howling Hills | preživi 18 min **ili** očisti sve | T 8 budi se Dire Den, T 12 talas sa svih strana |
-| 3 | Thornwood | uništi bandit logore (šuma opciono) | otkrivena pećina → bande sa svih strana; udarac na gaj → šuma se budi |
-| 4 | Troll Bridge | odbrani karavane: 3 ture na ~12 min, bar 2 pređu mapu | jača zaseda po turi; tura 3 / trolovi pali → Stari trol |
-| 5 | Gallows Hill | ubij Bone Abbot-a | 3 groblja pala → Abbot ustaje |
-| 6 | Wolfvale | ubij Wolf King-a | brlog pada → kralj jači; pun mesec → talas sa svih strana; heroji kod brloga → ceo čopor brani kralja |
-| 7 | Stonebridge | 6000 zlata **ili** ubij Bandit Lord-a | 3 Toll Cave pale → Lord izlazi; zlato → talasi |
-| 8 | King's Rest | Bog Mother → zmaj | Bog Mother pada → zmaj se budi i leti na zamak |
+| # | Mapa | Glavni cilj | Potpis | Ključni okidač |
+|---|---|---|---|---|
+| 1 | Green Valley | uništi 2 jazbine | prvi talas kao posledica | prva jazbina pada → talas iz druge |
+| 2 | Howling Hills | preživi 18 min ili očisti sve | noćni čopor | T 8 budi se Dire Den, T 12 noćni čopor |
+| 3 | Thornwood | bandit logori → Elder Spirit | pljačka | poslednji logor → Elder Spirit (novi cilj) |
+| 4 | Troll Bridge | 3 ture karavana, najviše 1 izgubljen | zasede na ruti | tura 3 → Old Troll |
+| 5 | Gallows Hill | ubij Bone Abbot-a | Night of the Dead | 3 groblja pala → opatija se otpečati |
+| 6 | Wolfvale | ubij Wolf King-a | pun mesec | 3 heroja ili bounty kod brloga → čopor brani kralja |
+| 7 | Stonebridge | ubij Bandit Lord-a (bonus 6000 zlata) | mostovi | prvi most ili 3000 zlata → Lord izlazi |
+| 8 | King's Rest | Bog Mother → zmaj | buđenje zmaja | Bog Mother pada → zmaj leti na zamak |
 
-Mape 4, 5, 7 i 8 koriste korisnikov primer: kad padnu određene jazbine, pojavi se jak boss kog do tada nije bilo.
+## 3. Gradivni blokovi za demo (specifikacija za agenta za mehaniku)
 
-## 3. Gradivni blokovi (specifikacija za sistem okidača)
+Svaka mapa u `info()` dobija `objectives` i `events`. Jedan `scenario.gd` ih čita, a stanje snima u autosave i suspend (0.4).
 
-Svaka mapa u `info()` dobija listu `events` i `objectives`. Sve je podatak: jedan `scenario.gd` čita listu i pokreće blokove. Generator iz Faze 3 kači iste događaje na zone preko **markera**. Marker je imenovana tačka ili zona koju šablon mape postavlja, na primer `abbey`, `cage`, `bridge`, `caravan_start`.
+### Okidači (8)
 
-### Okidači (`when`)
+| Okidač | Parametri |
+|---|---|
+| `time` | `at` (s), opciono `every` |
+| `lairs_destroyed` | `tag` ili `id`, `count` (broj ili `"all"`); broji samo `awake` i uspavane koje su probuđene |
+| `killed` | `id` (boss ili imenovana jedinica) |
+| `hp_below` | `id`, `frac` |
+| `revealed` | `marker` ili `id` (otkrio bilo ko: vid heroja ili zgrade) |
+| `hero_near` | `marker`, `radius`, `min_heroes` (podrazumevano 1), ili `or_bounty_on: id` |
+| `arrived` | `id`, `marker` (karavan na izlazu, William u zamku) |
+| `gold_reached` | `amount` (riznica); `once` važi po pragu |
 
-| Okidač | Parametri | Primer |
-|---|---|---|
-| `time` | `at` (s), opciono `every` | T 8:00, svakih 6 min |
-| `lairs_destroyed` | `tag` ili `kinds`, `count` (`"all"`) | sva groblja |
-| `killed` | `id` (boss ili imenovana jedinica) | Bog Mother |
-| `hp_below` | `id`, `frac` | zmaj na 66% |
-| `revealed` | `marker` | opatija otkrivena |
-| `hero_near` | `marker`, `radius` | heroj ušao u močvaru |
-| `attacked` | `tag` | prvi udarac na gaj |
-| `arrived` | `id`, `marker` | karavan napustio mapu, oslobođeni heroj u zamku |
-| `built` | `kind`, `count` | savet ako nema gilde |
-| `gold_reached` | `amount` (riznica) | 2000, 4000 |
-| `castle_level` | `level` | |
-| `event_done` | `id` | lanci događaja |
-| `objective_done` | `id` | smena faza |
+Kasnije, ne za demo: `castle_level`, `built`, `event_done`.
 
-### Uslovi (`if`, opciono)
-- `all` / `any` / `not` nad okidačima.
-- `flag` i `counter` (npr. `dens_down >= 2`).
-- `difficulty`.
-- `not_before` (s).
-- `once` (podrazumevano je true).
+### Uslovi
+- `once` (podrazumevano true);
+- `not_before` (s);
+- `if`: `lair_alive: id|tag`, `flag`, `not`.
 
-### Akcije (`do`)
+### Akcije
 
 | Akcija | Parametri |
 |---|---|
-| `say` | tekst, stil (`banner` / `message`), pravac („from the north“, izračunat iz markera) |
-| `hint` | tutorijal savet (gasi se u podešavanjima) |
+| `say` | tekst, `style` (`banner` / `message` / `hint`), opciono pravac iz markera |
 | `reveal` | `marker`, `radius` |
-| `spawn` | `kind`, `count`, `level`, `at` (marker / lair tag / ivica), `behavior` (`raid` / `guard` / `hunt:<id>`), `elite` (B10: ×HP, ×šteta, skala, ime) |
-| `raid_now` | `from` (`all` / tag), `size`, `warn` (s pre) |
-| `wake` / `sleep` | lair tag (uspavano: drži teritoriju, bez talasa) |
-| `seal` / `unseal` | lair tag (neranjiv i bez rađanja dok je zapečaćen) |
-| `spawn_boss` | `lair` (marker), `boss_level` |
-| `boss_sortie` | `id`, `target` (grad), `return_at` (frac HP ili s) |
-| `buff` | `id`, `level` +N |
-| `objective_add` / `objective_done` / `objective_fail` | `id`, tekst, napredak |
-| `reward` | `gold`, `item`, `hero` (`kind`, `level`, ime), `unlock` (zgrada) |
-| `spawn_npc` | `kind` (`caravan` / `prisoner`), `from`, `to`, `hp`, `on_arrive` (akcije) |
-| `open_cage` | marker → `spawn_npc` |
-| `suggest_guard` | `target` (samo karavan): savet i kratko isticanje karavana za bounty za čuvanje (mehaniku bountija radi agent za mehaniku) |
-| `route` | `id`, lista markera; `show` (s) privremeno crta rutu karavana |
-| `fx` | `dragon_shadow`, `bells`, `screen_shake` (samo izgled) |
-| `set` | `flag` / `counter` |
+| `spawn` | `kind`, `count`, `level`, `at` (marker / `lair:id` / ivica), `behavior` (`raid` / `guard` / `hunt:id`), `elite` (B10: ×HP, ×šteta, skala, ime); uvek budi jedinke |
+| `raid_now` | `from` (`all` / tag / id), `size`, `warn` (s), `target` (opciono, sa rezervnom metom) |
+| `set_lair` | `id` ili `tag`, `state` (`awake` / `dormant` / `sealed`) |
+| `spawn_boss` | `lair`, `boss_level` |
+| `objective` | `add` / `done` / `fail`, `id` |
+| `reward` | `gold`, `hero` (`kind`, `name`, `level`), `chronicle` |
+| `caravan` | `run` (broj), `route`, `reward`; karavan javlja `arrived` / `killed` |
+| `pause_raids` | `until` (`event` / s) |
+| `fx` | `dragon_shadow`, `bells` (samo izgled) |
+| `set` | `flag` |
 
 ### Ciljevi
-- `kind`: `destroy_lairs` / `kill` / `survive` / `gold` / `escort` (`runs`, `every`, `need`, `max_lost`). Spasavanje NIJE glavni cilj; postoji samo kao opcioni događaj (`open_cage` → `spawn_npc`).
-- `any_of` i `all_of` za dve pobede.
-- `hidden` ostaje sakriven dok ga akcija ne doda.
-- `fail_if` (npr. `escort` lost ≥ 2).
-- Poraz je uvek i pad zamka.
+- `kind`: `destroy_lairs` (`tag`/`count`), `kill` (`id`), `survive` (`time`), `caravan` (`runs`, `need`, `max_lost`).
+- `any_of` / `all_of`.
+- `hidden` („???“ dok ga `objective add` ne otkrije).
+- `bonus` (ne utiče na pobedu).
+- Spasavanje NIJE vrsta cilja; postoji samo kao opcioni događaj sa kavezom (mapa 8).
 
-### Primer podataka (Gallows Hill)
+### Primer (Gallows Hill)
 
 ```gdscript
 "objectives": [
 	{"id": "abbot", "kind": "kill", "target": "bone_abbot", "text": "Destroy the Bone Abbot", "hidden": true},
-	{"id": "graves", "kind": "destroy_lairs", "tag": "graveyard", "count": "all", "text": "Lay the dead to rest"},
 ],
+"lair_states": {"abbey": "sealed"},
 "events": [
-	{"id": "silent", "when": {"revealed": "abbey"}, "do": [{"say": "The abbey is silent. The graves around it are not."}]},
-	{"id": "wraiths", "when": {"time": {"at": 360, "every": 360}}, "if": {"lairs_alive": "graveyard"},
+	{"id": "sealed", "when": {"revealed": "abbey"}, "do": [{"say": "The abbey is sealed. The graves around it are not."}]},
+	{"id": "hint", "when": {"time": {"at": 300}},
+		"do": [{"say": "The dead shrug off steel: raise a Wizard Tower, and seek holy healers.", "style": "hint"}]},
+	{"id": "wraiths", "when": {"time": {"at": 360, "every": 360}}, "if": {"lair_alive": "graveyard"},
 		"do": [{"spawn": {"kind": "wraith", "at": "lair:graveyard", "behavior": "raid"}}]},
 	{"id": "night", "when": {"time": {"at": 840}},
 		"do": [{"raid_now": {"from": "graveyard", "size": 6, "warn": 12}}, {"say": "Night of the Dead!", "style": "banner"}]},
 	{"id": "rise", "when": {"lairs_destroyed": {"tag": "graveyard", "count": "all"}},
-		"do": [{"fx": "bells"}, {"unseal": "abbey"}, {"spawn_boss": {"lair": "abbey", "boss_level": 2}},
-			{"raid_now": {"from": "abbey", "size": 5, "warn": 5}}, {"objective_add": "abbot"},
+		"do": [{"fx": "bells"}, {"set_lair": {"id": "abbey", "state": "awake"}},
+			{"spawn_boss": {"lair": "abbey", "boss_level": 2}},
+			{"raid_now": {"from": "abbey", "size": 5, "warn": 5}}, {"objective": {"add": "abbot"}},
 			{"say": "The abbey bells toll. The Bone Abbot rises!", "style": "banner"}]},
 ],
 ```
 
-Svi događaji moraju da prežive Save & Quit. Stanje se snima u suspend: urađeni događaji, flagovi, brojači, ciljevi, NPC-ovi na putu.
+**Vremena:** vremena koja je odredio korisnik (ture karavana, 18 min na mapi 2) se ne skaliraju. Ostala mogu da se skaliraju sa veličinom mape kad se mape prebace na M i L.
 
-## 4. Novi entiteti i art (PLACEHOLDER, čeka odobrenje korisnika)
+## 4. Novi entiteti i art (privremene slike, čekaju odobrenje korisnika)
 
-| Šta | Za | Privremeno |
+| Šta | Mapa | Privremeno |
 |---|---|---|
-| Karavan (kola sa volom, 8 pravaca hoda) | mapa 4 | postojeća „cart“ dekoracija na putu + worker sprite |
-| Kavez sa zatočenikom (opcioni sporedni događaj) | mape 3, 8 | ograda ili rekvizit iz `props`, prisoner = postojeći sprite heroja |
-| Zapečaćena opatija (ruševina pre buđenja) | mapa 5 | `bone_abbot_abbey` sa tamnim tonom i bez svetla |
-| Zapečaćeno gnezdo zmaja | mapa 8 | `dragon_lair` bez svetla i dima |
-| Stari trol (elita) | mapa 4 | Cave Troll ×1.4 skala + B10 modifikator, bez novog arta |
-| Senka zmaja (prelet) | mape 6-8 | `CastShadow` zmaja, skalirana, bez sprajta |
-| Bounty za čuvanje karavana (odobren samo za karavan, radi ga agent za mehaniku) | mapa 4 | postojeća ikona bountija u drugoj boji |
-| Toll Cave | mapa 7 | postojeća `cave` |
+| Karavan (kola sa volom, 8 pravaca) | 4 | „cart“ rekvizit + worker sprite |
+| Bounty za čuvanje (samo karavan) | 4 | postojeća ikona bountija u drugoj boji |
+| Oznake `dormant` / `sealed` na jazbini | 2, 3, 5, 6, 8 | runski krug ili lanci kao overlay, bez novog arta jazbine |
+| Kavez (William) | 8 | rekvizit ograde iz `props`, William = Knight sprite + fiksni portret |
+| Elitni (Old Troll, Elder Spirit) | 3, 4 | B10 modifikator (skala, ime), bez novog arta |
+| Senka zmaja | 6, 7, 8 | `CastShadow` zmaja, bez sprajta |
+| Škrinje (nagrade) | 1, 3 | M3 sajt škrinje iz Faze 3 |
 
-## 5. Rizici i napomene za balans
+## 5. Rizici i napomene
 
-- **Pratnja uz indirektnu kontrolu** je najrizičnija. Heroji moraju dovoljno da „vole“ bounty za čuvanje karavana, inače karavan gine sam. Na mapi 4 balans karavana zavisi direktno od te AI težine. Rezervni plan: karavan čeka na ivici dok ne dobije bar jednog čuvara, i poruka to kaže.
-- **„Boss se pojavi kad očistiš“ ne sme da izgleda kao varanje.** Uvek treba nagoveštaj unapred (opatija ćuti, reka ključa, zemlja se trese), a skriveni cilj se u HUD-u vidi kao „???“.
-- **„Preživi“ mape lako postanu pasivne.** Zato mapa 2 ima pobedu i čišćenjem, a talasi moraju stvarno da rastu.
-- **Dve pobede na mapi 7:** prag zlata mora biti postavljen tako da oba puta traju slično, oko 35-45 min.
-- **Bot za autoplay** mora da razume ciljeve (pratnju, spasavanje, zlato), inače merenje balansa ne važi. Za svaku mapu treba proba okidača (`--probe-events`).
-- **Mape su na privremenim veličinama:** vremena događaja treba skalirati sa veličinom (`time × size_factor`).
-- **Mapa 6:** povratak čopora na brlog (događaj 4) mora da se testira na L mapi, jer daleki vukovi spavaju (SimLod) pa moraju da se probude.
-- **Nove mehanike** su ograničene: karavan kao NPC (samo mapa 4), zatočenik u opcionom događaju, bounty za čuvanje (već odobren), elitni modifikator i sistem okidača. Ostalo su postojeće stvari.
+- **Pratnja karavana** je najveći rizik. Podrazumevano čekanje čuvara, najviše 90 s, je deo dizajna, ne rezerva.
+- **Mapa 4 i trajanje:** cilj je 18-28 min. Ako merenje pokaže više, ture se zbijaju. Korisniku treba pokazati izmereno vreme, jer je tražio „~12 min“.
+- **Pobeda iz `objectives`** mora da zameni `kingdom.gd` / `main.gd` putanju „sve jazbine / 80%“ (0.1). Bez toga se pola dizajna preskače.
+- **Soft-lock:**
+  - zapečaćena jazbina se ne broji;
+  - tag opatije ≠ `graveyard`;
+  - `--probe-events` za svaku mapu proverava da se svaki cilj može ispuniti.
+- **Mapa 5:** Mage stiže oko 12-18 min, a Night of the Dead je u 14:00. Bot treba da izmeri.
+- **Monastery:** u `config.gd` je Lv2, a u PLAN-u Lv3. Treba uskladiti PLAN (posao glavne sesije). Temple i Monastery se isključuju, pa „sve heroje na teškim mapama“ znači da su svi dostupni, a igrač bira jedan od ta dva.
+- **Imena u kodu:** `spider_woods.gd` i PLAN tabele još pišu „Spider Woods“. Preimenovanje radi agent za mehaniku.
+- **Raspodela za deljeni bounty** (krug i vreme učešća) još nije potvrđena. Mapa 6 se na nju oslanja.
 
-## 6. Odluke korisnika (2026-11-29)
+## 6. Odluke (2026-11-29)
 
-1. Spasavanje ostaje kao opcioni sporedni događaj (Priestess na mapi 3, William na mapi 8). Oslobođeni heroj je besplatan.
+**Korisnik:**
+1. Spasavanje je opcioni sporedni događaj, a oslobođeni heroj je besplatan. U demou je to samo William na mapi 8 (smanjen obim po auditu).
 2. Karavani:
-   - 3 ture na ~12 min, a poraz je kad padnu 2;
-   - ruta je jedna od 2-3 varijante;
-   - karavan je SAMO na mapi 4 (Troll Bridge), koja se temeljno testira; na mapi 7 ga zamenjuje putarina na mostovima.
-3. Wolf King ne napada grad. Bossovi čuvaju staništa; samo Bandit Lord beži i napada. Vrhunac mape 6 je pohod na brlog, koji brani ceo čopor.
-4. Priču nose kratke kartice i poruke, a pripovedač je Reeve Aldwin.
+   - 3 ture, poraz kad padnu 2, ruta je jedna od 2-3 varijante (za demo 2);
+   - karavan je SAMO na mapi 4, uz temeljno testiranje;
+   - na mapi 7 karavana nema, umesto njega je putarina.
+3. Wolf King ne napada grad; bossovi čuvaju staništa, samo Bandit Lord beži i napada.
+4. Priču nose kartice i poruke, a pripovedač je Reeve Aldwin.
 5. Spider Woods → Thornwood.
-6. Mape 1-2 su fiksne, a mape 3-8 su polu-nasumični šabloni po zonama (M i L). Ako generator nije stabilan, sve mape kampanje dobijaju ručno napravljen fiksni dizajn.
+6. Mape 1-2 su fiksne, a 3-8 šabloni po zonama (M/L). Ako generator nije stabilan, sve su fiksne.
+
+**Privremeno, glavna sesija** (korisnik je odsutan, čeka potvrdu):
+1. Mapa 7: pobeda je samo ubistvo Bandit Lord-a. Zlato je bonus i jedan od dva okidača za Lordov izlazak.
+2. Mapa 8: zmaj se ne budi dok je Bog Mother živa. 40:00 je samo eskalacija (jedan talas), a redosled faza ostaje.
+3. Mapa 4:
+   - pobeda kad su sve 3 ture rešene, uz najviše 1 izgubljen karavan;
+   - tura 1 kreće posle prvog talasa;
+   - razmak je ~10 min umesto ~12, da mapa stane u 18-28 min;
+   - talasi su pauzirani dok karavan ide.
+4. Mapa 3: pobeda je tek kad padne Elder Spirit, ne kad padne poslednji logor. Kavez na mapi 3 je izbačen.
+5. Uspavane i zapečaćene jazbine kao zastavica jazbine (0.2), nezavisno od zona.
+6. Katalog za demo je sveden na 8 okidača i kompaktne akcije. Izbačeni su Wolf King +1 nivo po brlogu i „tri kamena koji zavijaju“.
+7. Trgovkinja je preimenovana u Bertha.

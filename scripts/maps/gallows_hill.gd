@@ -8,6 +8,27 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Gallows Hill",
+		# --- Quests ---
+		"story": {"intro": "Three graveyards on the hill give the dead no rest. The abbey above them is a sealed ruin.",
+			"outro": "The bells are silent. The dead of Gallows Hill rest at last."},
+		"objectives": [
+			{"id": "abbot", "kind": "kill", "target": "bone_abbot", "text": "Destroy the Bone Abbot", "hidden": true},
+		],
+		"lair_states": {"abbey": "sealed"},
+		"events": [
+			{"id": "sealed", "when": {"revealed": "abbey"}, "do": [{"say": "The abbey is sealed. The graves around it are not."}]},
+			{"id": "hint", "when": {"time": {"at": 300}},
+				"do": [{"say": "The dead shrug off steel: raise a Wizard Tower, and seek holy healers.", "style": "hint"}]},
+			{"id": "wraiths", "when": {"time": {"at": 360, "every": 360}}, "once": false, "if": {"lair_alive": "graveyard"},
+				"do": [{"spawn": {"kind": "wraith", "at": "lair:graveyard", "behavior": "raid"}}]},
+			{"id": "night", "when": {"time": {"at": 840}},
+				"do": [{"raid_now": {"from": "graveyard", "size": 6, "warn": 12}}, {"say": "Night of the Dead!", "style": "banner"}]},
+			{"id": "rise", "when": {"lairs_destroyed": {"tag": "graveyard", "count": "all"}},
+				"do": [{"fx": "bells"}, {"set_lair": {"id": "abbey", "state": "awake"}},
+					{"spawn_boss": {"lair": "abbey", "boss_level": 2}},
+					{"raid_now": {"from": "abbey", "size": 5, "warn": 5}}, {"objective": {"add": "abbot"}},
+					{"say": "The abbey bells toll. The Bone Abbot rises!", "style": "banner"}]},
+		],
 		"description": ("The dead do not rest on Gallows Hill. The Bone Abbot raises skeletons from the old "
 			+ "graveyards, ghouls hunt the wounded and wraiths hurl cold bolts, while bog hags curse from the "
 			+ "marsh and wolves raid the town. Raise a Wizard Tower: fire burns them all."),

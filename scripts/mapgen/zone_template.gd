@@ -31,17 +31,19 @@ const GATES: Array[String] = ["open", "guard", "bridge", "ford", "sealed", "toll
 const BIOMES: Array[String] = ["meadow", "forest", "mountain", "graveyard", "swamp", "any"]
 const ANCHORS: Array[String] = ["", "center", "edge", "corner", "far", "near_start"]
 const TEMPLATE_KEYS: Array[String] = ["id", "name", "description", "sizes", "start", "zones", "links", "must",
-	"rules", "victory", "regions", "info", "seeds", "mirror"]
+	"rules", "victory", "regions", "info", "seeds", "mirror",
+	"auto_sites", "dormancy", "require", "camps", "alias", "edge_markers", "routes", "rivers", "budget"]
 const ZONE_KEYS: Array[String] = ["id", "type", "tier", "biome", "size", "anchor", "count", "lairs", "families",
-	"content", "region", "name", "boss", "at", "hint", "sites", "wake_after"]
+	"content", "region", "name", "boss", "at", "hint", "sites", "wake_after", "wake", "lair_tag", "camp"]
 const LINK_KEYS: Array[String] = ["a", "b", "gate", "width", "road", "guard", "strength", "pair"]
 ## "any" biome picks from these (weights by tier: wilder biomes deeper).
 const ANY_BIOME := {
 	"meadow": [3.0, 3.0, 1.5, 0.8, 0.5, 0.3],
 	"forest": [1.0, 3.0, 2.5, 2.0, 1.5, 1.0],
 	"mountain": [0.0, 1.0, 2.0, 2.5, 2.5, 2.5],
-	"graveyard": [0.0, 0.5, 1.5, 2.0, 2.5, 3.0],
-	"swamp": [0.0, 0.5, 1.5, 2.0, 2.0, 2.0],
+	# The dead and the swamp brood are tougher foes: not in the first wilds (tier 1).
+	"graveyard": [0.0, 0.0, 1.5, 2.0, 2.5, 3.0],
+	"swamp": [0.0, 0.0, 1.5, 2.0, 2.0, 2.0],
 }
 
 

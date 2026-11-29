@@ -70,6 +70,8 @@ var _last_target: Entity = null
 var _heal_ready_at: float = 0.0
 var ward: Hero = null
 var healed_at: Dictionary = {}
+## Recent heals given: [time, amount, hero instance id] (shared payouts).
+var heal_log: Array = []
 ## Priestess: when her Martyr / Resurrection can save a hero again. Mage: casts so far (meteor).
 var revive_ready_at: float = 0.0
 var _casts: int = 0
@@ -135,6 +137,8 @@ func _unused_name() -> String:
 
 ## This hero's face: the portrait bound to its name, else the class portrait.
 func portrait_path() -> String:
+	if has_meta("portrait"):
+		return str(get_meta("portrait"))  # quest heroes (William) have a fixed face
 	return HeroNames.portrait_path(hero_class, hero_name)
 
 
@@ -296,6 +300,9 @@ func think(delta: float) -> void:
 		if global_position.distance_to(t.global_position) <= Config.LOOT_REACH:
 			Game.kingdom.loot(t as LootBag, self)
 		return
+	if t is Caravan:
+		_escort(t as Caravan, delta)
+		return
 	if t is ExploreFlag:
 		state = State.EXPLORE
 		move_to(t.global_position, delta)
@@ -446,11 +453,47 @@ func _heal(h: Hero) -> void:
 	if features.has("mend"):
 		hp = minf(max_hp, hp + amount * 0.5)
 	healed_at[h.get_instance_id()] = Game.elapsed
+	heal_log.append([Game.elapsed, amount, h.get_instance_id()])
+	if heal_log.size() > 40:
+		heal_log.pop_front()
 	_heal_ready_at = Game.elapsed + float(def["heal_cooldown"])
 	casting = true
 	attack_anim_left = ATTACK_ANIM_TIME
 	Game.float_text(h.global_position + Vector2(0, -62), "+%d" % int(amount), Color(0.6, 1.0, 0.7))
 	Game.stats["heals"] = int(Game.stats.get("heals", 0)) + 1
+
+
+## Guard duty: stay by the caravan, fight whatever comes for it or near it.
+func _escort(c: Caravan, delta: float) -> void:
+	state = State.BOUNTY
+	var r := float(Config.CARAVAN["guard_radius"])
+	var foe: Monster = null
+	var best := INF
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if not m.is_targetable():
+			continue
+		var d := m.global_position.distance_to(c.global_position)
+		if (m.target == c or d < r) and d < best:
+			best = d
+			foe = m
+	if foe != null:
+		target = foe
+		engage(foe, delta)
+		return
+	target = null
+	var spot := c.global_position + (global_position - c.global_position).normalized() * 40.0
+	if global_position.distance_to(c.global_position) > 70.0:
+		move_to(spot, delta)
+
+
+## Healing this hero gave to any of `heroes` in the last `window` s.
+func healed_recently(heroes: Array, window: float) -> float:
+	var s := 0.0
+	for e: Array in heal_log:
+		if Game.elapsed - float(e[0]) <= window and heroes.has(instance_from_id(int(e[2]))):
+			s += float(e[1])
+	return s
 
 
 ## Interrupts that re-plan at once instead of waiting for the timer: hurt since the last plan,
@@ -868,10 +911,13 @@ func _find_bounty() -> Entity:
 	var best_score := 0.0
 	var hp_frac := hp / max_hp
 	var hurt := Config.HURT_MIN + (1.0 - Config.HURT_MIN) * hp_frac * hp_frac
-	for group: String in ["monsters", "lairs", "flags"]:
+	for group: String in ["monsters", "lairs", "flags", "caravans"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var e := n as Entity
 			if e == null or not e.is_alive() or e.bounty <= 0:
+				continue
+			# Sealed or sleeping lairs without a bounty are left alone (is_targetable).
+			if e is Building and not (e as Building).guarded() and not e.is_targetable():
 				continue
 			# A lair guarded by its boss: the reward pulls heroes to the boss instead.
 			if e is Building and (e as Building).guarded():
@@ -885,9 +931,12 @@ func _find_bounty() -> Entity:
 			var others := _pursuers(e)
 			if others >= int(Config.MAX_PURSUERS[group]) and goal != e:
 				continue
-			if e.bounty < min_bounty():
+			if maxi(e.bounty, int(e.get_meta("lair_bounty", 0))) < min_bounty():
 				continue  # veteran pride: too small to bother
 			var bias: float = def["explore"] if group == "flags" else greed
+			if group == "caravans":
+				# Guard duty: knights love it, the greedy only for good money.
+				bias = greed * (1.6 if def.get("defender", false) else 1.0)
 			var dist := global_position.distance_to(e.global_position)
 			var factor := hurt
 			if e is Monster and e.hp < hp * 0.5:

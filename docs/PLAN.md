@@ -67,6 +67,14 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   tačke (markeri). Ciljevi, događaji i okidači u `info()` su agenta za mehaniku. Zajednički fajlovi
   (main, kingdom, monster, save_game, terrain): samo male izmene uz odmah parse proveru, i ne dok
   agent za mehaniku vrti batch.
+- NAPOMENA (2026-11-29, agent za generator): mape kampanje se od sada prave iz
+  `scripts/mapgen/campaign/<map id>.gd` (zone, markeri, tagovi jazbina; mape 1-2 fiksni seed, 3-8
+  šabloni M/L). Stari `generate()` u `scripts/maps/*.gd` se više ne poziva dok postoji taj fajl.
+  Batch rezultati kampanje od pre ove promene ne važe za nove rasporede.
+- NAPOMENA (2026-11-29 ~20:40, agent za generator): u `main.gd` (bot, red sa `max_flags`) je
+  ostao doslovni `
+` u uslovu i igra nije mogla da se parsira; ispravljeno u jedan red, logika
+  ista. Agent za mehaniku neka proveri da je to ono što je hteo.
 - QA agent: zaustavljen; ponovo ga pokrenuti kad teren i mehanika završe (samo prijavljuje, ne menja).
 - Glavna sesija: koordinacija, `CLAUDE.md`, `docs/PLAN.md`.
 
@@ -121,8 +129,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   neprijatelja kao podaci, vrednost heroja (hronika palih, plen po ličnosti, Rite of Return),
   spasavanje na mapama 8 i 14 sme da oslobodi heroje (quest).
 - Zamak ima 3 nivoa (kao StarCraft tier 1/2/3): Lv1 Keep (Warriors' Guild, Tavern, Guard Tower,
-  Blacksmith), Lv2 Castle (Marketplace, Rangers' Guild, Temple), Lv3 Stronghold (Wizard Tower,
-  Knights' Hall, Berserker Lodge, Monastery, druga gilda). Gilda Lv4 (+1 mesto) je skupa
+  Blacksmith), Lv2 Castle (Marketplace, Rangers' Guild, Temple ili Monastery),
+  Lv3 Stronghold (Wizard Tower, Knights' Hall, Berserker Lodge, druga gilda). Gilda Lv4 (+1 mesto) je skupa
   nadogradnja same gilde, ne zavisi od zamka. Nivo zgrade ≤ nivo zamka (Lv4 gilde izuzetak).
 - Heroji: Outrider je IZBAČEN (preklapa se sa Rangerom); na njegovom mestu u konceptima je Rogue.
 - Močvara: koliba iz „Fearbane Swamp Concept Compendium.png“ (Hut → Shrine → Lair → Brood Nest);
@@ -153,6 +161,10 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   - Bounty „čuvaj“ postoji SAMO za karavan (korisnik 2026-11-29): heroji prate karavan i biju
     napadače dok ne izađe sa mape, nagrada se deli čuvarima. Nema čuvanja zgrada, workera ni
     heroja. Karavan: više prolaza (npr. 3, svakih 10-15 min), svaki put ga treba odbraniti.
+- Talasi po jačini kripova (opšte pravilo, korisnik 2026-11-29): jači kripovi ulaze u talase
+  kasnije, da heroji napreduju na slabijim. Svaki rang ima svoj ritam (hipoteza: slabi na 2 min,
+  srednji na 6 min, najjači na 24 min); kad se tajmeri poklope, dolaze svi zajedno (veliki talas).
+  Brojke se podešavaju u balansu, trol i wyvern ostaju jaki.
 - Mape kampanje (odluka 2026-11-29): mape 1-2 fiksne (izabrani seed + ručne dorade), mape 3-8
   polu-random šabloni sa zonama koje menjaju mesto; srednje -> M, teške -> L. Ako generator nije
   stabilan: svaka mapa kampanje se dizajnira RUČNO (fiksno), ne ostaje na starim mapama.
@@ -221,10 +233,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Faza 3 (generator sadržaja po zonama) je SLEDEĆA VELIKA FAZA i okosnica random mapa; i mape
   kampanje postaju nasumične po šablonima sa ograničenjima „šta mora“. Kampanja prelazi na
   M (srednje) i L (teške) tek uz generator. Istraživanje i plan: docs/MAPGEN-PLAN.md.
-- Faza 3 stanje (2026-11-29): M0 i M1 gotovi, M2/M3/M4/M6 delom (detalji na vrhu MAPGEN-PLAN.md).
+- Faza 3 stanje (2026-11-29 veče): M0, M1, M6 gotovi (XL prolazi), M2/M3/M4 delom; kampanja
+  (raspored) na zonama: mape 1-2 fiksne, 3-5 M, 6-8 L, ugovor tagova i markera za događaje u
+  MAPGEN-PLAN.md. Balans random M/L/XL još nije fer za bota (detalji na vrhu MAPGEN-PLAN.md).
+- Faza 3 stanje (ranije): M0 i M1 gotovi, M2/M3/M4/M6 delom.
   Random mapa iz menija podrazumevano koristi zone („Regions“); `--skirmish` iz komandne linije
-  i dalje klasičan generator, osim uz `--generator=zones` ili `--template=<id>`. XL šablon još ne
-  prolazi batch. Kampanja ostaje na starim skriptama dok korisnik ne odluči (CAMPAIGN-DESIGN.md).
+  i dalje klasičan generator, osim uz `--generator=zones` ili `--template=<id>`.
   Privremeni odgovori na 8 pitanja Faze 3 i predlog družina: MAPGEN-PLAN.md, odeljci 11 i 13.
 
 ## Logika kripova

@@ -1,5 +1,5 @@
 extends RefCounted
-## Map 3: Spider Woods (Medium, M). Thick forest; main family: sacred groves (forest spirits,
+## Map 3: Thornwood (Medium, M; map id kept: spider_woods). Thick forest; main family: sacred groves (forest spirits,
 ## boars), plus a cave of bandits and bandit archers and a dire wolf den; mixed raids and an
 ## elite grove in the farthest corner. Introduces the Temple (Priestess; exclusive with the
 ## Monastery: the player chooses). Castle cap Lv2.
@@ -7,7 +7,29 @@ extends RefCounted
 
 static func info() -> Dictionary:
 	return {
-		"name": "Spider Woods",
+		"name": "Thornwood",
+		# --- Quests ---
+		"story": {"intro": "Outlaws have dug into the old wood and rob every road. The wood itself is ancient, and asleep.",
+			"outro": "The roads of Thornwood are safe, and the old wood sleeps again."},
+		"objectives": [
+			{"id": "camps", "kind": "destroy_lairs", "tag": "bandit_cave|bandit_camp", "text": "Destroy the bandit camps"},
+			{"id": "spirit", "kind": "kill", "target": "elder_spirit", "text": "Slay the Elder Spirit", "hidden": true},
+		],
+		"lair_states": {"grove": "dormant", "elder_grove": "dormant"},
+		"events": [
+			{"id": "outlaws", "when": {"revealed": "bandit_cave"}, "not_before": 360,
+				"do": [{"say": "The outlaws know you are coming.", "style": "banner"}, {"set": "plunder"}]},
+			{"id": "plunder", "when": {"time": {"at": 400, "every": 180}}, "once": false, "if": {"flag": "plunder", "lair_alive": "bandit_cave|bandit_camp"},
+				"do": [{"raid_now": {"from": "bandit_cave|bandit_camp", "size": 2}}, {"say": "Bandits ride out to plunder!"}]},
+			{"id": "grove_chest", "when": {"lairs_destroyed": {"tag": "grove", "count": 1}},
+				"do": [{"say": "A chest lies hidden among the old roots."}, {"reward": {"gold": 150}}]},
+			{"id": "elder", "when": {"lairs_destroyed": {"tag": "bandit_cave|bandit_camp", "count": "all"}},
+				"do": [{"set_lair": {"id": "elder_grove", "state": "awake"}},
+					{"spawn": {"kind": "forest_spirit", "count": 1, "level": 3, "at": "lair:elder_grove", "behavior": "raid", "id": "elder_spirit",
+						"elite": {"hp": 4.0, "damage": 1.6, "scale": 1.4, "name": "Elder Spirit"}}},
+					{"objective": {"add": "spirit"}},
+					{"say": "The old wood wakes in anger. The Elder Spirit comes!", "style": "banner"}]},
+		],
 		"description": ("Forest spirits haunt the sacred groves of these dark woods, unseen until you are close. "
 			+ "Bandits and their archers hide in a cave and wolves hunt between the old trees. "
 			+ "Build a Temple: its priestesses keep your heroes on their feet."),

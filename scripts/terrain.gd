@@ -144,8 +144,18 @@ var _stage_base := 0.0
 var _stage_span := 0.0
 
 
+## --terrain-profile: prints how long each build stage took (load time work on big maps).
+var _profile := OS.get_cmdline_user_args().has("--terrain-profile")
+var _profile_t := 0
+
+
 ## Starts a build stage covering [base, base + span] of the progress.
 func _stage(base: float, span: float) -> void:
+	if _profile:
+		var now := Time.get_ticks_msec()
+		if _profile_t > 0:
+			print("TERRAIN stage %.2f..: %d ms" % [_stage_base, now - _profile_t])
+		_profile_t = now
 	_stage_base = base
 	_stage_span = span
 	if _async and _progress_cb.is_valid():
@@ -208,14 +218,19 @@ func _cells_in(r: Rect2) -> Rect2i:
 ## Paints `m` into every cell whose center lies inside an ellipse with a noisy edge.
 func _paint_ellipse(center: Vector2, radii: Vector2, m: int, wobble: float = 0.22, only: int = -1) -> void:
 	var box := _cells_in(Rect2(center - radii * (1.0 + wobble), radii * 2.0 * (1.0 + wobble)))
+	var lo := 1.0 - wobble
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
+			var i := y * w + x
+			# Cheap checks first (overlapping forest blobs and border belts repaint a lot).
+			if ids[i] == m or (only >= 0 and ids[i] != only):
+				continue
 			var p := _cell_center(x, y)
 			var d := ((p - center) / radii).length()
-			if d < 1.0 + noise.get_noise_2dv(p) * wobble:
-				var i := y * w + x
-				if only < 0 or ids[i] == only:
-					ids[i] = m
+			if d > 1.0 + wobble:
+				continue
+			if d < lo or d < 1.0 + noise.get_noise_2dv(p) * wobble:
+				ids[i] = m
 
 
 ## Paints `m` along a polyline of the given width (noisy edge of +-`wobble` px).
@@ -329,7 +344,7 @@ func _rasterize() -> void:
 	# clearing never opens a border (they are walls: open only at the gates).
 	for wl: Dictionary in layout.data.get("walls", []):
 		var wr: float = wl.radius
-		_paint_ellipse(wl.center, Vector2(wr, wr * 0.8), Mat.FOREST, 0.3)
+		_paint_ellipse(wl.center, Vector2(wr, wr * 0.8), Mat.FOREST, 0.18)
 	_stage(0.37, 0.05)
 	for pt in layout.patches:
 		await _slice()
@@ -385,7 +400,10 @@ func _rasterize() -> void:
 			var wr: float = wt.radius
 			_paint_ellipse(wt.center, Vector2(wr, wr * 0.7), Mat.WATER, 0.18)
 	_stage(0.52, 0.04)
+	var _tp := Time.get_ticks_msec()
 	await _paint_biomes()
+	if _profile:
+		print("TERRAIN   paint_biomes %d ms (swamp ring incl.), cache %d" % [Time.get_ticks_msec() - _tp, _pool_cache.size()])
 	_plan_vignettes()
 
 
@@ -549,8 +567,9 @@ static func _hash(x: int, y: int) -> float:
 ## walkable shallows around deep bog water (deep water never near den clearings, den paths,
 ## roads or bridges, so it never cuts anything off).
 func _paint_biomes() -> void:
-	if sites.is_empty():
+	if sites.is_empty() and layout.zones.is_empty():
 		return
+	_bstep = (4 if rect.size.x >= 12000.0 else 2) if rect.size.x >= STREAM_MIN_W else 1
 	var k := BIO_CELL / CELL
 	var pools := FastNoiseLite.new()
 	pools.seed = layout.seed + 23
@@ -568,53 +587,73 @@ func _paint_biomes() -> void:
 			var gi := gy * _bio_w + gx
 			if _bio_s[gi] <= 0.0 and _bio_s[gy * _bio_w + gx2] <= 0.0 and _bio_s[gy2 * _bio_w + gx] <= 0.0 and _bio_s[gy2 * _bio_w + gx2] <= 0.0:
 				continue
-			for y in range(gy * k, mini(gy * k + k, h)):
-				for x in range(gx * k, mini(gx * k + k, w)):
-					var p := _cell_center(x, y)
+			# Big maps decide per 2x2 cells (one noise sample, 4x fewer): load time.
+			var y := gy * k
+			while y < mini(gy * k + k, h):
+				var x := gx * k
+				while x < mini(gx * k + k, w):
+					var p := _cell_center(x, y) + Vector2(_bstep - 1, _bstep - 1) * (CELL * 0.5)
 					var v := biome_power(p)
 					if v <= 0.0 or (v < 0.35 and _hash(x, y) * 0.35 > v):
+						x += _bstep
 						continue
 					var b := _bio_b[gi]
 					if b == Biome.NONE:
 						b = maxi(maxi(_bio_b[gy * _bio_w + gx2], _bio_b[gy2 * _bio_w + gx]), _bio_b[gy2 * _bio_w + gx2])
-					var i := y * w + x
-					var m := ids[i]
-					var grassy := m == Mat.GRASS or m == Mat.FLOWERS or m == Mat.MOSS or m == Mat.GRASS_DRY
-					match b:
-						Biome.GRAVEYARD:
-							if grassy:
-								ids[i] = Mat.GRAVE_SOIL if v > 0.45 and noise.get_noise_2dv(p * 1.7) > 0.28 else Mat.DEAD_GRASS
-							elif m == Mat.MUD:
-								ids[i] = Mat.GRAVE_SOIL
-						Biome.MOUNTAIN:
-							if grassy:
-								var n := noise.get_noise_2dv(p * 1.3 + Vector2(310, 170))
-								if v < 0.45:
-									ids[i] = Mat.GRAVEL if n > -0.15 else Mat.GRASS_DRY
-								else:
-									ids[i] = Mat.ROCK if n > 0.14 else (Mat.GRAVEL if n > -0.3 else Mat.GRASS_DRY)
-							elif m == Mat.MUD:
-								ids[i] = Mat.GRAVEL
-						Biome.SWAMP:
-							swamp = true
-							if grassy or m == Mat.MUD:
-								var n := pools.get_noise_2dv(p)
-								if v > 0.3 and n > 0.2 and _pool_ok(p, 0.0):
-									ids[i] = Mat.BOG_WATER if n > 0.4 and _pool_ok(p, 1.0) else Mat.SHALLOWS
-									if ids[i] == Mat.BOG_WATER:
+					if b == Biome.SWAMP:
+						swamp = true
+					# Noise samples, taken once for the group (lazily: not every biome needs each).
+					var n1 := INF
+					var n2 := INF
+					for sy in _bstep:
+						for sx in _bstep:
+							if x + sx >= w or y + sy >= h:
+								continue
+							var i := (y + sy) * w + (x + sx)
+							var m := ids[i]
+							var grassy := m == Mat.GRASS or m == Mat.FLOWERS or m == Mat.MOSS or m == Mat.GRASS_DRY
+							match b:
+								Biome.GRAVEYARD:
+									if grassy:
+										if n1 == INF:
+											n1 = noise.get_noise_2dv(p * 1.7)
+										ids[i] = Mat.GRAVE_SOIL if v > 0.45 and n1 > 0.28 else Mat.DEAD_GRASS
+									elif m == Mat.MUD:
+										ids[i] = Mat.GRAVE_SOIL
+								Biome.MOUNTAIN:
+									if grassy:
+										if n1 == INF:
+											n1 = noise.get_noise_2dv(p * 1.3 + Vector2(310, 170))
+										if v < 0.45:
+											ids[i] = Mat.GRAVEL if n1 > -0.15 else Mat.GRASS_DRY
+										else:
+											ids[i] = Mat.ROCK if n1 > 0.14 else (Mat.GRAVEL if n1 > -0.3 else Mat.GRASS_DRY)
+									elif m == Mat.MUD:
+										ids[i] = Mat.GRAVEL
+								Biome.SWAMP:
+									if grassy or m == Mat.MUD:
+										if n1 == INF:
+											n1 = pools.get_noise_2dv(p)
+										if v > 0.3 and n1 > 0.2 and _pool_ok(p, 0.0):
+											ids[i] = Mat.BOG_WATER if n1 > 0.4 and _pool_ok(p, 1.0) else Mat.SHALLOWS
+											if ids[i] == Mat.BOG_WATER:
+												deep.append(i)
+										else:
+											if n2 == INF:
+												n2 = noise.get_noise_2dv(p * 1.6)
+											ids[i] = Mat.MOSS if n2 < -0.38 else Mat.BOG
+									elif m == Mat.FOREST:
+										# Flooded swamp woods: pools between the trees (both block navigation).
+										if n1 == INF:
+											n1 = pools.get_noise_2dv(p)
+										if v > 0.45 and n1 > 0.3 and _pool_ok(p, 1.0):
+											ids[i] = Mat.BOG_WATER
+											deep.append(i)
+									elif m == Mat.WATER and v > 0.12 and not _in_river(p):
+										ids[i] = Mat.BOG_WATER
 										deep.append(i)
-								elif noise.get_noise_2dv(p * 1.6) < -0.38:
-									ids[i] = Mat.MOSS
-								else:
-									ids[i] = Mat.BOG
-							elif m == Mat.FOREST:
-								# Flooded swamp woods: pools between the trees (both block navigation).
-								if v > 0.45 and pools.get_noise_2dv(p) > 0.3 and _pool_ok(p, 1.0):
-									ids[i] = Mat.BOG_WATER
-									deep.append(i)
-							elif m == Mat.WATER and v > 0.12 and not _in_river(p):
-								ids[i] = Mat.BOG_WATER
-								deep.append(i)
+					x += _bstep
+				y += _bstep
 	if swamp:
 		_ring_shallows(deep)
 
@@ -622,8 +661,26 @@ func _paint_biomes() -> void:
 ## Where a swamp pool may go: `deep` 0 = shallows (clear of den cores, roads and bridges),
 ## 1 = deep bog water (also clear of whole den clearings and den paths).
 func _pool_ok(p: Vector2, deep: float) -> bool:
+	# Cached per biome cell (16 px) and depth: the checks below scan lairs, roads and corridors.
+	var key := Vector2i(((p - rect.position) / BIO_CELL).floor()) * 2 + Vector2i(int(deep >= 0.5), 0)
+	if _pool_cache.has(key):
+		return _pool_cache[key]
+	var c := rect.position + (Vector2((p - rect.position) / BIO_CELL).floor() + Vector2(0.5, 0.5)) * BIO_CELL
+	var ok := _pool_ok_at(c, deep)
+	_pool_cache[key] = ok
+	return ok
+
+
+var _pool_cache: Dictionary = {}
+## Biome painting group size in cells (2 on big maps, see _paint_biomes).
+var _bstep := 1
+
+
+func _pool_ok_at(p: Vector2, deep: float) -> bool:
+	var dc := DEN_CLEAR * (0.75 + deep * 0.45)
 	for den in layout.dens:
-		if ((p - (den.pos as Vector2)) / (DEN_CLEAR * (0.75 + deep * 0.45))).length() < 1.0:
+		var dp: Vector2 = den.pos
+		if absf(p.x - dp.x) < dc.x and absf(p.y - dp.y) < dc.y and ((p - dp) / dc).length() < 1.0:
 			return false
 	if _road_dist(p) < 10.0 + deep * 40.0 or _near_bridge(p, 140.0):
 		return false
@@ -647,6 +704,9 @@ func _ring_shallows(deep: PackedInt32Array) -> void:
 	for i in deep:
 		var cx := i % w
 		var cy := i / w
+		# Inside a pool (all four neighbours deep): nothing to ring (big swamps are mostly this).
+		if cx > 0 and cy > 0 and cx < w - 1 and cy < h - 1 and ids[i - 1] == Mat.BOG_WATER and ids[i + 1] == Mat.BOG_WATER 				and ids[i - w] == Mat.BOG_WATER and ids[i + w] == Mat.BOG_WATER:
+			continue
 		for dy in range(-2, 3):
 			for dx in range(-2, 3):
 				var x := cx + dx
@@ -1037,22 +1097,61 @@ func _is_clear(p: Vector2, margin: float = 0.0) -> bool:
 
 ## Distance from `p` to the nearest road edge (negative = on the road).
 func _road_dist(p: Vector2) -> float:
+	if _road_grid.is_empty() and not layout.roads.is_empty():
+		_index_segments()
 	var best := INF
-	for road in layout.roads:
-		var pts: PackedVector2Array = road.points
-		for k in range(pts.size() - 1):
-			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])) - float(road.width) * 0.5
-			best = minf(best, d)
+	for sg: Array in _road_grid.get(Vector2i((p / SEG_CELL).floor()), []):
+		var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])) - float(sg[2])
+		best = minf(best, d)
 	return best
 
 
 ## True within `margin` of an open (invisible) corridor to a den.
 func _near_path(p: Vector2, margin: float) -> bool:
-	for path in layout.data.get("paths", []):
-		var half := float(path.get("width", 60.0)) * 0.5 + margin
-		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, path.from, path.to)) < half:
+	if _path_grid.is_empty() and not (layout.data.get("paths", []) as Array).is_empty():
+		_index_segments()
+	for sg: Array in _path_grid.get(Vector2i((p / SEG_CELL).floor()), []):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])) < float(sg[2]) + margin:
 			return true
 	return false
+
+
+## Spatial index of road and corridor segments (big maps have hundreds; every placement check
+## used to scan them all): SEG_CELL squares -> [from, to, half width]. A segment is listed in every
+## square within SEG_REACH of it, so queries up to that distance are exact.
+const SEG_CELL := 128.0
+const SEG_REACH := 200.0
+var _road_grid: Dictionary = {}
+var _path_grid: Dictionary = {}
+
+
+func _index_segments() -> void:
+	_road_grid = {}
+	_path_grid = {}
+	for road in layout.roads:
+		var pts: PackedVector2Array = road.points
+		for k in range(pts.size() - 1):
+			_index_seg(_road_grid, pts[k], pts[k + 1], float(road.width) * 0.5)
+	for path in layout.data.get("paths", []):
+		_index_seg(_path_grid, path.from, path.to, float(path.get("width", 60.0)) * 0.5)
+	# Keep the dictionaries non-empty so the index is built once.
+	_road_grid[Vector2i(-99999, -99999)] = []
+	_path_grid[Vector2i(-99999, -99999)] = []
+
+
+func _index_seg(grid: Dictionary, a: Vector2, b: Vector2, half: float) -> void:
+	var grow := half + SEG_REACH
+	var lo := Vector2i(((Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(grow, grow)) / SEG_CELL).floor())
+	var hi := Vector2i(((Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(grow, grow)) / SEG_CELL).floor())
+	for y in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			var c := (Vector2(x, y) + Vector2(0.5, 0.5)) * SEG_CELL
+			if c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) > grow + SEG_CELL * 0.71:
+				continue
+			var key := Vector2i(x, y)
+			if not grid.has(key):
+				grid[key] = []
+			(grid[key] as Array).append([a, b, half])
 
 
 func _near_bridge(p: Vector2, dist: float) -> bool:
@@ -1750,7 +1849,18 @@ func _free_meadow(p: Vector2, margin: float) -> bool:
 # --- Navigation -------------------------------------------------------------------
 
 ## 1 px per NAV_CELL world cell, white = walkable, covering `rect` from its top-left corner.
+## The mask is built once (load time: the loading screen and the digest both ask for it).
+var _nav_cache: Image = null
+
+
 func nav_mask() -> Image:
+	if _nav_cache != null:
+		return _nav_cache
+	_nav_cache = _build_nav_mask()
+	return _nav_cache
+
+
+func _build_nav_mask() -> Image:
 	var nw := int(ceilf(rect.size.x / NAV_CELL))
 	var nh := int(ceilf(rect.size.y / NAV_CELL))
 	var k := NAV_CELL / CELL
@@ -1760,24 +1870,28 @@ func nav_mask() -> Image:
 	# map edge count as blocked). Summed row by row: one pass over the id map.
 	var bad := PackedInt32Array()
 	bad.resize(nw)
+	# Big maps sample every other ground cell in both directions (4x fewer reads, ~0.5 M nav cells).
+	var st := 2 if rect.size.x >= STREAM_MIN_W else 1
+	var samples := (k / st) * (k / st)
 	for ny in nh:
 		bad.fill(0)
-		for sy in k:
+		for sy in range(0, k, st):
 			var y := ny * k + sy
 			if y >= h:
 				for nx in nw:
-					bad[nx] += k
+					bad[nx] += k / st
 				continue
 			var row := y * w
-			for x in w:
+			for x in range(0, w, st):
 				var m := ids[row + x]
 				if m == Mat.FOREST or m == Mat.WATER or m == Mat.BOG_WATER:
 					bad[x / k] += 1
 			# Columns past the right edge (last nav column only).
-			for x in range(w, nw * k):
-				bad[x / k] += 1
+			for x in range(w - w % st if st > 1 else w, nw * k, st):
+				if x >= w:
+					bad[x / k] += 1
 		for nx in nw:
-			blocked[ny * nw + nx] = 1 if bad[nx] * 2 >= k * k else 0
+			blocked[ny * nw + nx] = 1 if bad[nx] * 2 >= samples else 0
 	var origin := rect.position
 	for s in solids:
 		if not s.get("decor", false):
@@ -1803,8 +1917,12 @@ func nav_mask() -> Image:
 	# Corridors to dens: walkable but invisible (no trail is drawn, dens stay hidden).
 	for path in layout.data.get("paths", []):
 		open_line.call(path.from, path.to, float(path.get("width", 60.0)) * 0.35)
+	var t0 := Time.get_ticks_msec()
 	_add_decor_solids(blocked, nw, nh)
+	var t1 := Time.get_ticks_msec()
 	_keep_reachable(blocked, nw, nh)
+	if _profile:
+		print("TERRAIN   nav: decor solids %d ms, reach %d ms" % [t1 - t0, Time.get_ticks_msec() - t1])
 	var px := PackedByteArray()
 	px.resize(nw * nh)
 	for i in nw * nh:

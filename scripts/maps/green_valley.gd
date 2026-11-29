@@ -7,6 +7,25 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "Green Valley",
+		# --- Quests (scripts/scenario.gd, docs/CAMPAIGN-DESIGN.md) ---
+		# Balance: sturdier dens so the tutorial lasts 10-15 min and sees a raid or two.
+		"lair_hp_mult": 3.2,
+		"story": {"intro": "My lord, wolves have bred in two dens in this valley. Raise a guild, hire heroes, and put bounties on what you want gone.",
+			"outro": "The valley sleeps easy tonight. Word of your kingdom spreads."},
+		"objectives": [
+			{"id": "dens", "kind": "destroy_lairs", "tag": "wolf_den", "text": "Destroy both wolf dens"},
+		],
+		"events": [
+			{"id": "guild_hint", "when": {"time": {"at": 90}}, "if": {"missing_building": "guild_warrior"},
+				"do": [{"say": "Build a Warriors' Guild to recruit heroes.", "style": "hint"}]},
+			{"id": "wolf_hint", "when": {"seen": "wolf"},
+				"do": [{"say": "Place a bounty on the wolf: heroes hunt for gold.", "style": "hint"}]},
+			{"id": "den_seen", "when": {"any": [{"revealed": "wolf_den_1"}, {"revealed": "wolf_den_2"}]},
+				"do": [{"say": "A den! And an old chest by the road: the land rewards those who explore."}, {"reward": {"gold": 100}}]},
+			{"id": "revenge", "when": {"lairs_destroyed": {"tag": "wolf_den", "count": 1}},
+				"do": [{"raid_now": {"from": "wolf_den", "size": 3, "warn": 10}},
+					{"say": "The other den howls for revenge!", "style": "banner"}]},
+		],
 		"description": ("Your first castle stands in a quiet valley, but wolves are raiding from two dens "
 			+ "hidden in the wilds. Plant an Explore flag to send heroes scouting, then put a bounty on "
 			+ "each den you find."),
@@ -18,7 +37,7 @@ static func info() -> Dictionary:
 		"max_castle_level": 1,
 		"guild_lv4": false,
 		# Calm: rare, small wolf packs raiding the town (see Kingdom._update_raids).
-		"raids": {"first": 300.0, "interval": 195.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.4, "pack": ["wolf"], "size_cap": 7},
+		"raids": {"first": 200.0, "interval": 150.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.4, "pack": ["wolf"], "size_cap": 7},
 		"grace_period": 90.0,
 		"den_growth_interval": 180.0,
 		"den_growth_cap": 1,

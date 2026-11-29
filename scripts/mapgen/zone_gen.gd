@@ -36,7 +36,7 @@ const DEN_FROM_TOWN := 1000.0
 const DEN_FROM_DEN := 480.0
 const DEN_FROM_GATE := 360.0
 ## A lair sits at least this far inside its zone (distance field, px).
-const DEN_DEPTH := [300.0, 240.0, 180.0]
+const DEN_DEPTH := [300.0, 240.0, 180.0, 140.0]
 ## Per tier (Normal): final monster levels, lair art level range, max alive, den HP.
 ## T1-T5 follow docs/MAPGEN-PLAN.md 4.1 (T1 kept low: random maps start fresh).
 const TIERS: Array[Dictionary] = [
@@ -52,7 +52,7 @@ const FAMILIES := {
 	"lair": {"lair": "lair", "kind": "wolf", "spawn_interval": 24.0},
 	"dire_den": {"lair": "lair", "kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"],
 		"spawn_interval": 30.0, "min_tier": 1},
-	"sacred_grove": {"lair": "sacred_grove", "kind": "wolf", "spawn_interval": 40.0},
+	"sacred_grove": {"lair": "sacred_grove", "kind": "wolf", "spawn_interval": 40.0, "min_tier": 2},
 	"cave": {"lair": "cave", "kind": "bandit", "name": "Bandit Cave", "enemies": ["bandit", "bandit_archer", "bandit"],
 		"spawn_interval": 28.0},
 	"troll_cave": {"lair": "cave", "kind": "troll", "name": "Troll Cave", "enemies": ["cave_troll", "bandit", "bandit"],
@@ -141,6 +141,32 @@ static func size_name(size: Vector2) -> String:
 	return ""
 
 
+## Campaign layouts made by this generator: scripts/mapgen/campaign/<map id>.gd with
+## `static func template() -> Dictionary` (its "sizes"[0] is the map size) and optionally
+## `static func touch(layout: MapLayout) -> void` (hand touches after generation). Null when the
+## map has no such script (the map script's own generate() is used).
+const CAMPAIGN_DIR := "res://scripts/mapgen/campaign/"
+
+
+static func campaign_layout(map_id: String, seed_in: int, size_override: Vector2 = Vector2.ZERO) -> MapLayout:
+	var path := CAMPAIGN_DIR + map_id + ".gd"
+	if not ResourceLoader.exists(path):
+		return null
+	var script := load(path) as GDScript
+	var tpl: Dictionary = (script.call("template") as Dictionary).duplicate(true)
+	tpl["id"] = map_id
+	var size := size_override if size_override != Vector2.ZERO else default_size(tpl)
+	var layout := generate(tpl, seed_in, size, {"map_id": map_id})
+	layout.map_id = map_id
+	var info: Dictionary = MapGen.map_info(map_id)
+	if not info.get("themes", []).is_empty() and not (info["themes"] as Array).has(layout.theme):
+		layout.theme = str((info["themes"] as Array)[absi(seed_in) % (info["themes"] as Array).size()])
+	for m in script.get_script_method_list():
+		if m["name"] == "touch":
+			script.call("touch", layout)
+	return layout
+
+
 ## A template for a random map of this size (by seed), or "" if none fits.
 static func pick_template(size: Vector2, seed_in: int) -> String:
 	var ids := ZoneTemplate.for_size(size_name(size))
@@ -163,7 +189,7 @@ static func random_info(template: Dictionary) -> Dictionary:
 		"grace_period": 150.0,
 		"den_growth_interval": 220.0,
 		"den_growth_cap": 1,
-		"raids": {"first": 330.0, "interval": 170.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
+		"raids": {"first": 330.0, "interval": 170.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.3,
 			"pack": ["wolf", "wolf", "bandit"], "size_cap": 9},
 		"buildings": Config.BUILD_ORDER.duplicate(),
 		"new": [],
@@ -243,6 +269,7 @@ func build(template: Dictionary, seed_in: int, map_size: Vector2, opts: Dictiona
 	t = Time.get_ticks_msec()
 	_castle()
 	_lairs(_rng("lairs"))
+	_budget(_rng("budget"))
 	_camps(_rng("camps"))
 	_sites(_rng("sites"))
 	_markers(_rng("markers"))
@@ -264,7 +291,7 @@ func _finish(t0: int) -> void:
 	var out_zones: Array[Dictionary] = []
 	for z in zones:
 		var e := {}
-		for k: String in ["id", "group", "type", "tier", "biome", "depth", "area", "dens", "gates", "name", "region", "wake_after"]:
+		for k: String in ["id", "group", "type", "tier", "biome", "depth", "area", "dens", "gates", "name", "region", "wake_after", "wake", "threat"]:
 			if z.has(k):
 				e[k] = z[k]
 		e["center"] = z.get("core", z.get("pos", Vector2.ZERO))
@@ -280,6 +307,9 @@ func _finish(t0: int) -> void:
 		out_links.append(e)
 	layout.links = out_links
 	layout.data["walls"] = walls
+	# Zone dormancy (ZoneState): templates may turn it off (campaign maps: only "wake": "event"
+	# zones sleep, the map's events wake them).
+	layout.data["dormancy"] = bool(tpl.get("dormancy", true))
 	layout.data["zone_grid"] = {"cell": CELL, "w": gw, "h": gh, "zone": cell_zone, "depth": edge_d}
 	stats["ms_total"] = Time.get_ticks_msec() - t0
 	layout.data["gen"] = {"generator": "zones", "template": str(tpl.get("id", "")), "version": VERSION,
@@ -900,41 +930,6 @@ func _missing_adjacency() -> Array[String]:
 	return out
 
 
-## Moves the zones of links without a shared border toward each other (the start stays) and
-## pushes unlinked zones that sit between them aside.
-func _pull_missing() -> void:
-	var shared := _shared_edges()
-	for l in links:
-		var a: int = l["a"]
-		var b: int = l["b"]
-		if (shared.get(Vector2i(mini(a, b), maxi(a, b)), []) as Array).size() >= 4:
-			continue
-		var pa: Vector2 = zones[a]["pos"]
-		var pb: Vector2 = zones[b]["pos"]
-		var mid := (pa + pb) / 2.0
-		if a != start and not zones[a].get("fixed", false):
-			zones[a]["pos"] = pa.lerp(mid, 0.35 if b != start else 0.6)
-		if b != start and not zones[b].get("fixed", false):
-			zones[b]["pos"] = pb.lerp(mid, 0.35 if a != start else 0.6)
-		for o in zones.size():
-			if o == a or o == b or o == start or zones[o].get("fixed", false):
-				continue
-			var po: Vector2 = zones[o]["pos"]
-			var q := Geometry2D.get_closest_point_to_segment(po, pa, pb)
-			var dist := po.distance_to(q)
-			var need: float = float(zones[o]["r"]) * 0.8
-			if dist < need:
-				var away := (po - q).normalized() if dist > 1.0 else (pb - pa).orthogonal().normalized()
-				zones[o]["pos"] = po + away * (need - dist)
-	var u := _usable()
-	for z in zones:
-		var rz: float = z["r"]
-		var p: Vector2 = z["pos"]
-		var hx := maxf(u.size.x / 2.0 - maxf(rz * 0.55, EDGE_KEEP), 0.0)
-		var hy := maxf(u.size.y / 2.0 - maxf(rz * 0.55, EDGE_KEEP), 0.0)
-		z["pos"] = Vector2(clampf(p.x, -hx, hx), clampf(p.y, -hy, hy))
-
-
 ## Border edges between zone pairs: Vector2i(lo, hi) -> [[midpoint, normal lo -> hi], ...].
 ## With `inner`, edges near the map edge are left out (no gate there: the border forest is).
 func _shared_edges(inner: bool = true) -> Dictionary:
@@ -1084,9 +1079,27 @@ func _walls(r: RandomNumberGenerator) -> void:
 	for l in links:
 		if str(l["gate"]) in ["bridge", "ford"]:
 			river_pairs[Vector2i(mini(l["a"], l["b"]), maxi(l["a"], l["b"]))] = true
+	# Template "rivers": [[zone ids of one bank], [zone ids of the other]]: the whole border
+	# between the two banks is one river (crossed only at its "bridge" gates).
+	for banks: Array in tpl.get("rivers", []):
+		var ia := {}
+		var ib := {}
+		for i in zones.size():
+			if (banks[0] as Array).has(zones[i]["id"]):
+				ia[i] = true
+			if (banks[1] as Array).has(zones[i]["id"]):
+				ib[i] = true
+		var edges: Array = []
+		for key: Vector2i in shared:
+			if (ia.has(key.x) and ib.has(key.y)) or (ia.has(key.y) and ib.has(key.x)):
+				edges.append_array(shared[key])
+				river_pairs[key] = "done"
+		if not edges.is_empty():
+			_river_border(edges)
 	for key: Vector2i in shared:
 		if river_pairs.has(key):
-			_river_border(shared[key])
+			if str(river_pairs[key]) != "done":
+				_river_border(shared[key])
 			continue
 		for e: Array in shared[key]:
 			var m: Vector2 = e[0] + Vector2(r.randf_range(-8, 8), r.randf_range(-8, 8))
@@ -1096,6 +1109,9 @@ func _walls(r: RandomNumberGenerator) -> void:
 				rad = minf(rad, gap / 1.15)
 				if rad < 55.0:
 					continue
+			elif _wall_near(m, WALL_SPACING):
+				continue  # thinned: one blob per ~WALL_SPACING px of border is enough
+			_wall_index(m)
 			walls.append({"center": m, "radius": rad})
 			kit._add_blocker(m, rad * 0.8)
 			# Near the map edge the belt is tied into the border forest (which may be thin).
@@ -1112,6 +1128,28 @@ func _walls(r: RandomNumberGenerator) -> void:
 				for k in range(1, steps + 1):
 					walls.append({"center": m.lerp(tie, float(k) / steps), "radius": rad})
 	stats["walls"] = walls.size()
+
+
+## Least distance between two wall blobs (the belt stays closed: blobs are >= 2x this wide).
+const WALL_SPACING := 48.0
+var _wall_grid: Dictionary = {}
+
+
+func _wall_index(p: Vector2) -> void:
+	var k := Vector2i((p / WALL_SPACING).floor())
+	if not _wall_grid.has(k):
+		_wall_grid[k] = []
+	(_wall_grid[k] as Array).append(p)
+
+
+func _wall_near(p: Vector2, d: float) -> bool:
+	var k := Vector2i((p / WALL_SPACING).floor())
+	for y in range(k.y - 1, k.y + 2):
+		for x in range(k.x - 1, k.x + 2):
+			for q: Vector2 in _wall_grid.get(Vector2i(x, y), []):
+				if q.distance_to(p) < d:
+					return true
+	return false
 
 
 ## River width (world px) of a river border.
@@ -1339,7 +1377,9 @@ func _lair_count(z: Dictionary, r: RandomNumberGenerator) -> int:
 			return 1 + (1 if float(z["area"]) > LAIR_AREA * 2.2 else 0)
 		"outpost", "village":
 			return 1
-	return clampi(int(round(float(z["area"]) / LAIR_AREA)), 1, LAIR_CAP)
+	# By area, capped by tier: the first wilds stay light (they raid from the start).
+	var cap: int = [0, 1, 2, 3, 3, 3][clampi(int(z["tier"]), 0, 5)]
+	return clampi(int(round(float(z["area"]) / LAIR_AREA)), 1, cap)
 
 
 ## The zone a "must" item goes to: "zone" names a zone or group id, or filters {type, biome,
@@ -1421,6 +1461,7 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 		if int(zones[other]["depth"]) < int(z["depth"]) and l.has("pos"):
 			entry = l["pos"]
 	var spot := Vector2.INF
+	var near_first := int(z["tier"]) <= 1 and size.x > 7000.0 and not ResourceLoader.exists(CAMPAIGN_DIR + layout.map_id + ".gd")
 	for need: float in DEN_DEPTH:
 		var best := -INF
 		for i in zone_cells[zi]:
@@ -1447,7 +1488,14 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 				continue
 			var score := r.randf() * 250.0 + minf(near_den, 1500.0) * 0.4
 			if entry != Vector2.INF:
-				score += p.distance_to(entry)
+				# "near": "gate" (a must item): by the way in (toll caves at their bridge).
+				if str(overrides.get("near", "")) == "gate":
+					score -= p.distance_to(entry) * 2.0
+				elif near_first:
+					# Big random maps: the first lairs a short walk past the pass, not in the far corner.
+					score -= absf(p.distance_to(entry) - 800.0) * 1.5
+				else:
+					score += p.distance_to(entry)
 			if score > best:
 				best = score
 				spot = p
@@ -1473,13 +1521,96 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 	spec["family"] = family
 	spec["zone"] = str(z["id"])
 	spec["tier"] = tier
+	if z.has("lair_tag"):
+		spec["tag"] = str(z["lair_tag"])
 	spec.merge(overrides, true)
+	spec.erase("near")
+	if spec.has("boss_slot"):
+		spec["family"] = "boss"  # never counted with the regular lairs of its family
 	if not spec.has("name"):
 		var lair := str(spec["lair"])
 		spec["name"] = Config.LAIRS[lair]["name"] if Config.LAIRS.has(lair) else "Monster Lair"
 	kit.den(spot, spec)
 	(z["dens"] as Array).append(layout.dens.size() - 1)
 	return layout.dens.size() - 1
+
+
+# --- Pressure budget (docs/MAPGEN-PLAN.md 4.3) ----------------------------------------------
+
+## Strength of a monster (HP x damage per second, with level scaling), in wolves of level 1.
+static func monster_power(kind: String, level: int) -> float:
+	var d: Dictionary = Config.ENEMIES.get(kind, Config.ENEMIES[Config.FALLBACK_ENEMY])
+	var ml: Dictionary = Config.MONSTER_LEVEL
+	var bonus := mini(level, 10) - 1
+	var epic := maxi(0, level - 10)
+	var hp := float(d["max_hp"]) * (1.0 + float(ml["health"]) * bonus) * pow(float(ml["epic_health"]), epic)
+	var dps := float(d["damage"]) * (1.0 + float(ml["damage"]) * bonus) * pow(float(ml["epic_damage"]), epic) / float(d["attack_cooldown"])
+	var w: Dictionary = Config.ENEMIES["wolf"]
+	return hp * dps / (float(w["max_hp"]) * float(w["damage"]) / float(w["attack_cooldown"]))
+
+
+## Threat of a lair: monsters alive at once x the average strength of what it spawns.
+static func den_threat(d: Dictionary) -> float:
+	var lair: Dictionary = Config.LAIRS.get(str(d.get("lair", "lair")), {})
+	var kinds: Array = d.get("enemies", lair.get("enemies", ["wolf"]))
+	if str(d.get("lair", "lair")) == "lair" and not d.has("enemies"):
+		kinds = [str(d.get("kind", "wolf"))]
+	var ll := int(d.get("lair_level", 1)) - 1
+	var lv := int(round((int(d.get("min_level", 1)) + int(d.get("max_level", 1))) / 2.0)) + ll
+	var sum := 0.0
+	for k: String in kinds:
+		sum += monster_power(k, lv)
+	return float(int(d.get("max_alive", 1)) + ll) * sum / maxf(1.0, kinds.size())
+
+
+## Threat of the front awake from the start (tier 0-1 zones), in wolves of level 1, by size.
+const FRONT_BUDGET := {"S": 4.0, "M": 5.0, "L": 6.0, "XL": 7.0}
+
+
+## Per-zone threat (zones[*].threat, for the batch and the docs). The front that raids from the
+## start may not exceed FRONT_BUDGET: its strongest lairs become plain wolf dens until it fits.
+func _budget(r: RandomNumberGenerator) -> void:
+	if not bool(tpl.get("budget", true)):
+		return
+	var front: Array[int] = []
+	for zi in zones.size():
+		var t := 0.0
+		for di: int in zones[zi]["dens"]:
+			t += den_threat(layout.dens[di])
+		zones[zi]["threat"] = t
+		if int(zones[zi]["tier"]) <= 1:
+			for di: int in zones[zi]["dens"]:
+				if not layout.dens[di].has("boss_slot"):
+					front.append(di)
+	var budget: float = FRONT_BUDGET.get(size_name(size), 5.0)
+	var total := 0.0
+	for di in front:
+		total += den_threat(layout.dens[di])
+	var softened := 0
+	while total > budget and softened < front.size():
+		var worst := -1
+		var wt := 0.0
+		for di in front:
+			var t := den_threat(layout.dens[di])
+			if t > wt and str(layout.dens[di].get("family", "")) != "lair":
+				wt = t
+				worst = di
+		if worst < 0:
+			break
+		var d: Dictionary = layout.dens[worst]
+		for k: String in ["enemies", "name"]:
+			d.erase(k)
+		d["lair"] = "lair"
+		d["kind"] = "wolf"
+		d["family"] = "lair"
+		d["name"] = Config.LAIRS["lair"]["name"]
+		d["max_alive"] = 1
+		total = 0.0
+		for di in front:
+			total += den_threat(layout.dens[di])
+		softened += 1
+	stats["front_threat"] = snappedf(total, 0.1)
+	stats["front_softened"] = softened
 
 
 # --- Gate guards, names ---------------------------------------------------------------------
@@ -1498,6 +1629,8 @@ const CAMP_KINDS := {
 ## A guard camp on the far side of every "guard" gate (layout.sites kind "camp"): a standing
 ## group that does not grow and holds the pass; killing it opens the gate (the zone wakes).
 func _camps(r: RandomNumberGenerator) -> void:
+	if not bool(tpl.get("camps", true)):
+		return
 	for li in links.size():
 		var l := links[li]
 		if str(l["gate"]) != "guard" or not l.has("pos"):
@@ -1516,9 +1649,9 @@ func _camps(r: RandomNumberGenerator) -> void:
 			if Config.ENEMIES.has(kind):
 				group.append(kind)
 		var lv := _level_range(tier)
-		# The guards are the zone's strongest: opening the pass is the zone's entrance exam.
+		# The guards are of the zone's entry level: opening the pass is the zone's entrance exam.
 		layout.sites.append({"kind": "camp", "pos": pos, "zone": str(z["id"]), "link": li, "monsters": group,
-			"level": int(lv[1]), "tier": tier})
+			"level": int(lv[0]), "tier": tier})
 		l["camp"] = layout.sites.size() - 1
 		kit.keep_clear(pos, 140.0)
 
@@ -1531,8 +1664,11 @@ const SHRINE_XP := [40.0, 80.0, 300.0, 700.0, 2000.0, 4000.0]
 
 
 ## Places worth a visit in every zone (layout.sites: chest, chest_big, shrine, ruins; ruins get
-## a camp of guards). Counts by zone type and area; values by tier.
+## a camp of guards). Counts by zone type and area; values by tier. Templates with
+## "auto_sites": false (campaign maps, economy tuned by hand) get none.
 func _sites(r: RandomNumberGenerator) -> void:
+	if not bool(tpl.get("auto_sites", true)):
+		return
 	for zi in zones.size():
 		var z := zones[zi]
 		var tier := clampi(int(z["tier"]), 0, 5)
@@ -1600,18 +1736,148 @@ func _markers(r: RandomNumberGenerator) -> void:
 			var key := "%s-%s" % [zones[l["a"]]["id"], zones[l["b"]]["id"]]
 			m["gate:" + key] = l["pos"]
 			m["rally:" + key] = l["rally"]
+	# Lairs: "lair:<index>" and, for tagged ones, "<tag>_<n>" (1-based, in placement order).
+	var tag_n := {}
+	for di in layout.dens.size():
+		var d: Dictionary = layout.dens[di]
+		m["lair:%d" % di] = d["pos"]
+		if d.has("tag"):
+			tag_n[d["tag"]] = int(tag_n.get(d["tag"], 0)) + 1
+			m["%s_%d" % [d["tag"], tag_n[d["tag"]]]] = d["pos"]
+			if not m.has(str(d["tag"])):
+				m[str(d["tag"])] = d["pos"]  # the first of a tag also under the plain tag
 	for zi in zones.size():
 		for st: Dictionary in zones[zi].get("sites", []):
 			if not st.has("marker"):
 				continue
-			var pos := _site_spot(zi, r)
+			var pos := _marker_spot(zi, st, r)
 			if pos == Vector2.INF:
 				errors.append("no spot for marker %s in %s" % [st["marker"], zones[zi]["id"]])
 				continue
 			m[str(st["marker"])] = pos
 			kit.keep_clear(pos, float(st.get("clear", 120.0)))
 			layout.sites.append({"kind": "marker", "name": str(st["marker"]), "pos": pos, "zone": str(zones[zi]["id"])})
-	layout.data["markers"] = m
+	# Map-edge points ("edge_markers": {name: {"zone": id, "edge": "east" | "west" | "north" |
+	# "south"}}): on that edge, level with the zone's core, with an open way into the zone.
+	var em: Dictionary = tpl.get("edge_markers", {})
+	for name: String in em:
+		var spec: Dictionary = em[name]
+		var zi := -1
+		for i in zones.size():
+			if str(zones[i]["id"]) == str(spec.get("zone", "")):
+				zi = i
+		if zi < 0:
+			errors.append("edge marker %s: no zone %s" % [name, spec.get("zone", "")])
+			continue
+		var core: Vector2 = zones[zi]["core"]
+		var p := core
+		match str(spec.get("edge", "east")):
+			"east": p = Vector2(rect.end.x - 40.0, core.y)
+			"west": p = Vector2(rect.position.x + 40.0, core.y)
+			"north": p = Vector2(core.x, rect.position.y + 40.0)
+			"south": p = Vector2(core.x, rect.end.y - 40.0)
+		m[name] = p
+		kit.keep_path_open(p, core, 130.0)
+	# Aliases: "bridge_1": "gate:nw-ne" and the like.
+	var al: Dictionary = tpl.get("alias", {})
+	for name: String in al:
+		if m.has(str(al[name])):
+			m[name] = m[str(al[name])]
+		else:
+			errors.append("alias %s: no marker %s" % [name, al[name]])
+	# Routes ("routes": {name: [marker, marker, ...]}): walkable lines through the gates, kept
+	# open (caravans); the value is a PackedVector2Array.
+	var rt: Dictionary = tpl.get("routes", {})
+	for name: String in rt:
+		var pts := PackedVector2Array()
+		var ok := true
+		var stops: Array = rt[name]
+		for k in stops.size() - 1:
+			var a: Variant = m.get(str(stops[k]))
+			var b: Variant = m.get(str(stops[k + 1]))
+			if a == null or b == null:
+				ok = false
+				break
+			var leg := route(a, b)
+			if leg.is_empty():
+				# Edge points sit in the border forest: route from their zone's core.
+				leg = route(_inside(a), _inside(b))
+				if not leg.is_empty():
+					leg.insert(0, a)
+					leg.append(b)
+			if leg.is_empty():
+				ok = false
+				break
+			if not pts.is_empty():
+				leg.remove_at(0)
+			pts.append_array(leg)
+		if not ok:
+			errors.append("route %s: no way through" % name)
+			continue
+		m[name] = pts
+		for k in pts.size() - 1:
+			kit.keep_path_open(pts[k], pts[k + 1], 130.0)
+	kit.data["markers"] = m
+
+
+## A routable point near p (map-edge markers lie in the border forest).
+func _inside(p: Vector2) -> Vector2:
+	var c := cell_of(p)
+	if not astar.is_point_solid(Vector2i(c % gw, c / gw)):
+		return p
+	var zi := cell_zone[c]
+	return zones[zi].get("core", zones[zi]["pos"])
+
+
+## A spot for a template marker in zone zi. st: "near": "gate" (by the way in, ~350 px inside),
+## "den" (300-500 px from the zone's first lair), "far" (far side from the way in), else any;
+## "depth" (least distance from the zone border, default 120).
+func _marker_spot(zi: int, st: Dictionary, r: RandomNumberGenerator) -> Vector2:
+	var z := zones[zi]
+	var entry := Vector2.INF
+	for li: int in z["gates"]:
+		var l := links[li]
+		var other: int = l["b"] if int(l["a"]) == zi else l["a"]
+		if l.has("pos") and (entry == Vector2.INF or int(zones[other]["depth"]) < int(z["depth"])):
+			entry = l["pos"]
+	var den := Vector2.INF
+	for di: int in z["dens"]:
+		den = layout.dens[di]["pos"]
+		break
+	var near := str(st.get("near", ""))
+	var best := Vector2.INF
+	var best_score := INF
+	for i in zone_cells[zi]:
+		if edge_d[i] < float(st.get("depth", 120.0)):
+			continue
+		var p := cell_center(i)
+		if p.distance_to(layout.town) < 450.0:
+			continue
+		var ok := true
+		for d in layout.dens:
+			if p.distance_to(d["pos"]) < 260.0:
+				ok = false
+				break
+		for l in links:
+			if ok and l.has("pos") and p.distance_to(l["pos"]) < 200.0:
+				ok = false
+		if not ok:
+			continue
+		var score := r.randf() * 100.0
+		match near:
+			"gate":
+				if entry != Vector2.INF:
+					score += absf(p.distance_to(entry) - 350.0)
+			"den":
+				if den != Vector2.INF:
+					score += absf(p.distance_to(den) - 400.0)
+			"far":
+				if entry != Vector2.INF:
+					score -= p.distance_to(entry)
+		if score < best_score:
+			best_score = score
+			best = p
+	return best
 
 
 ## A free spot for a site in zone zi (inside, away from lairs, gates, other sites and the town),
@@ -1702,6 +1968,14 @@ func _routes() -> void:
 			continue
 		_add_path(pts, width)
 		n_paths += 1
+	# Every zone's heart is reachable too (zones without lairs: treasure lands, junctions).
+	# Campaign layouts are left as they were tuned (their zones are reached through lairs).
+	var campaign := ResourceLoader.exists(CAMPAIGN_DIR + layout.map_id + ".gd")
+	for z in zones:
+		if not campaign and (z["dens"] as Array).is_empty() and z.has("core") and z != zones[start]:
+			var pts := route(layout.town, z["core"])
+			if not pts.is_empty():
+				_add_path(pts, width)
 	for l in links:
 		if not l.has("pos"):
 			errors.append("no gate for %s-%s" % [zones[l["a"]]["id"], zones[l["b"]]["id"]])

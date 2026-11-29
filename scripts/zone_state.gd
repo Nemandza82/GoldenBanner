@@ -23,6 +23,8 @@ var woke_at := PackedFloat32Array()
 ## Guard camps (layout.sites index) already broken.
 var camps_down: Dictionary = {}
 var _index: Dictionary = {}
+## Zones kept dormant until an event wakes them (zone "wake": "event", or hold()).
+var held: Dictionary = {}
 var _check := 0.0
 
 
@@ -33,7 +35,15 @@ func setup(l: MapLayout) -> ZoneState:
 	woke_at.resize(n)
 	for i in n:
 		_index[str(layout.zones[i]["id"])] = i
-		state[i] = AWAKE if int(layout.zones[i].get("tier", 1)) <= 1 else DORMANT
+		state[i] = AWAKE if int(layout.zones[i].get("tier", 1)) <= 1 or not bool(layout.data.get("dormancy", true)) else DORMANT
+		# Zone "wake": "event" = only an event wakes it (no timer, no hero entry, no camp);
+		# "awake" = awake from the start.
+		match str(layout.zones[i].get("wake", "auto")):
+			"event":
+				state[i] = DORMANT
+				held[i] = true
+			"awake":
+				state[i] = AWAKE
 		woke_at[i] = 0.0 if state[i] == AWAKE else -1.0
 	# Zones behind an open gate from an awake zone are awake too (no wall keeps them out).
 	var changed := true
@@ -114,9 +124,38 @@ func depth_at(p: Vector2) -> float:
 	return (g["depth"] as PackedFloat32Array)[c.y * int(g["w"]) + c.x]
 
 
-## Wakes zone i; `why` starts the message ("Heroes entered new lands.").
-func wake(i: int, why: String) -> void:
-	if i < 0 or state[i] != DORMANT:
+# --- API for map events (scenario / trigger system) -------------------------------------
+
+## Wakes a zone by id now (an event action); also releases a hold. False if no such zone.
+func wake_zone(zone_id: String, why: String = "") -> bool:
+	var i := index_of(zone_id)
+	if i < 0:
+		return false
+	held.erase(i)
+	wake(i, why, true)
+	return true
+
+
+## Keeps a zone dormant (true) until wake_zone(), or lets it wake by the usual rules (false).
+func hold(zone_id: String, on: bool = true) -> void:
+	var i := index_of(zone_id)
+	if i < 0:
+		return
+	if on:
+		held[i] = true
+	else:
+		held.erase(i)
+
+
+func state_of(zone_id: String) -> String:
+	var i := index_of(zone_id)
+	return STATE_NAMES[state[i]] if i >= 0 else ""
+
+
+## Wakes zone i; `why` starts the message ("Heroes entered new lands."). A held zone wakes only
+## when `forced` (wake_zone).
+func wake(i: int, why: String, forced: bool = false) -> void:
+	if i < 0 or state[i] != DORMANT or (held.has(i) and not forced):
 		return
 	state[i] = AWAKE
 	woke_at[i] = Game.elapsed
@@ -188,7 +227,7 @@ func summary() -> String:
 
 
 func save() -> Dictionary:
-	return {"state": state, "woke_at": woke_at, "camps_down": camps_down.duplicate()}
+	return {"state": state, "woke_at": woke_at, "camps_down": camps_down.duplicate(), "held": held.keys()}
 
 
 func restore(d: Dictionary) -> void:
@@ -197,3 +236,7 @@ func restore(d: Dictionary) -> void:
 		state = st
 		woke_at = d.get("woke_at", woke_at)
 	camps_down = (d.get("camps_down", {}) as Dictionary).duplicate()
+	if d.has("held"):
+		held.clear()
+		for i: int in d["held"]:
+			held[i] = true

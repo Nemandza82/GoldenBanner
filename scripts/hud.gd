@@ -32,6 +32,12 @@ var _objective: Label
 var _grace: Label
 var _hint: Label
 var _toasts: VBoxContainer
+var _objectives: PanelContainer
+var _objective_box: VBoxContainer
+var _banner: PanelContainer
+var _banner_title: Label
+var _banner_text: Label
+var _banner_tween: Tween
 ## id -> [Button, cost]
 var _build_buttons: Dictionary = {}
 var _overlay_title: Label
@@ -175,6 +181,33 @@ func _build_top(root: Control) -> void:
 	_toasts.size = Vector2(800, 0)
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_toasts)
+	# Quest objectives (Scenario), top-left: one line each with its progress.
+	_objectives = PanelContainer.new()
+	_objectives.position = Vector2(12, 12)
+	_objectives.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objectives.visible = false
+	root.add_child(_objectives)
+	_objective_box = VBoxContainer.new()
+	_objective_box.add_theme_constant_override("separation", 2)
+	_objectives.add_child(_objective_box)
+	# Narrator banner (Reeve Aldwin), upper middle.
+	_banner = PanelContainer.new()
+	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_banner.position.y = 150
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	root.add_child(_banner)
+	var bv := VBoxContainer.new()
+	_banner.add_child(bv)
+	_banner_title = make_label("", 15, Color(0.85, 0.7, 0.45))
+	_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bv.add_child(_banner_title)
+	_banner_text = make_label("", 22, Color(1.0, 0.9, 0.65))
+	_banner_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_banner_text.custom_minimum_size = Vector2(640, 0)
+	bv.add_child(_banner_text)
 
 
 func _build_bottom(root: Control) -> void:
@@ -426,6 +459,39 @@ func toast(text: String) -> void:
 	tw.tween_interval(TOAST_TIME)
 	tw.tween_property(l, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(l.queue_free)
+
+
+## Quest objectives: lines of [text, state ("open"/"done"/"failed"), progress text].
+func set_objectives(lines: Array) -> void:
+	_objectives.visible = not lines.is_empty()
+	while _objective_box.get_child_count() < lines.size() + 1:
+		_objective_box.add_child(make_label("", 15))
+	(_objective_box.get_child(0) as Label).text = "Objectives"
+	(_objective_box.get_child(0) as Label).add_theme_color_override("font_color", Color(0.9, 0.78, 0.55))
+	for i in _objective_box.get_child_count() - 1:
+		var l := _objective_box.get_child(i + 1) as Label
+		if i >= lines.size():
+			l.visible = false
+			continue
+		var ln: Array = lines[i]
+		var mark := "[x]" if ln[1] == "done" else ("[!]" if ln[1] == "failed" else "[ ]")
+		l.visible = true
+		l.text = "%s %s%s" % [mark, ln[0], ("  " + str(ln[2])) if str(ln[2]) != "" else ""]
+		l.add_theme_color_override("font_color", Color(0.6, 0.85, 0.55) if ln[1] == "done" else (Color(0.9, 0.4, 0.35) if ln[1] == "failed" else TEXT))
+
+
+## A narrator card: title (speaker) and text, fades after a few seconds.
+func banner(text: String, title: String = "") -> void:
+	_banner_title.text = title
+	_banner_text.text = text
+	_banner.visible = true
+	_banner.modulate.a = 1.0
+	if _banner_tween != null:
+		_banner_tween.kill()
+	_banner_tween = create_tween()
+	_banner_tween.tween_interval(6.0 + text.length() * 0.03)
+	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.8)
+	_banner_tween.tween_callback(func() -> void: _banner.visible = false)
 
 
 func set_hint(text: String) -> void:

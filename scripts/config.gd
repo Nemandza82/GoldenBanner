@@ -112,7 +112,7 @@ const XP_BOSS_PER_LEVEL := 100
 ## BOSS_LEVEL_EXTRA_HARD. Campaign maps set their own ("boss_dens": {lair: {"boss_level": n}}).
 const BOSS_LEVEL_BY_DIFFICULTY := [2, 3, 5, 7, 9]
 ## Random maps by size (docs/MAPGEN-PLAN.md 4.5): bigger maps, stronger bosses (heroes grow more).
-const BOSS_LEVEL_BY_SIZE := {"S": [2, 3, 5, 7, 9], "M": [4, 6, 8, 10, 12], "L": [10, 14, 17, 20, 23], "XL": [18, 22, 25, 28, 30]}
+const BOSS_LEVEL_BY_SIZE := {"S": [2, 3, 5, 7, 9], "M": [3, 4, 6, 8, 10], "L": [10, 14, 17, 20, 23], "XL": [18, 22, 25, 28, 30]}
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag.
 const XP_FLAG := 10
@@ -251,7 +251,20 @@ const FLEE_SPEED_MULT := 1.35
 ## Hurt heroes weigh rewards by their health: factor = HURT_MIN + (1 - HURT_MIN) * hp^2.
 const HURT_MIN := 0.2
 ## Heroes share targets: score / (1 + pursuers), and at most this many heroes per target.
-const MAX_PURSUERS := {"flags": 2, "monsters": 2, "lairs": 6}
+## Shared payout of a kill (bounty + gold): a participant is a hero who damaged the target (or
+## healed such a hero) in the last BOUNTY_SHARE_WINDOW s and is within BOUNTY_SHARE_RADIUS when it
+## falls; BOUNTY_SHARE_EQUAL of the pot is split equally, the rest by contribution (damage; a
+## healer's healing counts x HEAL_CREDIT). Other participants get SHARE_XP of the kill's XP.
+const BOUNTY_SHARE_WINDOW := 20.0
+const BOUNTY_SHARE_RADIUS := 600.0
+const BOUNTY_SHARE_EQUAL := 0.5
+const HEAL_CREDIT := 0.5
+const SHARE_XP := 0.5
+## Quest caravan (Troll Bridge): waits up to "wait" s at the edge for a guard, guards stay within
+## "guard_radius" and share its bounty + reward when it leaves the map (and "xp" each).
+const CARAVAN := {"max_hp": 600.0, "speed": 32.0, "wait": 90.0, "guard_radius": 160.0, "xp": 60.0,
+	"placeholder": {"art": "worker", "tint": Color(0.95, 0.82, 0.6), "scale": 1.5}}
+const MAX_PURSUERS := {"caravans": 4, "flags": 2, "monsters": 2, "lairs": 6}
 ## Rogues with nothing worth doing may go drinking at a tavern (chance per second while idle):
 ## they spend gold (the kingdom keeps the tavern tax), ignore raids and leave for a good bounty,
 ## when the time is up or the gold runs out. Time is scaled by greed and gold carried.
@@ -338,6 +351,28 @@ const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
 ## "growth", "size_cap") are scaled by WAVE_EXTRA_MULT.
 const WAVE_DEN_SHARE := 0.5
 const WAVE_EXTRA_MULT := 0.5
+## Creep tiers in raid waves: stronger creeps join the waves later, so heroes level up on the
+## weak ones first. Each tier has its own wave timer: "weak" uses the map's "raids" "first" /
+## "interval"; the others RAID_TIERS (map "raids" "tiers": {"medium": {...}} overrides any key).
+## Timers due within RAID_MERGE s of each other fire as one big wave with a stronger warning.
+## A non-weak tier brings "per_wave" monsters, one more every "grow_waves" of its waves, up to
+## "cap"; its monsters at the lairs stay home and guard until their tier marches. Kinds not
+## listed are "weak"; bosses are "elite" (never in timed waves, only quest events).
+const CREEP_TIER := {
+	"dire_wolf": "medium", "wild_boar": "medium", "drowner": "medium", "toad": "medium",
+	"cave_troll": "strong", "wyvern": "strong",
+}
+const RAID_TIERS := {
+	"medium": {"first": 480.0, "interval": 360.0, "per_wave": 2, "grow_waves": 2, "cap": 4},
+	"strong": {"first": 900.0, "interval": 720.0, "per_wave": 1, "grow_waves": 2, "cap": 3},
+}
+const RAID_MERGE := 60.0
+
+
+static func creep_tier(kind: String) -> String:
+	if bool((ENEMIES.get(kind, {}) as Dictionary).get("boss", false)):
+		return "elite"
+	return str(CREEP_TIER.get(kind, "weak"))
 ## Raid pack members only turn on heroes this close (they keep marching on the town).
 const RAIDER_AGGRO := 45.0
 

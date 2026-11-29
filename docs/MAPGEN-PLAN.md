@@ -3,36 +3,80 @@
 Status: u izradi (2026-11-29). Brojke su polazne vrednosti za merenje, ne konačne. Odluke koje
 važe vode se u [PLAN.md](PLAN.md).
 
-## Stanje implementacije (2026-11-29)
-- **M0 gotovo:** `tools/mapgen_batch.gd` (batch po šablonu/veličini, validatori, provera curenja
-  između zona, determinizam, CSV, slike), `LayoutPreview` crta zone, zidove, kapije, mesta, logore.
-  `--zone-check` u igri proverava pravu nav masku (curenje + dostupnost) i izlazi.
-- **M1 gotovo:** `scripts/mapgen/` (`zone_template.gd`, `zone_gen.gd`, `zone_check.gd`,
-  `templates/`). Raspored: radijalno stablo + sile + zamene (bez ukrštanja veza), oblici po
-  „skeletu“ zone (centar + polovine veza, pa se povezane zone uvek dodiruju), šumski pojasevi na
-  granicama, kapije, reke kao granica za `bridge`/`ford` (most sam nastaje), rute kroz kapije,
-  jazbine po biomu i tieru, dekor po biomu, biomi terena iz zona. Mapa je `zone:<šablon>`
-  (`--template=<id>`, ili `--generator=zones`), radi i nastavak igre.
-- **M2 delom:** logori čuvara na `guard` kapijama (stalni, leash), uspavane zone (`zone_state.gd`:
-  budi ih pad logora, heroj duboko u zoni bez čuvara, tajmer po tieru), talasi i rast samo iz
-  budnih zona. Nema još: `sealed` (ključ/nivo zamka).
-- **M3 delom:** škrinje, velika škrinja, svetilište (XP + lečenje), ruševine (zlato + XP + čuvari)
-  kao `Treasure` (placeholder crtež, art kasnije u `assets/sites/<kind>.png`), heroji ih uzimaju
-  po ličnosti kad ih vide.
-- **M4 delom:** nivoi po tieru i veličini mape, boss po veličini x težini (4.5), zmaj Extra Hard
-  samo na XL, XP jazbine raste sa nivoom (od nivoa 3), L/XL pobeda: bossovi + 80% jazbina.
-  Budžeti pritiska po zoni još nisu.
-- **M6 delom:** ekran random mape ima red LAND (Regions / šabloni / Classic). Šabloni: `s_star`,
-  `m_crossroads`, `m_valley`, `l_regions`, `xl_realms`. Markeri za događaje kampanje
-  (`layout.data.markers`: `zone:<id>`, `gate:<a>-<b>`, `rally:<a>-<b>` i zonski `sites: [{marker}]`).
-- **Batch (20 seed-ova, provera curenja):** S 20/20, M crossroads 20/20, M valley 19/20 (jedan
-  lažni alarm grube provere; prava nav maska OK), L 20/20. Vreme: S ~20 ms, M ~150 ms, L ~330 ms.
-  **XL (`xl_realms`) još ne prolazi** (zone se ne dodiruju u 3-4 veze); u radu.
-- **Autoplay:** S/M zonske mape bot gubi kao i na klasičnim random mapama (random mape nisu
-  balansirane; isti ishod na klasičnom S). Balans random mapa ide uz budžete (M4).
-- **Kampanja se NE prebacuje** dok korisnik ne odluči kako se prave mape kampanje. Format već
-  podržava: fiksne pozicije zona (`at`), pozicije-vodilje (`hint`), ogledalo (`mirror`),
-  odabrane seed-ove (`seeds`) i zonske markere za događaje.
+## Stanje implementacije (2026-11-29, veče)
+- **M0, M1 gotovi.** Alati: `tools/mapgen_batch.gd` (`--template=`, `--campaign=<id|all>`,
+  `--closed` provera curenja, determinizam, CSV, slike), `--zone-check` u igri (prava nav maska).
+- **Raspored:** radijalno stablo + sile + zamene bez ukrštanja veza; oblici po „skeletu“ zone
+  (centar + polovine veza), pa se povezane zone uvek dodiruju; L/XL oblikuje na gruboj mreži.
+  Šabloni mogu da fiksiraju zonu (`at`), da je usmere (`hint`), da se ogledaju (`mirror`) i da
+  imaju odabrane seed-ove (`seeds`).
+- **Granice:** šumski pojasevi (proređeni, jeftiniji za XL), reke za `bridge`/`ford` i
+  `rivers` (cela granica dve obale je jedna reka, prelaz samo na mostovima).
+- **M2:** logori čuvara na `guard` kapijama (`camps`), uspavane zone (`dormancy`, `zone_state.gd`).
+  Uspavane zone NE diraju stanja jazbina (`dormant`/`sealed` su zastavice jazbine, agent za
+  mehaniku). API za događaje: `kingdom.zones.wake_zone(id)`, `hold(id)`, `state_of(id)`; zona
+  `"wake": "event"` spava dok je događaj ne probudi.
+- **M3:** škrinje, svetilišta, ruševine (`Treasure`, placeholder crtež; `auto_sites`).
+- **M4 delom:** nivoi po tieru i veličini (S/M kraće krive, L/XL tabela 4.1), boss po veličini x
+  težini (M ublažen: 3/4/6/8/10), XP jazbine raste sa nivoom (od nivoa 3), broj jazbina po zoni
+  ograničen tierom (T1 najviše 1, T2 2, T3+ 3), logori čuvara na ulaznom nivou zone, porodice
+  groblja i močvare tek od T2, rast jazbina na zonskim random mapama ograničen (S 2, M 3, L 5,
+  XL 8), L/XL sporiji talasi i duži mir (x1,3 / x1,5). Bot: istražuje budne zone (centri zona i
+  okolina jazbina), stavlja bounty na čuvare kapija kad ima 5+ heroja. Gajevi (veprovi) tek od T2.
+  Rezultati bota (Normal, 40 min igre): S 4/4 pobeda (~9 min); M oko pola partija stigne do
+  bossa (ostane 1 jazbina), ostatak poraz posle 20-27 min; L i XL bot gubi posle 10-27 min (sporo
+  otvara prolaze, malo zlata za bounty). Sledeće: budžet „pritiska“ po zoni (4.3) i bolji bot
+  za velike mape. Sve generisane mape prolaze batch bez grešaka.
+- **Budžet pritiska (4.3, prvi korak):** `ZoneGen.monster_power` / `den_threat` (HP x DPS sa
+  nivoom, u vukovima nivoa 1), `zones[*].threat`, a front budan od starta (T0-T1) je ograničen
+  (`FRONT_BUDGET`: S 4, M 5, L 6, XL 7); najjače jazbine fronta postaju obične vučje dok ne stane.
+  Batch prikazuje `front_threat` po seed-u. Kampanja je isključena (`"budget": false`).
+- **Učitavanje XL (2026-11-29 kasno):** crtanje terena 29 s → ~11 s, ukupno ~39 s → ~18 s.
+  Šta: biomi na velikim mapama po blokovima 2x2 / 4x4 ćelije, keš „sme li bara“ po ćeliji bioma,
+  prostorni indeks puteva i koridora, `_paint_ellipse` preskače već obojene ćelije, prsten plićaka
+  samo oko ivica bara, nav maska se pravi jednom (bila je dvaput) i čita svaku drugu ćeliju na
+  velikim mapama, `Game.load_nav_mask` čita bajtove. `--terrain-profile` ispisuje vreme po fazi.
+  Male mape (S/M) su iste kao pre (blokovi i uzorkovanje samo od 6000 px širine).
+- **Bot (pošten):** na zonskim mapama istražuje ivicu poznatog (magla), i to samo do mesta do
+  kojih postoji put; uz puteve gura što dalje (put vodi ka prolazima), van puteva najbliže.
+  `--bot-debug` ispisuje zastavice. L/XL: start i prsten T1 manji (bliže prve jazbine).
+- **Rezultati bota posle budžeta (Normal, 40 min igre, 2026-11-29 kasno):** S 3/3 pobeda (10-15 min);
+  M 2 pobede (35-38 min), 2 isteka vremena sa samo bossom živim; L 2/2 i XL 1/1 bez poraza, ali bot
+  za 40 min očisti samo 2-3 jazbine (istraživanje velike mape je sporo, zlata za zastavice malo).
+  Sledeće: L/XL tempo (jeftinije izviđanje ili bliže prve jazbine) i boss na M.
+- **Tempo L/XL i boss na M (2026-11-29 noć):** na random L/XL je start zona otkrivena od početka
+  (svoja zemlja), početno zlato x1,4 / x1,6, a prve (T1) jazbine stoje ~800 px iza prolaza umesto
+  u dalekom uglu (prve jazbine sada ~1.600 px od zamka umesto ~2.800). Bot: zastavica ide ~600 px
+  u mrak (ne na samu ivicu), ne ponavlja mesto koje je ostalo mračno, a kad u budnim zonama nema
+  šta da izviđa, ide u uspavane (tako dolazi i do bossa na M). Pokušaj bržeg buđenja dubokih zona
+  na S/M je vraćen (M je postao teži).
+  Bot (Normal, jedan seed po mapi, 30-40 min): S 2/2 pobeda; M 3 pobede, 2 poraza (20-30 min);
+  L i XL bot sada brzo nalazi prve jazbine, ali i dalje gubi ili ne stigne daleko za 40 min
+  (L poraz u 24. min). Balans L/XL ostaje otvoren; deo problema je i grub bot.
+- **Ivice bioma na L/XL** (blokovi 8/16 px) na snimku XL ne odskaču; ako korisniku zasmetaju,
+  sledeći korak je dither po ivici bloka.
+- **M6:** šabloni `s_star`, `m_crossroads`, `m_valley`, `l_regions`, `xl_realms`; red LAND na
+  ekranu random mape. Batch (10-20 seed-ova, provera curenja): svi prolaze, XL 15/15 (~1,5 s).
+- **M7 kampanja (raspored gotov, balans je posao agenta za mehaniku):** `scripts/mapgen/campaign/
+  <map id>.gd` (samo raspored; `info()` ostaje u `scripts/maps/`). Mape 1-2 fiksne (seed 1000 i
+  2002, zakucane zone), 3-5 šabloni M, 6-8 šabloni L. Svih 8: batch 6/6, `--zone-check` OK.
+
+### Ugovor sa sistemom događaja (agent za mehaniku)
+- **Tagovi jazbina** (`den["tag"]`): GV `wolf_den` x2; HH `wolf_den`, `boar_thicket`, `dire_den`;
+  Thornwood `bandit_cave`, `bandit_camp` x2, `grove_near`, `grove` x2, `elder_grove`; Troll Bridge
+  `troll_cave` x2, `bandit_cave`, `wolf_den`, `wyvern_roost`; Gallows Hill `graveyard` x3, `abbey`
+  (boss, NIKAD `graveyard`), `hag_marsh`; Wolfvale `wolf_king` (boss), `wolf_den` x2, `dire_den`,
+  `howling_den`, `grove`, `leech_pool`, `drowned_fen`; Stonebridge `toll_cave` x3, `lord_hold`
+  (boss), `bandit_cave`, `troll_cave`, `wyvern_roost`, `wolf_den`; King's Rest `bog_mother` (boss),
+  `nest` (zmaj), `barrow`, `swamp` x2, `dire_den`, `grove`, `bandit_cave`, `wyvern_roost`.
+  Boss jazbine imaju `family: "boss"` (ne broje se sa svojom porodicom).
+- **Markeri** (`layout.data.markers`, ime → Vector2; rute → PackedVector2Array): svaka jazbina
+  `lair:<i>`, tag (prva) i `<tag>_<n>`; `zone:<id>`, `gate:<a>-<b>`, `rally:<a>-<b>`. Po mapi:
+  GV `chest_1`, `chest_2`; Thornwood `grove_chest_1/2`; Troll Bridge `caravan_in` (istočna ivica),
+  `caravan_out` (zapadna), `route_a` (preko `bridge_1`), `route_b` (preko `bridge_2`),
+  `ambush_a/b`, `river_1/2`; Gallows `abbey`; Wolfvale `king_den`; Stonebridge `bridge_1..5`,
+  `toll_cave_1..3` (pećina i drži most i), `hold`; King's Rest `bog`, `nest`, `barrow`, `cage`.
+- Šablon nosi `require` (markeri i broj tagova) i batch/generator ga proverava.
 
 ---
 

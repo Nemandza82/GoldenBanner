@@ -66,9 +66,16 @@ func reset(rect: Rect2, world_node: Node2D) -> void:
 ## mask covers world_rect starting at its top-left corner).
 func load_nav_mask(mask: Image) -> void:
 	var c0 := cell_of(world_rect.position)
+	# Raw bytes (L8: 0 = blocked) instead of get_pixel per cell: big maps have ~0.5 M cells.
+	if mask.get_format() != Image.FORMAT_L8:
+		mask = mask.duplicate()
+		mask.convert(Image.FORMAT_L8)
+	var data := mask.get_data()
+	var mw := mask.get_width()
 	for y in mask.get_height():
-		for x in mask.get_width():
-			if mask.get_pixel(x, y).r < 0.5:
+		var row := y * mw
+		for x in mw:
+			if data[row + x] < 128:
 				var c := c0 + Vector2i(x, y)
 				if _in_region(c):
 					nav.set_point_solid(c, true)

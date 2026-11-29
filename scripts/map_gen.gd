@@ -88,6 +88,11 @@ static func generate_map(map_id: String, seed_value: int, size: Vector2 = Vector
 		if size == Vector2.ZERO:
 			size = ZoneGen.default_size(tpl)
 		return ZoneGen.generate(tpl, seed_value, size, {"map_id": map_id})
+	# Campaign maps built by the zone generator (Phase 3): scripts/mapgen/campaign/<map id>.gd
+	# holds the layout side (template(), optional touch(layout)); the map script keeps info().
+	var zl := ZoneGen.campaign_layout(map_id, seed_value, size)
+	if zl != null:
+		return zl
 	var script := map_script(map_id)
 	var info: Dictionary = script.call("info")
 	if size == Vector2.ZERO:

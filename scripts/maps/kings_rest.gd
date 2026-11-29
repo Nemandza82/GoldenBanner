@@ -8,6 +8,31 @@ extends RefCounted
 static func info() -> Dictionary:
 	return {
 		"name": "King's Rest",
+		# --- Quests ---
+		"story": {"intro": "The old king's grave. The swamp swallowed it, the dead guard the crypt, and beneath it all something breathes.",
+			"outro": "The dragon is dead. King's Rest is at peace, and so is your kingdom."},
+		"objectives": [
+			{"id": "bog", "kind": "kill", "target": "bog_mother", "text": "Slay the Bog Mother"},
+			{"id": "dragon", "kind": "kill", "target": "three_headed_dragon", "text": "Slay the Three-Headed Dragon", "hidden": true},
+		],
+		"lair_states": {"nest": "sealed"},
+		"events": [
+			{"id": "stirs", "when": {"time": {"at": 600}}, "do": [{"fx": "dragon_shadow"}, {"say": "It stirs.", "style": "banner"}]},
+			{"id": "swamp_boils", "when": {"time": {"at": 2400}}, "if": {"lair_alive": "bog_mother"},
+				"do": [{"raid_now": {"from": "swamp|bog_mother", "size": 5, "warn": 12}}, {"say": "The swamp boils!", "style": "banner"}]},
+			{"id": "cage", "when": {"lairs_destroyed": {"tag": "barrow", "count": "all"}},
+				"do": [{"reward": {"hero": {"kind": "knight", "name": "William", "level": 4, "at": "cage", "portrait": "res://assets/ui/portraits/warrior_08.png"}}},
+					{"spawn": {"kind": "skeleton", "count": 3, "level": 3, "at": "cage", "behavior": "hunt:William"}},
+					{"say": "The crypt is open! Sir William, long a prisoner, rides for your castle.", "style": "banner"}]},
+			{"id": "trembles", "when": {"killed": {"id": "bog_mother"}},
+				"do": [{"say": "The earth trembles beneath King's Rest...", "style": "banner"}, {"delay": 20, "set": "wake_dragon"}]},
+			{"id": "dragon_wakes", "when": {"time": {"at": 0, "every": 2}}, "once": false, "if": {"flag": "wake_dragon", "not": {"flag": "dragon_out"}},
+				"do": [{"set": "dragon_out"}, {"set_lair": {"id": "nest", "state": "awake"}}, {"spawn_boss": {"lair": "nest"}},
+					{"boss_sortie": {"id": "three_headed_dragon", "time": 90}}, {"objective": {"add": "dragon"}},
+					{"say": "The dragon wakes and flies for your castle! A bounty on it calls your heroes home.", "style": "banner"}]},
+			{"id": "servants", "when": {"hp_below": {"id": "three_headed_dragon", "frac": 0.33}},
+				"do": [{"raid_now": {"from": "all", "size": 4, "warn": 10}}, {"say": "Its servants answer!", "style": "banner"}]},
+		],
 		"description": ("The old kings' resting place is besieged from every side: wolves and spirits of the "
 			+ "groves, outlaws in the caves, the restless dead and the swamp brood of the Bog Mother. And "
 			+ "beyond them all, the Three-Headed Dragon wakes."),
@@ -26,7 +51,7 @@ static func info() -> Dictionary:
 		"boss_dens": {"bog_mother_lair": {"boss_level": 3},
 			"dragon_lair": {"boss_level": 8, "boss_stats": {"max_hp": 2400.0, "damage": 28.0}}},
 		# Finale: mixed raids from every family.
-		"raids": {"first": 400.0, "interval": 170.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.4,
+		"raids": {"first": 480.0, "interval": 200.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.4,
 			"pack": ["wolf", "bandit", "skeleton", "wolf", "ghoul", "giant_leech", "bandit_archer", "wolf"], "size_cap": 8},
 		"grace_period": 180.0,
 		"den_growth_interval": 240.0,
