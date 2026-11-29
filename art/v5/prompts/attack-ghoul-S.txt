@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of our GHOUL walking, facing SOUTH, toward the viewer (front view) (labelled on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the ghoul, including its lunging claw attack.
+
+Draw ONE row of 4 frames: the ghoul's CLAW LUNGE attack, facing SOUTH, toward the viewer (front view) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction):
+frame 1: crouches low, coiled, both clawed hands raised, mouth wide open;
+frame 2: leaps forward toward the facing direction, both arms thrust forward with claws spread;
+frame 3: slashes: one clawed arm sweeps down across in front of it at full reach, the other pulled back;
+frame 4: lands hunched, arms low, ready to lunge again.
+It lunges straight at the viewer: face, open mouth and claws toward us.
+Same ghoul, same size, design and colors as image 1 (gaunt hunched corpse, grey-brown rotting skin with dark red sores, stringy dark hair, glowing orange eyes, torn dark red loincloth). Keep its exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines, no blood splashes. No text. Only the 4 sprites on green.

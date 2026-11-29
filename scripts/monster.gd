@@ -1,7 +1,17 @@
 class_name Monster
 extends Unit
-## Monster spawned by a den. Attacks heroes it notices, otherwise marches on the nearest
-## building of the kingdom (so every monster is pressure on the town).
+## Monster spawned by a den (or a raid, or a boss). Who it goes for is a strategy picked by
+## Config.MONSTER_AI (override: --monster-ai=classic|natural):
+##   classic: heroes it notices, else a building close by, else a worker, else marches on the
+##            nearest building of the kingdom (every monster is pressure on the town);
+##   natural: guards its den (leash), hits back at whoever hurts it, keeps its target for a
+##            while, picks targets by its kind's taste (Config.ENEMIES "ai"); only raids march.
+## Kind traits are data in Config.ENEMIES: steal_gold, regen, ignores_armor, ranged,
+## prefers_heroes, pack_leader, charge, lifesteal, resist, boss phases.
+
+## Active targeting strategy ("classic" | "natural") and counters for test runs.
+static var ai_mode: String = Config.MONSTER_AI
+static var ai_stats: Dictionary = {}
 
 var enemy_kind: String = "wolf"
 var def: Dictionary = {}
@@ -10,6 +20,38 @@ var level: int = 1
 var den: Building = null
 ## Raid pack member: marches on the town's buildings and only fights heroes in its way (melee).
 var raider: bool = false
+## Gold a bandit stole from heroes; returned to the kingdom (or the killer) when it dies.
+var carried_gold: int = 0
+
+## Natural AI: where it lives (den door / spawn point), walking back there, the target's score
+## and since when it has it, the one that last hurt it, and the raid's chosen building.
+var home: Vector2 = Vector2(INF, INF)
+var returning: bool = false
+var _target_since: float = -100.0
+var _target_score: float = 0.0
+var _avenge: Entity = null
+var _avenge_at: float = -100.0
+var _raid_target: Building = null
+## Wild boar charge: ready for a doubled first hit after a run-up.
+var _charge_ready: bool = false
+## Bosses: phases already used (index into def "phases"), hiding in the lair until this time.
+var _phases_done: Array[int] = []
+var _hidden_until: float = -1.0
+## A fled boss sitting inside its lair (hidden from the fog view too).
+var in_lair: bool = false
+
+
+static func note(key: String) -> void:
+	ai_stats[key] = int(ai_stats.get(key, 0)) + 1
+
+
+static func stats_text() -> String:
+	var keys := ai_stats.keys()
+	keys.sort()
+	var parts: Array[String] = []
+	for k: String in keys:
+		parts.append("%s=%d" % [k, int(ai_stats[k])])
+	return "monster_ai=%s [%s]" % [ai_mode, ", ".join(parts)]
 
 
 ## Call before add_child. Each level above 1 adds Config.MONSTER_LEVEL fractions of base stats.
@@ -25,32 +67,63 @@ func setup(kind: String, lvl: int, from_den: Building) -> Monster:
 	ranged = def.get("ranged", false)
 	projectile = def.get("projectile", "bolt")
 	projectile_speed = def.get("projectile_speed", 260.0)
-	level = maxi(1, lvl)
+	level = clampi(lvl, 1, Config.MONSTER_MAX_LEVEL)
+	ai_stats["max_level"] = maxi(int(ai_stats.get("max_level", 0)), level)
 	den = from_den
-	var bonus := level - 1
-	max_hp = floorf(float(def["max_hp"]) * (1.0 + Config.MONSTER_LEVEL["health"] * bonus))
-	damage = float(def["damage"]) * (1.0 + Config.MONSTER_LEVEL["damage"] * bonus)
-	gold_reward = int(floorf(int(def["gold_reward"]) * (1.0 + Config.MONSTER_LEVEL["reward"] * bonus)))
+	var bonus := mini(level, 10) - 1
+	var epic := maxi(0, level - 10)
+	var ml: Dictionary = Config.MONSTER_LEVEL
+	max_hp = floorf(float(def["max_hp"]) * (1.0 + ml["health"] * bonus) * pow(float(ml["epic_health"]), epic))
+	damage = float(def["damage"]) * (1.0 + ml["damage"] * bonus) * pow(float(ml["epic_damage"]), epic)
+	armor = float(ml["armor"]) * epic + float(def.get("armor", 0.0))
+	gold_reward = int(floorf(int(def["gold_reward"]) * (1.0 + ml["reward"] * (level - 1))))
 	speed = def["speed"]
 	attack_range = def["attack_range"]
 	attack_cooldown = def["attack_cooldown"]
 	attack_windup = def["attack_windup"]
 	radius = def["radius"]
 	bar_height = def["bar_height"]
-	ring_radii = Vector2(24, 10)
+	ring_radii = Vector2(24, 10) * float(def.get("ring_scale", 1.0))
+	shadow_scale = float(def.get("shadow_scale", 1.0))
 	return self
 
 
 func _ready() -> void:
 	add_to_group("monsters")
+	if home.x == INF:
+		home = position
 	super()
 
 
-## Gold a bandit stole from heroes; returned to the kingdom (or the killer) when it dies.
-var carried_gold: int = 0
+func is_boss() -> bool:
+	return def.get("boss", false)
+
+
+func is_targetable() -> bool:
+	return is_alive() and Game.elapsed >= _hidden_until
+
+
+func attack_damage(t: Entity) -> float:
+	var d := damage
+	# Pack leader nearby (dire wolf): its pack hits harder.
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		var lead: Dictionary = m.def.get("pack_leader", {})
+		if m != self and not lead.is_empty() and m.is_alive() and (lead["kinds"] as Array).has(enemy_kind) \
+				and m.global_position.distance_to(global_position) < float(lead["radius"]):
+			d *= 1.0 + float(lead["bonus"])
+			break
+	# Charge: the first blow after a run-up.
+	var charge: Dictionary = def.get("charge", {})
+	if not charge.is_empty() and _charge_ready:
+		_charge_ready = false
+		d *= float(charge["damage"])
+		Game.float_text(global_position + Vector2(0, -50), "Charge!", Color(1.0, 0.6, 0.4))
+	return d
 
 
 func hit(t: Entity) -> void:
+	var hp_before := t.hp
 	super(t)
 	var steal := int(def.get("steal_gold", 0))
 	var h := t as Hero
@@ -59,6 +132,35 @@ func hit(t: Entity) -> void:
 		h.gold -= taken
 		carried_gold += taken
 		Game.float_text(h.global_position + Vector2(0, -60), "-%dg" % taken, Color(1.0, 0.5, 0.4))
+	# Lifesteal (ghouls): heals part of the damage dealt.
+	var steal_life: float = def.get("lifesteal", 0.0)
+	if steal_life > 0.0 and not ranged and is_instance_valid(t):
+		hp = minf(max_hp, hp + maxf(0.0, hp_before - t.hp) * steal_life)
+
+
+func take_damage(amount: float, attacker: Entity) -> void:
+	if not is_targetable():
+		return
+	# Resistances by damage type ("physical" unless the attacker deals magic or holy damage).
+	var resist: Dictionary = def.get("resist", {})
+	if not resist.is_empty():
+		var kind := "physical"
+		if attacker is Hero:
+			kind = (attacker as Hero).def.get("damage_type", "physical")
+		amount *= 1.0 - float(resist.get(kind, 0.0))
+	if armor > 0.0:
+		amount = Unit.after_armor(amount, armor)
+	if is_instance_valid(attacker) and attacker != self and not (attacker is Monster):
+		_avenge = attacker
+		_avenge_at = Game.elapsed
+	super(amount, attacker)
+	if is_alive():
+		_check_phases()
+
+
+## Expected combat numbers for the power table (see Hero.power_profile).
+func power_profile() -> Dictionary:
+	return {"hp": max_hp, "hit": damage, "rate": 1.0 / attack_cooldown, "extra": 0.0, "taken": 1.0, "armor": armor}
 
 
 func ignores_armor() -> bool:
@@ -66,11 +168,11 @@ func ignores_armor() -> bool:
 
 
 func display_name() -> String:
-	return "Lv %d %s" % [level, def["name"]]
+	return def["name"] if is_boss() else "Lv %d %s" % [level, def["name"]]
 
 
 func subtitle() -> String:
-	return "Enemy  ·  Level %d" % level
+	return "Boss" if is_boss() else "Enemy  ·  Level %d" % level
 
 
 func describe() -> String:
@@ -87,15 +189,214 @@ func think(delta: float) -> void:
 	var regen: float = def.get("regen", 0.0)
 	if regen > 0.0 and hp < max_hp:
 		hp = minf(max_hp, hp + regen * delta)
+	if _hidden_until >= 0.0:
+		_think_hidden()
+		return
+	# Bosses always guard their lair (both modes): they are set pieces, not raiders.
+	var t: Entity = _pick_classic() if ai_mode == "classic" and not is_boss() else _pick_natural(delta)
+	if returning:
+		return
+	if t != target:
+		_on_new_target(t)
+	target = t
+	if valid(target):
+		_engage_with_charge(delta)
+	elif not raider:
+		wander(home, 90.0, delta)
+
+
+func _on_new_target(t: Entity) -> void:
+	_target_since = Game.elapsed
+	_charge_ready = false
+	if t == null:
+		return
+	if t is Hero:
+		note("target_hero")
+	elif t is Worker:
+		note("target_worker")
+	elif t is Building:
+		note("target_building")
+
+
+## Engage; a charger (wild boar) farther than its "min_dist" runs up faster and its next blow
+## hits harder (attack_damage).
+func _engage_with_charge(delta: float) -> void:
+	var charge: Dictionary = def.get("charge", {})
+	if charge.is_empty():
+		engage(target, delta)
+		return
+	if gap_to(target) > float(charge["min_dist"]):
+		_charge_ready = true
+	var s := speed
+	if _charge_ready:
+		speed = s * float(charge["speed"])
+	engage(target, delta)
+	speed = s
+
+
+# --- Classic strategy: today's behaviour (buildings now come before workers) ---------------
+
+func _pick_classic() -> Entity:
 	var aggro: float = Config.RAIDER_AGGRO if raider else def["aggro"]
 	# Hero hunters (bandits, wraiths) notice heroes from much farther away.
 	if def.get("prefers_heroes", false) and not raider:
 		aggro *= 2.0
 	var t := nearest_in_group("heroes", aggro, true)
 	if t == null:
+		t = nearest_in_group("buildings", aggro)
+	if t == null:
 		t = nearest_in_group("workers", Config.WORKER_AGGRO, true)
 	if t == null:
 		t = nearest_in_group("buildings", INF)
-	target = t
-	if valid(target):
-		engage(target, delta)
+	return t
+
+
+# --- Natural strategy -------------------------------------------------------------------------
+
+func _pick_natural(delta: float) -> Entity:
+	var guard := not raider and home.x != INF
+	# Leash: too far from home -> walk back, healing, ignoring everything until home.
+	if guard:
+		var from_home := global_position.distance_to(home)
+		if returning:
+			hp = minf(max_hp, hp + max_hp * Config.MONSTER_LEASH_REGEN * delta)
+			if from_home < 40.0 or move_to(home, delta):
+				returning = false
+			return null
+		if from_home > Config.MONSTER_LEASH * Config.MONSTER_CHASE:
+			returning = true
+			target = null
+			_avenge = null
+			note("leash_return")
+			return null
+	# Hit back at whoever hurt us (also archers and towers), within reason.
+	if valid(_avenge) and _avenge.is_targetable() and Game.elapsed - _avenge_at < Config.MONSTER_STICKY * 2.0:
+		if target != _avenge:
+			note("retaliate")
+		return _avenge
+	var best: Entity = null
+	var best_score := 0.0
+	var aggro: float = def["aggro"] * (2.0 if def.get("prefers_heroes", false) else 1.0)
+	if raider:
+		aggro = Config.RAIDER_AGGRO
+	# (A raid does not get distracted by other buildings on the way: it keeps its pick.)
+	for group: String in (["heroes", "workers"] if raider else ["heroes", "buildings", "workers"]):
+		var reach := aggro if group != "workers" else maxf(Config.WORKER_AGGRO, aggro * 0.5)
+		for n in get_tree().get_nodes_in_group(group):
+			var e := n as Entity
+			if not e.is_targetable():
+				continue
+			var d := global_position.distance_to(e.global_position) - e.radius
+			if d > reach:
+				continue
+			if guard and e.global_position.distance_to(home) > Config.MONSTER_LEASH:
+				continue  # outside our territory
+			var s := _score(group, e) / (1.0 + d / 150.0)
+			if s > best_score:
+				best_score = s
+				best = e
+	# A raid marches on one building it picked and keeps it.
+	if raider:
+		if not is_instance_valid(_raid_target) or not _raid_target.is_alive():
+			_raid_target = _pick_raid_target()
+		if best == null:
+			return _raid_target
+	# Sticky: keep the current target a while unless something much better shows up.
+	if valid(target) and target.is_targetable() and target != best and Game.elapsed - _target_since < Config.MONSTER_STICKY:
+		var still := global_position.distance_to(target.global_position) < aggro * 1.5
+		if still and best_score < _target_score * Config.MONSTER_SWITCH_FACTOR:
+			return target
+	_target_score = best_score
+	return best
+
+
+## How much this kind wants `e` (Config.MONSTER_TARGET_WEIGHT x the kind's "ai" tastes).
+func _score(group: String, e: Entity) -> float:
+	var s: float = Config.MONSTER_TARGET_WEIGHT[group]
+	var taste: Dictionary = def.get("ai", {})
+	if e is Hero:
+		var h := e as Hero
+		s *= 1.0 + float(taste.get("wounded", 0.0)) * (1.0 - h.hp / h.max_hp)
+		s *= 1.0 + float(taste.get("gold", 0.0)) * minf(h.gold / 100.0, 1.0)
+		if h.def.get("damage_type", "physical") == "physical":
+			s *= 1.0 + float(taste.get("no_magic", 0.0))
+	elif e is Worker:
+		s *= 1.0 + float(taste.get("workers", 0.0))
+	elif e is Building:
+		s *= 1.0 + float(taste.get("buildings", 0.0))
+		if (e as Building).stats.get("tower", false):
+			s *= 1.0 + float(taste.get("towers", 0.0))
+	return s
+
+
+## The raid's goal: the nearest town building, or the weakest one for kinds that like buildings.
+func _pick_raid_target() -> Building:
+	var best: Building = null
+	var best_v := INF
+	var weakest := float(def.get("ai", {}).get("buildings", 0.0)) > 0.0
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if not b.is_alive():
+			continue
+		var v := b.hp if weakest else global_position.distance_to(b.global_position)
+		if v < best_v:
+			best_v = v
+			best = b
+	if best != null:
+		note("raid_target")
+	return best
+
+
+# --- Bosses ----------------------------------------------------------------------------------
+
+## Phases from Config "phases": [{"at": hp fraction, "summon": [kinds]} | {"at", "flee": true,
+## "return_after": s, "return_with": [kinds]}], each used once.
+func _check_phases() -> void:
+	var phases: Array = def.get("phases", [])
+	for i in phases.size():
+		var p: Dictionary = phases[i]
+		if _phases_done.has(i) or hp > max_hp * float(p["at"]):
+			continue
+		_phases_done.append(i)
+		if p.has("summon"):
+			Game.say("The %s calls its pack!" % def["name"])
+			special_anim = "howl"
+			special_left = 1.0
+			for k: String in p["summon"]:
+				_spawn_ally(k, global_position)
+			note("boss_summon")
+		if p.get("flee", false):
+			Game.say("The %s flees to its lair! It will be back..." % def["name"])
+			_hidden_until = Game.elapsed + float(p.get("return_after", 60.0))
+			set_meta("return_with", p.get("return_with", []))
+			target = null
+			note("boss_flee")
+
+
+func _spawn_ally(kind: String, at: Vector2, as_raider: bool = false) -> Monster:
+	var m := Monster.new().setup(kind, level, null)
+	m.position = Game.nearest_open_point(at + Vector2(randf_range(-30, 30), randf_range(-15, 15)))
+	m.home = home
+	m.raider = as_raider
+	get_parent().add_child(m)
+	return m
+
+
+## Fled boss: run home, hide inside, come back out later leading a raid.
+func _think_hidden() -> void:
+	if not in_lair:
+		if global_position.distance_to(home) < 30.0 or move_to(home, get_process_delta_time()):
+			in_lair = true
+			visible = false
+		return
+	hp = minf(max_hp, hp + max_hp * 0.01 * get_process_delta_time())
+	if Game.elapsed < _hidden_until:
+		return
+	_hidden_until = -1.0
+	in_lair = false
+	visible = true
+	raider = true
+	Game.say("The %s returns with a war band!" % def["name"])
+	for k: String in get_meta("return_with", []):
+		_spawn_ally(k, home, true)
+	note("boss_return")

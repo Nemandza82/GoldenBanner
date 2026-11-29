@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet of a wolf: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It shows layout, facing and pose; ignore its grey colors.
+Images 2 and 3 show the DIRE WOLF (ALPHA) from our concept art (head portrait and its sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions and spacing, but replace the wolf in every frame with this dire wolf, in full color:
+a huge, heavy pack-leader wolf, bulkier than a normal wolf: massive shaggy neck ruff and spiky bristling fur on the shoulders and back, LIGHT ASH-GREY / silver-white fur with darker grey shading on the back and legs, a pale belly, fresh red scars across the muzzle and one eye, yellow eyes, snarling with bared fangs, thick legs with big paws, bushy tail.
+Walking cycle: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the legs must clearly alternate. Head held low and forward, menacing.
+In the SOUTH and NORTH rows the wolf is strongly foreshortened (seen from the top-down three-quarter camera): short and compact, about as tall as it is in the side view rows, not a tall upright shape. NORTH rows show its back, rump and tail, no face.
+Pixel-art style, palette, dark outline and pixel size of images 2-3, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass. Remove all text and labels. Only the sprites on green.

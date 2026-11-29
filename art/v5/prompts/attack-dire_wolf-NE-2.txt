@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of our DIRE WOLF walking, facing NORTH-EAST, moving up-right away from the viewer (three-quarter BACK view). Copy this exact facing and camera angle in every frame.
+Image 2 shows the same dire wolf's BITE ATTACK seen from the SIDE: use it ONLY as a motion reference (crouch, lunge with open jaws, bite, pull back). Do NOT copy its side-view angle.
+
+Draw ONE row of 4 frames: the dire wolf's BITE ATTACK seen from behind, facing NORTH-EAST, moving up-right away from the viewer (three-quarter BACK view) in EVERY frame:
+We see its back, rump, tail and left flank; the head points to the upper right corner and the face is NOT visible. The rump and tail are closest to the viewer (lower left), the head is farthest (upper right). Never a side profile.
+frame 1: crouches low, hindquarters bunched, ears back;
+frame 2: springs forward and up, front legs reaching ahead, head stretched forward (only the back of the head and ears visible, maybe the tip of the open jaw);
+frame 3: fully stretched at the end of the lunge, biting;
+frame 4: lands and pulls back into the crouch.
+Same wolf, same size, design and colors as image 1 (light ash-grey shaggy fur, spiky ruff). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque, drawn once (no ghost copies, no motion trails). Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. No text. Only the 4 sprites on green.

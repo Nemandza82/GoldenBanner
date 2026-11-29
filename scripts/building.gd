@@ -25,6 +25,8 @@ var upgrade_left: float = 0.0
 var upgrade_total: float = 0.0
 var upgrade_paid: int = 0
 var _dying: float = -1.0
+## Boss lairs: the boss has been sent out (once per match).
+var boss_spawned: bool = false
 
 
 ## spec (dens only): a MapLayout den entry overriding Config.DEN (kind, name, max_hp, ...).
@@ -40,12 +42,15 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		# (kinds without a definition fall back to Config.FALLBACK_ENEMY).
 		var enemies: Array[String] = []
 		var single: String = spec.get("kind", "")
-		if kind == "lair" and single != "":
+		if kind == "lair" and single != "" and not spec.has("enemies"):
 			enemies.append(single if Config.ENEMIES.has(single) else Config.FALLBACK_ENEMY)
 		else:
-			for e: String in lair["enemies"]:
+			# A map den entry may give its own spawn list ("enemies").
+			for e: String in spec.get("enemies", lair["enemies"]):
 				enemies.append(e if Config.ENEMIES.has(e) else Config.FALLBACK_ENEMY)
 		stats["enemies"] = enemies
+		# Boss lairs: one boss guards it (spawned when the peaceful time ends).
+		stats["boss"] = lair.get("boss", "")
 		stats["enemy"] = enemies[0]
 		# Lair level I-III: more HP, stronger and more numerous spawns.
 		var ll := clampi(int(spec.get("lair_level", 1)), 1, 3) - 1
@@ -165,6 +170,13 @@ func _apply_look(key: String) -> void:
 	var bl := BuildingLights.attach(sprite, key)
 	if bl != null and (constructing or not is_alive()):
 		bl.set_enabled(false)
+	# Animated chimney smoke (meta "smoke"), switched with the lights.
+	var old_smoke := BuildingSmoke.of(sprite)
+	if old_smoke != null:
+		old_smoke.remove()
+	var sm := BuildingSmoke.attach(sprite, meta(key))
+	if sm != null and (constructing or not is_alive()):
+		sm.set_enabled(false)
 	# The sprite origin is the ground center of the lot (meta "anchor", see sprite_offset), so the
 	# shadow's base line is y = 0. Not static: fog (dens), construction alpha and death change it.
 	# The art has no ground plinth, so (docs/ART-STANDARD.md, "Senke zgrada"):
@@ -356,6 +368,9 @@ func _process(delta: float) -> void:
 			if not train_queue.is_empty():
 				train_left = train_time(train_queue[0])
 	if is_den() and not constructing and Game.grace_remaining() <= 0.0:
+		if str(stats.get("boss", "")) != "" and not boss_spawned:
+			boss_spawned = true
+			spawn_monster(1, stats["boss"])
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = stats["spawn_interval"]
@@ -431,6 +446,9 @@ func activity_text() -> String:
 
 
 func take_damage(amount: float, attacker: Entity) -> void:
+	if is_den() and bool(Game.map_value("soak", false)):
+		spawn_timer = minf(spawn_timer, Config.DEN_DEFENSE_SPAWN_DELAY)
+		return  # endurance test (main.gd --soak): lairs stand forever
 	if is_den() and is_alive():
 		# A den under attack sends out defenders quickly.
 		spawn_timer = minf(spawn_timer, Config.DEN_DEFENSE_SPAWN_DELAY)
@@ -449,6 +467,9 @@ func _set_lights(on: bool) -> void:
 	var bl := BuildingLights.of(sprite)
 	if bl != null:
 		bl.set_enabled(on)
+	var sm := BuildingSmoke.of(sprite)
+	if sm != null:
+		sm.set_enabled(on)
 
 
 # --- Heroes, monsters ------------------------------------------------------------------

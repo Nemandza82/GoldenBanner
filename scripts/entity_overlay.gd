@@ -62,8 +62,10 @@ func _draw() -> void:
 	# Heroes always show their level in a small badge at the left end of the bar.
 	if entity is Hero:
 		var lw := clampf(entity.radius * 2.4, 22.0, 70.0)
-		var p := Vector2(-lw / 2.0 - 13.0, -entity.bar_height - 5.0)
-		draw_rect(Rect2(p, Vector2(11, 11)), Color(0.08, 0.07, 0.05, 0.9))
-		draw_rect(Rect2(p, Vector2(11, 11)), Color(0.9, 0.75, 0.4, 0.9), false, 1.0)
+		# Two-digit levels (10-20) get a wider badge.
+		var bw := 11.0 if (entity as Hero).level < 10 else 15.0
+		var p := Vector2(-lw / 2.0 - bw - 2.0, -entity.bar_height - 5.0)
+		draw_rect(Rect2(p, Vector2(bw, 11)), Color(0.08, 0.07, 0.05, 0.9))
+		draw_rect(Rect2(p, Vector2(bw, 11)), Color(0.9, 0.75, 0.4, 0.9), false, 1.0)
 		var font := ThemeDB.fallback_font
-		draw_string(font, p + Vector2(0, 9), str((entity as Hero).level), HORIZONTAL_ALIGNMENT_CENTER, 11, 9, Color(1, 0.88, 0.5))
+		draw_string(font, p + Vector2(0, 9), str((entity as Hero).level), HORIZONTAL_ALIGNMENT_CENTER, bw, 9, Color(1, 0.88, 0.5))

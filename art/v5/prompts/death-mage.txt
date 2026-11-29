@@ -1,0 +1,6 @@
+Image 1 is a pixel-art sprite sheet of an old hooded wizard in a purple robe with a staff: rows by facing direction, 4 frames per row.
+
+Create a NEW sprite sheet with only TWO rows, 4 frames per row, same character size and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (right, side view):
+a DEATH animation: frame 1: hit, staggering back, the staff slipping from his hand; frame 2: falling to his knees; frame 3: collapsing sideways; frame 4: lying dead on the ground, purple robe spread out, the staff lying beside him, the orb dark.
+Same character in every frame (deep purple hooded robe with gold trim, long grey beard, wooden staff with gold claw head).
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Every frame is one connected figure (the staff stays touching his body or lies right next to him). Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no glow. Remove all text and labels. Only the sprites on green.

@@ -6,7 +6,7 @@ extends AnimatedSprite2D
 
 const DIRS := ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
 const MIRROR := {"E": "W", "W": "E", "NE": "NW", "NW": "NE", "SE": "SW", "SW": "SE", "N": "N", "S": "S"}
-const FPS := {"walk": 10.0, "attack": 10.0, "death": 7.0, "work": 8.0}
+const FPS := {"walk": 10.0, "attack": 10.0, "death": 7.0, "work": 8.0, "cast": 8.0, "howl": 8.0}
 ## Walk animations are played at FPS.walk for a unit moving at this speed and scaled with
 ## the unit's actual speed, so feet don't slide.
 const WALK_REF_SPEED := 60.0
@@ -36,7 +36,7 @@ func setup(u: Unit) -> void:
 	offset = Vector2(0, -tex.get_height() / 2.0 + 3.0)
 	_update(true)
 	# Local (0, 0) is at the feet (offset above); the shadow follows frame, flip and fade.
-	CastShadow.attach(self, {"contact": true, "contact_size": Vector2(14, 5), "length": 0.35})
+	CastShadow.attach(self, {"contact": true, "contact_size": Vector2(14, 5) * u.shadow_scale, "length": 0.35})
 
 
 static func frames_for(kind: String) -> SpriteFrames:
@@ -99,11 +99,15 @@ func _update(force: bool) -> void:
 	var base := "walk"
 	if unit.dead:
 		base = "death"
+	elif unit.special_left > 0.0 and _has_base(unit.special_anim):
+		# One-off animations (boss howl), played once while special_left runs.
+		base = unit.special_anim
 	elif unit.working:
 		# Workers hammering: their own "work" animation, else the attack one.
 		base = "work" if _has_base("work") else "attack"
 	elif unit.attack_anim_left > 0.0:
-		base = "attack"
+		# Spells (healing): their own "cast" animation, else the attack one.
+		base = "cast" if unit.casting and _has_base("cast") else "attack"
 	var dir := dir_name(unit.facing)
 	if force or base != _base or dir != _dir:
 		var r := _resolve(base, dir)

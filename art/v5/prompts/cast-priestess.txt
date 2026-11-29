@@ -1,0 +1,12 @@
+Image 1 is a pixel-art walking sprite sheet of a hooded priestess with a golden staff: 5 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is our concept art of the same priestess, including her healing-spell frames (staff raised, holy light).
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row (SOUTH toward the viewer, SOUTH-EAST down-right, EAST right side profile, NORTH-EAST up-right back three-quarter, NORTH away from the viewer), 4 frames per row, same character size and spacing.
+Each row is now a HEALING PRAYER / HOLY LIGHT CAST toward that row's facing direction (feet planted, she does not walk):
+frame 1: she draws the staff close and lowers her head in prayer, free hand at her chest;
+frame 2: she raises the golden staff high and stretches her free hand forward toward the facing direction, the sun-cross on the staff starts to glow warm gold;
+frame 3: full cast: staff held high, free palm open toward the facing direction, the staff ornament shines with a small bright golden-white star of light (compact, touching the ornament);
+frame 4: the light fades, she lowers the staff halfway back.
+She keeps facing the row's direction in all 4 frames. For the NORTH rows we see her back (red mantle with the gold cross); EAST is a side profile.
+Same character in every frame (cream-white hood and robe, deep red mantle with gold trim, golden sun-cross staff).
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. The glow stays small and attached to the staff (no big halo, no rays, no floating particles). Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

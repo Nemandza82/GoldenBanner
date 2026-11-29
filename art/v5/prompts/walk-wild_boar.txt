@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet of a wolf: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. Use it ONLY for layout, facing direction and spacing; ignore its grey colors and the wolf's shape.
+Images 2 and 3 show the WILD BOAR from our concept art (head portrait and its sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions and spacing, but replace the wolf in every frame with this wild boar, in full color:
+a big aggressive wild boar: heavy barrel body on short sturdy legs with dark hooves, a high bristly ridge of coarse dark fur along the spine, shaggy DARK BROWN fur with lighter reddish-brown tips, a long snout with a pinkish-brown nose, two big curved ivory TUSKS curving up from the lower jaw, small angry dark eyes, small pointed ears, a thin tufted tail. Compact and low: much shorter than the wolf, the body almost as tall as it is long in the front and back views.
+Walking (trotting) cycle: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the short legs must clearly alternate. Head held low.
+SOUTH rows show its face, tusks and snout toward the viewer; NORTH rows show its back, rump and tail, no face; EAST and WEST rows are side profiles.
+Pixel-art style, palette, dark outline and pixel size of images 2-3, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass. Remove all text and labels. Only the sprites on green.

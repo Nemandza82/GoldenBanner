@@ -1,0 +1,5 @@
+Image 1 shows our WOLF KING boss walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, right).
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same wolf size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view):
+a DEATH animation: frame 1: hit, rearing back with a howl of pain, head thrown up; frame 2: legs buckling, collapsing; frame 3: falling heavily onto his side, the golden crown slipping off; frame 4: lying dead on his side, legs stretched out, eyes closed, the golden crown fallen on the ground right next to his head.
+Same wolf in every frame (dark charcoal-grey fur with purple-grey sheen, huge spiky mane, pale chest). Keep its exact pixel-art style, palette, outline and pixel size. The crown always touches his head or lies right next to it. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the sprites on green.

@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of our WILD BOAR walking, facing NORTH, away from the viewer (back view: rump and tail, no face) (labelled on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the wild boar.
+
+Draw ONE row of 4 frames: the boar's TUSK CHARGE / GORE attack, facing NORTH, away from the viewer (back view: rump and tail, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction):
+frame 1: stops, lowers its head, front hoof scraping the ground, bristles raised along the spine;
+frame 2: charges forward toward the facing direction, head low, tusks forward, body stretched;
+frame 3: GORE: tosses its head up and sideways, tusks hooking upward at full force, front legs lifting a little;
+frame 4: lands back on all four legs, head lowering again.
+It charges straight away from the viewer: we see its rump, back and the back of its head; never its face, never turned sideways.
+Same boar, same size, design and colors as image 1 (shaggy dark brown fur with reddish-brown tips, bristly spine ridge, big curved ivory tusks). Keep its exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no dust or motion lines. No text. Only the 4 sprites on green.

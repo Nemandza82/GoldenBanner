@@ -1146,7 +1146,7 @@ func _place_meadow() -> void:
 		_put(cat, d.pos)
 	var area := rect.size.x * rect.size.y
 	# Single tufts, flowers and pebbles, denser in lush zones...
-	for i in int(area / 3500.0):
+	for i in int(area / 3500.0 * Config.TERRAIN_DETAIL_DENSITY):
 		var p := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		if rng.randf() > 0.35 + _lush(p) * 0.65 or not _free_meadow(p, 10.0):
 			continue
@@ -1167,7 +1167,7 @@ func _place_meadow() -> void:
 		_decal(_pick(cat), p, rng.randf() < 0.5)
 	# ...and hand-made looking groups.
 	var autumn := layout.theme == "autumn"
-	for i in int(area / 6500.0):
+	for i in int(area / 6500.0 * Config.TERRAIN_GROUP_DENSITY):
 		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		var lush := _lush(c)
 		if rng.randf() > 0.3 + lush * 0.7 or not _free_meadow(c, 26.0):

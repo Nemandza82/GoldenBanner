@@ -46,6 +46,15 @@ var projectile_speed: float = Config.ARROW_SPEED
 var placeholder: Dictionary = {}
 ## Busy with a job on the spot (workers hammering): the view plays "work" (or "attack").
 var working: bool = false
+## Size of the contact shadow under the feet (big monsters).
+var shadow_scale: float = 1.0
+## Flat damage taken off every hit (see Config.MIN_DAMAGE_FRACTION).
+var armor: float = 0.0
+## The current attack animation is a spell (healing): the view plays "cast" (or "attack").
+var casting: bool = false
+## A one-off animation the view plays for special_left seconds (e.g. "howl"); skipped without art.
+var special_anim: String = ""
+var special_left: float = 0.0
 ## Selection ring radii on the ground (footprint of the unit).
 var ring_radii: Vector2 = Vector2(16, 8)
 
@@ -76,6 +85,7 @@ func _process(delta: float) -> void:
 		return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
 	attack_anim_left = maxf(0.0, attack_anim_left - delta)
+	special_left = maxf(0.0, special_left - delta)
 	_path_age += delta
 	if _windup_left >= 0.0:
 		_windup_left -= delta
@@ -98,9 +108,9 @@ func hit(t: Entity) -> void:
 
 
 ## Fires a missile at t; the damage lands when it arrives.
-func shoot(t: Entity, dmg: float) -> void:
+func shoot(t: Entity, dmg: float) -> Projectile:
 	var world: Node = Game.world if is_instance_valid(Game.world) else get_parent()
-	Projectile.launch(world, global_position, 34.0, t, self, dmg, projectile, projectile_speed)
+	return Projectile.launch(world, global_position, 34.0, t, self, dmg, projectile, projectile_speed)
 
 
 ## Damage of one attack against t after modifiers; heroes add abilities and gear.
@@ -120,6 +130,11 @@ func _die() -> void:
 	target = null
 	overlay.visible = false
 	z_index = -1
+
+
+## A hit of `amount` after `arm` armor: never below MIN_DAMAGE_FRACTION of the hit.
+static func after_armor(amount: float, arm: float) -> float:
+	return maxf(amount * Config.MIN_DAMAGE_FRACTION, amount - arm)
 
 
 ## Untyped on purpose: t may be a freed instance.

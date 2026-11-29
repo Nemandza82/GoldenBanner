@@ -52,6 +52,9 @@ KINDS = {
     # New tavern from the concept: 235 px wide (reads in the same class as the guild).
     'tavern': {'width': 235, 'anchor': (1100.0, 1440.0), 'door': (1480, 1500),
                'foot': (62.0, 31.0), 'lot': 235,
+               # painted chimney smoke is erased (rows above y=31, x 115-175 of the output) and
+               # replaced by animated smoke (scripts/building_smoke.gd) at the chimney mouth
+               'smoke': {'clear': (115, 0, 175, 31), 'points': [(135, 30)]},
                'blockers': [((-93.0, 9.0), (30.0, 16.0)),    # terrace: tables, fence, awning posts
                             ((78.0, -1.0), (13.0, 8.0))]},  # barrels
     # Old tavern (mirrored v2, plinth removed): alternative, not used in game.
@@ -215,6 +218,13 @@ def export(kind: str) -> None:
             # of the statistics, so the toned rock does not dim the glow
             tone['mask'] = (arr[..., 3] > 0) & ~glow_mask(arr)
         spr = Image.fromarray(tone_match(arr, **tone))
+    smoke = cfg.get('smoke')
+    if smoke:
+        # Painted smoke goes: the game draws animated smoke at the chimney instead.
+        arr = np.array(spr)
+        cx0, cy0, cx1, cy1 = smoke['clear']
+        arr[cy0:cy1, cx0:cx1, 3] = 0
+        spr = Image.fromarray(arr)
     out = cfg.get('out', kind)
     os.makedirs(os.path.dirname(f'assets/buildings/{out}.png'), exist_ok=True)
     spr.save(f'assets/buildings/{out}.png')
@@ -242,6 +252,10 @@ def export(kind: str) -> None:
         'lot_half': cfg['lot'] / 2,
         'wear': round(0.7 * cfg['lot'], 1),
     }
+    if smoke:
+        # chimney mouths in local world px (relative to the building position = anchor)
+        meta['smoke'] = [[round(px - float(anchor[0]), 1), round(py - float(anchor[1]), 1)]
+                         for px, py in smoke['points']]
     with open(f'assets/buildings/{out}_meta.json', 'w') as f:
         json.dump(meta, f, indent=1)
     print(out, spr.size, 'anchor', meta['anchor'], 'door', meta['door'])

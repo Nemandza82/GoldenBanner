@@ -33,7 +33,12 @@ const BUILD_ELLIPSE_Y := 0.6
 ## building's ground anchor, never its sprite).
 const BUILD_AREA_FACTOR := 1.4
 ## Ground gap between two building footprints (px, measured on the isometric diamonds).
-const BUILD_GAP := 30.0
+const BUILD_GAP := 50.0
+## Terrain dressing on meadows (scripts/terrain.gd): multipliers for the number of single small
+## details (tufts, flowers, pebbles) and of hand-made looking groups (bushes, thickets, flower
+## patches). 1.0 = current look, 0.5 = half, 2.0 = double.
+const TERRAIN_DETAIL_DENSITY := 0.7
+const TERRAIN_GROUP_DENSITY := 0.7
 ## Highest castle level reachable (maps override with max_castle_level). Building levels can
 ## not exceed the castle level, except a guild's level 4 (+1 hero slot).
 const MAX_CASTLE_LEVEL := 1
@@ -41,7 +46,7 @@ const MAX_CASTLE_LEVEL := 1
 const CASTLE_NAMES := ["Keep", "Castle", "Stronghold"]
 ## Fraction of max HP a freshly placed building starts with.
 const CONSTRUCTION_START_HEALTH := 0.1
-const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "guard_tower", "marketplace", "blacksmith"]
+const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "guard_tower", "marketplace", "blacksmith", "temple", "wizard_tower"]
 ## Recruiting and upgrades take time. A guild trains one hero at a time with up to
 ## RECRUIT_QUEUE_MAX waiting (paid when queued, counted against capacity at once); recruiting
 ## pauses while the guild is being upgraded. Upgrade times are per level ("upgrade_time").
@@ -65,11 +70,25 @@ const DEFEND_RANGE := 450.0
 const BOUNTY_DISTANCE_BIAS := 300.0
 ## A hero this close to an explore flag claims it.
 const EXPLORE_REACH := 24.0
-# --- Hero levels (1-10). Levels persist for the whole map; every level matters. -----------
-const HERO_MAX_LEVEL := 10
-## Total XP needed to reach level i + 2 (index 0 = level 2). Additive pace (each level needs
-## 40 more XP than the last) so a good hero reaches level 5 mid-map and 7-8 only as a veteran.
-const XP_TO_LEVEL: Array[int] = [40, 120, 240, 400, 600, 840, 1120, 1440, 1800]
+# --- Hero levels (1-20, D&D 5e structure). Levels persist for the whole map. --------------
+## Levels 1-10 keep the campaign pace; 11-20 ("epic") are steep and need strong enemies, so they
+## happen only on big random maps. Power target (HP x DPS, Lanchester): level 20 ~ 15-20 level-1
+## heroes in a straight fight, with big steps at 5, 11 and 17 (features + expertise).
+const HERO_MAX_LEVEL := 20
+## Total XP needed to reach level i + 2 (index 0 = level 2). 2-10: additive (+40 per level),
+## 11-20: steep.
+const XP_TO_LEVEL: Array[int] = [40, 120, 240, 400, 600, 840, 1120, 1440, 1800,
+	2600, 3600, 4900, 6500, 8500, 11000, 14000, 17500, 21500, 26000]
+## Level-up growth. HP: the class hit die ("hp_per_level") per level, x EPIC_HP_MULT from level
+## 11. Damage: +1 per level up to 10, then + EPIC_DAMAGE_GROWTH x the class's base damage.
+const EPIC_FROM_LEVEL := 11
+const EPIC_HP_MULT := 2.0
+const EPIC_DAMAGE_GROWTH := 0.1
+## Armor: flat damage taken off every hit (min MIN_DAMAGE_FRACTION of the hit lands), so swarms
+## of weak monsters barely scratch an epic hero. Heroes: ARMOR_PER_EPIC_LEVEL per level from 11
+## plus features ("armor"); monsters: MONSTER_LEVEL "armor" per level above 10.
+const ARMOR_PER_EPIC_LEVEL := 0.3
+const MIN_DAMAGE_FRACTION := 0.1
 ## XP for a kill: XP_PER_MONSTER_LEVEL * monster level, scaled by the level difference:
 ## +XP_ABOVE per level the monster is above the hero, -XP_BELOW per level below (veterans gain
 ## little from small fry), clamped to XP_DIFF_RANGE.
@@ -86,30 +105,75 @@ const XP_DEN := 150
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag.
 const XP_FLAG := 10
-## Expertise by level (like a proficiency bonus): [from level, damage bonus, dodge chance].
-const EXPERTISE := [[1, 0.0, 0.0], [5, 0.15, 0.05], [9, 0.3, 0.1]]
-## Training at these levels: +STAT_BOOST of max HP (brave heroes) or damage (greedy ones).
-const STAT_BOOST_LEVELS: Array[int] = [4, 8]
+## Expertise by level (like the proficiency bonus +2..+6 at 1/5/9/13/17):
+## [from level, damage bonus, dodge chance].
+const EXPERTISE := [[1, 0.0, 0.0], [5, 0.15, 0.05], [9, 0.3, 0.1], [13, 0.6, 0.12], [17, 1.0, 0.15]]
+## Training at these levels (ability score improvements): +STAT_BOOST of max HP (brave heroes)
+## or damage (greedy ones).
+const STAT_BOOST_LEVELS: Array[int] = [4, 8, 12, 16, 19]
 const STAT_BOOST := 0.15
-## Personal features by class and level (stack with the guild's abilities).
+## Personal features by class and level (stack with the guild's abilities), 3/5/7/9 and the
+## epic 11/13/15/17/20. Besides the named ids handled in hero.gd, a feature may carry generic
+## effects: "attack_speed" (x attack rate), "damage_mult" / "hp_mult" (once, at level-up),
+## "armor" (flat per hit), "dodge", "targets" (extra missiles / cleave targets), "cleave"
+## ({radius, fraction}), "sneak_mult", "heal_mult", "mass_heal" (radius), "revive_cooldown",
+## "aoe_bonus" (px), "meteor_every" (every Nth bolt x3 damage, x2 radius), "range_bonus".
 const HERO_FEATURES := {
 	"warrior": {
 		3: {"id": "second_wind", "name": "Second Wind", "description": "Once per fight, heals 30% when below 35% HP."},
 		5: {"id": "extra_attack", "name": "Extra Attack", "description": "Attacks much faster (x1.65)."},
 		7: {"id": "tough", "name": "Tough as Iron", "description": "Takes 15% less damage."},
 		9: {"id": "unbreakable", "name": "Unbreakable", "description": "20% chance to shrug off a hit."},
+		11: {"id": "extra_attack_2", "name": "Extra Attack (2)", "description": "Attacks even faster (x1.45).", "attack_speed": 1.45},
+		13: {"id": "indomitable", "name": "Indomitable", "description": "+2 armor.", "armor": 2.0},
+		15: {"id": "great_cleave", "name": "Great Cleave", "description": "Every blow also hits up to 3 nearby foes for half damage.",
+			"cleave": {"radius": 40.0, "fraction": 0.5, "targets": 3}},
+		17: {"id": "champion", "name": "Champion", "description": "+25% damage, +10% health.", "damage_mult": 1.25, "hp_mult": 1.1},
+		20: {"id": "extra_attack_3", "name": "Extra Attack (3)", "description": "Attacks faster still (x1.2).", "attack_speed": 1.2},
 	},
 	"ranger": {
 		3: {"id": "steady_aim", "name": "Steady Aim", "description": "Shoots 20 px farther."},
 		5: {"id": "double_shot", "name": "Double Shot", "description": "Shoots much faster (x1.65)."},
 		7: {"id": "camouflage", "name": "Camouflage", "description": "15% chance to dodge melee attacks."},
 		9: {"id": "deadeye", "name": "Deadeye", "description": "20% chance for a double-damage shot."},
+		11: {"id": "multishot", "name": "Multishot", "description": "Every shot also hits another foe in range.", "targets": 1},
+		13: {"id": "hunters_hide", "name": "Hunter's Hide", "description": "+3 armor, +15% health.", "armor": 3.0, "hp_mult": 1.15},
+		15: {"id": "quick_draw", "name": "Quick Draw", "description": "Shoots faster (x1.4).", "attack_speed": 1.4},
+		17: {"id": "slayer", "name": "Slayer", "description": "+30% damage.", "damage_mult": 1.3},
+		20: {"id": "foe_slayer", "name": "Foe Slayer", "description": "One more target, +10% damage.", "targets": 1, "damage_mult": 1.1},
 	},
 	"rogue": {
 		3: {"id": "quick_escape", "name": "Quick Escape", "description": "Flees much faster."},
 		5: {"id": "sneak_attack", "name": "Sneak Attack", "description": "Big extra damage against foes already fighting another hero; grows every 2 levels."},
 		7: {"id": "slippery", "name": "Slippery", "description": "Dodges half the bites of raiding packs."},
 		9: {"id": "elusive", "name": "Elusive", "description": "15% chance to dodge any hit."},
+		11: {"id": "reliable_talent", "name": "Reliable Talent", "description": "+30% damage, attacks faster (x1.2).", "damage_mult": 1.3, "attack_speed": 1.2},
+		13: {"id": "evasion", "name": "Evasion", "description": "+15% dodge, +2 armor.", "dodge": 0.15, "armor": 2.0},
+		15: {"id": "assassinate", "name": "Assassinate", "description": "Sneak Attack deals double.", "sneak_mult": 2.0},
+		17: {"id": "shadow_strike", "name": "Shadow Strike", "description": "+50% damage.", "damage_mult": 1.5},
+		20: {"id": "stroke_of_luck", "name": "Stroke of Luck", "description": "Attacks much faster (x1.6).", "attack_speed": 1.6},
+	},
+	"priestess": {
+		3: {"id": "mend", "name": "Mend", "description": "Her heals also mend herself.", "heal_self": true},
+		5: {"id": "prayer", "name": "Prayer of Healing", "description": "Heals every hero within 80 px of the patient.", "mass_heal": 80.0},
+		7: {"id": "blessed", "name": "Blessed Hands", "description": "Heals 30% more.", "heal_mult": 1.3},
+		9: {"id": "martyr", "name": "Martyr", "description": "Once a minute saves a hero near her from death.", "revive_cooldown": 60.0},
+		11: {"id": "divine_light", "name": "Divine Light", "description": "Heals 60% more; holy bolts hit 25% harder.", "heal_mult": 1.6, "damage_mult": 1.25},
+		13: {"id": "sanctuary", "name": "Sanctuary", "description": "+2 armor.", "armor": 2.0},
+		15: {"id": "mass_prayer", "name": "Mass Prayer", "description": "Heals every hero within 160 px of the patient.", "mass_heal": 160.0},
+		17: {"id": "resurrection", "name": "Resurrection", "description": "Saves a dying hero every 30 s.", "revive_cooldown": 30.0},
+		20: {"id": "saint", "name": "Saint", "description": "Heals 60% more, +10% health.", "heal_mult": 1.6, "hp_mult": 1.1},
+	},
+	"mage": {
+		3: {"id": "spark", "name": "Spark", "description": "Each cast also hurls a bolt at a second foe.", "targets": 1},
+		5: {"id": "arcane_reach", "name": "Arcane Reach", "description": "+20 range, +25% damage.", "range_bonus": 20.0, "damage_mult": 1.25},
+		7: {"id": "mana_shield", "name": "Mana Shield", "description": "+3 armor.", "armor": 3.0},
+		9: {"id": "meteor", "name": "Meteor", "description": "Every 5th cast hits 3x as hard in a double area.", "meteor_every": 5},
+		11: {"id": "fireball", "name": "Fireball", "description": "+30 px area, +40% damage.", "aoe_bonus": 30.0, "damage_mult": 1.4},
+		13: {"id": "arcane_armor", "name": "Arcane Armor", "description": "+4 armor, +15% health.", "armor": 4.0, "hp_mult": 1.15},
+		15: {"id": "chain_fire", "name": "Chain Fire", "description": "One more bolt at another foe.", "targets": 1},
+		17: {"id": "inferno", "name": "Inferno", "description": "+30% damage, +20 px area.", "damage_mult": 1.3, "aoe_bonus": 20.0},
+		20: {"id": "archmage", "name": "Archmage", "description": "Casts faster (x1.3); every 3rd cast is a meteor.", "attack_speed": 1.3, "meteor_every": 3},
 	},
 }
 const SECOND_WIND_BELOW := 0.35
@@ -204,11 +268,36 @@ const DEN_DEFENSE_SPAWN_DELAY := 3.0
 ## Every this many seconds all dens spawn one level higher (up to DEN_GROWTH_CAP).
 const DEN_GROWTH_INTERVAL := 100.0
 const DEN_GROWTH_CAP := 2
-## Each monster level above 1 adds these fractions of the base stats.
-const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5}
+## Monster levels 1-30. Up to level 10 each level adds these fractions of the base stats
+## (the campaign range); above 10 ("epic") health and damage grow by "epic_health" /
+## "epic_damage" per level (compounding, so a level-M monster keeps pace with a level-M hero),
+## and the monster gains "armor" per level above 10. XP and gold follow the level.
+const MONSTER_MAX_LEVEL := 30
+## Random maps: how many times the lairs may grow a level over a long game (campaign maps keep
+## their own "den_growth_cap").
+const SKIRMISH_DEN_GROWTH_CAP := 20
+const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
+	"epic_health": 1.2, "epic_damage": 1.17, "armor": 0.6}
 
 ## Raid pack members only turn on heroes this close (they keep marching on the town).
 const RAIDER_AGGRO := 45.0
+
+## Monster targeting strategy (Monster.ai_mode; override per run with --monster-ai=...):
+##   "classic": heroes it notices, else a building close by, else a worker, else it marches on
+##              the nearest building (every den monster is pressure on the town);
+##   "natural": den monsters guard their territory (MONSTER_LEASH around the den, chase up to
+##              MONSTER_CHASE x that, then walk home healing), hit back at whoever hurts them,
+##              keep a target MONSTER_STICKY s unless one MONSTER_SWITCH_FACTOR x better shows up,
+##              and weigh targets by MONSTER_TARGET_WEIGHT x their kind's "ai" tastes. Only raids
+##              march on the town (each raider picks one building and keeps it).
+## Bosses always guard their lair.
+const MONSTER_AI := "natural"
+const MONSTER_LEASH := 350.0
+const MONSTER_CHASE := 1.5
+const MONSTER_LEASH_REGEN := 0.25
+const MONSTER_STICKY := 3.0
+const MONSTER_SWITCH_FACTOR := 1.5
+const MONSTER_TARGET_WEIGHT := {"heroes": 3.0, "buildings": 2.0, "workers": 1.0}
 ## Den defaults; each den in a map layout can override any of these.
 const DEN := {
 	"name": "Wolf Den",
@@ -240,6 +329,8 @@ const ENEMIES := {
 		"radius": 12.0,
 		"bar_height": 40.0,
 		"gold_reward": 8,
+		# Natural AI tastes: score multipliers (1 + value x how much it applies).
+		"ai": {"wounded": 2.0},
 	},
 	# Mountain cave: bandits swarm and rob heroes; cave trolls are slow, tough and regenerate.
 	"bandit": {
@@ -249,6 +340,7 @@ const ENEMIES := {
 		"max_hp": 50.0, "damage": 6.0, "attack_range": 6.0, "attack_cooldown": 1.1, "attack_windup": 0.25,
 		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
 		"steal_gold": 8, "prefers_heroes": true,
+		"ai": {"gold": 2.0, "workers": 2.0},
 		"placeholder": {"art": "rogue", "tint": Color(0.85, 0.7, 0.55)},
 	},
 	"cave_troll": {
@@ -258,6 +350,7 @@ const ENEMIES := {
 		"max_hp": 160.0, "damage": 14.0, "attack_range": 10.0, "attack_cooldown": 1.5, "attack_windup": 0.35,
 		"speed": 40.0, "aggro": 140.0, "radius": 18.0, "bar_height": 70.0, "gold_reward": 30,
 		"regen": 3.0,
+		"ai": {"buildings": 1.5, "towers": 1.0},
 		"placeholder": {"art": "warrior", "tint": Color(0.6, 0.75, 0.55), "scale": 1.3},
 	},
 	# Graveyard: skeletons march relentlessly; wraiths float and hurl teal bolts that ignore armor.
@@ -278,7 +371,62 @@ const ENEMIES := {
 		"speed": 60.0, "aggro": 175.0, "radius": 11.0, "bar_height": 56.0, "gold_reward": 22,
 		"undead": true, "ignores_armor": true, "prefers_heroes": true,
 		"ranged": true, "projectile": "bolt", "projectile_speed": 260.0,
+		"ai": {"no_magic": 1.0},
 		"placeholder": {"art": "rogue", "tint": Color(0.55, 0.9, 0.85, 0.85)},
+	},
+	# Forest: the dire wolf leads the pack (wolves near it hit harder); the wild boar charges.
+	"dire_wolf": {
+		"name": "Dire Wolf",
+		"plural": "Dire Wolves",
+		"description": "A huge pack leader: wolves near it bite harder.",
+		"max_hp": 90.0, "damage": 10.0, "attack_range": 7.0, "attack_cooldown": 1.0, "attack_windup": 0.25,
+		"speed": 72.0, "aggro": 180.0, "radius": 14.0, "bar_height": 46.0, "gold_reward": 25,
+		"pack_leader": {"kinds": ["wolf"], "radius": 120.0, "bonus": 0.2},
+		"ai": {"wounded": 2.0},
+		"shadow_scale": 1.3,
+	},
+	"wild_boar": {
+		"name": "Wild Boar",
+		"plural": "Wild Boars",
+		"description": "Tough and stubborn: charges from a distance, and its first blow hits twice as hard.",
+		"max_hp": 110.0, "damage": 12.0, "attack_range": 7.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"speed": 55.0, "aggro": 140.0, "radius": 14.0, "bar_height": 44.0, "gold_reward": 22,
+		"charge": {"min_dist": 70.0, "speed": 1.8, "damage": 2.0},
+		"shadow_scale": 1.2,
+	},
+	# Graveyard: ghouls are fast and heal from the flesh they tear.
+	"ghoul": {
+		"name": "Ghoul",
+		"plural": "Ghouls",
+		"description": "Fast, hungry undead that heal from every bite.",
+		"max_hp": 45.0, "damage": 7.0, "attack_range": 6.0, "attack_cooldown": 0.8, "attack_windup": 0.2,
+		"speed": 75.0, "aggro": 170.0, "radius": 11.0, "bar_height": 50.0, "gold_reward": 12,
+		"undead": true, "lifesteal": 0.3,
+		"ai": {"wounded": 1.0},
+	},
+	# Bosses (one per boss lair; "phases" fire once each at the HP fraction "at").
+	"wolf_king": {
+		"name": "Wolf King",
+		"plural": "Wolf Kings",
+		"description": "The old king of the wolves. Wounded, it howls for its pack.",
+		"max_hp": 900.0, "damage": 22.0, "attack_range": 9.0, "attack_cooldown": 1.3, "attack_windup": 0.3,
+		"speed": 70.0, "aggro": 200.0, "radius": 20.0, "bar_height": 64.0, "gold_reward": 300,
+		"boss": true,
+		"phases": [{"at": 0.66, "summon": ["wolf", "wolf", "wolf"]}, {"at": 0.33, "summon": ["wolf", "wolf", "wolf"]}],
+		"ai": {"wounded": 2.0},
+		"shadow_scale": 2.2, "ring_scale": 1.8,
+	},
+	"bandit_lord": {
+		"name": "Bandit Lord",
+		"plural": "Bandit Lords",
+		"description": "Master of the outlaws. Beaten halfway, he runs, and comes back with his band.",
+		"max_hp": 1300.0, "damage": 26.0, "attack_range": 8.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"speed": 60.0, "aggro": 200.0, "radius": 16.0, "bar_height": 72.0, "gold_reward": 400,
+		"boss": true, "steal_gold": 20,
+		"phases": [{"at": 0.5, "flee": true, "return_after": 90.0,
+			"return_with": ["bandit", "bandit", "bandit", "cave_troll", "cave_troll"]}],
+		"ai": {"gold": 2.0},
+		"shadow_scale": 1.4, "ring_scale": 1.3,
 	},
 }
 
@@ -291,7 +439,14 @@ const LAIRS := {
 		"placeholder": {"art": "lair", "tint": Color(0.85, 0.78, 0.65)}},
 	"graveyard": {"name": "Graveyard", "enemies": ["skeleton", "skeleton", "wraith"],
 		"placeholder": {"art": "lair", "tint": Color(0.7, 0.8, 0.9)}},
+	# Boars and wolves (forest spirits later).
+	"sacred_grove": {"name": "Sacred Grove", "enemies": ["wild_boar", "wolf", "wolf"]},
+	# Boss lairs: normal spawns plus one boss ("boss") that guards it.
+	"wolf_king_den": {"name": "Wolf King's Den", "enemies": ["wolf", "wolf", "dire_wolf"], "boss": "wolf_king"},
+	"bandit_lord_hold": {"name": "Bandit Lord's Hold", "enemies": ["bandit", "bandit", "cave_troll"], "boss": "bandit_lord"},
 }
+## Which boss lair replaces a den of a family (map info "boss": "auto" picks by the farthest den).
+const BOSS_LAIR_FOR := {"lair": "wolf_king_den", "sacred_grove": "wolf_king_den", "cave": "bandit_lord_hold"}
 ## Per lair level above 1: extra den HP fraction, extra monster levels, extra max alive.
 const LAIR_LEVEL := {"hp": 0.5, "monster_levels": 1, "max_alive": 1}
 
@@ -388,6 +543,41 @@ const BUILDINGS := {
 			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4, "ability": "eagle_eye"},
 			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4, "ability": "volley"},
 			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5},
+		],
+	},
+	"temple": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 2,
+		"name": "Temple",
+		"description": "Trains priestesses: healers who follow your wounded heroes and return loot to the treasury.",
+		"cost": 260,
+		"build_time": 10.0,
+		"radius": 56.0,
+		"recruits": "priestess",
+		"actions": ["recruit", "upgrade"],
+		"exclusive_with": ["monastery"],
+		"levels": [
+			{"max_hp": 400.0, "hero_capacity": 4},
+			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 550.0, "hero_capacity": 4},
+			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 750.0, "hero_capacity": 4},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 950.0, "hero_capacity": 5},
+		],
+	},
+	"wizard_tower": {
+		## Castle level needed to build it (see CASTLE_NAMES).
+		"castle_level": 3,
+		"name": "Wizard Tower",
+		"description": "Trains mages: fragile casters whose fire bolts burn groups and ignore physical resistance.",
+		"cost": 320,
+		"build_time": 12.0,
+		"radius": 48.0,
+		"recruits": "mage",
+		"actions": ["recruit", "upgrade"],
+		"levels": [
+			{"max_hp": 350.0, "hero_capacity": 4},
+			{"upgrade_cost": 300, "upgrade_time": 60.0, "max_hp": 500.0, "hero_capacity": 4},
+			{"upgrade_cost": 500, "upgrade_time": 120.0, "max_hp": 700.0, "hero_capacity": 4},
+			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 900.0, "hero_capacity": 5},
 		],
 	},
 	"guard_tower": {
@@ -532,6 +722,69 @@ const HEROES := {
 		"kite_distance": 45.0,
 		"placeholder": {"art": "rogue", "tint": Color(0.7, 0.95, 0.7)},
 	},
+	# Support: does not hunt rewards; follows and heals the most wounded hero, shares its rewards
+	# ("share"), and returns looted gold to the treasury ("loot_mode": "return").
+	"priestess": {
+		"name": "Priestess",
+		"description": "Healer: follows your wounded heroes and mends them; hunts no rewards of her own.",
+		"cost": 150,
+		"train_time": 20.0,
+		"max_hp": 80.0,
+		"damage": 6.0,
+		"attack_range": 90.0,
+		"attack_cooldown": 1.5,
+		"attack_windup": 0.25,
+		"speed": 58.0,
+		"aggro": 160.0,
+		"greed": 0.0,
+		"explore": 0.0,
+		"retreat": 0.45,
+		"hp_per_level": 7.0,
+		"damage_type": "holy",
+		"ranged": true,
+		"projectile": "bolt",
+		"support": true,
+		# Heals "heal" HP to one hero every "heal_cooldown" s within "heal_range" (+heal_per_level).
+		"heal": 15.0, "heal_per_level": 1.5, "heal_cooldown": 2.0, "heal_range": 90.0,
+		# Follows heroes up to this far away; her share of a healed hero's kill reward.
+		"follow_range": 700.0, "share": 0.25,
+		"loot_bias": 1.0, "loot_mode": "return",
+		"drink_chance": 0.0, "drink_time": [8.0, 12.0],
+		"greed_range": [0.0, 0.0],
+		"retreat_range": [0.4, 0.5],
+		"rest_until_range": [0.9, 1.0],
+		"kite_distance": 40.0,
+	},
+	# Fragile caster: fire bolts that burn a small area and ignore physical resistance.
+	"mage": {
+		"name": "Mage",
+		"description": "Fragile caster: fire bolts burn groups and ignore physical resistance (wraiths!).",
+		"cost": 170,
+		"train_time": 22.0,
+		"max_hp": 70.0,
+		"damage": 16.0,
+		"attack_range": 110.0,
+		"attack_cooldown": 1.8,
+		"attack_windup": 0.3,
+		"speed": 55.0,
+		"aggro": 220.0,
+		"greed": 1.6,
+		"explore": 1.0,
+		"retreat": 0.45,
+		"hp_per_level": 6.0,
+		"damage_type": "magic",
+		"ranged": true,
+		"projectile": "firebolt", "projectile_speed": 300.0,
+		# Splash: the full damage to every enemy within this radius of the target.
+		"aoe": 40.0,
+		# Loot: ignores small change.
+		"loot_bias": 1.0, "loot_min": 30,
+		"drink_chance": 0.01, "drink_time": [8.0, 20.0],
+		"greed_range": [1.3, 2.0],
+		"retreat_range": [0.4, 0.55],
+		"rest_until_range": [0.9, 1.0],
+		"kite_distance": 50.0,
+	},
 }
 
 ## Abilities granted by guild upgrades to that guild's heroes.
@@ -553,6 +806,8 @@ const BASE_GEAR := {
 	"warrior": {"weapon": "Worn Sword", "armor": "Padded Jerkin"},
 	"rogue": {"weapon": "Rusty Dagger", "armor": "Leather Hood"},
 	"ranger": {"weapon": "Hunting Bow", "armor": "Travel Cloak"},
+	"priestess": {"weapon": "Oak Staff", "armor": "Linen Robe"},
+	"mage": {"weapon": "Ash Wand", "armor": "Wool Robe"},
 }
 ## Blacksmith gear: a hero buys tier N (weapon and armor separately) once the smithy reaches
 ## level N. Bonuses replace the previous tier's.

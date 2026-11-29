@@ -1,0 +1,10 @@
+Image 1 is one row of a pixel-art walking sprite sheet of a hooded priestess (cream-white hood and robe, deep red mantle with gold trim and a gold cross on its back, golden sun-cross staff), facing SOUTH, front view facing the viewer (we see her face and chest).
+Image 2 shows the same priestess doing a two-handed STAFF STRIKE seen from another angle (south-east), as a motion reference only.
+
+Create a NEW sprite sheet with ONE row of 4 frames, the same character size and spacing as image 1: a two-handed STAFF STRIKE, every frame seen from direction SOUTH, front view facing the viewer (we see her face and chest), exactly the same facing and angle as image 1.
+frame 1: plants her feet, grips the staff with both hands, staff held diagonally across her body;
+frame 2: winds up, the staff head swung back and raised high over her head;
+frame 3: the strike: the staff head swung down and forward, toward the viewer and slightly down, the staff head ending low in front of her feet, foreshortened, arms extended, body leaning into the blow;
+frame 4: recovers, staff pulled back to the diagonal guard.
+All 4 frames face exactly the same direction as image 1 (never turn her to another direction). Feet stay planted. Same woman, identical design and colors to image 1. The staff ornament does not glow.
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines or sparks. No text or labels. Only the 4 sprites on green.

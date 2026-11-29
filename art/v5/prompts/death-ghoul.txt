@@ -1,0 +1,5 @@
+Image 1 shows our GHOUL walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, right).
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same ghoul size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view):
+a DEATH animation: frame 1: hit, head thrown back, arms flailing; frame 2: collapsing to its knees; frame 3: falling forward onto the ground; frame 4: lying dead face down, a crumpled heap of limbs and hair.
+Same ghoul in every frame (gaunt grey-brown rotting body, stringy dark hair, torn dark red loincloth). Keep its exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the sprites on green.

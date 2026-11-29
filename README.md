@@ -1,0 +1,40 @@
+# Golden Banner
+
+Izometrijska dark-medieval simulacija kraljevstva sa indirektnom kontrolom heroja preko nagrada.
+Godot 4.7, GDScript.
+
+## Pokretanje
+Iz foldera projekta:
+
+```
+godot --path .
+```
+
+Igra kreće od glavnog menija. Ako `godot` nije prepoznat, otvori novi terminal.
+
+Pokretanje iz komandne linije ne uvozi nove asset-e (to radi samo editor). Posle novih slika ili
+zvukova, ili na novom klonu, prvo jednom pokreni:
+
+```
+godot --headless --path . --import
+```
+
+Opcije idu posle `--`:
+
+```
+godot --path . -- --map=green_valley        # direktno na mapu, bez menija
+godot --path . -- --map=wolfvale --seed=7   # isti raspored svaki put
+godot --path . -- --skirmish                # random mapa, sve otključano
+godot --path . -- --monster-ai=classic      # stara logika kripova (default je natural)
+godot --path . --resolution 1280x720        # manji prozor
+godot --path . -e                           # editor (F5 pokreće igru)
+```
+
+Mape kampanje: `green_valley`, `howling_hills`, `spider_woods`, `troll_bridge`, `gallows_hill`,
+`wolfvale`, `stonebridge`, `kings_rest`.
+
+## Dokumentacija
+- [docs/PLAN.md](docs/PLAN.md): odluke, stanje i sledeći koraci
+- [docs/ART-STANDARD.md](docs/ART-STANDARD.md): art standard i pipeline
+- [docs/DESIGN-BACKLOG.md](docs/DESIGN-BACKLOG.md): ideje koje čekaju
+- [CLAUDE.md](CLAUDE.md): uputstva za AI agente (struktura, test opcije)

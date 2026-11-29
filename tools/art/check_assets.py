@@ -21,7 +21,9 @@ SPEC = [
     ('units/warrior/*', 'h', 50, 64), ('units/rogue/*', 'h', 44, 64), ('units/wolf/*', 'h', 24, 50),
     ('units/ranger/*', 'h', 44, 64), ('units/bandit/*', 'h', 44, 60), ('units/skeleton/*', 'h', 46, 62),
     ('units/wraith/*', 'h', 46, 66), ('units/cave_troll/*', 'h', 60, 80), ('units/projectiles/*', 'w', 10, 20),
-    ('units/worker/*', 'h', 44, 58),
+    ('units/worker/*', 'h', 44, 58), ('units/priestess/*', 'h', 50, 64), ('units/mage/*', 'h', 50, 64),
+    ('units/dire_wolf/*', 'h', 46, 64), ('units/wild_boar/*', 'h', 36, 54), ('units/ghoul/*', 'h', 40, 56),
+    ('units/wolf_king/*', 'h', 70, 96), ('units/bandit_lord/*', 'h', 62, 80),
     ('buildings/guard_tower_*', 'h', 140, 200),   # towers: tall and narrow
     ('buildings/castle_*', 'w', 200, 300),        # castle I-III grows: 215/250/280
     ('buildings/*', 'w', 165, 260),

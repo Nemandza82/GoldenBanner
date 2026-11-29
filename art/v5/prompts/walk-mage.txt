@@ -1,0 +1,10 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors and its daggers.
+Images 2, 3 and 4 show the MAGE / WIZARD from our concept art (his portrait, a turnaround row: front, three-quarter, side, back, and his large sprite with spell frames).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this mage, in full color:
+an old wizard with a long grey beard, a deep PURPLE hooded robe (hood up) reaching to the ground with GOLD trim and gold rune embroidery, a gold round clasp on the chest, a purple cape whose back shows a gold star-cross rune, a brown belt, and a tall wooden staff with a gold claw head holding a small violet orb, held upright in his right hand (the staff top reaches a little above his hood). No daggers.
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the boots under the robe hem must clearly alternate and the robe swings.
+Frames facing north show his back: purple hood and cape with the gold rune, staff beside him; west and east are true side profiles with the staff in front and the beard visible.
+The orb is small and only faintly lit (no big glow halo, no particles).
+Pixel-art style, palette, dark outline and pixel size of images 2-4, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

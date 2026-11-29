@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a light grey dire wolf WALKING, facing NORTH-WEST, walking toward the upper left, away from the viewer (three-quarter BACK view) (label on the left). Copy its facing direction, camera angle, walk poses and spacing exactly; ignore its colors and design.
+Images 2 and 3 show the WOLF KING boss from our concept art (portrait and sprites): copy his design and colors.
+
+Draw ONE row of 4 frames: the WOLF KING walking, facing NORTH-WEST, walking toward the upper left, away from the viewer (three-quarter BACK view) in EVERY frame, exactly the facing and camera angle of image 1.
+The Wolf King: an enormous, regal and brutal wolf, much heavier than a normal wolf, with a huge shaggy mane of spiky fur over the neck and shoulders, DARK CHARCOAL-GREY fur with a cold purple-grey sheen and lighter grey tips, a pale grey chest, glowing amber-yellow eyes, a snarling mouth with big fangs, thick powerful legs with large claws, a bushy tail, and a jagged GOLDEN CROWN sitting between his ears.
+Heavy, slow, powerful walk cycle: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the legs clearly alternate, no two frames identical. Head held low, menacing.
+We see his back, rump, tail and right flank; the head and crown point to the upper left; the face is NOT visible.
+Same wolf, same size and colors in all 4 frames. Pixel-art style, dark outline and pixel size of images 2-3, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass. No text or labels. Only the 4 sprites on green.

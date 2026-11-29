@@ -1,0 +1,12 @@
+Image 1 is a pixel-art walking sprite sheet of an old hooded wizard in a purple robe with a staff: 5 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is our concept art of the same mage, including his spell-casting frames.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row (SOUTH toward the viewer, SOUTH-EAST down-right, EAST right side profile, NORTH-EAST up-right back three-quarter, NORTH away from the viewer), 4 frames per row, same character size and spacing.
+Each row is now the mage CASTING A FIRE BOLT toward that row's facing direction (feet planted, he does not walk):
+frame 1: he steps into a wide stance, staff held upright, his free hand pulled back to his shoulder;
+frame 2: a small orange flame gathers in his free hand, the staff orb glows;
+frame 3: he thrusts his free hand (and the staff) forward toward the facing direction, the small fireball sits in his outstretched palm, about to leave;
+frame 4: follow-through: arm fully extended, hand empty (the bolt is already gone), a tiny wisp of flame at his fingers.
+He keeps facing the row's direction in all 4 frames (never turn to another direction). For the NORTH rows we see his back (purple cape with the gold rune) as he casts away from the viewer; for the SOUTH row he casts toward the viewer; EAST is a side profile.
+Same character in every frame (deep purple hooded robe with gold trim, long grey beard, wooden staff with gold claw head and small violet orb).
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Flames stay small and touching his hand (no flying bolts, no big glow, no particles). Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines. Remove all text and labels. Only the sprites on green.

@@ -44,6 +44,19 @@ var _probe_flee: bool = false
 ## --probe-enter=<dir>: windowed check that fleeing workers and resting heroes really go inside
 ## (screenshot sequence into <dir>).
 var _enter_dir: String = ""
+var _probe_roster: bool = false
+var _probe_power: bool = false
+## --time-limit=<s>: autoplay gives up (timeout result) after this much game time.
+var _time_limit: float = AUTOPLAY_TIME_LIMIT
+## --soak (with --autoplay): endurance test of the epic levels. Lairs can't be destroyed, they
+## grow a level every SOAK_GROWTH s (up to 25), and the treasury gets SOAK_GOLD per bot tick so
+## the bot survives; prints a level table every 300 s.
+var _soak: bool = false
+var _soak_next: float = 300.0
+const SOAK_GROWTH := 150.0
+const SOAK_GOLD := 12
+## --probe-boss-save=save|check: suspend a boss fight after the first howl / check it on resume.
+var _probe_boss: String = ""
 ## Suspend / resume: the saved match being resumed ({} = new game) and test hooks
 ## (--suspend-at=<s> --suspend-file=<path>: suspend at that game time and quit;
 ## --resume-file=<path>: resume it directly).
@@ -83,6 +96,18 @@ func _ready() -> void:
 			_suspend_file = a.trim_prefix("--suspend-file=")
 		elif a.begins_with("--suspend-at="):
 			_suspend_at = float(a.trim_prefix("--suspend-at="))
+		elif a.begins_with("--probe-boss-save="):
+			_probe_boss = a.trim_prefix("--probe-boss-save=")
+		elif a.begins_with("--time-limit="):
+			_time_limit = float(a.trim_prefix("--time-limit="))
+		elif a == "--soak":
+			_soak = true
+		elif a == "--probe-power":
+			_probe_power = true
+		elif a == "--probe-roster":
+			_probe_roster = true
+		elif a.begins_with("--monster-ai="):
+			Monster.ai_mode = a.trim_prefix("--monster-ai=")
 		elif a.begins_with("--probe-enter="):
 			_enter_dir = a.trim_prefix("--probe-enter=")
 		elif a == "--probe-worker-flee":
@@ -161,9 +186,18 @@ func _ready() -> void:
 		Game.map_info["buildings"] = Config.BUILD_ORDER.duplicate()
 		Game.map_info["max_castle_level"] = 3
 		Game.map_info["new"] = []
+		# Long random maps: the lairs keep growing (monster levels up to the 20s), so heroes can
+		# reach the epic levels 11-20 (see Config.SKIRMISH_DEN_GROWTH_CAP).
+		Game.map_info["den_growth_cap"] = Config.SKIRMISH_DEN_GROWTH_CAP
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
 	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))
+	_place_boss_lair(layout)
+	if _soak:
+		Game.map_info["soak"] = true
+		Game.map_info["den_growth_interval"] = SOAK_GROWTH
+		Game.map_info["den_growth_cap"] = 25
 	Game.reset(layout.rect(), self)
+	Monster.ai_stats.clear()
 	print("map=%s seed=%d theme=%s dens=%d bridges=%d" % [map_id, seed_value, layout.theme,
 		layout.dens.size(), layout.bridges.size()])
 
@@ -525,6 +559,16 @@ func _test_hooks(delta: float) -> void:
 		var d := _enter_dir
 		_enter_dir = ""
 		_run_enter_probe(d)
+	if _probe_boss != "" and kingdom.started:
+		var phase := _probe_boss
+		_probe_boss = ""
+		_run_boss_save_probe(phase)
+	if _probe_power and kingdom.started:
+		_probe_power = false
+		_run_power_probe()
+	if _probe_roster and kingdom.started:
+		_probe_roster = false
+		_run_roster_probe()
 	if _probe_area and kingdom.started:
 		_probe_area = false
 		_run_area_probe()
@@ -857,10 +901,15 @@ const AUTOPLAY_ARMY := 12
 
 
 func _autoplay_tick() -> void:
-	if Game.elapsed > AUTOPLAY_TIME_LIMIT:
+	if Game.elapsed > _time_limit:
 		_report("RESULT: timeout at t=%ds %s" % [int(Game.elapsed), _result_stats()])
 		get_tree().quit()
 		return
+	if _soak:
+		Game.add_gold(SOAK_GOLD)
+		if Game.elapsed >= _soak_next:
+			_soak_next += 300.0
+			print("SOAK " + _soak_line())
 	var heroes := get_tree().get_nodes_in_group("heroes").size()
 	var unlocked := Game.unlocked_buildings()
 	# 1. Buildings: guild first, then tavern (rogues + rest) and blacksmith as the army grows,
@@ -868,13 +917,15 @@ func _autoplay_tick() -> void:
 	var hero_buildings: Array[Building] = _buildings_of("guild_warrior")
 	hero_buildings.append_array(_buildings_of("tavern"))
 	hero_buildings.append_array(_buildings_of("guild_ranger"))
+	hero_buildings.append_array(_buildings_of("temple"))
+	hero_buildings.append_array(_buildings_of("wizard_tower"))
 	var all_full := true
 	for g in hero_buildings:
 		if not g.is_ready() or g.hero_count() + g.train_queue.size() < g.hero_capacity():
 			all_full = false
 	var want := ""
-	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7}
-	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith"]:
+	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7, "temple": 6, "wizard_tower": 8}
+	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith", "temple", "wizard_tower"]:
 		if unlocked.has(kind) and _buildings_of(kind).is_empty() and heroes >= int(wanted[kind]):
 			want = kind
 			break
@@ -1033,6 +1084,24 @@ func _report(line: String) -> void:
 			f.store_line(full)
 
 
+## "t=900 monsters<=L12 heroes 14: lvl 9,8,8,... classes w3 r2 ... deaths 4".
+func _soak_line() -> String:
+	var lv: Array[int] = []
+	var cls := {}
+	for h in get_tree().get_nodes_in_group("heroes"):
+		lv.append((h as Hero).level)
+		var c: String = (h as Hero).hero_class
+		cls[c] = int(cls.get(c, 0)) + 1
+	lv.sort()
+	lv.reverse()
+	var mlv := 0
+	for m in get_tree().get_nodes_in_group("monsters"):
+		mlv = maxi(mlv, (m as Monster).level)
+	return "t=%d den_growth=%d monsters_max_lvl_now=%d heroes=%d levels=%s classes=%s deaths=%d castle=%d" % [
+		int(Game.elapsed), Game.den_growth, mlv, lv.size(), lv, cls, Game.stats["hero_deaths"],
+		int(castle.hp) if is_instance_valid(castle) else 0]
+
+
 func _hero_levels() -> String:
 	var mx := 0
 	var total := 0
@@ -1047,11 +1116,319 @@ func _hero_levels() -> String:
 
 func _result_stats() -> String:
 	var hp := castle.hp / castle.max_hp if is_instance_valid(castle) and castle.is_alive() else 0.0
-	return _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
+	return Monster.stats_text() + " " + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
 			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
 		Game.stats["income"], Game.stats["taxes"], Game.gold]
+
+
+func _bosses() -> Array[Monster]:
+	var out: Array[Monster] = []
+	for n in get_tree().get_nodes_in_group("monsters"):
+		if (n as Monster).is_boss():
+			out.append(n as Monster)
+	return out
+
+
+func _boss_line() -> String:
+	var parts: Array[String] = []
+	for b in _bosses():
+		parts.append("%s hp=%d phases=%s target=%s home=%s" % [b.enemy_kind, int(b.hp), b._phases_done,
+			b.target.display_name() if is_instance_valid(b.target) else "-", b.home.round()])
+	return "bosses=%d [%s] wolves=%d" % [parts.size(), "; ".join(parts), get_tree().get_nodes_in_group("monsters").size()]
+
+
+## save: wait for the boss, wound it past its first howl, suspend and quit. check (with
+## --resume-file): the same boss with the same HP and phase, and no second boss after a while.
+func _run_boss_save_probe(phase: String) -> void:
+	if phase == "save":
+		var t0 := Game.elapsed
+		while _bosses().is_empty() and Game.elapsed - t0 < 200.0:
+			await get_tree().process_frame
+		if _bosses().is_empty():
+			print("PROBE boss save: no boss spawned -> FAIL")
+			get_tree().quit()
+			return
+		var b := _bosses()[0]
+		b.take_damage(b.max_hp * 0.4, null)
+		await get_tree().create_timer(0.5).timeout
+		print("PROBE boss before: " + _boss_line())
+		suspend()
+		get_tree().quit()
+		return
+	print("PROBE boss resumed: " + _boss_line())
+	var start := _bosses().size()
+	var t1 := Game.elapsed
+	while Game.elapsed - t1 < 20.0:
+		await get_tree().process_frame
+	var spawned := false
+	for n in get_tree().get_nodes_in_group("lairs"):
+		if (n as Building).boss_spawned:
+			spawned = true
+	var after := _bosses()
+	var ok := start == 1 and after.size() <= 1 and spawned and (after.is_empty() or after[0]._phases_done == [0])
+	print("PROBE boss after 20 s: %s lair_boss_spawned=%s -> %s" % [_boss_line(), spawned, "PASS" if ok else "FAIL"])
+	get_tree().quit()
+
+
+## --probe-power: power table. Heroes built by the real level-up code; fights are a quick
+## simultaneous-damage simulation on their expected numbers (focus fire, extra targets spill
+## over, armor and dodge applied), so it shows the Lanchester balance, not AI behaviour.
+func _run_power_probe() -> void:
+	var classes: Array[String] = ["warrior", "rogue", "ranger", "priestess", "mage"]
+	var dummy := Monster.new().setup("wolf", 1, null)
+	dummy.position = Vector2(-90000, -90000)
+	dummy.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(dummy)
+	print("PROBE power: hero level L vs how many level-1 heroes of its class it beats (and HPxDPS ratio)")
+	for cls in classes:
+		var one := _power_hero(cls, 1).power_profile(dummy)
+		var row: Array[String] = []
+		for lvl in [1, 5, 9, 10, 11, 13, 15, 17, 20]:
+			var p := _power_hero(cls, lvl).power_profile(dummy)
+			row.append("L%d: %d (x%d)" % [lvl, _max_beaten(p, one), int(_pw(p, one) / _pw(one, one))])
+		print("  %-9s %s" % [cls, "  ".join(row)])
+	print("PROBE power: level-M monster vs level-M warrior (min(M,20)): 1v1 winner + HP left, monsters of level M one hero beats")
+	for kind: String in ["wolf", "bandit", "cave_troll", "skeleton", "dire_wolf"]:
+		var row: Array[String] = []
+		for lvl in [1, 3, 5, 10, 15, 20, 25, 30]:
+			var m := Monster.new().setup(kind, lvl, null)
+			var mp := m.power_profile()
+			m.free()
+			var hp := _power_hero("warrior", mini(lvl, 20)).power_profile(dummy)
+			var r := _sim(hp, 1, mp, 1)
+			row.append("M%d: %s%d%% beats %d" % [lvl, "H" if r[0] > 0 else "M", int(100.0 * (r[0] if r[0] > 0 else r[1])), _max_beaten(hp, mp)])
+		print("  %-10s %s" % [kind, "  ".join(row)])
+	for lv in [10, 12, 16, 20]:
+		var sample := _power_hero("warrior", lv)
+		print("PROBE power: warrior L%d HP %d dmg %.0f cd %.2f armor %.1f  next: %s  xp bar %.2f" % [lv, int(sample.max_hp),
+			sample.damage, sample.attack_cooldown, sample.armor, sample.next_milestone(), sample.xp_fraction()])
+	# A level-20 warrior and mage against swarms of level-1 wolves.
+	var wolf := Monster.new().setup("wolf", 1, null).power_profile()
+	for cls: String in ["warrior", "mage", "ranger"]:
+		var p := _power_hero(cls, 20).power_profile(dummy)
+		print("PROBE power: level-20 %s vs level-1 wolves: beats %d (a level-1 wolf lands %.1f per bite)" % [
+			cls, _max_beaten(p, wolf, 400), Unit.after_armor(wolf["hit"], p["armor"]) * p["taken"]])
+	get_tree().quit()
+
+
+func _power_hero(cls: String, lvl: int) -> Hero:
+	var h := Hero.new().setup(cls, castle)
+	h.position = Vector2(-90000, -90000)
+	h.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(h)
+	var r: Array = h.def["greed_range"]
+	h.greed = (float(r[0]) + float(r[1])) / 2.0
+	while h.level < lvl:
+		h._level_up()
+	h.hp = h.max_hp
+	h.queue_free()
+	return h
+
+
+## HP x DPS against `foe` (Lanchester fighting strength).
+func _pw(p: Dictionary, foe: Dictionary) -> float:
+	var hit_in: float = Unit.after_armor(foe["hit"], p["armor"]) * float(p["taken"])
+	var hit_out: float = Unit.after_armor(p["hit"], foe["armor"]) * float(foe["taken"])
+	return float(p["hp"]) / maxf(hit_in, 0.01) * hit_out * float(p["rate"])
+
+
+## The biggest group of `b` the single `a` defeats (up to cap), by doubling + bisection.
+func _max_beaten(a: Dictionary, b: Dictionary, cap: int = 120) -> int:
+	if _sim(a, 1, b, 1)[0] <= 0.0:
+		return 0
+	var lo := 1
+	var hi := 2
+	while hi <= cap and _sim(a, 1, b, hi)[0] > 0.0:
+		lo = hi
+		hi *= 2
+	hi = mini(hi, cap + 1)
+	while hi - lo > 1:
+		var mid := (lo + hi) / 2
+		if _sim(a, 1, b, mid)[0] > 0.0:
+			lo = mid
+		else:
+			hi = mid
+	return lo
+
+
+## Simultaneous fight: na units with profile a vs nb with profile b. Each side focuses the first
+## living enemy; extra targets (cleave, splash, multishot) hit the next ones. Returns
+## [a's HP fraction left (0 = lost), b's HP fraction left].
+func _sim(a: Dictionary, na: int, b: Dictionary, nb: int) -> Array:
+	var ha: Array[float] = []
+	var hb: Array[float] = []
+	ha.resize(na)
+	ha.fill(float(a["hp"]))
+	hb.resize(nb)
+	hb.fill(float(b["hp"]))
+	var ab: float = Unit.after_armor(a["hit"], b["armor"]) * float(b["taken"]) * float(a["rate"])
+	var ba: float = Unit.after_armor(b["hit"], a["armor"]) * float(a["taken"]) * float(b["rate"])
+	# Time step: ~300 steps for the slower side to wear the other down.
+	var dt := minf(float(a["hp"]) / maxf(ba * nb, 0.001), float(b["hp"]) * nb / maxf(ab * na, 0.001)) / 300.0
+	dt = clampf(dt, 0.001, 1.0)
+	var alive_a := na
+	var alive_b := nb
+	for step in 6000:
+		if alive_a == 0 or alive_b == 0:
+			break
+		var da := ab * alive_a * dt
+		var db := ba * alive_b * dt
+		alive_b = _deal(hb, da, float(a["extra"]) * da)
+		alive_a = _deal(ha, db, float(b["extra"]) * db)
+	var la := 0.0
+	var lb := 0.0
+	for x in ha:
+		la += maxf(x, 0.0)
+	for x in hb:
+		lb += maxf(x, 0.0)
+	return [la / (float(a["hp"]) * na), lb / (float(b["hp"]) * nb)]
+
+
+## Main damage to the first living unit, the extra spread over the next three; returns how
+## many are still alive.
+func _deal(hps: Array[float], main: float, extra: float) -> int:
+	var first := -1
+	var alive := 0
+	var others: Array[int] = []
+	for i in hps.size():
+		if hps[i] > 0.0:
+			if first < 0:
+				first = i
+			elif others.size() < 3:
+				others.append(i)
+	if first < 0:
+		return 0
+	hps[first] -= main
+	for i in others:
+		hps[i] -= extra / others.size()
+	for x in hps:
+		if x > 0.0:
+			alive += 1
+	return alive
+
+
+## --probe-roster: quick sanity of the new heroes, creeps and boss phases (no balance check).
+func _run_roster_probe() -> void:
+	Game.gold = 9000
+	var out: Array[String] = []
+	var spot := castle.global_position + Vector2(0, 260)
+	var g := _instant_guild()
+	# Priestess heals a hurt warrior.
+	var w := kingdom.spawn_hero("warrior", g)
+	w.global_position = spot
+	w.hp = w.max_hp * 0.5
+	var p := kingdom.spawn_hero("priestess", g)
+	p.global_position = spot + Vector2(60, 0)
+	var t0 := Game.elapsed
+	while Game.elapsed - t0 < 6.0:
+		await get_tree().process_frame
+	out.append("priestess heals=%d warrior %d%%" % [int(Game.stats.get("heals", 0)), int(w.hp / w.max_hp * 100.0)])
+	# Mage fire bolt splashes a pack (and magic ignores a physical resistance).
+	var m := kingdom.spawn_hero("mage", g)
+	m.global_position = spot + Vector2(-200, 0)
+	var pack: Array[Monster] = []
+	for i in 3:
+		var s := Monster.new().setup("skeleton", 3, null)
+		s.position = Game.nearest_open_point(spot + Vector2(-80, 0) + Vector2(i * 10.0, i * 6.0))
+		s.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(s)
+		pack.append(s)
+	t0 = Game.elapsed
+	while Game.elapsed - t0 < 4.0:
+		await get_tree().process_frame
+	var hurt := 0
+	for s in pack:
+		if not is_instance_valid(s) or s.hp < s.max_hp:
+			hurt += 1
+		if is_instance_valid(s):
+			s.take_damage(9999.0, null)
+	out.append("mage splash hit %d/3" % hurt)
+	# Dire wolf buffs wolves; boar charge doubles its first blow; ghoul lifesteal.
+	var dummy := Building.new().setup("guild_warrior")
+	var wolf := Monster.new().setup("wolf", 1, null)
+	wolf.position = spot + Vector2(300, 0)
+	add_child(wolf)
+	var base := wolf.attack_damage(dummy)
+	var dire := Monster.new().setup("dire_wolf", 1, null)
+	dire.position = spot + Vector2(320, 0)
+	add_child(dire)
+	out.append("pack leader %.1f->%.1f" % [base, wolf.attack_damage(dummy)])
+	var boar := Monster.new().setup("wild_boar", 1, null)
+	boar.position = spot + Vector2(500, 0)
+	boar.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(boar)
+	boar._charge_ready = true
+	var b1 := boar.attack_damage(dummy)
+	out.append("boar charge %.0f then %.0f" % [b1, boar.attack_damage(dummy)])
+	boar.free()
+	dummy.free()
+	var ghoul := Monster.new().setup("ghoul", 1, null)
+	ghoul.position = spot + Vector2(400, 40)
+	add_child(ghoul)
+	ghoul.hp = 10.0
+	var victim := kingdom.spawn_hero("warrior", g)
+	victim.global_position = ghoul.position + Vector2(12, 0)
+	ghoul.hit(victim)
+	out.append("ghoul lifesteal hp 10->%.1f" % ghoul.hp)
+	for e: Entity in [wolf, dire, ghoul]:
+		e.take_damage(9999.0, null)
+	# Bosses: wolf king summons at 66% / 33%; bandit lord flees at 50% and comes back raiding.
+	var before := get_tree().get_nodes_in_group("monsters").size()
+	var king := Monster.new().setup("wolf_king", 1, null)
+	king.position = spot + Vector2(0, 200)
+	add_child(king)
+	king.take_damage(king.max_hp * 0.4, null)
+	king.take_damage(king.max_hp * 0.3, null)
+	out.append("wolf king summoned %d" % (get_tree().get_nodes_in_group("monsters").size() - before - 1))
+	var lord := Monster.new().setup("bandit_lord", 1, null)
+	lord.position = spot + Vector2(200, 200)
+	lord.home = spot + Vector2(260, 200)
+	add_child(lord)
+	lord.take_damage(lord.max_hp * 0.55, null)
+	var fled := not lord.is_targetable()
+	lord._hidden_until = Game.elapsed + 1.0
+	t0 = Game.elapsed
+	while Game.elapsed - t0 < 4.0:
+		await get_tree().process_frame
+	out.append("bandit lord fled=%s back raiding=%s" % [fled, lord.raider and lord.is_targetable()])
+	print("PROBE roster: " + "; ".join(out) + "  " + Monster.stats_text())
+	get_tree().quit()
+
+
+## Map info "boss": a boss lair kind, or "auto" (picked by the family of that den), replaces the
+## den farthest from the castle; a list of kinds (e.g. ["wolf_king_den", "bandit_lord_hold"])
+## replaces the farthest dens in turn. Map info "boss_den" (optional) overrides fields of each
+## boss den (lair_level, max_hp, levels, ...). Skirmish on Hard and up gets "auto". A boss lair
+## counts as a lair (victory still means all lairs destroyed).
+func _place_boss_lair(layout: MapLayout) -> void:
+	var boss: Variant = Game.map_info.get("boss", "")
+	if str(boss) == "" and Game.skirmish and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.HARD:
+		boss = "auto"
+	var kinds: Array = boss if boss is Array else ([] if str(boss) == "" else [str(boss)])
+	var used: Array[Dictionary] = []
+	for k: Variant in kinds:
+		var far: Dictionary = {}
+		for d: Dictionary in layout.dens:
+			if used.has(d):
+				continue
+			if far.is_empty() or (d["pos"] as Vector2).distance_to(layout.town) > (far["pos"] as Vector2).distance_to(layout.town):
+				far = d
+		if far.is_empty():
+			return
+		var kind := str(k)
+		if kind == "auto":
+			kind = Config.BOSS_LAIR_FOR.get(far.get("lair", "lair"), "wolf_king_den")
+		if not Config.LAIRS.has(kind):
+			continue
+		used.append(far)
+		far["lair"] = kind
+		far.erase("kind")
+		far.erase("enemies")
+		far.merge(Game.map_info.get("boss_den", {}), true)
+		far["name"] = Config.LAIRS[kind]["name"]
+		print("boss lair: %s at %s" % [kind, far["pos"]])
 
 
 ## First free building spot on rings around the castle (autoplay).

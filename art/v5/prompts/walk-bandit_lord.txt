@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It shows layout, facing, pose and size; ignore its grey colors and its shield.
+Images 2 and 3 show the BANDIT LORD boss from our concept art (portrait and sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the figure in every frame with the Bandit Lord, in full color:
+a big, broad-shouldered, battle-hardened outlaw leader: long unkempt dark hair and a thick black beard, a scarred grim face, a huge shaggy pale-brown FUR MANTLE over his shoulders, a dark red scarf, dark leather-and-iron scale armor with a wide leather belt and a round bronze clasp, a ragged DARK RED CAPE, heavy leather boots and bracers, and a long straight sword held in his right hand (point down while walking). No shield.
+Heavy confident walk cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the legs must clearly alternate and the cape swings.
+Frames facing north show his back: fur mantle and ragged red cape; west and east are true side profiles with the sword in front.
+Pixel-art style, palette, dark outline and pixel size of images 2-3, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

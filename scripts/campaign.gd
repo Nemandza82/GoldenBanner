@@ -3,8 +3,11 @@ extends RefCounted
 ## The campaign graph (data/campaign.json) and the player's progress on it.
 ##
 ## Rules: the "start" nodes are unlocked from the beginning; winning a node unlocks its "next"
-## nodes; every unlocked or completed node can be played again. Nodes without a map are shown
-## as "Coming soon". A node's display name is its map's name (map info "name").
+## nodes, except nodes with "requires" (all-of: every listed node must be won first); every
+## unlocked or completed node can be played again. Nodes whose map script does not exist yet
+## are shown as "Coming soon". A node's display name is its "name", else its map's name.
+## Regions ("regions" in the data, node "region"): each has its own painted map, so expansions
+## can add new regions with their own nodes; the world map shows one region at a time.
 ##
 ## Profiles: up to MAX_PROFILES campaigns, one file each (user://campaign_<slot>.cfg) with
 ## [profile] name / created / last_played (unix time) and [nodes]: node id -> {"completed": bool,
@@ -53,8 +56,47 @@ static func node(id: String) -> Dictionary:
 	return {}
 
 
+## Region id shown on the world map (the first region by default).
+static var current_region: String = ""
+
+
+static func regions() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r: Variant in data().get("regions", []):
+		if r is Dictionary:
+			out.append(r as Dictionary)
+	return out
+
+
+static func region() -> Dictionary:
+	var list := regions()
+	for r in list:
+		if str(r.get("id", "")) == current_region:
+			return r
+	return list[0] if not list.is_empty() else {}
+
+
+static func region_of(n: Dictionary) -> String:
+	var list := regions()
+	return str(n.get("region", list[0].get("id", "") if not list.is_empty() else ""))
+
+
+## Nodes of the region shown on the world map.
+static func region_nodes() -> Array[Dictionary]:
+	var rid := str(region().get("id", ""))
+	var out: Array[Dictionary] = []
+	for n in nodes():
+		if rid == "" or region_of(n) == rid:
+			out.append(n)
+	return out
+
+
 static func world_map_texture_path() -> String:
-	return str(data().get("world_map", "res://assets/ui/menu/world_map.png"))
+	return str(region().get("world_map", data().get("world_map", "res://assets/ui/menu/world_map.png")))
+
+
+static func map_zoom() -> float:
+	return float(region().get("map_zoom", data().get("map_zoom", 1.0)))
 
 
 ## Node position as a fraction of the world map image.
@@ -63,7 +105,14 @@ static func node_pos(n: Dictionary) -> Vector2:
 	return Vector2(float(p[0]), float(p[1]))
 
 
+## The node's map script exists (a planned map is "Coming soon" until it does).
 static func is_playable(n: Dictionary) -> bool:
+	var m := str(n.get("map", ""))
+	return m != "" and ResourceLoader.exists("res://scripts/maps/%s.gd" % m)
+
+
+## Nodes that count as realms ("Realms freed a of b"): every node with a map id.
+static func is_realm(n: Dictionary) -> bool:
 	return str(n.get("map", "")) != ""
 
 
@@ -79,7 +128,7 @@ static func display_name(n: Dictionary) -> String:
 static func playable_count() -> int:
 	var total := 0
 	for n in nodes():
-		if is_playable(n):
+		if is_realm(n):
 			total += 1
 	return total
 
@@ -87,7 +136,7 @@ static func playable_count() -> int:
 static func completed_count() -> int:
 	var done := 0
 	for n in nodes():
-		if is_playable(n) and is_completed(str(n["id"])):
+		if is_realm(n) and is_completed(str(n["id"])):
 			done += 1
 	return done
 
@@ -101,10 +150,23 @@ static func is_unlocked(id: String) -> bool:
 	_ensure()
 	if (_data.get("start", []) as Array).has(id) or is_completed(id):
 		return true
+	if not missing_requirements(id).is_empty():
+		return false
+	if node(id).has("requires"):
+		return true
 	for p in parents(id):
 		if is_completed(str(p["id"])):
 			return true
 	return false
+
+
+## Required nodes ("requires", all-of) that are not won yet.
+static func missing_requirements(id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r: Variant in node(id).get("requires", []):
+		if not is_completed(str(r)) and not node(str(r)).is_empty():
+			out.append(node(str(r)))
+	return out
 
 
 ## Nodes whose "next" contains `id`.
@@ -246,7 +308,7 @@ static func list_profiles() -> Array[Dictionary]:
 			var done := 0
 			for id: String in prog:
 				var n := node(id)
-				if not n.is_empty() and is_playable(n) and bool((prog[id] as Dictionary).get("completed", false)):
+				if not n.is_empty() and is_realm(n) and bool((prog[id] as Dictionary).get("completed", false)):
 					done += 1
 			info["done"] = done
 		out.append(info)

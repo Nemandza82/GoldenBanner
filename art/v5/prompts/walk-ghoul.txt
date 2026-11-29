@@ -1,0 +1,10 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. Use it ONLY for layout, facing direction and spacing; ignore its grey colors, its upright pose and its daggers.
+Image 2 shows the GHOUL from our concept art (large portrait and a row of its sprites).
+
+Redraw image 1 keeping EXACTLY the same 8 rows, the same facing direction in each row and the same spacing, but replace the figure in every frame with this ghoul, in full color:
+a gaunt, emaciated flesh-eating corpse, deeply HUNCHED forward with a curved spine and bony shoulders, long thin arms hanging almost to the ground with long dirty claws, short bent legs, stringy long dark wet hair, sunken glowing orange-red eyes, gaping mouth with jagged teeth, grey-brown rotting skin with dark red sores and blood stains, a torn dark red loincloth rag. No weapons.
+Fast creeping walk cycle (low, predatory, slightly loping): frame 1 left foot forward and right arm forward, frame 2 passing, frame 3 right foot forward and left arm forward, frame 4 passing; legs and arms clearly alternate.
+SOUTH rows show its face toward the viewer; NORTH rows show its hunched bony back and the back of its head (no face); EAST and WEST rows are side profiles, head thrust forward.
+It is shorter than a man because of the hunch (its head is at about two thirds of a standing man's height).
+Pixel-art style, palette, dark outline and pixel size of image 2, muted dark colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

@@ -157,7 +157,8 @@ func _shown_actions(e: Entity) -> Array[String]:
 
 
 func select(e: Entity) -> void:
-	if e == target and visible:
+	# (A freed target compares equal to null: never ask a null entity for its actions.)
+	if e != null and is_instance_valid(target) and e == target and visible:
 		var have: Array[String] = []
 		for k: String in _buttons:
 			have.append(k)

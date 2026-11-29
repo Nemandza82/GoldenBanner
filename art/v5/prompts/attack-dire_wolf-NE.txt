@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of our DIRE WOLF walking, facing NORTH-EAST, toward the upper right (three-quarter BACK view: we see its back, rump, tail and left flank; the head points to the upper right, face NOT visible) (labelled on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the dire wolf, including a snarling lunge pose.
+
+Draw ONE row of 4 frames: the dire wolf's BITE ATTACK, facing NORTH-EAST, toward the upper right (three-quarter BACK view: we see its back, rump, tail and left flank; the head points to the upper right, face NOT visible) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction):
+frame 1: crouches low on bent legs, head down, ears back, fangs bared, ruff bristling;
+frame 2: lunges forward toward the facing direction with jaws wide open (red mouth, big fangs), front paws reaching;
+frame 3: bites: jaws snapping shut at full stretch, body extended toward the facing direction;
+frame 4: pulls back into the crouch.
+It lunges away from the viewer toward the upper right; we never see its face.
+Same wolf, same size, design and colors as image 1 (light ash-grey shaggy fur, spiky ruff, red scars on the muzzle, yellow eyes). Keep its exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines, no blood. No text. Only the 4 sprites on green.

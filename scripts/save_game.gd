@@ -47,6 +47,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"upgrade_paid": b.upgrade_paid, "train_queue": b.train_queue.duplicate(), "train_left": b.train_left,
 			"bounty": b.bounty, "discovered": b.discovered, "spawn_timer": b.spawn_timer,
 			"den_index": int(b.get_meta("den_index", -1)), "castle": b == k.castle,
+			"boss_spawned": b.boss_spawned,
 		})
 	var h_data: Array = []
 	for n in tree.get_nodes_in_group("heroes"):
@@ -60,15 +61,36 @@ static func capture(main: Node2D) -> Dictionary:
 			"home": buildings.find(h.home), "orphan": h.orphan, "inside": buildings.find(h.inside),
 			"state": int(h.state), "drink_left": maxf(0.0, h._drink_until - Game.elapsed), "bounty": h.bounty,
 		})
+	var heroes: Array = tree.get_nodes_in_group("heroes")
+	var workers: Array = tree.get_nodes_in_group("workers")
+	# A reference to a hero / worker / building as [group, index] (["", -1] = none).
+	var ref := func(e: Variant) -> Array:
+		if not is_instance_valid(e):
+			return ["", -1]
+		if e is Hero:
+			return ["hero", heroes.find(e)]
+		if e is Worker:
+			return ["worker", workers.find(e)]
+		if e is Building:
+			return ["building", buildings.find(e)]
+		return ["", -1]
+	var now := Game.elapsed
 	var m_data: Array = []
 	for n in tree.get_nodes_in_group("monsters"):
 		var m := n as Monster
 		m_data.append({
 			"kind": m.enemy_kind, "level": m.level, "pos": m.global_position, "hp": m.hp,
 			"den": buildings.find(m.den), "raider": m.raider, "carried_gold": m.carried_gold, "bounty": m.bounty,
+			# Monster AI (natural) and boss state.
+			"home": m.home, "returning": m.returning, "target": ref.call(m.target),
+			"target_age": now - m._target_since, "target_score": m._target_score,
+			"avenge": ref.call(m._avenge), "avenge_age": now - m._avenge_at,
+			"raid_target": buildings.find(m._raid_target), "charge_ready": m._charge_ready,
+			"phases_done": m._phases_done.duplicate(), "hidden_left": m._hidden_until - now if m._hidden_until >= 0.0 else -1.0,
+			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []),
 		})
 	var w_data: Array = []
-	for n in tree.get_nodes_in_group("workers"):
+	for n in workers:
 		w_data.append({"pos": (n as Node2D).global_position, "hp": (n as Entity).hp})
 	var f_data: Array = []
 	for n in tree.get_nodes_in_group("flags"):
@@ -93,7 +115,8 @@ static func capture(main: Node2D) -> Dictionary:
 			"map_name": str(Game.map_value("name", "")), "elapsed": Game.elapsed,
 		},
 		"game": {"gold": Game.gold, "elapsed": Game.elapsed, "den_growth": Game.den_growth,
-			"stats": Game.stats.duplicate(true), "tax_buffer": Game._tax_buffer},
+			"stats": Game.stats.duplicate(true), "tax_buffer": Game._tax_buffer,
+			"monster_ai": Monster.ai_mode, "ai_stats": Monster.ai_stats.duplicate()},
 		"kingdom": {"income": k._income, "growth_timer": k._growth_timer, "was_peaceful": k._was_peaceful,
 			"next_raid": k._next_raid, "raids_sent": k._raids_sent, "raid_warned": k._raid_warned,
 			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip")},
@@ -139,6 +162,7 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 		b.bounty = int(d["bounty"])
 		b.discovered = bool(d["discovered"])
 		b.spawn_timer = float(d["spawn_timer"])
+		b.boss_spawned = bool(d.get("boss_spawned", false))
 		out.append(b)
 	return out
 
@@ -147,11 +171,15 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Building]) -> void:
 	var k: Kingdom = Game.kingdom
 	var at := func(i: int) -> Building: return buildings[i] if i >= 0 and i < buildings.size() else null
+	var now := float(data["game"]["elapsed"])
+	var heroes: Array[Hero] = []
+	var workers: Array[Worker] = []
 	for d: Dictionary in data["heroes"]:
 		var home: Building = at.call(int(d["home"]))
 		var h := Hero.new().setup(d["class"], home if home != null else k.castle)
 		h.position = d["pos"]
 		main.add_child(h)
+		heroes.append(h)
 		h.hero_name = d["name"]
 		h.max_hp = float(d["max_hp"])
 		h.hp = float(d["hp"])
@@ -181,20 +209,50 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		if inside != null:
 			h._enter(inside)
 			h.door_transitions = 0
+	for d: Dictionary in data["workers"]:
+		var w := Worker.new()
+		w.position = d["pos"]
+		main.add_child(w)
+		w.hp = float(d["hp"])
+		workers.append(w)
+	var deref := func(r: Variant) -> Entity:
+		if not (r is Array) or (r as Array).size() < 2:
+			return null
+		var i := int(r[1])
+		match str(r[0]):
+			"hero":
+				return heroes[i] if i >= 0 and i < heroes.size() else null
+			"worker":
+				return workers[i] if i >= 0 and i < workers.size() else null
+			"building":
+				return at.call(i)
+		return null
 	for d: Dictionary in data["monsters"]:
 		var m := Monster.new().setup(d["kind"], int(d["level"]), at.call(int(d["den"])))
 		m.position = d["pos"]
+		if d.has("home"):
+			m.home = d["home"]
 		m.visible = false
 		main.add_child(m)
 		m.hp = float(d["hp"])
 		m.raider = bool(d["raider"])
 		m.carried_gold = int(d["carried_gold"])
 		m.bounty = int(d["bounty"])
-	for d: Dictionary in data["workers"]:
-		var w := Worker.new()
-		w.position = d["pos"]
-		main.add_child(w)
-		w.hp = float(d["hp"])
+		m.returning = bool(d.get("returning", false))
+		m.target = deref.call(d.get("target", []))
+		m._target_since = now - float(d.get("target_age", 100.0))
+		m._target_score = float(d.get("target_score", 0.0))
+		m._avenge = deref.call(d.get("avenge", []))
+		m._avenge_at = now - float(d.get("avenge_age", 100.0))
+		m._raid_target = at.call(int(d.get("raid_target", -1)))
+		m._charge_ready = bool(d.get("charge_ready", false))
+		for i: int in d.get("phases_done", []):
+			m._phases_done.append(i)
+		var hidden := float(d.get("hidden_left", -1.0))
+		m._hidden_until = now + hidden if hidden >= 0.0 else -1.0
+		m.in_lair = bool(d.get("in_lair", false))
+		if not (d.get("return_with", []) as Array).is_empty():
+			m.set_meta("return_with", d["return_with"])
 	for d: Dictionary in data["flags"]:
 		var f := ExploreFlag.new()
 		f.position = d["pos"]
@@ -222,6 +280,9 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 	Game.den_growth = int(g["den_growth"])
 	Game.stats = (g["stats"] as Dictionary).duplicate(true)
 	Game._tax_buffer = float(g["tax_buffer"])
+	if g.has("monster_ai"):
+		Monster.ai_mode = str(g["monster_ai"])
+		Monster.ai_stats = (g["ai_stats"] as Dictionary).duplicate()
 	Game.gold_changed.emit(Game.gold)
 	var kd: Dictionary = data["kingdom"]
 	k._income = float(kd["income"])

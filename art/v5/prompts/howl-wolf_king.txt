@@ -1,0 +1,6 @@
+Image 1 shows our WOLF KING boss walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, right).
+Image 2 is the concept art of the Wolf King, including a frame of him HOWLING with his head thrown back.
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same wolf size, design and style as image 1. Row 1 faces SOUTH (toward the viewer) in every frame, row 2 faces EAST (side view, right) in every frame:
+a HOWL (summoning the pack): frame 1: stops, plants his legs, lowers his head; frame 2: raises his head up; frame 3: full howl: head thrown back pointing at the sky, muzzle up, mouth open, chest out, mane raised; frame 4: still howling, head slightly lower, mouth open.
+Feet stay planted. Same wolf in every frame (dark charcoal-grey fur with purple-grey sheen, huge spiky mane, pale chest, amber eyes, jagged golden crown). Keep its exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no sound waves or effects. No text. Only the sprites on green.

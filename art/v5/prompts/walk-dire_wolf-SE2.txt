@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a grey wolf WALKING toward the lower right (SOUTH-EAST), seen from a top-down three-quarter game camera. Use it for the facing direction, camera angle, pose and spacing; ignore its dark grey colors.
+Image 2 shows our DIRE WOLF walking toward the viewer (front view): copy its exact design, colors and pixel style.
+
+Draw ONE row of 4 frames: the dire wolf WALKING DIAGONALLY toward the LOWER RIGHT corner, exactly like image 1, in EVERY frame:
+we see its face (both eyes) turned toward the lower right, its broad chest and front legs closest to the viewer at the lower right, its left flank, and the rump and tail further away at the upper left. The body is foreshortened along the diagonal: the whole wolf is about as wide as it is tall. NOT a side profile: the body must not be horizontal.
+Walking cycle: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the legs clearly alternate. Head low, fangs bared.
+The dire wolf: huge, heavy, massive shaggy neck ruff and spiky fur on the shoulders, LIGHT ASH-GREY / silver-white fur with darker grey legs, red scars across the muzzle, yellow eyes, bushy tail.
+Same wolf, same size and colors in all 4 frames. Keep the pixel-art style, palette, dark outline and pixel size of image 2. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. No text or labels. Only the 4 sprites on green.

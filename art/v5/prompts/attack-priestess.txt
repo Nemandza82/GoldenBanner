@@ -1,0 +1,12 @@
+Image 1 is a pixel-art walking sprite sheet of a hooded priestess with a golden staff: 5 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is our concept art of the same priestess.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row (SOUTH toward the viewer, SOUTH-EAST down-right, EAST right side profile, NORTH-EAST up-right back three-quarter, NORTH away from the viewer), 4 frames per row, same character size and spacing.
+Each row is now a MELEE STAFF STRIKE toward that row's facing direction (she hits an enemy in front of her with the golden staff, holding it with both hands):
+frame 1: plants her feet, grips the staff with both hands, staff held diagonally across her body;
+frame 2: winds up, the staff head swung back and raised high over her shoulder;
+frame 3: the strike: the staff head swung down and forward toward the facing direction, arms extended, body leaning into the blow;
+frame 4: recovers, staff pulled back to the diagonal guard.
+She keeps facing the row's direction in all 4 frames (never turn to another direction). For the NORTH rows we see her back (red mantle with the gold cross); for the SOUTH row she strikes toward the viewer; EAST is a side profile with the staff fully visible.
+Same character in every frame (cream-white hood and robe, deep red mantle with gold trim, golden sun-cross staff). The staff ornament does not glow.
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines, no sparks. Remove all text and labels. Only the sprites on green.

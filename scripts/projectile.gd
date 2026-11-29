@@ -15,6 +15,8 @@ var damage: float = 0.0
 var speed: float = 350.0
 ## "arrow" | "bolt"
 var kind: String = "arrow"
+## Splash radius: every other monster this close to the target takes the same damage (mage).
+var splash: float = 0.0
 var _sprite: Sprite2D
 
 
@@ -34,9 +36,11 @@ static func launch(world: Node, from: Vector2, lift: float, t: Entity, by: Entit
 
 func _ready() -> void:
 	z_index = 45
-	if kind == "arrow" and ResourceLoader.exists(ARROW_TEX):
+	# Sprite per kind (assets/units/projectiles/<kind>.png, pointing east), else drawn.
+	var tex := "res://assets/units/projectiles/%s.png" % kind
+	if ResourceLoader.exists(tex):
 		_sprite = Sprite2D.new()
-		_sprite.texture = load(ARROW_TEX)
+		_sprite.texture = load(tex)
 		add_child(_sprite)
 
 
@@ -48,10 +52,15 @@ func _process(delta: float) -> void:
 	var to := aim - global_position
 	var step := speed * delta
 	if to.length() <= step:
-		if is_instance_valid(attacker):
-			target.take_damage(damage, attacker)
-		else:
-			target.take_damage(damage, null)
+		var by: Entity = attacker if is_instance_valid(attacker) else null
+		var center := target.global_position
+		var hit_monster := target is Monster
+		target.take_damage(damage, by)
+		if splash > 0.0 and hit_monster:
+			for n in get_tree().get_nodes_in_group("monsters"):
+				var m := n as Monster
+				if m != target and m.is_alive() and m.global_position.distance_to(center) <= splash + m.radius:
+					m.take_damage(damage, by)
 		queue_free()
 		return
 	global_position += to.normalized() * step
@@ -65,6 +74,10 @@ func _draw() -> void:
 	if kind == "bolt":
 		draw_circle(Vector2.ZERO, 5.0, Color(0.35, 0.95, 0.85, 0.35))
 		draw_circle(Vector2.ZERO, 3.0, Color(0.6, 1.0, 0.95))
+	elif kind == "firebolt":
+		draw_circle(Vector2(-6, 0), 4.0, Color(1.0, 0.35, 0.1, 0.35))
+		draw_circle(Vector2.ZERO, 6.0, Color(1.0, 0.5, 0.15, 0.4))
+		draw_circle(Vector2.ZERO, 3.5, Color(1.0, 0.85, 0.4))
 	else:
 		draw_line(Vector2(-9, 0), Vector2(6, 0), Color(0.55, 0.4, 0.25), 1.5)
 		draw_line(Vector2(6, 0), Vector2(2, -2), Color(0.8, 0.8, 0.85), 1.5)

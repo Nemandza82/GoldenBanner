@@ -1,7 +1,7 @@
 extends RefCounted
-## Map 1: Green Valley (tutorial). Two dens hidden in random corners; random forests, ponds
-## and roads. Teaches: build a guild, recruit, explore with a flag, place bounties.
-## Port of the prototype's GreenValley (its goblin dens spawn wolves until goblins have art).
+## Map 1: Green Valley (tutorial, Easy, S). Two wolf dens hidden in random corners; random
+## forests, ponds and roads. Teaches the basic loop: build a guild, recruit, explore with a
+## flag, place bounties. Castle Lv1 (Keep): Warriors' Guild, Tavern, Guard Tower, Blacksmith.
 
 
 static func info() -> Dictionary:
@@ -12,13 +12,13 @@ static func info() -> Dictionary:
 			+ "each den you find."),
 		"objective": "Find and destroy the wolf dens",
 		"victory_text": "The valley is safe. Word of your kingdom spreads...",
-		"size": Vector2(2752, 1536), # medium: room to explore from the first map
+		"size": Vector2(2752, 1536), # S
+		# A guild (200) and two recruits right away; no free heroes.
 		"starting_gold": 450,
-		"max_castle_level": 2,
-		# Wolf packs raiding the town (see Kingdom._update_raids).
+		"max_castle_level": 1,
+		"guild_lv4": false,
+		# Calm: rare, small wolf packs raiding the town (see Kingdom._update_raids).
 		"raids": {"first": 300.0, "interval": 195.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.4, "pack": ["wolf"], "size_cap": 7},
-		# A gentle first map: long peace and slow-growing dens; enough gold for a guild and two
-		# recruits right away (no free heroes; later maps may grant some, e.g. after a rescue).
 		"grace_period": 90.0,
 		"den_growth_interval": 180.0,
 		"den_growth_cap": 1,
@@ -36,8 +36,8 @@ static func info() -> Dictionary:
 static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(78)) # castle and build area
 	kit.place_dens([
-		{"kind": "goblin", "spawn_interval": 16.0, "max_alive": 3, "max_hp": 700.0},
-		{"kind": "goblin", "spawn_interval": 16.0, "max_alive": 3, "max_hp": 700.0},
+		{"kind": "wolf", "spawn_interval": 16.0, "max_alive": 3, "max_hp": 700.0},
+		{"kind": "wolf", "spawn_interval": 16.0, "max_alive": 3, "max_hp": 700.0},
 	], {"min_from_castle": kit.u(110), "first_spawn": 12.0})
 
 	kit.random_roads([2, 3])

@@ -2,7 +2,7 @@ extends Control
 ## Campaign world map: the painted map with the locations of data/campaign.json (Campaign)
 ## joined by paths. Locked locations are dimmed with a lock, conquered ones fly a golden banner.
 ## Clicking a location opens its card: status and best result, description, objective, what is
-## new, enemies (portraits), buildings (icons), map size and castle level, how-to-play tips; the
+## new, enemies (portraits), map size and castle level, how-to-play tips; the
 ## details scroll, Play stays pinned at the bottom with the "Chronicle of the Fallen" link under
 ## it (an overlay listing the heroes lost on that map, or on all maps). Clicking the location
 ## again, clicking empty land or Esc closes the card. Play starts the game directly.
@@ -42,7 +42,7 @@ func _ready() -> void:
 	_view = _MapView.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_view.texture = load(Campaign.world_map_texture_path())
-	_view.zoom = clampf(float(Campaign.data().get("map_zoom", 1.0)), 1.0, _MapView.MAX_ZOOM)
+	_view.zoom = clampf(Campaign.map_zoom(), 1.0, _MapView.MAX_ZOOM)
 	_view.node_clicked.connect(_on_node_clicked)
 	_view.node_activated.connect(func(id: String) -> void:
 		_select(id)
@@ -97,7 +97,12 @@ func _initial_node() -> String:
 
 func _build_header() -> void:
 	var p := PanelContainer.new()
-	p.position = Vector2(20, 18)
+	# Summary box top-right, Back bottom-right: the card sits on the left (over the western sea).
+	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.offset_right = -20.0
+	p.offset_left = -20.0
+	p.offset_top = 18.0
 	add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
@@ -109,11 +114,11 @@ func _build_header() -> void:
 	v.add_child(UiTheme.label(("%s  ·  %s" % [who, freed]) if who != "" else freed, 16, Color(0.78, 0.62, 0.45)))
 
 	var back := UiTheme.button("Back", 18, Vector2(170, 42))
-	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	back.offset_left = 20.0
+	back.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	back.offset_left = -190.0
 	back.offset_top = -62.0
 	back.offset_bottom = -20.0
-	back.offset_right = 190.0
+	back.offset_right = -20.0
 	back.pressed.connect(Session.go_campaign_menu)
 	add_child(back)
 
@@ -122,9 +127,9 @@ func _build_card() -> void:
 	var p := PanelContainer.new()
 	_card = p
 	p.visible = false
-	p.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	p.offset_left = -CARD_WIDTH - 20.0
-	p.offset_right = -20.0
+	p.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	p.offset_left = 20.0
+	p.offset_right = CARD_WIDTH + 20.0
 	p.offset_top = 20.0
 	p.offset_bottom = -20.0
 	add_child(p)
@@ -203,15 +208,17 @@ func _select(id: String) -> void:
 		status = "Not yet conquered"
 	else:
 		var names: Array[String] = []
-		for par in Campaign.parents(id):
+		var need := Campaign.missing_requirements(id)
+		for par in (need if not need.is_empty() else Campaign.parents(id)):
 			names.append(Campaign.display_name(par))
-		status = "Locked: free %s first" % " or ".join(PackedStringArray(names))
+		status = "Locked: free %s first" % (" and " if not need.is_empty() else " or ").join(PackedStringArray(names))
 		status_col = Color(0.85, 0.45, 0.38)
 	var st := _text(status, 17, status_col)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text(str(n.get("description", "")), 17, UiTheme.TEXT)
-	if info.has("objective"):
-		_text("Objective: %s" % str(info["objective"]), 16, Color(0.86, 0.85, 0.9))
+	var objective := str(info.get("objective", n.get("objective", "")))
+	if objective != "":
+		_text("Objective: %s" % objective, 16, Color(0.86, 0.85, 0.9))
 
 	var items := Campaign.new_items(n)
 	if not items.is_empty():
@@ -230,19 +237,7 @@ func _select(id: String) -> void:
 				var e: Dictionary = Config.ENEMIES.get(k, {})
 				flow.add_child(_icon_tile(_first_existing(["res://assets/ui/portrait_%s.png" % k]),
 					str(e.get("name", k.capitalize())), 44))
-		var buildings: Array = info.get("buildings", Config.BUILD_ORDER)
-		if not buildings.is_empty():
-			_caption("BUILDINGS")
-			var flow2 := HFlowContainer.new()
-			flow2.add_theme_constant_override("h_separation", 4)
-			flow2.add_theme_constant_override("v_separation", 4)
-			_body.add_child(flow2)
-			for k: String in buildings:
-				var icon := _first_existing(["res://assets/ui/icon_%s.png" % k, "res://assets/buildings/%s.png" % k,
-					"res://assets/buildings/%s_l1.png" % k])
-				var t := _icon_tile(icon, "", 40)
-				t.tooltip_text = Building.label_for(k) if Config.BUILDINGS.has(k) else k.capitalize()
-				flow2.add_child(t)
+		# No full building list here (user decision): the "New here" list already names new buildings.
 		_caption("MAP")
 		var dims: Vector2 = info.get("size", MapGen.BASE_SIZE)
 		var size_name := "Medium"
@@ -456,7 +451,7 @@ class _MapView extends Control:
 	func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		mouse_filter = Control.MOUSE_FILTER_STOP
-		for n in Campaign.nodes():
+		for n in Campaign.region_nodes():
 			var path := str(n.get("icon", ""))
 			if path != "" and ResourceLoader.exists(path):
 				_icons[str(n["id"])] = load(path)
@@ -473,7 +468,7 @@ class _MapView extends Control:
 		queue_redraw()
 
 	## Image -> screen transform: [scale, offset]. The image always covers the control; with
-	## zoom > 1 (campaign.json "map_zoom", mouse wheel) it is bigger and can be panned (drag,
+	## zoom > 1 (campaign.json "map_zoom") it is bigger and can be panned (drag,
 	## WASD / arrows), so the map has room for many locations.
 	func _fit() -> Array:
 		var ts := texture.get_size()
@@ -485,9 +480,9 @@ class _MapView extends Control:
 		var room := ((img - size) * 0.5).max(Vector2.ZERO)
 		return p.clamp(-room, room)
 
-	## Pans so that a location is in view (left of the card, `right_margin` px).
-	func focus(frac: Vector2, right_margin: float) -> void:
-		var target := Vector2((size.x - right_margin) * 0.5, size.y * 0.5)
+	## Pans so that a location is in view (right of the card, `left_margin` px).
+	func focus(frac: Vector2, left_margin: float) -> void:
+		var target := Vector2(left_margin + (size.x - left_margin) * 0.5, size.y * 0.5)
 		pan += target - to_screen(frac)
 		_fit()
 
@@ -498,7 +493,7 @@ class _MapView extends Control:
 	func _node_at(p: Vector2) -> String:
 		var best := ""
 		var best_d := HIT_RADIUS
-		for n in Campaign.nodes():
+		for n in Campaign.region_nodes():
 			var c := to_screen(Campaign.node_pos(n)) + Vector2(0, -ICON_HEIGHT * 0.35)
 			var d := c.distance_to(p)
 			if d < best_d:
@@ -517,13 +512,8 @@ class _MapView extends Control:
 		var mb := event as InputEventMouseButton
 		if mb == null:
 			return
-		if mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			# Zoom around the cursor.
-			var f := _fit()
-			var frac := (mb.position - (f[1] as Vector2)) / (texture.get_size() * float(f[0]))
-			zoom = clampf(zoom * (1.1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.1), 1.0, MAX_ZOOM)
-			pan += mb.position - to_screen(frac)
-			return
+		# No mouse-wheel zoom: the scale is fixed (region "map_zoom"); panning only when the map is
+		# bigger than the screen.
 		if mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			if mb.pressed:
 				_drag_from = mb.position
@@ -547,12 +537,12 @@ class _MapView extends Control:
 		draw_texture_rect(texture, Rect2(f[1], texture.get_size() * float(f[0])), false)
 		# Soft vignette so the edges and the UI panels sit on darker ground.
 		_vignette()
-		for n in Campaign.nodes():
+		for n in Campaign.region_nodes():
 			for next_id: String in n.get("next", []):
 				var m := Campaign.node(next_id)
-				if not m.is_empty():
+				if not m.is_empty() and Campaign.region_of(m) == Campaign.region_of(n):
 					_path(n, m)
-		for n in Campaign.nodes():
+		for n in Campaign.region_nodes():
 			_location(n)
 
 	func _vignette() -> void:
@@ -617,7 +607,8 @@ class _MapView extends Control:
 			draw_texture_rect(tex, r, false, mod)
 		# State badges: conquered = golden banner, locked = padlock.
 		if done:
-			_banner(p + Vector2(18, -ICON_HEIGHT - 6))
+			# Close to the location: right of its ring, standing on the ground near the path.
+			_banner(p + Vector2(rx + 6.0, 4.0))
 		elif not unlocked:
 			_lock(p + Vector2(0, -ICON_HEIGHT * 0.45))
 		# Name plate.
@@ -655,7 +646,7 @@ class _MapView extends Control:
 		var top := foot + Vector2(0, -34)
 		draw_line(foot + Vector2(1, 1), top + Vector2(1, 1), Color(0, 0, 0, 0.7), 3.0)
 		draw_line(foot, top, Color(0.35, 0.25, 0.15), 2.5)
-		var wave := sin(_time * 2.4) * 1.5
+		var wave := sin(_time * 2.6) * 2.2
 		var flag := PackedVector2Array([top + Vector2(1, 1), top + Vector2(19, 3 + wave), top + Vector2(15, 10 + wave),
 			top + Vector2(19, 17 + wave), top + Vector2(1, 19)])
 		draw_colored_polygon(flag, Color(0.78, 0.58, 0.18))

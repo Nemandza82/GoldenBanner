@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a grey wolf WALKING DIAGONALLY toward the LOWER RIGHT (SOUTH-EAST), top-down three-quarter game camera. Copy its facing, camera angle, walk poses and spacing exactly; ignore its colors.
+Image 2 shows our WOLF KING walking toward the viewer: copy his exact design, colors and pixel style.
+
+Draw ONE row of 4 frames: the Wolf King WALKING DIAGONALLY toward the LOWER RIGHT corner, exactly like image 1, in EVERY frame:
+we see his face (both eyes) and golden crown turned toward the lower right, his broad chest and front legs closest to the viewer at the lower right, his left flank, and the rump and tail further away at the upper left. The body is foreshortened along the diagonal: the whole wolf is about as wide as it is tall. NOT a side profile: the body must not be horizontal.
+Walking cycle: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the legs clearly alternate. Head low, fangs bared.
+The Wolf King: enormous, huge spiky mane, DARK CHARCOAL-GREY fur with a cold purple-grey sheen, pale grey chest, amber eyes, jagged golden crown between the ears (same colors as image 2, not brown).
+Same wolf, same size and colors in all 4 frames. Keep the pixel-art style, palette, dark outline and pixel size of image 2. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. No text or labels. Only the 4 sprites on green.

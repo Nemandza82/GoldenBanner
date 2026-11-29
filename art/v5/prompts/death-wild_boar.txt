@@ -1,0 +1,5 @@
+Image 1 shows our WILD BOAR walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, right).
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same boar size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view):
+a DEATH animation: frame 1: hit, squealing, head jerked up; frame 2: legs buckling; frame 3: toppling onto its side; frame 4: lying dead on its side, legs stiff, eyes closed.
+Same boar in every frame (shaggy dark brown fur, bristly spine, ivory tusks). Keep its exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the sprites on green.

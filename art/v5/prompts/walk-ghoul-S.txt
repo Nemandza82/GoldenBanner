@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of a grey figure walking, facing SOUTH, walking toward the viewer (front view) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, upright pose and daggers.
+Image 2 shows our GHOUL walking in side view: copy its exact design, colors, proportions and pixel style.
+Image 3 is the concept art of the ghoul.
+
+Draw ONE row of 4 frames: the ghoul WALKING, facing SOUTH, walking toward the viewer (front view) in EVERY frame, exactly the facing of image 1.
+The ghoul: a gaunt flesh-eating corpse, deeply HUNCHED forward, curved bony spine, long thin arms hanging low with long claws, short bent legs, stringy long dark wet hair, glowing orange-red eyes, gaping toothy mouth, grey-brown rotting skin with dark red sores, a torn dark red loincloth.
+Fast creeping walk cycle: frame 1 left foot forward and right arm forward, frame 2 passing, frame 3 right foot forward and left arm forward, frame 4 passing; legs and arms clearly alternate, no two frames identical.
+We see its face, eyes and mouth, its chest and both arms; it leans toward us, head thrust forward and low.
+Same ghoul, same size and colors in all 4 frames. Keep the pixel-art style, palette, dark outline and pixel size of image 2. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. No text or labels. Only the 4 sprites on green.

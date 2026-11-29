@@ -41,7 +41,8 @@ const BASE_SIZE := Vector2(2752, 1536)
 const SKIRMISH_MIN := Vector2(2752, 1536)
 const SKIRMISH_MAX := Vector2(3840, 2160)
 ## The campaign: map ids in order (scripts/maps/<id>.gd).
-const CAMPAIGN: Array[String] = ["green_valley", "howling_hills", "spider_woods", "troll_bridge"]
+const CAMPAIGN: Array[String] = ["green_valley", "howling_hills", "spider_woods", "troll_bridge",
+	"gallows_hill", "wolfvale", "stonebridge", "kings_rest"]
 
 var rng := RandomNumberGenerator.new()
 var layout := MapLayout.new()

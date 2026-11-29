@@ -1,0 +1,8 @@
+Image 1 shows our WOLF KING walking to the right in side profile (2 poses). Copy his exact design, colors, size and pixel style.
+Image 2 is one row of 4 frames of a grey wolf walking to the right: copy its leg poses and spacing.
+
+Draw ONE row of EXACTLY 4 frames, evenly spaced, all the same size: the Wolf King WALKING to the RIGHT in true side profile in every frame:
+frame 1 front-left and back-right legs forward, frame 2 passing (legs under the body), frame 3 front-right and back-left legs forward, frame 4 passing; the legs clearly alternate, no two frames identical. Heavy, slow, powerful gait, head low, fangs bared.
+The Wolf King: enormous wolf, huge spiky mane, DARK CHARCOAL-GREY fur with a cold purple-grey sheen, pale grey chest, amber eyes, jagged golden crown between the ears.
+Keep the pixel-art style, palette, dark outline and pixel size of image 1. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. No text or labels. Only the 4 sprites on green.

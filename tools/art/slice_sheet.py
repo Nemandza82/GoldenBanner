@@ -13,6 +13,8 @@ Options: --scale N   downscale factor (box filter) from sheet pixels to game pix
          --despeckle N  drop detached specks smaller than N game pixels from each frame
          --grid C,R  treat the sheet as C columns x R rows: everything in a cell is one sprite
                      (keeps dropped weapons, coins and other detached bits with their frame)
+         --isolate   blank pixels inside a sprite's box that belong to another sprite
+                     (a neighbour's raised staff or swung weapon reaching over this frame)
 """
 import argparse
 import os
@@ -53,6 +55,30 @@ def find_sprites(rgba: np.ndarray, min_h: int) -> list[tuple[int, int, int, int]
         else:
             rows.append([cy, [b]])
     return [b for _, row in rows for b in sorted(row, key=lambda b: b[0])]
+
+
+def sprite_masks(rgba: np.ndarray, sprites: list, grid: tuple | None) -> list[np.ndarray]:
+    """Per sprite: boolean mask (box-sized) of the pixels whose blob belongs to that sprite."""
+    alpha = (rgba[..., 3] > 0).astype(np.uint8)
+    if grid is None:
+        alpha = cv2.morphologyEx(alpha, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(alpha, 8)
+    H, W = alpha.shape
+    out = []
+    for x0, y0, x1, y1 in sprites:
+        ids = []
+        for j in range(1, n):
+            x, y, w, h = stats[j, :4]
+            if grid is None:
+                inside = x >= x0 and y >= y0 and x + w <= x1 and y + h <= y1
+            else:
+                c, r = grid
+                inside = (int((y + h / 2) / H * r) == int(((y0 + y1) / 2) / H * r)
+                          and int((x + w / 2) / W * c) == int(((x0 + x1) / 2) / W * c))
+            if inside:
+                ids.append(j)
+        out.append(np.isin(lab[y0:y1, x0:x1], ids))
+    return out
 
 
 def grid_sprites(rgba: np.ndarray, cols: int, rows: int) -> list[tuple[int, int, int, int]]:
@@ -98,6 +124,7 @@ def main() -> None:
     ap.add_argument("--min-h", type=int, default=90)
     ap.add_argument("--grid", help="C,R: one sprite per grid cell")
     ap.add_argument("--despeckle", type=int, default=0, help="drop alpha islands smaller than N px")
+    ap.add_argument("--isolate", action="store_true", help="blank other sprites' pixels inside each box")
     ap.add_argument("--tight", action="store_true", help="save each pick cropped tightly, named <anim>.png")
     args = ap.parse_args()
 
@@ -129,10 +156,14 @@ def main() -> None:
         cw = int(max(b[2] - b[0] for b in used) / s) + 4
         ch = int(max(b[3] - b[1] for b in used) / s) + 4
     os.makedirs(args.out, exist_ok=True)
+    masks = sprite_masks(rgba, sprites, tuple(map(int, args.grid.split(","))) if args.grid else None) if args.isolate else None
     for name, frames in anims:
         for k, (i, flip) in enumerate(frames):
             x0, y0, x1, y1 = sprites[i]
-            spr = Image.fromarray(rgba[y0:y1, x0:x1])
+            crop = rgba[y0:y1, x0:x1].copy()
+            if masks is not None:
+                crop[..., 3] = np.where(masks[i], crop[..., 3], 0)
+            spr = Image.fromarray(crop)
             w, h = max(1, round((x1 - x0) / s)), max(1, round((y1 - y0) / s))
             spr = spr.resize((w, h), Image.BOX)
             # Harden alpha so edges stay crisp pixel-art style.

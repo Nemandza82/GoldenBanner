@@ -12,8 +12,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Senke padaju GORE LEVO (svetlo spreda desno) i moraju se jasno videti. Jedan sistem: `CastShadow`.
 - Postojeći AI art (osvetljen odozgo levo) ostaje za sada; novi asseti "lit from the front-right";
   stari art uskladiti kad budemo radili jedinice po novom standardu.
-- Prava svetla na zgradama su obavezna (emisioni sloj + PointLight2D + sumrak, API za dan/noć;
-  gameplay dan/noć tek kasnije).
+- Prava svetla na zgradama su obavezna (emisioni sloj + PointLight2D + stalni sumrak).
+- NEMA smene dana i noći (odluka 2026-11-29: nepotrebna komplikacija, igra ostaje „indie“ jednostavna).
 - Mehanika, AI, UI/UX i generator mapa preneti iz `c:\Users\Nemanja\work\RobloxGames` (majesty_blox);
   grafika ostaje iz GoldenBanner.
 - Panel izabranog objekta sa detaljima i akcijama; regrutovanje iz izabrane zgrade.
@@ -82,14 +82,13 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   pijace, Rangera i novih kripova.
 - Meni: glavni meni, kampanja kao mapa sveta (graf otključavanja: pređena mapa otvara 1-2 nove,
   sve otvorene se mogu ponovo igrati), ekran za random mapu (veličina S/M/L/XL, težina).
-- Istraživač dizajna: docs/GAMEPLAY-DESIGN-PROPOSAL.md (dorada postojećeg; razmotriti da nivo zamka
-  otključava zgrade, a mapa ograničava nivo zamka).
+- Stari predlog dizajna je obrisan (2026-11-29); ideje koje vrede su u docs/DESIGN-BACKLOG.md.
 - SLEDEĆE posle ovoga: „pro“ random generator po uzoru na HoMM3 (zone, čuvani prolazi i blaga,
   biomi, težine do Extra Hard sa bossom, npr. zmaj nivoa 20; treba art za bossove), biomi terena
   groblje/planina iz koncepata.
 
-## Predlog dizajna (docs/GAMEPLAY-DESIGN-PROPOSAL.md)
-- NIŠTA iz predloga se ne ubacuje dok se korisnik i glavna sesija ne dogovore stavku po stavku.
+## Dizajn: odluke (ideje koje čekaju su u docs/DESIGN-BACKLOG.md)
+- NIŠTA iz backlog-a se ne ubacuje dok se korisnik i glavna sesija ne dogovore stavku po stavku.
 - Odobreno do sada: zamak otključava zgrade (dva sloja: kampanja „šta“, zamak „kada“), uloge
   neprijatelja kao podaci, vrednost heroja (hronika palih, plen po ličnosti, Rite of Return),
   spasavanje na mapama 8 i 14 sme da oslobodi heroje (quest).
@@ -112,6 +111,34 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   dogovoru oko predloga.
 - Balans čeka.
 
+## Velike random mape i nivoi (odobren plan, 2026-11-29)
+- Cilj: random L/XL mape za 15-20 h igre (po uzoru na HoMM3). Redosled faza: 1 -> 2 -> 3 -> 4.
+- Faza 1: heroji nivoi 1-20 (struktura D&D 5e), protivnici 1-30. Važi i za kampanju.
+  Snaga: heroj Lv20 ≈ 15-20 heroja Lv1 u direktnoj borbi (Lanchester), praktično nepobediv za roj
+  slabih (AoE, oklop, izbegavanje); veliki skokovi na 5/11/17. Čudovište nivoa M ≈ heroj nivoa M.
+  KORISNIK JOŠ ISTRAŽUJE progresiju snage: brojke se zaključavaju tek posle njegovog odgovora.
+- Faza 2: tehnika za ogromne mape (L ~9600x5400, XL ~14400x8100): streaming terena/objekata/
+  magle po delovima, usporena simulacija dalekih delova, autosave.
+- Faza 3: generator po zonama (HoMM3 šabloni): zone po težini, čuvani prolazi, blago/artefakti,
+  bossovi Lv25-30, zmaj Lv30 na Extra Hard. Ispostave/drugi grad: kad grad dostigne Lv3, može se
+  osnovati još jedan grad.
+- Faza 4: predmeti do Lv20, Knight/Berserker/Monk, biomi kao zone.
+
+## Demo kampanja: 8 mapa (odobreno 2026-11-29)
+| # | Mapa | Težina | Veličina | Novo | Neprijatelji | Zamak |
+|---|---|---|---|---|---|---|
+| 1 | Green Valley | lako | S | osnovna petlja (guild, tavern, blacksmith, tower, radnici, zastavice) | vukovi | Lv1 |
+| 2 | Howling Hills | lako | S | zamak Lv2, Marketplace, Rangers' Guild, talasi | Dire Wolf | Lv2 |
+| 3 | Spider Woods | srednje | M | Temple, Priestess | Wild Boar, Sacred Grove | Lv2 |
+| 4 | Troll Bridge | srednje | M | reka/mostovi, kule, zamak Lv3, druga gilda | Cave Troll, banditi | Lv3 |
+| 5 | Gallows Hill | srednje | M | Wizard Tower, Mage | Skeleton, Ghoul, Wraith | Lv3 |
+| 6 | Wolfvale | teško | L | prvi boss, istraživanje | Wolf King, Dire Wolf | Lv3 |
+| 7 | Stonebridge | teško | L | boss koji beži i vraća se | Bandit Lord, trolovi, banditi | Lv3 |
+| 8 | King's Rest | teško | L | finale, sve otključano, gilde Lv4 | sve porodice + oba bossa | Lv3 |
+- Graf: 1 → 2 → [3 | 4] → 5 (traži 3 i 4) → [6 | 7] → 8 (traži 6 i 7). Kampanja nema XL.
+- Veličine kao random (S 2752×1536, M 4800×2700, L 9600×5400); L tek posle Faze 2, do tada najveća koja radi.
+- Kasnije: mapa sveta se širi ekspanzijama (novi regioni se otključavaju).
+
 ## Na čekanju (posle commit-a korisnika)
 - Prirodnija logika izbora mete za kripove: teritorija (leash) oko jazbine, uzvraćanje napadaču,
   lepljiva meta, ličnost po vrsti (vuk bira ranjene, bandit heroje sa zlatom/radnike, trol zgrade
@@ -128,4 +155,4 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
    (skele/temelj, treba art). Nema minimape ni skoka na jazbinu: jazbine se nalaze istraživanjem
    sa zastavicama, i na prvoj mapi.
 6. Kasnije: jedinice po novom standardu (i svetlo spreda desno), novi neprijatelji (goblin, pauk, trol,
-   šaman), zgrade (Guard Tower, Marketplace, Ranger Lodge...), dan/noć u gameplay-u.
+   šaman), zgrade (Guard Tower, Marketplace, Ranger Lodge...).

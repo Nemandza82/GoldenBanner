@@ -269,7 +269,7 @@ func update_fog() -> void:
 	# Monsters outside sight are hidden; dens stay visible once discovered.
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
-		m.visible = Game.fog.is_visible(m.global_position)
+		m.visible = not m.in_lair and Game.fog.is_visible(m.global_position)
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var d := n as Building
 		if not d.discovered and Game.fog.is_visible(d.global_position):
@@ -528,7 +528,9 @@ func action_blocked(target: Entity, action: String) -> String:
 				var why := castle_requirement(nxt)
 				if why != "":
 					return why
-			elif nxt > castle_level() and not (is_guild(b.kind) and nxt == 4):
+			if is_guild(b.kind) and nxt == 4 and not bool(Game.map_value("guild_lv4", true)):
+				return "Locked on this map"
+			if b != castle and nxt > castle_level() and not (is_guild(b.kind) and nxt == 4):
 				# Buildings can't outgrow the castle (a guild's level 4 is the exception).
 				if nxt > max_castle_level():
 					return "Locked on this map"
@@ -664,6 +666,7 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			hero.reward(target.gold_reward + target.bounty, true)
 			if target is Monster:
 				hero.gain_xp(hero.xp_for_kill((target as Monster).level))
+			_share_with_healers(hero, target.gold_reward + target.bounty, target)
 		if target is Building:
 			# A den is a big deal: every hero close by learns from it.
 			for n in get_tree().get_nodes_in_group("heroes"):
@@ -699,6 +702,24 @@ func on_killed(target: Entity, killer: Entity) -> void:
 	if target is Building:
 		eject_heroes(target as Building)
 		rehome_heroes(target as Building)
+
+
+## Support heroes (priestess) who healed `hero` in the last 20 s close by take their "share"
+## of its kill reward (out of the hero's purse) and half the XP.
+func _share_with_healers(hero: Hero, amount: int, target: Entity) -> void:
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var p := n as Hero
+		if p == hero or not p.is_alive() or not p.def.get("support", false):
+			continue
+		var at: float = p.healed_at.get(hero.get_instance_id(), -100.0)
+		if Game.elapsed - at > 20.0 or p.global_position.distance_to(hero.global_position) > Config.XP_SHARE_RADIUS:
+			continue
+		var cut := int(amount * float(p.def.get("share", 0.25)))
+		cut = mini(cut, int(hero.gold))
+		hero.gold -= cut
+		p.gold += cut
+		if target is Monster:
+			p.gain_xp(p.xp_for_kill((target as Monster).level) * 0.5)
 
 
 ## Heroes inside a destroyed building stumble out of the door, a little hurt.
@@ -820,7 +841,11 @@ func loot(bag: LootBag, h: Hero) -> void:
 	if not is_instance_valid(bag) or not bag.is_alive():
 		return
 	var got := bag.value()
-	h.gold += got
+	# Some heroes (priestess) hand the gold to the treasury instead of keeping it.
+	if h.def.get("loot_mode", "") == "return":
+		Game.add_gold(got)
+	else:
+		h.gold += got
 	if bag.potions > 0 and h.potions < Config.POTION_MAX:
 		h.potions += 1
 		h.potion_heal = maxf(h.potion_heal, bag.potion_heal)

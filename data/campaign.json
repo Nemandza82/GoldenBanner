@@ -1,18 +1,25 @@
 {
-	"_doc": "Campaign graph for the world map (scripts/campaign.gd). pos = [x, y] as a fraction of the world map image (0..1). id = node id (usually the map id), map = map script id in scripts/maps ('' = not playable yet, shown as 'Coming soon'). next = node ids unlocked by winning this node. start = nodes unlocked from the beginning. new = optional override of what the node introduces (empty = the map's info 'new'). difficulty = label shown on the card and in the game's first message. The display name is the map's info 'name' (an optional 'name' overrides it). icon = sprite drawn at the location on the world map. tips = optional lines shown as messages in the first seconds of the map (the game starts directly, there is no intro card).",
-	"world_map": "res://assets/ui/menu/world_map.png",
-	"_doc_zoom": "map_zoom >= 1: how much bigger than the screen the world map is drawn; above 1 the player pans it (drag, WASD/arrows, mouse wheel zooms 1..2.2). Raise it when many locations (~20) crowd the map.",
-	"map_zoom": 1.0,
+	"_doc": "Campaign graph for the world map (scripts/campaign.gd). Nodes: id (usually the map id), map = map script id in scripts/maps (a node whose script does not exist yet shows 'Coming soon'), name (optional; default = the map's info 'name'), region, pos = [x, y] as a fraction of the region's map image (0..1; keep x >= ~0.33 so the side card (left, over the western sea) never covers a location at zoom 1, and stay clear of the summary box (top-right) and Back (bottom-right)), description, objective (used when the map info has none), new (optional; default = the map's info 'new'), difficulty (tier label: Easy / Medium / Hard), next = nodes this one leads to (drawn as paths; winning unlocks them), requires = all-of: the node unlocks only when every listed node is won (also list it in those nodes' next for the paths), icon = building sprite drawn at the location, tips = optional messages shown in the first seconds of the map. start = nodes unlocked from the beginning.",
+	"_doc_regions": "regions: each region has its own painted world map (world_map) and zoom (map_zoom >= 1: above 1 the player pans the map); the world map shows one region at a time (Campaign.current_region). Expansions add a region and its nodes; cross-region next links unlock without drawing a path.",
+	"regions": [
+		{
+			"id": "old_kingdom",
+			"name": "The Old Kingdom",
+			"world_map": "res://assets/ui/menu/world_map.png",
+			"map_zoom": 1.0
+		}
+	],
 	"start": ["green_valley"],
 	"nodes": [
 		{
 			"id": "green_valley",
 			"map": "green_valley",
-			"pos": [0.3, 0.5],
+			"region": "old_kingdom",
+			"pos": [0.36, 0.5],
 			"description": "A quiet valley where your first castle stands. Wolves raid the farms from dens hidden in the wilds. Learn to raise a guild, scout with flags and put bounties on the dens.",
 			"new": [],
 			"difficulty": "Easy",
-			"next": ["howling_hills", "spider_woods"],
+			"next": ["howling_hills"],
 			"icon": "res://assets/buildings/castle.png",
 			"tips": [
 				"You never command your heroes: build guilds, hire heroes and post rewards. Heroes decide for themselves what is worth their while.",
@@ -23,32 +30,102 @@
 		{
 			"id": "howling_hills",
 			"map": "howling_hills",
-			"pos": [0.47, 0.25],
+			"region": "old_kingdom",
+			"pos": [0.45, 0.24],
 			"description": "A hill town under the northern peaks. The howling never stops at night, and the packs grow bolder with every moon.",
 			"new": [],
-			"difficulty": "Normal",
-			"next": ["troll_bridge"],
+			"difficulty": "Easy",
+			"next": ["spider_woods", "troll_bridge"],
 			"icon": "res://assets/buildings/tavern.png"
 		},
 		{
 			"id": "spider_woods",
 			"map": "spider_woods",
-			"pos": [0.6, 0.72],
-			"description": "A dark forest where few paths stay open for long. Something has woven its nests between the old trees.",
+			"region": "old_kingdom",
+			"pos": [0.46, 0.76],
+			"description": "A dark forest where few paths stay open for long. Wild boars guard its sacred groves and wolves hunt between the old trees; the priestesses of the woods will help, if you build them a temple.",
 			"new": [],
-			"difficulty": "Hard",
-			"next": ["troll_bridge"],
+			"difficulty": "Medium",
+			"next": ["gallows_hill"],
 			"icon": "res://assets/buildings/blacksmith.png"
 		},
 		{
 			"id": "troll_bridge",
 			"map": "troll_bridge",
-			"pos": [0.52, 0.45],
+			"region": "old_kingdom",
+			"pos": [0.52, 0.47],
 			"description": "The old stone crossing of the great river. Whoever holds the bridge holds the road east, and the creatures under it know it.",
 			"new": [],
-			"difficulty": "Hard",
-			"next": [],
+			"difficulty": "Medium",
+			"next": ["gallows_hill"],
 			"icon": "res://assets/buildings/guard_tower_l2.png"
+		},
+		{
+			"id": "gallows_hill",
+			"map": "gallows_hill",
+			"name": "Gallows Hill",
+			"region": "old_kingdom",
+			"pos": [0.66, 0.64],
+			"description": "A hill of old gibbets above forgotten graveyards. The dead do not stay buried here, and a lone mage in a crooked tower claims he can help, for a price.",
+			"objective": "Cleanse every graveyard",
+			"new": [
+				"Enemies: skeletons, ghouls and wraiths",
+				"Building: Wizard Tower",
+				"Hero: Mage"
+			],
+			"difficulty": "Medium",
+			"requires": ["spider_woods", "troll_bridge"],
+			"next": ["wolfvale", "stonebridge"],
+			"icon": "res://assets/buildings/graveyard_l2.png"
+		},
+		{
+			"id": "wolfvale",
+			"map": "wolfvale",
+			"name": "Wolfvale",
+			"region": "old_kingdom",
+			"pos": [0.82, 0.52],
+			"description": "A vast wild valley ruled by the Wolf King. His packs hunt in every wood, and his den lies somewhere deep in the valley.",
+			"objective": "Slay the Wolf King: destroy his den and every wolf lair",
+			"new": [
+				"Boss: the Wolf King",
+				"A wide, wild valley to explore"
+			],
+			"difficulty": "Hard",
+			"next": ["kings_rest"],
+			"icon": "res://assets/buildings/wolf_king_den.png"
+		},
+		{
+			"id": "stonebridge",
+			"map": "stonebridge",
+			"name": "Stonebridge",
+			"region": "old_kingdom",
+			"pos": [0.72, 0.24],
+			"description": "The Bandit Lord holds the old stone bridges and taxes every traveller with steel. His bandits and their trolls hold the caves beyond both rivers.",
+			"objective": "Storm the Bandit Lord's hold and clear every cave",
+			"new": [
+				"Boss: the Bandit Lord",
+				"Enemies: bandits and cave trolls"
+			],
+			"difficulty": "Hard",
+			"next": ["kings_rest"],
+			"icon": "res://assets/buildings/bandit_lord_hold.png"
+		},
+		{
+			"id": "kings_rest",
+			"map": "kings_rest",
+			"name": "King's Rest",
+			"region": "old_kingdom",
+			"pos": [0.92, 0.32],
+			"description": "The last realm, in the shadow of the mountains, where the old kings sleep. Every threat of the land gathers here, and both lords ride to war at once.",
+			"objective": "Defeat the Wolf King and the Bandit Lord: destroy every lair",
+			"new": [
+				"Finale: all enemies and both lords",
+				"Guilds up to level 4"
+			],
+			"difficulty": "Hard",
+			"requires": ["wolfvale", "stonebridge"],
+			"next": [],
+			"icon": "res://assets/buildings/castle_l3.png"
 		}
 	]
 }

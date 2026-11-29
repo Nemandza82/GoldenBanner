@@ -1,0 +1,11 @@
+Image 1 is a pixel-art walking sprite sheet of our BANDIT LORD boss (fur mantle, dark red cape, dark scale armor, long sword): 5 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is his concept art, including an overhead sword chop and a wide sweeping slash.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row (SOUTH toward the viewer, SOUTH-EAST down-right, EAST right side profile, NORTH-EAST up-right back three-quarter, NORTH away from the viewer), 4 frames per row, same character size and spacing.
+Each row is now a HEAVY TWO-HANDED SWORD CHOP toward that row's facing direction:
+frame 1: plants his feet wide, both hands on the hilt, sword raised to the shoulder;
+frame 2: sword lifted high over his head, body leaning back, cape flaring;
+frame 3: the chop: sword swung down hard in front of him toward the facing direction, arms fully extended, body leaning into the blow;
+frame 4: recovers, sword low in front, ready again.
+He keeps facing the row's direction in all 4 frames (never turn to another direction). For the NORTH rows we see his back (fur mantle and red cape) and the sword rising above his head; for the SOUTH row he chops toward the viewer.
+Same man in every frame. Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines or slash arcs. Remove all text and labels. Only the sprites on green.

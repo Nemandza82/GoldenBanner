@@ -1,0 +1,6 @@
+Image 1 is a pixel-art sprite sheet of a hooded priestess with a golden staff: rows by facing direction, 4 frames per row.
+
+Create a NEW sprite sheet with only TWO rows, 4 frames per row, same character size and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (right, side view):
+a DEATH animation: frame 1: hit, staggering back, the staff slipping from her hand; frame 2: falling to her knees; frame 3: collapsing sideways; frame 4: lying dead on the ground, her red mantle spread out, the golden staff lying beside her.
+Same character in every frame (cream-white hood and robe, deep red mantle with gold trim, golden sun-cross staff, no glow).
+Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1. Every frame is one connected figure (the staff stays touching her body or lies right next to her). Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.
