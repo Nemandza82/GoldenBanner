@@ -15,7 +15,13 @@ BEFORE = {'guild_ranger': 3, 'marketplace': 3, 'guild_knight': 4, 'guild_berserk
 
 
 def row_sheet(paths, labels, scale, out, bg=(52, 58, 48)):
-    ims = [Image.open(p).convert('RGBA') for p in paths]
+    ims = []
+    for p in paths:
+        im = Image.open(p).convert('RGBA')
+        fp = p[:-4] + '_flags.png'                   # pole flags are cut out into their own layer
+        if os.path.exists(fp):
+            im.alpha_composite(Image.open(fp).convert('RGBA'))
+        ims.append(im)
     pad = 12
     W = sum(i.width for i in ims) * scale + pad * (len(ims) + 1)
     H = max(i.height for i in ims) * scale + pad * 2 + 14

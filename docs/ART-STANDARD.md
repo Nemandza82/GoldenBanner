@@ -19,7 +19,7 @@ da prođe kroz ovaj standard. Provera je automatska (`tools/art/check_assets.py`
 | heroj (Warrior/Rogue) | visina ~58 (ćelija 64x64) |
 | vuk | ~71x40 iz profila |
 | zgrade (bez ploče) | širina 180–235 (zamak 214, ceh 202, krčma 235, kovačnica 180, jazbina 220) |
-| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 180/200/225; ceh rendžera 180/205/225/245; ceh ratnika 165/202/225/240; krčma 205/235/255/275; kovačnica 155/180/210; groblje 180/205/225; pećina 170/200/225 (širina) |
+| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 180/200/225; ceh rendžera 180/205/225/245; ceh ratnika 185/210/230/250; krčma 205/235/255/275; kovačnica 155/180/210; groblje 180/205/225; pećina 170/200/225 (širina) |
 | kamen kaldrme | 8–12 |
 | busen trave u teksturi | 4–8 |
 | bor/smrča | visina 110–150 (mladi bor 72) |
@@ -167,6 +167,10 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
     zida (provereno screenshot-om na cehu i kovačnici 2026-11-28).
   - Nova zgrada dobija ovo automatski preko `building.gd`, ako joj je `foot` u meta fajlu tačan
     (dijamant podnožja zida, ne šire). Proveriti screenshot-om da ispred zida nema tamne mrlje.
+- **PRAVILO (odluka korisnika 2026-11-29): nivo I je uvek postojeći, dobar dizajn.** Za niže nivoe se
+  nikad ne generiše jednostavniji/„degradiran“ izgled (koliba, šator, šupa su odbijeni kao slabi). Novi
+  izgledi po nivou se dodaju NAGORE: nove, veće i raskošnije gornje nivoe iz postojećeg sprite-a.
+  Isto važi za koncepte: ako koncept ima slab stadijum I, kreće se od stadijuma II (on postaje nivo I).
 - **Izgled po nivou:** vrsta sa više izgleda ima `assets/buildings/<kind>_l1.png`, `_l2`, `_l3` (svaki
   sa svojim `_meta.json` i svetlima). `Building.art_key(kind, level)` bira fajl (nivo bez svog fajla
   uzima najbliži niži; vrsta bez arta uzima placeholder iz `Config`). `Building.texture_for(kind, lvl)`,
@@ -193,7 +197,10 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   baklje su `den_torch`; lava zmaja je `forge`). Zgrade heroja na svim nivoima imaju `lot` nivoa IV (kao
   zamak). `TONE` opcija `glow: True` (zmaj) izuzima crveno-narandžasti sjaj iz tone match-a.
 - **Stare zgrade po nivou (2026-11-29, `art/old-levels/`):** ceh ratnika I-IV, krčma I-IV, kovačnica I-III.
-  Nivo II je postojeći sprite (isti izvor, anchor, vrata, foot, veličina); ostali nivoi su generisani sa
+  Krčma i kovačnica: nivo II je postojeći sprite (isti izvor, anchor, vrata, foot, veličina), nivo I je
+  manji (korisniku se dopada kovačnica I; po PRAVILU iznad se ovo više ne radi). Ceh ratnika (posle
+  ispravke): nivo I = postojeći sprite (~0,9x), II/III = ranije III/IV, IV = nova utvrđena gildijska kuća
+  (kula, ograđeno dvorište za vežbu) generisana iz starog IV. Ostali nivoi su generisani sa
   njim kao glavnom referencom (+ zamak za ugao/stil): `make_prompts.py`, `gen.py <sufiks> key...`,
   izvori `art/env/src/<kind>_l<N>-v3.png`. Svi nivoi imaju lot najvišeg nivoa. Fajlovi sa jednim izgledom
   (`guild_warrior.png` ...) ostaju za ikone i placeholder-e. Unosi su u `LEVEL_KINDS` između

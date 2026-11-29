@@ -39,6 +39,8 @@ var _phases_done: Array[int] = []
 var _hidden_until: float = -1.0
 ## A fled boss sitting inside its lair (hidden from the fog view too).
 var in_lair: bool = false
+## Summoned by a boss: always guards the lair (natural AI with a leash), even in classic mode.
+var guardian: bool = false
 ## Stealthy kinds (forest spirit): hidden and untargetable until a hero comes close (set by
 ## the kingdom's fog update).
 var stealthed: bool = false
@@ -287,7 +289,7 @@ func think(delta: float) -> void:
 				if m.is_alive() and m.hp < m.max_hp and m.global_position.distance_to(global_position) < float(mend["radius"]):
 					m.hp = minf(m.max_hp, m.hp + float(mend["amount"]))
 	# Bosses always guard their lair (both modes): they are set pieces, not raiders.
-	var t: Entity = _pick_classic() if ai_mode == "classic" and not is_boss() else _pick_natural(delta)
+	var t: Entity = _pick_classic() if ai_mode == "classic" and not is_boss() and not guardian else _pick_natural(delta)
 	if returning:
 		return
 	if t != target:
@@ -445,13 +447,21 @@ func _pick_raid_target() -> Building:
 
 ## Phases from Config "phases": [{"at": hp fraction, "summon": [kinds]} | {"at", "flee": true,
 ## "return_after": s, "return_with": [kinds]}], each used once.
+## Summoning bosses: at most "summon_cap" of their brood alive at once and at least
+## "phase_cooldown" s between phases (a phase reached early waits for the cooldown).
+var _last_phase_at: float = -1000.0
+
+
 func _check_phases() -> void:
 	var phases: Array = def.get("phases", [])
 	for i in phases.size():
 		var p: Dictionary = phases[i]
 		if _phases_done.has(i) or hp > max_hp * float(p["at"]):
 			continue
+		if Game.elapsed - _last_phase_at < float(def.get("phase_cooldown", 0.0)):
+			return
 		_phases_done.append(i)
+		_last_phase_at = Game.elapsed
 		if p.has("line"):
 			Game.say("The %s %s!" % [def["name"], p["line"]])
 		if p.has("damage_mult"):
@@ -461,8 +471,14 @@ func _check_phases() -> void:
 				Game.say("The %s calls its pack!" % def["name"])
 			special_anim = str(p.get("anim", "howl"))
 			special_left = 1.0
+			var room := int(def.get("summon_cap", 99)) - _brood_alive()
 			for k: String in p["summon"]:
-				_spawn_ally(k, global_position)
+				if room <= 0:
+					break
+				var ally := _spawn_ally(k, global_position)
+				ally.guardian = true
+				ally.set_meta("summoner", get_instance_id())
+				room -= 1
 			note("boss_summon")
 		if p.get("flee", false):
 			Game.say("The %s flees to its lair! It will be back..." % def["name"])
@@ -470,6 +486,14 @@ func _check_phases() -> void:
 			set_meta("return_with", p.get("return_with", []))
 			target = null
 			note("boss_flee")
+
+
+func _brood_alive() -> int:
+	var n := 0
+	for m in get_tree().get_nodes_in_group("monsters"):
+		if (m as Monster).is_alive() and int(m.get_meta("summoner", 0)) == get_instance_id():
+			n += 1
+	return n
 
 
 func _spawn_ally(kind: String, at: Vector2, as_raider: bool = false) -> Monster:

@@ -8,9 +8,9 @@
   "art/env/src/castle_l2-v3.png"
  ],
  "guild_warrior_l4": [
-  "art/env/src/guild_warrior-v3.png",
-  "art/env/src/castle_l2-v3.png",
-  "art/env/src/castle_l3-v3.png"
+  "art/old-levels/refs/guild_warrior_l4_old.png",
+  "art/env/src/castle_l3-v3.png",
+  "art/old-levels/refs/guild_warrior_l3_old.png"
  ],
  "tavern_l1": [
   "art/env/src/tavern-v3.png",

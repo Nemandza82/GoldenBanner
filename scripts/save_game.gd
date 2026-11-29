@@ -87,7 +87,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"avenge": ref.call(m._avenge), "avenge_age": now - m._avenge_at,
 			"raid_target": buildings.find(m._raid_target), "charge_ready": m._charge_ready,
 			"phases_done": m._phases_done.duplicate(), "hidden_left": m._hidden_until - now if m._hidden_until >= 0.0 else -1.0,
-			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []),
+			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []), "guardian": m.guardian,
 		})
 	var w_data: Array = []
 	for n in workers:
@@ -251,6 +251,7 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		var hidden := float(d.get("hidden_left", -1.0))
 		m._hidden_until = now + hidden if hidden >= 0.0 else -1.0
 		m.in_lair = bool(d.get("in_lair", false))
+		m.guardian = bool(d.get("guardian", false))
 		if not (d.get("return_with", []) as Array).is_empty():
 			m.set_meta("return_with", d["return_with"])
 	for d: Dictionary in data["flags"]:

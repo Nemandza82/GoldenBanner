@@ -710,6 +710,11 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		on_worker_died()
 	elif target is Hero:
 		Game.stats["hero_deaths"] += 1
+		# Who kills heroes (balance runs): monster kind -> count.
+		var by: Dictionary = Game.stats.get("hero_killers", {})
+		var who := (killer as Monster).enemy_kind if killer is Monster else ("dot/other" if killer == null else killer.get_class())
+		by[who] = int(by.get(who, 0)) + 1
+		Game.stats["hero_killers"] = by
 		var fallen := target as Hero
 		Game.say("%s (level %d) has fallen!" % [fallen.hero_name, fallen.level])
 		_hero_fell(fallen)

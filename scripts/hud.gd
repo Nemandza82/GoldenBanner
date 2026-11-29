@@ -25,6 +25,7 @@ var roster: HeroRoster
 var overlay: Control
 var _top_bar: PanelContainer
 var _build_bar: PanelContainer
+var _build_grid: GridContainer
 var _gold_label: Label
 var _heroes_label: Label
 var _objective: Label
@@ -188,8 +189,12 @@ func _build_bottom(root: Control) -> void:
 	p.offset_top = -12.0
 	p.offset_bottom = -12.0
 	root.add_child(p)
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	# A grid that wraps into more rows when the buildings don't fit beside the selection panel
+	# (_layout_build_bar picks the columns from the window width).
+	var box := GridContainer.new()
+	box.add_theme_constant_override("h_separation", 8)
+	box.add_theme_constant_override("v_separation", 6)
+	_build_grid = box
 	p.add_child(box)
 	var hotkey := 1
 	for kind in Game.unlocked_buildings():
@@ -197,7 +202,9 @@ func _build_bottom(root: Control) -> void:
 		b.icon = Building.texture_for(kind)  # own art, or the stand-in until it exists
 		b.pressed.connect(func() -> void: build_pressed.emit(kind))
 		var cost: int = Config.BUILDINGS[kind]["cost"]
-		b.set_meta("title", "%s  [%d]" % [Building.label_for(kind), hotkey])
+		# Hotkeys 1-9, then 0 for the tenth; later ones have none.
+		var key := str(hotkey % 10) if hotkey <= 10 else ""
+		b.set_meta("title", "%s%s" % [Building.label_for(kind), "  [%s]" % key if key != "" else ""])
 		_build_buttons[kind] = [b, cost]
 		hotkey += 1
 	var f := _bar_button(box, "res://assets/ui/bounty_flag.png")
@@ -214,14 +221,42 @@ func _build_bottom(root: Control) -> void:
 	_hint.offset_bottom = -90.0
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_hint)
+	_layout_build_bar()
+	get_viewport().size_changed.connect(_layout_build_bar)
+	p.resized.connect(_place_hint)
 
 
-func _bar_button(box: HBoxContainer, icon_path: String) -> Button:
+## Columns of the build grid: as many as fit left of the selection panel (rows wrap).
+func _layout_build_bar() -> void:
+	if _build_grid == null:
+		return
+	var ui_w := get_viewport().get_visible_rect().size.x / maxf(scale.x, 0.01)
+	var free := ui_w - 24.0 - (panel.custom_minimum_size.x + 36.0 if panel else 340.0)
+	var n := _build_buttons.size()
+	var cols := clampi(int((free + 8.0) / (BUILD_BUTTON_W + 8.0)), 1, n)
+	# Balance the rows (e.g. 12 buttons in 2 x 6 rather than 11 + 1).
+	var rows := ceili(float(n) / cols)
+	_build_grid.columns = ceili(float(n) / rows)
+	_place_hint()
+
+
+## The hint line sits just above the build bar, whatever its height.
+func _place_hint() -> void:
+	if _hint == null or _build_bar == null:
+		return
+	_hint.offset_bottom = -_build_bar.size.y - 16.0
+	_hint.offset_top = _hint.offset_bottom - 22.0
+
+
+const BUILD_BUTTON_W := 128.0
+
+
+func _bar_button(box: Container, icon_path: String) -> Button:
 	var b := Button.new()
 	if icon_path != "":
 		b.icon = load(icon_path)
 	b.expand_icon = true
-	b.custom_minimum_size = Vector2(128, 62)
+	b.custom_minimum_size = Vector2(BUILD_BUTTON_W, 62)
 	b.add_theme_constant_override("icon_max_width", 34)
 	b.add_theme_font_size_override("font_size", 13)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT

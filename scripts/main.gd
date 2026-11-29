@@ -396,7 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if kingdom.last_alert_pos.x != INF:
 					camera.look_at_point(kingdom.last_alert_pos)
 			_:
-				var i := key.keycode - KEY_1
+				var i := key.keycode - KEY_1 if key.keycode != KEY_0 else 9
 				var unlocked := Game.unlocked_buildings()
 				if i >= 0 and i < unlocked.size():
 					_start_build(unlocked[i])
@@ -1179,7 +1179,7 @@ func _hero_levels() -> String:
 
 func _result_stats() -> String:
 	var hp := castle.hp / castle.max_hp if is_instance_valid(castle) and castle.is_alive() else 0.0
-	return Monster.stats_text() + " " + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
+	return Monster.stats_text() + " killers=%s " % str(Game.stats.get("hero_killers", {})) + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
 			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],

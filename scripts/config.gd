@@ -332,7 +332,7 @@ const RAIDER_AGGRO := 45.0
 ##              and weigh targets by MONSTER_TARGET_WEIGHT x their kind's "ai" tastes. Only raids
 ##              march on the town (each raider picks one building and keeps it).
 ## Bosses always guard their lair.
-const MONSTER_AI := "natural"
+const MONSTER_AI := "classic"
 const MONSTER_LEASH := 350.0
 const MONSTER_CHASE := 1.5
 const MONSTER_LEASH_REGEN := 0.25
@@ -453,6 +453,7 @@ const ENEMIES := {
 		"max_hp": 900.0, "damage": 22.0, "attack_range": 9.0, "attack_cooldown": 1.3, "attack_windup": 0.3,
 		"speed": 70.0, "aggro": 200.0, "radius": 20.0, "bar_height": 64.0, "gold_reward": 300,
 		"boss": true,
+		"summon_cap": 6, "phase_cooldown": 10.0,
 		"phases": [{"at": 0.66, "summon": ["wolf", "wolf", "wolf"]}, {"at": 0.33, "summon": ["wolf", "wolf", "wolf"]}],
 		"ai": {"wounded": 2.0},
 		"shadow_scale": 2.2, "ring_scale": 1.8,
@@ -542,6 +543,7 @@ const ENEMIES := {
 		"speed": 40.0, "aggro": 200.0, "radius": 16.0, "bar_height": 120.0, "gold_reward": 400,
 		"boss": true, "undead": true, "ranged": true, "projectile": "curse_bolt", "projectile_speed": 240.0,
 		"ignores_armor": true, "resist": {"physical": 0.4},
+		"summon_cap": 6, "phase_cooldown": 15.0,
 		"phases": [{"at": 0.75, "summon": ["skeleton", "skeleton", "skeleton"], "anim": "cast", "line": "raises the dead"},
 			{"at": 0.5, "summon": ["skeleton", "skeleton", "ghoul", "ghoul"], "anim": "cast", "line": "raises the dead"},
 			{"at": 0.25, "summon": ["skeleton", "skeleton", "wraith"], "anim": "cast", "line": "raises the dead"}],
@@ -549,14 +551,16 @@ const ENEMIES := {
 	},
 	"bog_mother": {
 		"name": "Bog Mother", "plural": "Bog Mothers",
-		"description": "The swamp's ancient mother. Wounded, she births leeches, toads and drowners.",
-		"max_hp": 1600.0, "damage": 20.0, "attack_range": 10.0, "attack_cooldown": 1.6, "attack_windup": 0.4,
-		"speed": 35.0, "aggro": 180.0, "radius": 22.0, "bar_height": 116.0, "gold_reward": 500,
-		"boss": true, "dot": {"dps": 4.0, "time": 5.0},
-		"phases": [{"at": 0.8, "summon": ["giant_leech", "giant_leech", "drowner"], "anim": "cast", "line": "calls her brood"},
-			{"at": 0.6, "summon": ["toad", "bog_hag", "giant_leech"], "anim": "cast", "line": "calls her brood"},
-			{"at": 0.4, "summon": ["drowner", "drowner", "toad"], "anim": "cast", "line": "calls her brood"},
-			{"at": 0.2, "summon": ["giant_leech", "giant_leech", "giant_leech", "bog_hag"], "anim": "cast", "line": "calls her brood"}],
+		"description": "The swamp's ancient mother. Wounded, she births leeches, toads and drowners that guard her pool.",
+		"max_hp": 1200.0, "damage": 14.0, "attack_range": 10.0, "attack_cooldown": 1.7, "attack_windup": 0.4,
+		"speed": 35.0, "aggro": 170.0, "radius": 22.0, "bar_height": 116.0, "gold_reward": 500,
+		"boss": true, "dot": {"dps": 2.0, "time": 4.0},
+		# Brood: at most 4 alive at once, 20 s at least between phases (data, see Monster._check_phases).
+		"summon_cap": 4, "phase_cooldown": 20.0,
+		"phases": [{"at": 0.8, "summon": ["giant_leech", "giant_leech"], "anim": "cast", "line": "calls her brood"},
+			{"at": 0.6, "summon": ["toad", "bog_hag"], "anim": "cast", "line": "calls her brood"},
+			{"at": 0.4, "summon": ["drowner", "giant_leech"], "anim": "cast", "line": "calls her brood"},
+			{"at": 0.2, "summon": ["giant_leech", "drowner", "bog_hag"], "anim": "cast", "line": "calls her brood"}],
 		"shadow_scale": 2.0, "ring_scale": 1.7,
 	},
 	# Spawned at its lair's "boss_level" (28; 30 on Extra Hard): base stats are per level 1.

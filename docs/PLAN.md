@@ -39,6 +39,9 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   Sir Edwin the Steadfast, Dame Matilda, Sir Gerald Oakenshield.
   Mage: Eadwig Starcaller, Wystan Emberhand, Osgar Rimefrost, Aelfric Spellwright,
   Morcant Hollowmoon, Thurstan Cinderveil, Hildegard the Ashen, Ysolde of the Seven Lanterns.
+- Izgled zgrada po nivoima: nivo 1 je uvek ustaljen, lep dizajn; nikad se ne pravi slabija/
+  prostija verzija za niže nivoe. Novi nivoi se dodaju NAGORE (nov, veći vrh). Isto za koncepte:
+  ako je stadijum I slab, kreće se od stadijuma II.
 - Oblast za gradnju se širi: krug oko zamka + krug oko svake gotove zgrade (rastojanja se mere od
   podnožja zgrade, ne od slike).
 - Početni heroji: NEMA ih nigde (i Green Valley je bez njih od 2026-11-29). Na ostalim mapama ih nema, niti
@@ -126,6 +129,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   po profilu i jedan za random mapu, briše se pri nastavku). Bez klasičnog save/load usred mape.
 - Temple i Monastery su međusobno isključivi po partiji (opšte pravilo exclusive_with).
 - Kampanjske mape: raspored se generiše po šablonu mape sa novim seed-om pri svakom startu.
+- Bossovi čuvaju svoja staništa i moraju se naći i ubiti. Izuzetak: Bandit Lord na 50% HP beži u
+  uporište i posle 90 s se vraća sa bandom u napad na grad (odluka korisnika: ostaje tako).
 - Bossovi (koncept „Fearbane Creeps - Bone Abbot and Bog Mother.png“ postoji) čekaju svoj red u
   dogovoru oko predloga.
 - Balans čeka.
@@ -169,6 +174,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   | 8 | King's Rest | svi | sve porodice | Bog Mother + Three-Headed Dragon |
 - Veličine kao random (S 2752×1536, M 4800×2700, L 9600×5400); L tek posle Faze 2, do tada najveća koja radi.
 - Kasnije: mapa sveta se širi ekspanzijama (novi regioni se otključavaju).
+
+## Logika kripova
+- Podrazumevano je vraćena STARA logika (Config.MONSTER_AI = "classic", 2026-11-29): sa novom
+  („natural“) kripovi čuvaju teritoriju i grad napadaju samo talasi, pa su lake mape bile previše
+  mirne. Nova se revidira polako (predlog: češći talasi + mali izleti iz jazbina); za probu
+  `--monster-ai=natural`.
 
 ## Na čekanju (posle commit-a korisnika)
 - Prirodnija logika izbora mete za kripove: teritorija (leash) oko jazbine, uzvraćanje napadaču,

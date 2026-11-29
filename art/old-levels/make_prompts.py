@@ -31,14 +31,13 @@ J = {
         "and right against the front right wall a small compact TRAINING YARD (touching the building, not spread out) with a short low wooden fence, two straw training dummies, a weapon rack with swords, spears and shields. "
         "A second smaller red banner. It must read as the same guild, grown."),
     'guild_warrior_l4': (
-        "Warriors' Guild", 'Level II', [f'{S}/guild_warrior-v3.png', f'{S}/castle_l2-v3.png', f'{S}/castle_l3-v3.png'],
-        "Image 3 is the castle at its top level (for style only).\n\n"
-        "Draw ONE game sprite of the SAME warriors' guild grown into its Level IV grand GUILD HALL: keep the timber hall of image 1 recognisable at its heart (same steep dark brown shingle roofs, same dark red banner with crossed golden swords over the arched door, wall torches), "
-        "but make it a grand guild hall, NOT a castle: the big half-timbered hall with its steep dark brown shingle roofs stays the main, most visible part, now larger and taller (two storeys on a stone ground floor), with a stone wing on the left, "
-        "and TWO slim square stone towers at the back corners with pointed dark slate roofs and red pennant flags (smaller than the hall roofs), "
-        "several dark red banners with crossed golden swords, a grand arched door with two burning torches, a compact training yard with two dummies and a weapon rack touching the front right wall, "
-        "no curtain walls and no crenellated fortress walls, "
-        "several warm lit windows. A mighty warriors' hall, the pinnacle of the guild in image 1, still compact enough to be one building."),
+        "Warriors' Guild", "Level III Guild Hall", ['art/old-levels/refs/guild_warrior_l4_old.png', f'{S}/castle_l3-v3.png', 'art/old-levels/refs/guild_warrior_l3_old.png'],
+        "Image 3 is the same guild one level lower (the new top level must look clearly bigger and different from it).\n\n"
+        "Draw ONE game sprite of the SAME warriors' guild grown into its top level FORTIFIED GUILDHALL: keep the half-timbered hall of image 1 recognisable at its heart (same steep dark brown shingle roofs, same big dark red banner with crossed golden swords over the arched door, the two slim towers with pointed dark slate roofs and red pennants), "
+        "but clearly grander: a much bigger hall on a massive dark stone ground floor, a tall square stone keep TOWER at the back with a pointed dark slate roof and a big red flag, "
+        "a low crenellated stone wall enclosing a TRAINING COURTYARD at the front right with straw training dummies, weapon racks with swords and shields and a sparring ring, "
+        "an arched stone gate with two burning torches, many dark red banners with crossed golden swords, many warm lit windows. "
+        "The pinnacle of the warriors' guild, still compact enough to be one building."),
     'tavern_l1': (
         'Tavern', 'Level II', [f'{S}/tavern-v3.png', f'{S}/castle_l2-v3.png'],
         "Draw ONE game sprite of the SAME tavern at its earlier Level I small inn: the same design language, but smaller and simpler. "

@@ -1,6 +1,6 @@
 """Manual light entries for the per-level looks of art/old-levels/ (export_lights.py keeps "manual").
-- l2 of guild_warrior / tavern / blacksmith is the established sprite at the same size: its manual
-  entries are copied from <kind>_lights.json.
+- l2 of tavern / blacksmith is the established sprite at the same size: its manual entries are
+  copied from <kind>_lights.json; guild_warrior l1 is the established sprite smaller (scaled entries).
 - guild_ranger l1/l2 and marketplace l1/l2 are the old l2/l3 sprites re-exported smaller: the old
   manual entries (git HEAD, old key) are scaled to the new size.
 - new sprites: every detected glow group is classified by the batch-3 rules
@@ -17,13 +17,15 @@ from light_feat import feats  # noqa: E402
 from light_fixes import kind_for  # noqa: E402
 
 B = Path('assets/buildings')
-COPY = {'guild_warrior_l2': 'guild_warrior', 'tavern_l2': 'tavern', 'blacksmith_l2': 'blacksmith'}
+COPY = {'tavern_l2': 'tavern', 'blacksmith_l2': 'blacksmith'}
+# established sprite re-exported smaller as a level: manual entries of the single-look kind, scaled
+SCALED_KIND = {'guild_warrior_l1': 'guild_warrior'}
 SCALED = {'guild_ranger_l1': 'guild_ranger_l2', 'guild_ranger_l2': 'guild_ranger_l3',
           'marketplace_l1': 'marketplace_l2', 'marketplace_l2': 'marketplace_l3',
           'guild_knight_l1': 'guild_knight_l2', 'guild_knight_l2': 'guild_knight_l3', 'guild_knight_l3': 'guild_knight_l4',
           'guild_berserker_l1': 'guild_berserker_l2', 'guild_berserker_l2': 'guild_berserker_l3',
           'guild_berserker_l3': 'guild_berserker_l4'}
-NEW = ['guild_warrior_l1', 'guild_warrior_l3', 'guild_warrior_l4', 'tavern_l1', 'tavern_l3', 'tavern_l4',
+NEW = ['guild_warrior_l2', 'guild_warrior_l3', 'guild_warrior_l4', 'tavern_l1', 'tavern_l3', 'tavern_l4',
        'blacksmith_l1', 'blacksmith_l3', 'guild_ranger_l3', 'guild_ranger_l4', 'marketplace_l3',
        'guild_knight_l4', 'guild_berserker_l4']
 FORCE: dict[str, dict[tuple, str]] = {
@@ -58,6 +60,15 @@ def write(k: str, ents: list) -> None:
 def run(k: str) -> None:
     if k in COPY:
         write(k, [e for e in json.loads((B / f'{COPY[k]}_lights.json').read_text()) if e.get('manual')] + EXTRA.get(k, []))
+        return
+    if k in SCALED_KIND:
+        src = SCALED_KIND[k]
+        f = json.loads((B / f'{k}_meta.json').read_text())['size'][0] / json.loads((B / f'{src}_meta.json').read_text())['size'][0]
+        ents = [dict(e, pos=[round(e['pos'][0] * f, 1), round(e['pos'][1] * f, 1)])
+                for e in json.loads((B / f'{src}_lights.json').read_text()) if e.get('manual')]
+        for e in ents:
+            e.pop('area', None)
+        write(k, ents)
         return
     if k in SCALED:
         old = SCALED[k]
@@ -103,5 +114,5 @@ def run(k: str) -> None:
 
 
 if __name__ == '__main__':
-    for key in sys.argv[1:] or list(COPY) + list(SCALED) + NEW:
+    for key in sys.argv[1:] or list(COPY) + list(SCALED_KIND) + list(SCALED) + NEW:
         run(key)
