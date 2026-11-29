@@ -1,0 +1,9 @@
+Image 1: one row of 4 frames of our wolf walking SOUTH-EAST (toward the lower right, three-quarter front view: we see its face, chest and its left flank; the head is at the lower right of the body, the tail at the upper left).
+Image 2: the same wolf doing its BITE ATTACK facing SOUTH toward the viewer (attack poses, open red mouth reference).
+
+Draw ONE row of 4 frames: the wolf's BITE ATTACK facing SOUTH-EAST in EVERY frame, exactly the facing and three-quarter angle of image 1 (head toward the lower right, body diagonal, tail upper left; never a flat side profile, never facing left):
+frame 1: crouches low, head down, ears back, teeth bared;
+frame 2: lunges down-right with jaws wide open (red mouth);
+frame 3: bites, jaws snapping shut, body stretched toward the lower right;
+frame 4: pulls back into the crouch.
+Same wolf, same size, design and colors as images 1 and 2. Keep their exact pixel-art style, palette, outline and pixel size. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines. No text. Only the 4 sprites on green.

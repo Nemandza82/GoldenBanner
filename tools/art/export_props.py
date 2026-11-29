@@ -131,7 +131,7 @@ TONE = {
 }
 # RGB gain after the tone match: plants sit near the value of the old bushes and pines
 # (Lab L ~15-20), stones a little brighter.
-GAIN = {'veg': 0.78, 'nature': 0.85, 'village': 0.88, 'water': 0.85}
+GAIN = {'veg': 0.92, 'nature': 0.85, 'village': 0.88, 'water': 0.85}
 
 
 # The AI drew the conifers teal (hue ~75, sat ~140 in OpenCV HSV); the concept pines are

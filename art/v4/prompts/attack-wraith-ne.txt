@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE: 1 row of 4 frames of a figure attacking toward the NORTH-EAST (up-right, three-quarter BACK view). Ignore its grey colors, the armored figure and the sword; use only layout, size and facing.
+Image 2 shows our WRAITH's CURSE CAST attack: top row seen from behind (north), bottom row in side view (east). Copy its exact design, colors, glow and pixel style.
+
+Draw ONE row of 4 frames: the wraith casting its curse toward the NORTH-EAST in every frame. We see the BACK of its hood and robe and a little of its right side; the hood points up-right, away from the viewer; its face and eyes are NOT visible.
+frame 1: draws both clawed hands back to its chest (hands hidden in front of its body);
+frame 2: rises up, a small pale-cyan glow gathering in front of it, partly visible past its right shoulder;
+frame 3: thrusts both hands forward toward the upper right, a bright cyan orb of ghost-light leaving its claws at the upper right (the orb still touching its hands);
+frame 4: hands still forward to the upper right, the glow fading.
+Floating, NO legs, tattered robe of dark slate grey fading to pale teal, solid and opaque with a dark outline, same size in every frame. Pixel-art style, palette, outline and pixel size of image 2. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no particles. No text. Only the 4 sprites on green.

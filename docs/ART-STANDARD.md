@@ -42,7 +42,7 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
     OpenCV HSV), funkcija `greener()` u `export_props.py`;
   - kaldrma je proceduralna (`tools/art/cobble.py`), sa bojama sa koncept tile-a,
     desaturisana u plavo-sivu.
-- Prema konceptu je tamnih četinara najviše, jesenji hrastovi su retki akcenti (~4–9%) i ima
+- Prema konceptu je tamnih četinara najviše, jesenji hrastovi su retki akcenti (4,5% po broju na jesenjoj temi, 2% inače; široke krošnje vizuelno daju ~8–10% šume) i ima
   malo suvih stabala.
 
 ## Tone match (usklađivanje tona)
@@ -280,7 +280,7 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
 - **Performanse:** ravni dekali nisu čvorovi: `DecalBatch` (jedan canvas item po 512×512 px) ih crta
   iz jednog runtime atlasa (`_build_decal_atlas`, svi prop-ovi do 72 px), pa se batch-uju.
   Troll Bridge 3840×2160 (preview, 1920×1080): ranije ~7,0 ms/frame (~140 fps), sada ~8,2–8,5 ms
-  (~120 fps); izgradnja terena ~0,75 s (ranije ~0,57 s).
+  (~120 fps); posle povećane gustine livada (2026-11-29, recepti `thicket`, `meadow_mix`, `boulders`, grupe 1,25× šire i 1,5× brojnije, jače zone svetline u shaderu) ~8,2–9,1 ms (~110–120 fps), izgradnja ~0,9 s.
 
 ## Pipeline
 1. **Tile-ovi:** `node tools/art/nb.mjs art/terrain/prompts/<m>.txt art/terrain/src/tile-<m>.png

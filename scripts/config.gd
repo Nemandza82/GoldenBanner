@@ -28,6 +28,12 @@ const DEFEAT_TEXT := "Your castle has fallen."
 const GRACE_PERIOD := 45.0
 ## Buildings must stand inside an isometric ellipse (layout.build_radius wide, this flat).
 const BUILD_ELLIPSE_Y := 0.6
+## The build zone grows as you build: the castle's ellipse (layout.build_radius) plus one around
+## every finished building with radius BUILD_AREA_FACTOR x its lot half-width (base point = the
+## building's ground anchor, never its sprite).
+const BUILD_AREA_FACTOR := 1.4
+## Ground gap between two building footprints (px, measured on the isometric diamonds).
+const BUILD_GAP := 30.0
 ## Highest castle level reachable (maps override with max_castle_level). Building levels can
 ## not exceed the castle level, except a guild's level 4 (+1 hero slot).
 const MAX_CASTLE_LEVEL := 1
@@ -158,10 +164,14 @@ const LOOT_REACH := 22.0
 const ENTER_CALM := 1.5
 const MIN_STAY := 2.0
 const REENTER_COOLDOWN := 3.0
+## A hero kept from entering this long (monsters keep it busy at the door) fights them, or goes
+## to the other healing building (tavern <-> castle) for REST_SWITCH_TIME seconds.
+const ENTER_MAX_WAIT := 4.0
+const REST_SWITCH_TIME := 20.0
 ## Town workers: the castle keeps WORKERS_BASE + castle level of them and replaces a dead one
 ## after WORKER_REPLACE_TIME. Buildings build/upgrade by themselves; each working worker adds
 ## WORK_BONUS[i] to the speed (diminishing). Workers repair WORKER_REPAIR_HP HP/s and run to the
-## castle from monsters within WORKER_FLEE_RADIUS.
+## castle when a monster hits them.
 const WORKER := {
 	"name": "Worker", "max_hp": 40.0, "speed": 55.0,
 	"placeholder": {"art": "warrior", "tint": Color(0.85, 0.72, 0.55), "scale": 0.85},
@@ -170,7 +180,18 @@ const WORKERS_BASE := 1
 const WORKER_REPLACE_TIME := 30.0
 const WORK_BONUS := [1.0, 0.5, 0.25, 0.125]
 const WORKER_REPAIR_HP := 6.0
-const WORKER_FLEE_RADIUS := 120.0
+## Workers keep working with monsters around; they run for the castle only when hit
+## (user decision). WORKER_FLEE_RADIUS > 0 would also make them flee from a monster that close.
+const WORKER_FLEE_ON_DAMAGE := true
+const WORKER_FLEE_RADIUS := 0.0
+## A worker hiding in the castle comes out after this many seconds without a monster within
+## WORKER_CALM_RADIUS of the castle and of its job.
+const WORKER_HIDE_CALM := 5.0
+const WORKER_CALM_RADIUS := 160.0
+## Fleeing workers run this much faster (panic).
+const WORKER_FLEE_SPEED := 1.35
+## A fleeing worker slips into the castle from this close to its base (any side, not only the door).
+const WORKER_ENTER_MARGIN := 30.0
 ## Monsters go for a worker this close to them.
 const WORKER_AGGRO := 60.0
 ## Rogues bolt when this many monsters are within CROWD_RADIUS.

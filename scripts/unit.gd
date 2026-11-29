@@ -79,7 +79,7 @@ func _process(delta: float) -> void:
 	_path_age += delta
 	if _windup_left >= 0.0:
 		_windup_left -= delta
-		if _windup_left < 0.0 and valid(_strike_target):
+		if _windup_left < 0.0 and valid(_strike_target) and _strike_target.is_targetable():
 			hit(_strike_target)
 		return
 	think(delta)

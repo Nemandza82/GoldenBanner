@@ -20,7 +20,9 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Krug selekcije zgrade: ispod zgrade i oko podnožja (ne preko nje); kod jedinica ostaje ispod nogu.
 - Otključavanje: Green Valley (zamak + Warriors' Guild) -> Howling Hills (+ Tavern/Rogue) ->
   Spider Woods (+ Blacksmith, nadogradnje Lv2) -> Troll Bridge (sve, Lv3); Skirmish = sve otključano.
-- Početni heroji samo na Green Valley (tutorial, 2 ratnika). Na ostalim mapama ih nema, niti
+- Oblast za gradnju se širi: krug oko zamka + krug oko svake gotove zgrade (rastojanja se mere od
+  podnožja zgrade, ne od slike).
+- Početni heroji: NEMA ih nigde (i Green Valley je bez njih od 2026-11-29). Na ostalim mapama ih nema, niti
   ikakvih besplatnih heroja (izuzetno, uz poseban razlog mape i odobrenje korisnika); težina se podešava količinom i učestalošću neprijatelja, talasima,
   vremenom do prvog napada i početnim zlatom.
 - Zgrade bez podloge (B1 skripta + AI dorada ivica; jazbina samo skripta), leže direktno na terenu,
@@ -109,6 +111,13 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Bossovi (koncept „Fearbane Creeps - Bone Abbot and Bog Mother.png“ postoji) čekaju svoj red u
   dogovoru oko predloga.
 - Balans čeka.
+
+## Na čekanju (posle commit-a korisnika)
+- Prirodnija logika izbora mete za kripove: teritorija (leash) oko jazbine, uzvraćanje napadaču,
+  lepljiva meta, ličnost po vrsti (vuk bira ranjene, bandit heroje sa zlatom/radnike, trol zgrade
+  i kule, utvara heroje bez magije), talasi drže jedan cilj. Prioritet: heroj > ZGRADA > radnik.
+  Pokrenuti tek kad svi agenti završe i korisnik commit-uje.
+- Čišćenje git istorije (filter-repo + force push, uz potvrdu korisnika).
 
 ## Sledeći koraci
 1. Završiti senke i svetla (teren), priključiti svetla u building.gd (mehanika).

@@ -59,6 +59,8 @@ void fragment() {
 	float h = hash(floor(wp / 2.0));
 	float blob = nz(wp / 70.0 + vec2(0.9, 0.3));
 	float tint_lush = 0.0;
+	// Meadow zone brightness: +1 dry grass, ~+0.6 flowers, -1 moss hollow.
+	float zone = 0.0;
 	if (id == GRASS) {
 		float nf = 0.0;
 		float nw = 0.0;
@@ -99,12 +101,15 @@ void fragment() {
 			// Meadow zones: dry grass, moss hollows and wildflower patches (stepped).
 			float dry = nz(wp / 1700.0 + vec2(0.12, 0.83)) * 0.75 + blob * 0.25;
 			float wet = nz(wp / 800.0 + vec2(0.44, 0.07)) * 0.8 + blob * 0.2;
-			if (dry > 0.6) {
-				id = (dry > 0.64 || h < 0.5) ? GRASS_DRY : GRASS;
-			} else if (wet < 0.3) {
-				id = (wet < 0.27 || h < 0.5) ? MOSS : GRASS;
-			} else if (nz(wp / 2400.0 + 0.3) > 0.62) {
+			if (dry > 0.56) {
+				id = (dry > 0.6 || h < 0.5) ? GRASS_DRY : GRASS;
+				zone = dry > 0.6 ? 1.0 : 0.5;
+			} else if (wet < 0.32) {
+				id = (wet < 0.29 || h < 0.5) ? MOSS : GRASS;
+				zone = wet < 0.29 ? -1.0 : -0.5;
+			} else if (nz(wp / 2400.0 + 0.3) > 0.58) {
 				id = FLOWERS;
+				zone = 0.6;
 			}
 		}
 	}
@@ -148,6 +153,11 @@ void fragment() {
 		} else if (z < 0.38) {
 			c *= vec3(0.84, 0.88, 0.86);
 		}
+	}
+	if (zone > 0.0) {
+		c *= mix(vec3(1.0), vec3(1.2, 1.16, 1.0), zone);
+	} else if (zone < 0.0) {
+		c *= mix(vec3(1.0), vec3(0.78, 0.84, 0.8), -zone);
 	}
 	if (tint_lush > 0.0) {
 		c *= vec3(0.9, 1.0, 0.9);

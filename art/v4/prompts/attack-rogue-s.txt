@@ -1,0 +1,9 @@
+Image 1: one row of 4 frames of our hooded rogue walking SOUTH, straight toward the viewer (front view).
+Image 2: the same rogue doing his DAGGER STAB attack facing EAST (side view), for the attack poses.
+
+Draw ONE row of 4 frames: the same rogue doing the dagger stab while FACING THE VIEWER (SOUTH) in EVERY frame, exactly the front view of image 1: we see his face under the hood, his chest and both arms; he stabs TOWARD US, never turning sideways:
+frame 1: crouches low facing us, both daggers pulled back at his hips;
+frame 2: lunges toward the viewer, right dagger thrust forward at us (foreshortened, the dagger point toward the viewer, the arm in front of his chest), one foot forward;
+frame 3: slashes across in front of his body with the left dagger, still facing us;
+frame 4: hops back into the sneaky crouch facing us.
+Same character, size, design and colors as image 1 (charcoal grey hooded cloak with gold trim, dark red scarf, dark leather). Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion trails or slash effects. No text. Only the 4 sprites on green.

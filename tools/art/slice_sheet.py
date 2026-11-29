@@ -10,6 +10,7 @@ Options: --scale N   downscale factor (box filter) from sheet pixels to game pix
          --cell W,H  output cell size in game pixels (default: fits the picked frames)
          --min-h PX  ignore blobs shorter than this in sheet pixels (text labels)
          --tight     save every pick tightly cropped (props, icons) instead of in a shared cell
+         --despeckle N  drop detached specks smaller than N game pixels from each frame
          --grid C,R  treat the sheet as C columns x R rows: everything in a cell is one sprite
                      (keeps dropped weapons, coins and other detached bits with their frame)
 """
@@ -96,6 +97,7 @@ def main() -> None:
     ap.add_argument("--cell")
     ap.add_argument("--min-h", type=int, default=90)
     ap.add_argument("--grid", help="C,R: one sprite per grid cell")
+    ap.add_argument("--despeckle", type=int, default=0, help="drop alpha islands smaller than N px")
     ap.add_argument("--tight", action="store_true", help="save each pick cropped tightly, named <anim>.png")
     args = ap.parse_args()
 
@@ -135,6 +137,12 @@ def main() -> None:
             spr = spr.resize((w, h), Image.BOX)
             # Harden alpha so edges stay crisp pixel-art style.
             al = spr.getchannel("A").point(lambda v: 255 if v >= 128 else 0)
+            if args.despeckle:
+                m = (np.asarray(al) > 0).astype(np.uint8)
+                n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+                small = [j for j in range(1, n) if st[j, cv2.CC_STAT_AREA] < args.despeckle]
+                if small:
+                    al = Image.fromarray(np.where(np.isin(lab, small), 0, np.asarray(al)).astype(np.uint8))
             spr.putalpha(al)
             if flip:
                 spr = spr.transpose(Image.FLIP_LEFT_RIGHT)

@@ -230,7 +230,13 @@ static func footprint(k: String, lvl: int = 1) -> Vector2:
 	return _vec(meta(k, lvl).get("foot"), Vector2(w * 0.38, w * 0.19))
 
 
-## Half width of the building's lot, for the spacing between buildings.
+## Door point relative to the ground anchor (meta "door"), before the building exists.
+static func door_offset(k: String, lvl: int = 1) -> Vector2:
+	var f := footprint(k, lvl)
+	return _vec(meta(k, lvl).get("door"), Vector2(0, f.y + 14.0))
+
+
+## Half width of the building's lot (build zone radius), not used for spacing.
 static func lot_half(k: String, lvl: int = 1) -> float:
 	return float(meta(k, lvl).get("lot_half", texture_for(k, lvl).get_width() * 0.5))
 
@@ -487,6 +493,23 @@ func entrance() -> Vector2:
 
 
 ## Random spot in front of the door (spawns).
+## A spot around the building's base for helper `index` (workers): points spread on an ellipse
+## just outside the footprint, front half first, moved to the nearest walkable cell.
+func work_point(index: int) -> Vector2:
+	var angles := [0.5, 0.25, 0.75, 0.0, 1.0, 0.12, 0.88, 0.38, 0.62]
+	var a: float = PI * float(angles[index % angles.size()])
+	var p := global_position + Vector2(cos(a) * (foot.x + 22.0), sin(a) * (foot.y + 16.0))
+	return Game.nearest_open_point(p)
+
+
+## A waiting spot in front of the door for visitor `index` (resting heroes), so they don't all
+## pile up on one point.
+func door_spot(index: int) -> Vector2:
+	var col := (index % 5) - 2
+	var row := (index / 5) % 2
+	return Game.nearest_open_point(entrance() + Vector2(col * 14.0, row * 12.0))
+
+
 func door() -> Vector2:
 	return entrance() + Vector2(randf_range(-12.0, 12.0), randf_range(0.0, 4.0))
 

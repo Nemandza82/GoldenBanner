@@ -1,17 +1,62 @@
 class_name BuildRing
 extends Node2D
-## Golden ellipse around the castle showing where buildings may be placed (while placing).
+## The golden build zone shown while placing a building: the union of the isometric ellipses
+## around the castle and every finished building (Kingdom.build_areas). Only the outer outline is
+## drawn (arc pieces inside another ellipse are skipped), over a faint fill.
 
+## [[center: Vector2, radius: float], ...] (radius along x; y is squashed by BUILD_ELLIPSE_Y).
+var areas: Array = []
+## Old single-ellipse API (kept for callers that set them): used when `areas` is empty.
 var center: Vector2 = Vector2.ZERO
 var radius: float = 490.0
+
+const SEGMENTS := 96
+const LINE := Color(0.95, 0.8, 0.4, 0.8)
+const FILL := Color(0.9, 0.75, 0.35, 0.05)
 
 
 func _ready() -> void:
 	z_index = 25  # below the fog (30): dimmed over unexplored land
 
 
+func set_areas(a: Array) -> void:
+	if a != areas:
+		areas = a
+		queue_redraw()
+
+
+func _list() -> Array:
+	return areas if not areas.is_empty() else [[center, radius]]
+
+
+static func inside(p: Vector2, c: Vector2, r: float) -> bool:
+	var d := p - c
+	d.y /= Config.BUILD_ELLIPSE_Y
+	return d.length() <= r
+
+
 func _draw() -> void:
-	draw_set_transform(center, 0.0, Vector2(1.0, Config.BUILD_ELLIPSE_Y))
-	draw_circle(Vector2.ZERO, radius, Color(0.9, 0.75, 0.35, 0.07))
-	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 96, Color(0.95, 0.8, 0.4, 0.8), 3.0)
+	var list := _list()
+	for a: Array in list:
+		draw_set_transform(a[0], 0.0, Vector2(1.0, Config.BUILD_ELLIPSE_Y))
+		draw_circle(Vector2.ZERO, float(a[1]), FILL)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Outline of the union: each ellipse's arc, skipping the parts inside another ellipse.
+	for i in list.size():
+		var c: Vector2 = list[i][0]
+		var r: float = list[i][1]
+		var prev := Vector2.INF
+		for s in SEGMENTS + 1:
+			var ang := TAU * s / SEGMENTS
+			var p := c + Vector2(cos(ang) * r, sin(ang) * r * Config.BUILD_ELLIPSE_Y)
+			var covered := false
+			for j in list.size():
+				if j != i and inside(p, list[j][0], float(list[j][1]) - 1.0):
+					covered = true
+					break
+			if covered:
+				prev = Vector2.INF
+				continue
+			if prev != Vector2.INF:
+				draw_line(prev, p, LINE, 3.0)
+			prev = p

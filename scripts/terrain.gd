@@ -674,7 +674,9 @@ func _lush(p: Vector2) -> float:
 func _tree_category() -> String:
 	# Concept: mostly dark pines/spruces, rare autumn accents, a few dead trees.
 	var r := rng.randf()
-	var autumn := 0.09 if layout.theme == "autumn" else 0.04
+	# Autumn oaks have wide bright crowns (about twice a pine's area), so a 4.5% count reads
+	# as ~8-10% of the forest: rare accents, as on the concept.
+	var autumn := 0.045 if layout.theme == "autumn" else 0.02
 	if r < autumn:
 		return "autumn"
 	if r < autumn + 0.05:
@@ -845,17 +847,24 @@ const RECIPES := {
 	"bank_reeds": [["reeds", 2, 4, 14, false], ["rushes", 1, 3, 16, false]],
 	"bank_stones": [["bankrock", 1, 3, 16, false], ["rushes", 0, 2, 14, false], ["pebbles", 0, 1, 14, false]],
 	"bank_wood": [["driftwood", 1, 1, 4, false], ["rushes", 1, 2, 16, false]],
+	# Big meadow groups (readable at normal viewing distance).
+	"thicket": [["bush", 2, 3, 26, false], ["shrub", 1, 2, 26, false], ["tallgrass", 2, 4, 30, false],
+			["fern", 1, 2, 24, false], ["flowers", 1, 3, 30, false], ["tuft", 2, 3, 32, false]],
+	"meadow_mix": [["flowers", 3, 6, 30, true], ["flowers", 2, 3, 30, false], ["tallgrass", 2, 4, 28, false],
+			["tuft", 2, 4, 32, false], ["clover", 1, 2, 26, false], ["pebbles", 0, 2, 28, false]],
+	"boulders": [["mossrock", 1, 2, 26, false], ["rock", 2, 3, 30, false], ["pebbles", 2, 3, 32, false],
+			["tallgrass", 1, 3, 28, false], ["fern", 0, 2, 24, false]],
 }
 
 
 ## Spawns recipe `name` around `c`. Every member is checked against the ground (`ok_mats`).
-func _cluster(name: String, c: Vector2, ok_mats: Array, scale: float = 1.0) -> void:
+func _cluster(name: String, c: Vector2, ok_mats: Array, scale: float = 1.0, mult: float = 1.0) -> void:
 	for e: Array in RECIPES[name]:
 		var cat: String = e[0]
 		if cat == "flowers" or cat == "poppies":
 			if rng.randf() > _flower_rate():
 				continue
-		var count := rng.randi_range(int(e[1]), int(e[2]))
+		var count := int(round(rng.randi_range(int(e[1]), int(e[2])) * mult))
 		var same: Texture2D = _pick(cat) if e[4] else null
 		for i in count:
 			var sp := float(e[3]) * scale
@@ -1137,9 +1146,9 @@ func _place_meadow() -> void:
 		_put(cat, d.pos)
 	var area := rect.size.x * rect.size.y
 	# Single tufts, flowers and pebbles, denser in lush zones...
-	for i in int(area / 6000.0):
+	for i in int(area / 3500.0):
 		var p := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
-		if rng.randf() > 0.25 + _lush(p) * 0.75 or not _free_meadow(p, 10.0):
+		if rng.randf() > 0.35 + _lush(p) * 0.65 or not _free_meadow(p, 10.0):
 			continue
 		var r := rng.randf()
 		var cat := "tuft"
@@ -1158,10 +1167,10 @@ func _place_meadow() -> void:
 		_decal(_pick(cat), p, rng.randf() < 0.5)
 	# ...and hand-made looking groups.
 	var autumn := layout.theme == "autumn"
-	for i in int(area / 12000.0):
+	for i in int(area / 6500.0):
 		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		var lush := _lush(c)
-		if rng.randf() > 0.2 + lush * 0.8 or not _free_meadow(c, 26.0):
+		if rng.randf() > 0.3 + lush * 0.7 or not _free_meadow(c, 26.0):
 			continue
 		if ((c - layout.town) / (_town_clear() * 0.85)).length() < 1.0:
 			continue
@@ -1170,9 +1179,10 @@ func _place_meadow() -> void:
 			[2.5 if lush < 0.5 else 1.0, "dry"], [1.5, "weeds"], [3, "shrubs"], [1.5, "bushes"],
 			[2.5, "rocks"], [2, "stones"], [1.2, "deadwood"], [1.2, "stump"],
 			[2.0 if lush > 0.55 else 0.5, "grove"], [0.3, "fairy"], [1.6 if autumn else 0.4, "autumn"],
-			[0.25, "cairn"],
+			[0.25, "cairn"], [3.0 if lush > 0.4 else 1.0, "thicket"], [3.0 * _flower_rate() + 0.5, "meadow_mix"],
+			[1.5, "boulders"],
 		])
-		_cluster(name, c, MEADOW)
+		_cluster(name, c, MEADOW, 1.25, 1.5)
 	# A couple of old campfire spots in the wild (travellers), away from dens and town.
 	for i in int(area / 2500000.0) + 1:
 		for _try in 20:

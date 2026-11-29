@@ -1,0 +1,14 @@
+Image 1 is a pixel-art sprite sheet of our wolf walking: 3 rows, one row per facing direction (labels on the left: SOUTH toward the viewer, SOUTH-EAST down-right, NORTH-EAST up-right), 4 frames per row.
+Image 2 shows the same wolf doing its BITE ATTACK in side view (facing right): use it for the attack poses and the open red mouth.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 3 rows in the same order, the same facing direction in each row as image 1, 4 frames per row, same wolf size and spacing.
+Each row is now a BITE ATTACK toward that row's direction:
+frame 1: crouches low, head down, ears back, teeth bared;
+frame 2: lunges forward toward the facing direction with jaws wide open (red mouth);
+frame 3: bites, jaws snapping shut, body stretched forward;
+frame 4: pulls back into the crouch.
+Row 1 (SOUTH): the wolf faces the viewer and lunges toward us: head big and low in front, front paws spread, open jaws toward the viewer, body foreshortened behind the head.
+Row 2 (SOUTH-EAST): three-quarter front view, head toward the lower right, lunging down-right.
+Row 3 (NORTH-EAST): three-quarter back view, we see its back, rump and tail, head toward the upper right and away from us, lunging up-right; the face is mostly hidden.
+The wolf keeps facing exactly the row's direction in all 4 frames. Same wolf in every frame, identical design and colors to image 1.
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines. Remove all text and labels. Only the sprites on green.

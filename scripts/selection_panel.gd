@@ -232,9 +232,51 @@ func _portrait_for(e: Entity) -> Texture2D:
 		return portrait((e as Hero).hero_class, (e as Hero).placeholder)
 	if e is Monster:
 		return portrait((e as Monster).enemy_kind, (e as Monster).placeholder)
+	if e is Worker:
+		return portrait("worker", (e as Worker).placeholder)
 	if e is Building:
 		return (e as Building).sprite.texture
 	return FLAG_TEX
+
+
+## Castle: its workers as clickable rows (click selects the worker).
+var _workers_box: VBoxContainer
+var _worker_ids: Array[int] = []
+
+
+func _refresh_workers(e: Entity) -> void:
+	if _workers_box == null:
+		_workers_box = VBoxContainer.new()
+		_workers_box.add_theme_constant_override("separation", 2)
+		_inside_box.get_parent().add_child(_workers_box)
+		_inside_box.get_parent().move_child(_workers_box, _inside_box.get_index() + 1)
+	var list: Array[Worker] = []
+	if e is Building and (e as Building).kind == "castle":
+		for n in get_tree().get_nodes_in_group("workers"):
+			list.append(n as Worker)
+	_workers_box.visible = not list.is_empty()
+	var ids: Array[int] = []
+	for w in list:
+		ids.append(w.get_instance_id())
+	if ids != _worker_ids:
+		_worker_ids = ids
+		for c in _workers_box.get_children():
+			c.queue_free()
+		for w in list:
+			var b := Button.new()
+			b.focus_mode = Control.FOCUS_NONE
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_font_size_override("font_size", 13)
+			b.custom_minimum_size = Vector2(276, 0)
+			b.pressed.connect(func() -> void:
+				if is_instance_valid(w):
+					Game.selected = w)
+			b.set_meta("worker", w)
+			_workers_box.add_child(b)
+	for c in _workers_box.get_children():
+		var w: Variant = c.get_meta("worker", null)
+		if is_instance_valid(w):
+			(c as Button).text = "Worker  ·  HP %d/%d  ·  %s" % [int(ceilf(w.hp)), int(w.max_hp), w.status_text()]
 
 
 func _refresh_inside(e: Entity) -> void:
@@ -345,6 +387,7 @@ func refresh() -> void:
 	if prog >= 0.0:
 		_xp_fill.size = Vector2(maxf(0.0, _xp_back.size.x * prog), 5)
 	_refresh_inside(e)
+	_refresh_workers(e)
 	_stepper.visible = _buttons.has("bounty")
 	_reward_label.text = "%dg" % reward_amount()
 

@@ -1,0 +1,14 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 3 rows, one row per facing direction (labels on the left), 4 frames per row. It only shows layout and facing direction; ignore its grey colors and the armored human figure.
+Image 2 shows our CAVE TROLL in these same 3 directions (design and facing reference, but its walk is bad: the legs barely move).
+Image 3 is the concept art of the cave troll.
+
+Redraw image 1 keeping EXACTLY the same 3 rows, the same facing direction in each row and the same spacing: row 1 NORTH-EAST (walking up-right, three-quarter back view, we see his back and the right side of his body, head turned to the right, face hidden), row 2 NORTH (walking away from the viewer, we see only his broad humped back and hair), row 3 NORTH-WEST (walking up-left, three-quarter back view, we see his back and the left side of his body, head turned to the left, face hidden).
+Replace the figure in every frame with the cave troll from images 2 and 3 in full color: a massive hunched brute twice as wide as a man, huge rounded shoulders and back, long heavy arms with big knuckles, short thick bent legs, small head pushed forward with long stringy grey-black hair, warty grey-brown stony skin, iron bands on the forearms, ragged loincloth.
+Each row is a HEAVY LUMBERING WALK CYCLE with big, clearly visible leg movement:
+frame 1: left leg stepping far forward and planted, right leg back, body low, right arm swinging forward;
+frame 2: passing pose, left leg straight under the body, right foot lifted high off the ground, body raised up (highest point), shoulders rolled to the left;
+frame 3: right leg stepping far forward and planted, left leg back, body low, left arm swinging forward;
+frame 4: passing pose, right leg straight under the body, left foot lifted high off the ground, body raised up, shoulders rolled to the right.
+Frames 1 and 3 must clearly mirror each other (opposite leg in front); the troll sways side to side and bobs up and down. The troll keeps facing the row's direction in all 4 frames.
+Same troll, same size and colors in every frame. Pixel-art style, dark outline and pixel size of image 2, dark-medieval dusk colors (grey-brown). Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

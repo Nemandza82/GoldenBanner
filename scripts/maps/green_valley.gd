@@ -13,15 +13,15 @@ static func info() -> Dictionary:
 		"objective": "Find and destroy the wolf dens",
 		"victory_text": "The valley is safe. Word of your kingdom spreads...",
 		"size": Vector2(2752, 1536), # medium: room to explore from the first map
-		"starting_gold": 350,
+		"starting_gold": 450,
 		"max_castle_level": 2,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
 		"raids": {"first": 300.0, "interval": 195.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.4, "pack": ["wolf"], "size_cap": 7},
-		# A gentle first map: long peace, slow-growing dens, two warriors at the castle.
+		# A gentle first map: long peace and slow-growing dens; enough gold for a guild and two
+		# recruits right away (no free heroes; later maps may grant some, e.g. after a rescue).
 		"grace_period": 90.0,
 		"den_growth_interval": 180.0,
 		"den_growth_cap": 1,
-		"starting_heroes": {"warrior": 2},
 		# Campaign unlocks: what can be built here, and what the intro card introduces.
 		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith"],
 		"new": [

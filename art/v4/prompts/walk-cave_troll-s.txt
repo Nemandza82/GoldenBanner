@@ -1,0 +1,10 @@
+Image 1 is a grey LAYOUT TEMPLATE: 1 row of 4 frames of a figure walking SOUTH, straight toward the viewer. Ignore its grey colors and the armored human figure; use only the layout and the facing.
+Image 2 shows our CAVE TROLL facing south (toward the viewer): copy its exact design, colors, size and pixel style.
+
+Draw 1 row of 4 frames: the cave troll walking STRAIGHT TOWARD THE VIEWER in every frame (front view, face and chest toward us, head and body NOT turned left or right). A heavy lumbering walk cycle with clearly visible leg movement:
+frame 1: his left leg (on the viewer's right) steps forward toward us and is planted, the foot lower in the picture and bigger; the other leg is back; body low and swaying to the viewer's right; arms swing;
+frame 2: passing pose, the troll rises up (body 3-4 pixels higher), his right foot (viewer's left) lifted off the ground;
+frame 3: his right leg (on the viewer's left) steps forward and is planted, the other leg back; body low and swaying to the viewer's left;
+frame 4: passing pose, body raised, his left foot (viewer's right) lifted off the ground.
+Frames 1 and 3 mirror each other. Same troll, same size in every frame.
+Pixel-art style, dark outline and pixel size of image 2, dark-medieval dusk colors. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the 4 sprites on green.

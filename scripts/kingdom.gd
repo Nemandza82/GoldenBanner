@@ -299,23 +299,40 @@ func placement_error(kind: String, pos: Vector2) -> String:
 	if limit != "":
 		return limit
 	if not in_build_radius(pos):
-		return "Too far from your castle"
+		return "Outside your town: build next to your castle or other buildings"
 	if not Game.fog.is_explored(pos):
 		return "You can't build in unexplored land"
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
 	# Keep buildings apart so their (tall) sprites don't cover each other.
-	# Each building has a lot (meta lot_half, the old plinth width): keep lots apart with a margin.
-	var my_half := Building.lot_half(kind)
+	# Spacing is measured on the ground: the two isometric footprint diamonds (at the level each
+	# building can grow to) must not overlap (with a small margin), and neither may cover the
+	# other's door. Sprites overlapping is fine: y-sorting draws the front one over the back one.
+	var mine := Building.footprint(kind, Config.max_level(kind))
+	var my_door := pos + Building.door_offset(kind)
 	for group in ["buildings", "lairs"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var b := n as Building
-			var half := my_half + Building.lot_half(b.kind) + 24.0
-			var d := (b.global_position - pos).abs()
-			# Extra depth so a building in front doesn't hide the one behind it.
-			if d.x / half + d.y / (half * 0.5 + 110.0) < 1.0:
+			var lvl := Config.max_level(b.kind) if Config.BUILDINGS.has(b.kind) else b.level
+			var theirs := Building.footprint(b.kind, lvl)
+			if _diamonds_overlap(pos, mine, b.global_position, theirs, Config.BUILD_GAP):
 				return "Too close to the %s" % b.display_name()
+			if _in_diamond(b.entrance(), pos, mine, 6.0) or _in_diamond(my_door, b.global_position, theirs, 6.0):
+				return "That would block the %s's door" % b.display_name()
 	return ""
+
+
+## Do two isometric diamonds (half extents ha, hb) overlap, with `gap` px between them?
+## (Approximation: the sum diamond, i.e. both footprints grown by the gap.)
+static func _diamonds_overlap(a: Vector2, ha: Vector2, b: Vector2, hb: Vector2, gap: float) -> bool:
+	var d := (b - a).abs()
+	var h := ha + hb + Vector2(gap, gap * 0.5)
+	return d.x / h.x + d.y / h.y < 1.0
+
+
+static func _in_diamond(p: Vector2, c: Vector2, h: Vector2, margin: float) -> bool:
+	var d := (p - c).abs()
+	return d.x / (h.x + margin) + d.y / (h.y + margin * 0.5) < 1.0
 
 
 ## How many buildings of `kind` stand (or are being built).
@@ -379,12 +396,25 @@ func building_cost(kind: String) -> int:
 	return base
 
 
+## The build zone: [[center, radius], ...] around the castle and every finished building
+## (all measured from ground anchors).
+func build_areas() -> Array:
+	var out: Array = []
+	if not is_instance_valid(castle) or not castle.is_alive():
+		return out
+	out.append([castle.global_position, build_radius()])
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b != castle and b.is_ready():
+			out.append([b.global_position, Building.lot_half(b.kind) * Config.BUILD_AREA_FACTOR])
+	return out
+
+
 func in_build_radius(pos: Vector2) -> bool:
-	if not is_instance_valid(castle):
-		return false
-	var d := pos - castle.global_position
-	d.y /= Config.BUILD_ELLIPSE_Y
-	return d.length() <= build_radius()
+	for a: Array in build_areas():
+		if BuildRing.inside(pos, a[0], float(a[1])):
+			return true
+	return false
 
 
 func build_radius() -> float:

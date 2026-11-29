@@ -57,6 +57,11 @@ var _last_hurt: float = -100.0
 var _melee_threat_at: float = -100.0
 var _entered_at: float = -100.0
 var _left_at: float = -100.0
+## Since when the hero has been waiting at the door unable to go in (-1: not waiting), and the
+## other healing building it switched to after waiting too long (until _rest_alt_until).
+var _door_wait_since: float = -1.0
+var _rest_alt: Building = null
+var _rest_alt_until: float = -100.0
 var _leveled_at: float = -100.0
 ## Enter + leave count (regression probe for door flicker).
 var door_transitions: int = 0
@@ -282,6 +287,9 @@ func _castle() -> Building:
 
 ## Where a hurt hero rests: the nearest finished tavern if it can pay, otherwise the castle.
 func _rest_place() -> Building:
+	if is_instance_valid(_rest_alt) and _rest_alt.is_ready() and Game.elapsed < _rest_alt_until \
+			and (_rest_alt.kind != "tavern" or gold >= Config.TAVERN_MIN_GOLD):
+		return _rest_alt
 	if gold >= Config.TAVERN_MIN_GOLD:
 		var best: Building = null
 		for n in get_tree().get_nodes_in_group("buildings"):
@@ -329,17 +337,50 @@ func _go_rest(delta: float) -> void:
 		target = biter
 		engage(biter, delta)
 		return
+	# Kept out at the door too long by monsters: fight the nearest one off (see below).
+	var waited := _door_wait_since >= 0.0 and Game.elapsed - _door_wait_since >= Config.ENTER_MAX_WAIT
+	var threat := nearest_in_group("monsters", 60.0, true)
+	if waited and threat != null and _rest_alt != rest:
+		var other := _other_rest(rest)
+		if other != null and (is_rogue() or hp < max_hp * retreat_at):
+			_rest_alt = other
+			_rest_alt_until = Game.elapsed + Config.REST_SWITCH_TIME
+			_door_wait_since = -1.0
+			_path = PackedVector2Array()
+			return
+		target = threat
+		engage(threat, delta)
+		return
 	if not arrived:
 		var s := speed
 		if state == State.RETREAT and _crowd() > 0:
 			speed = flee_speed
-		arrived = move_to(rest.entrance(), delta)
+		var spot := rest.door_spot(get_tree().get_nodes_in_group("heroes").find(self))
+		arrived = move_to(spot, delta) or global_position.distance_to(spot) < 24.0
 		speed = s
+	if not arrived:
+		if global_position.distance_to(rest.entrance()) > 120.0:
+			_door_wait_since = -1.0
+		return
 	# Only go in once nothing has been at our throat for a moment and not right after leaving;
 	# meanwhile wait at the door (fighting back is handled above).
-	if arrived and Game.elapsed - _melee_threat_at >= Config.ENTER_CALM \
+	if Game.elapsed - _melee_threat_at >= Config.ENTER_CALM \
 			and Game.elapsed - _left_at >= Config.REENTER_COOLDOWN:
 		_enter(rest)
+		return
+	if _door_wait_since < 0.0:
+		_door_wait_since = Game.elapsed
+	# (After ENTER_MAX_WAIT the block above makes a rogue or a badly hurt hero go to the other
+	# healing building, and anyone else fight the monsters off, instead of idling here.)
+
+
+## The other place to heal (castle <-> tavern), or null.
+func _other_rest(current: Building) -> Building:
+	if current.kind == "tavern":
+		var c := _castle()
+		return c if c != current else null
+	var t := _tavern()
+	return t if t != null and gold >= Config.TAVERN_MIN_GOLD else null
 
 
 ## Is any monster in melee range of this hero (attacking us or not)?
@@ -359,6 +400,8 @@ func _enter(b: Building) -> void:
 	is_moving = false
 	global_position = b.entrance()
 	visible = false
+	_door_wait_since = -1.0
+	_rest_alt = null
 	_entered_at = Game.elapsed
 	door_transitions += 1
 

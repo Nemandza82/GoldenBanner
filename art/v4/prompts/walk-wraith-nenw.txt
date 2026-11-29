@@ -1,0 +1,8 @@
+Image 1 is a grey LAYOUT TEMPLATE: 2 rows of 4 frames. Row 1 faces NORTH-EAST (moving up-right, three-quarter BACK view), row 2 faces NORTH-WEST (moving up-left, three-quarter BACK view). Ignore its grey colors, the armored figure, legs, cape and weapons; use only layout, size and facing.
+Image 2 shows our WRAITH: top row seen from behind (north), bottom row in side view (east). Copy its exact design, colors and pixel style.
+
+Redraw image 1 with the same 2 rows and spacing, replacing the figure with the wraith: a floating hooded spirit in long tattered robes of dark slate grey fading to pale teal at the shredded edges, skeletal grey clawed hands, NO legs (the robe ends in wispy tatters hovering above the ground), solid and opaque with a dark outline.
+Row 1 NORTH-EAST: we see the BACK of the hood and robe and a little of its right side; the hood points up-right, away from the viewer; the face and eyes are NOT visible; the tattered robe trails toward the lower left; one clawed hand reaching ahead to the upper right.
+Row 2 NORTH-WEST: the mirror case: BACK of the hood and robe, hood pointing up-left away from the viewer, NO face or eyes visible, robe trailing toward the lower right, a clawed hand reaching ahead to the upper left.
+Hovering cycle: in each row the 4 frames gently bob up and down and the robe hem and sleeves flutter differently; keep the same lean and size in all 4 frames (no frame much more upright than the others).
+Pixel-art style, palette, outline and pixel size of image 2. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no glow halos or particles. Remove all text and labels. Only the sprites on green.
