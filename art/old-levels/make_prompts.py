@@ -52,11 +52,12 @@ J = {
         "a larger terrace with MORE wooden tables and benches, several hanging LANTERNS along the terrace and the front, more barrels and crates. "
         "It must read as the same inn, grown."),
     'tavern_l4': (
-        'Tavern', 'Level II', [f'{S}/tavern-v3.png', f'{S}/castle_l2-v3.png'],
-        "Draw ONE game sprite of the SAME tavern grown into its Level IV grand tavern and inn: keep image 1 recognisable at its heart (same dark red tile roofs, same stone chimneys (with NO smoke at all: no smoke, no steam above the chimneys), same hanging beer-mug sign, same terrace with canvas awning and tables), "
-        "but make it a grand three-storey coaching inn: a tall half-timbered main house on a stone ground floor with a wooden balcony, two wings, dormers, many warm lit windows, "
-        "a big terrace with many tables and benches under awnings, hanging lanterns, a large beer-mug sign, barrels and crates. All props stay close to the building (nothing scattered far away). "
-        "The famous inn of the kingdom, the pinnacle of the tavern in image 1, still compact enough to be one building."),
+        'Tavern', 'Level III inn', ['art/old-levels/refs/tavern_l4_old.png', f'{S}/castle_l3-v3.png', 'art/old-levels/refs/tavern_l3_old.png'],
+        "Image 3 is the same tavern one level lower (the new top level must look clearly bigger and different from it).\n\n"
+        "Draw ONE game sprite of the SAME tavern grown into its top level GRAND INN: keep image 1 recognisable at its heart (same tall half-timbered main house with dark red tile roofs and dormers, same stone ground floor with the arched door and lanterns, same big beer-mug sign, same terrace with canvas awnings, tables and benches), "
+        "but clearly grander: an extra half-timbered WING with its own tall gable and a round corner TURRET with a pointed red tile roof and a small red pennant, a covered stable/carriage arch with a wagon, "
+        "a large walled BEER GARDEN at the front with many tables, string lanterns and big barrels, two tall stone chimneys with NO smoke at all (no smoke, no steam), many warm lit windows. "
+        "The most famous inn of the kingdom, the pinnacle of the tavern in image 1, still compact enough to be one building. All props stay close to the building."),
     'blacksmith_l1': (
         'Blacksmith', 'Level II', [f'{S}/blacksmith-v3.png', f'{S}/castle_l2-v3.png'],
         "Draw ONE game sprite of the SAME blacksmith at its earlier Level I: a simple open FORGE SHED, seen from the same diagonal isometric angle as image 1 (a corner points toward the viewer). A small open-sided shed on rough timber posts with a dark shingle roof like image 1 (no floor, no ground patch under it, posts stand on nothing), "

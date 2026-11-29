@@ -8,7 +8,6 @@ import numpy as np
 from PIL import Image
 
 BOXES = {  # key: (x0, y0, x1, y1) in source px
-    'tavern_l1': (1100, 100, 1640, 495),
     'marketplace_l1': (1400, 60, 1620, 300),
     'marketplace_l3': (1060, 20, 1280, 255),
 }

@@ -33,7 +33,7 @@ SPEC = [
     ('units/three_headed_dragon/*', 'h', 120, 210),
     ('buildings/guard_tower_*', 'h', 140, 200),   # towers: tall and narrow
     ('buildings/castle_*', 'w', 200, 300),        # castle I-III grows: 215/250/280
-    ('buildings/tavern_*', 'w', 195, 290),        # tavern I-IV grows: 205/235/255/275
+    ('buildings/tavern_*', 'w', 195, 295),        # tavern I-IV grows: 212/240/260/285
     ('buildings/blacksmith_*', 'w', 145, 230),    # blacksmith I-III grows: 155/180/210
     ('buildings/*', 'w', 165, 260),
 ]

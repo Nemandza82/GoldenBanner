@@ -85,7 +85,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"home": m.home, "returning": m.returning, "target": ref.call(m.target),
 			"target_age": now - m._target_since, "target_score": m._target_score,
 			"avenge": ref.call(m._avenge), "avenge_age": now - m._avenge_at,
-			"raid_target": buildings.find(m._raid_target), "charge_ready": m._charge_ready,
+			"charge_ready": m._charge_ready,
 			"phases_done": m._phases_done.duplicate(), "hidden_left": m._hidden_until - now if m._hidden_until >= 0.0 else -1.0,
 			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []), "guardian": m.guardian,
 		})
@@ -116,7 +116,7 @@ static func capture(main: Node2D) -> Dictionary:
 		},
 		"game": {"gold": Game.gold, "elapsed": Game.elapsed, "den_growth": Game.den_growth,
 			"stats": Game.stats.duplicate(true), "tax_buffer": Game._tax_buffer,
-			"monster_ai": Monster.ai_mode, "ai_stats": Monster.ai_stats.duplicate()},
+			"ai_stats": Monster.ai_stats.duplicate()},
 		"kingdom": {"income": k._income, "growth_timer": k._growth_timer, "was_peaceful": k._was_peaceful,
 			"next_raid": k._next_raid, "raids_sent": k._raids_sent, "raid_warned": k._raid_warned,
 			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip")},
@@ -244,7 +244,6 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		m._target_score = float(d.get("target_score", 0.0))
 		m._avenge = deref.call(d.get("avenge", []))
 		m._avenge_at = now - float(d.get("avenge_age", 100.0))
-		m._raid_target = at.call(int(d.get("raid_target", -1)))
 		m._charge_ready = bool(d.get("charge_ready", false))
 		for i: int in d.get("phases_done", []):
 			m._phases_done.append(i)
@@ -281,8 +280,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 	Game.den_growth = int(g["den_growth"])
 	Game.stats = (g["stats"] as Dictionary).duplicate(true)
 	Game._tax_buffer = float(g["tax_buffer"])
-	if g.has("monster_ai"):
-		Monster.ai_mode = str(g["monster_ai"])
+	# (Older saves also carry "monster_ai": ignored.)
+	if g.has("ai_stats"):
 		Monster.ai_stats = (g["ai_stats"] as Dictionary).duplicate()
 	Game.gold_changed.emit(Game.gold)
 	var kd: Dictionary = data["kingdom"]

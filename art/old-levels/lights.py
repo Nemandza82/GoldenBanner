@@ -17,24 +17,24 @@ from light_feat import feats  # noqa: E402
 from light_fixes import kind_for  # noqa: E402
 
 B = Path('assets/buildings')
-COPY = {'tavern_l2': 'tavern', 'blacksmith_l2': 'blacksmith'}
+COPY = {'blacksmith_l2': 'blacksmith'}
 # established sprite re-exported smaller as a level: manual entries of the single-look kind, scaled
-SCALED_KIND = {'guild_warrior_l1': 'guild_warrior'}
+SCALED_KIND = {'guild_warrior_l1': 'guild_warrior', 'tavern_l1': 'tavern'}
 SCALED = {'guild_ranger_l1': 'guild_ranger_l2', 'guild_ranger_l2': 'guild_ranger_l3',
           'marketplace_l1': 'marketplace_l2', 'marketplace_l2': 'marketplace_l3',
           'guild_knight_l1': 'guild_knight_l2', 'guild_knight_l2': 'guild_knight_l3', 'guild_knight_l3': 'guild_knight_l4',
           'guild_berserker_l1': 'guild_berserker_l2', 'guild_berserker_l2': 'guild_berserker_l3',
           'guild_berserker_l3': 'guild_berserker_l4'}
-NEW = ['guild_warrior_l2', 'guild_warrior_l3', 'guild_warrior_l4', 'tavern_l1', 'tavern_l3', 'tavern_l4',
+NEW = ['guild_warrior_l2', 'guild_warrior_l3', 'guild_warrior_l4', 'tavern_l2', 'tavern_l3', 'tavern_l4',
        'blacksmith_l1', 'blacksmith_l3', 'guild_ranger_l3', 'guild_ranger_l4', 'marketplace_l3',
        'guild_knight_l4', 'guild_berserker_l4']
 FORCE: dict[str, dict[tuple, str]] = {
     'blacksmith_l1': {(97.5, 75.5): 'forge'},
     'blacksmith_l3': {(123.5, 107.3): 'forge', (30.4, 120.3): 'forge'},
-    # beer-mug sign glow stays painted (off, like the established tavern); door lanterns
-    'tavern_l1': {(189.9, 67.3): 'off', (130.5, 81.6): 'door', (160.6, 71.7): 'door'},
-    'tavern_l3': {(236.0, 119.9): 'off'},
-    'tavern_l4': {(255.3, 143.6): 'off'},
+    # beer-mug sign glow stays painted (off, like the established tavern); door lanterns: 'door'
+    'tavern_l2': {(222.0, 112.6): 'off'},
+    'tavern_l3': {(241.8, 135.3): 'off'},
+    'tavern_l4': {(264.6, 153.1): 'off', (183.9, 175.5): 'door', (222.5, 161.7): 'door'},
     'guild_knight_l4': {(155.0, 9.3): 'off', (179.4, 48.8): 'window', (163.4, 56.8): 'window'},  # gold finial
 }
 

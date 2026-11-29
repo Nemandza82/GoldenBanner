@@ -55,6 +55,9 @@ var _dot_dps: float = 0.0
 var _dot_src: Entity = null
 var curse_armor: float = 0.0
 var curse_until: float = -1.0
+## Test switch (--no-cadence): re-plan every frame with no commitment (the old behaviour), to
+## measure what the decision cadence saves.
+static var cadence_off: bool = false
 ## Flyers: the sprite is drawn this high above the ground (shadow and ring stay below).
 var fly_height: float = 0.0
 ## Size of the contact shadow under the feet (big monsters).

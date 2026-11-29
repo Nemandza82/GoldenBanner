@@ -19,7 +19,7 @@ da prođe kroz ovaj standard. Provera je automatska (`tools/art/check_assets.py`
 | heroj (Warrior/Rogue) | visina ~58 (ćelija 64x64) |
 | vuk | ~71x40 iz profila |
 | zgrade (bez ploče) | širina 180–235 (zamak 214, ceh 202, krčma 235, kovačnica 180, jazbina 220) |
-| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 180/200/225; ceh rendžera 180/205/225/245; ceh ratnika 185/210/230/250; krčma 205/235/255/275; kovačnica 155/180/210; groblje 180/205/225; pećina 170/200/225 (širina) |
+| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 180/200/225; ceh rendžera 180/205/225/245; ceh ratnika 185/210/230/250; krčma 212/240/260/285; kovačnica 155/180/210; groblje 180/205/225; pećina 170/200/225 (širina) |
 | kamen kaldrme | 8–12 |
 | busen trave u teksturi | 4–8 |
 | bor/smrča | visina 110–150 (mladi bor 72) |
@@ -197,8 +197,10 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   baklje su `den_torch`; lava zmaja je `forge`). Zgrade heroja na svim nivoima imaju `lot` nivoa IV (kao
   zamak). `TONE` opcija `glow: True` (zmaj) izuzima crveno-narandžasti sjaj iz tone match-a.
 - **Stare zgrade po nivou (2026-11-29, `art/old-levels/`):** ceh ratnika I-IV, krčma I-IV, kovačnica I-III.
-  Krčma i kovačnica: nivo II je postojeći sprite (isti izvor, anchor, vrata, foot, veličina), nivo I je
-  manji (korisniku se dopada kovačnica I; po PRAVILU iznad se ovo više ne radi). Ceh ratnika (posle
+  Kovačnica: nivo II je postojeći sprite (isti izvor, anchor, vrata, foot, veličina), nivo I je manji
+  (korisniku se dopada; po PRAVILU iznad se ovo više ne radi). Krčma (ispravljena kao ceh): nivo I =
+  postojeća krčma (0,9x, ručni unosi svetla skalirani), II/III = ranije III/IV, IV = velika gostionica
+  (kula, zid oko bašte, kola) generisana iz starog IV bez dima; dim u igri na svim nivoima. Ceh ratnika (posle
   ispravke): nivo I = postojeći sprite (~0,9x), II/III = ranije III/IV, IV = nova utvrđena gildijska kuća
   (kula, ograđeno dvorište za vežbu) generisana iz starog IV. Ostali nivoi su generisani sa
   njim kao glavnom referencom (+ zamak za ugao/stil): `make_prompts.py`, `gen.py <sufiks> key...`,

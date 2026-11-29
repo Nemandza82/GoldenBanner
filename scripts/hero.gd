@@ -78,6 +78,13 @@ var _charge_ready: bool = false
 var _charge_target: Entity = null
 var _undying_used: bool = false
 var _aura_tick: float = 0.0
+## Decision cadence: the planned target / shop, since when, the plan timer and "hurt since".
+var _plan_t: Entity = null
+var _plan_shop: Building = null
+var _plan_since: float = -100.0
+var _plan_left: float = -1.0
+var _hit_since_plan: bool = false
+var _plan_had_target: bool = false
 
 
 func setup(cls: String, guild: Building) -> Hero:
@@ -109,6 +116,8 @@ func _ready() -> void:
 	retreat_at = randf_range(def["retreat_range"][0], def["retreat_range"][1])
 	rest_until = randf_range(def["rest_until_range"][0], def["rest_until_range"][1])
 	add_to_group("heroes")
+	# Spread the re-planning over frames.
+	_plan_left = randf() * Config.HERO_PLAN_INTERVAL
 	super()
 	refresh_abilities()
 
@@ -229,33 +238,25 @@ func think(delta: float) -> void:
 		_guard_town(delta)
 		return
 
-	# Fight back against monsters right next to us; warriors defend buildings; then rewards.
-	var t: Entity = nearest_in_group("monsters", Config.SELF_DEFENSE_RANGE, true)
-	if t == null and not is_rogue():
-		t = _raider_near(Config.DEFEND_RANGE)
-	if t == null:
-		t = _find_bounty()
-	# Loot bags compete with rewards by personality (a rogue grabs them even mid-hunt).
-	if t == null or not (t is Monster and gap_to(t) < 60.0):
-		var lt := _find_loot()
-		if lt[0] != null and (t == null or t.bounty <= 0 or float(lt[1]) > _bounty_score(t)):
-			t = lt[0]
+	# What to go for (target / bounty / flag / loot / shop): re-planned every HERO_PLAN_INTERVAL s
+	# (own random offset) with a sticky commitment, or at once on an interrupt (see _plan_now).
 	var healthy := hp >= max_hp * Config.IDLE_REST_BELOW
-	if t == null and healthy:
-		var shop := _find_shopping()
-		if shop != null:
-			goal = null
-			state = State.SHOPPING
-			if move_to(shop.entrance(), delta) or _near(shop):
-				Game.kingdom.buy_from(self, shop)
-			return
-		# Warriors hunt anything nearby for free; a rogue only fights when cornered (above).
-		if ranged:
-			t = _weakest_monster(def["aggro"])
-		elif not is_rogue():
-			t = nearest_in_group("monsters", def["aggro"], true)
-			if t == null:
-				t = _nearest_known_den(def["aggro"])
+	_plan_left -= delta
+	var urgent := _plan_now()
+	if urgent or _plan_left <= 0.0 or Unit.cadence_off:
+		_plan_left = Config.HERO_PLAN_INTERVAL
+		_hit_since_plan = false
+		var fresh := _choose(healthy)
+		_commit(fresh[0], fresh[1], urgent)
+	var t: Entity = _plan_t if valid(_plan_t) else null
+	if t == null and is_instance_valid(_plan_shop) and _plan_shop.is_ready():
+		goal = null
+		state = State.SHOPPING
+		if move_to(_plan_shop.entrance(), delta) or _near(_plan_shop):
+			Game.kingdom.buy_from(self, _plan_shop)
+			_plan_shop = null
+			_plan_left = 0.0
+		return
 
 	# A rogue drinking (or on its way to the tavern) ignores raids; only rewards pull it out.
 	if state == State.DRINK and (t == null or t.bounty <= 0):
@@ -397,7 +398,7 @@ func _guard_town(delta: float) -> void:
 			var m := n as Monster
 			if not m.is_targetable() or not m.visible:
 				continue
-			var near_town := Game.kingdom.in_build_radius(m.global_position) or (m.target is Building and is_instance_valid(m.target))
+			var near_town := Game.kingdom.in_build_radius(m.global_position) or (is_instance_valid(m.target) and m.target is Building)
 			var d := global_position.distance_to(m.global_position)
 			if near_town and d < best_d and d < float(def["aggro"]) * 2.0:
 				best_d = d
@@ -450,6 +451,85 @@ func _heal(h: Hero) -> void:
 	attack_anim_left = ATTACK_ANIM_TIME
 	Game.float_text(h.global_position + Vector2(0, -62), "+%d" % int(amount), Color(0.6, 1.0, 0.7))
 	Game.stats["heals"] = int(Game.stats.get("heals", 0)) + 1
+
+
+## Interrupts that re-plan at once instead of waiting for the timer: hurt since the last plan,
+## the planned target gone / untargetable, a monster right next to us while we go elsewhere,
+## or (defenders) a raider hitting a building nearby while we are not fighting one.
+func _plan_now() -> bool:
+	if _hit_since_plan:
+		return true
+	# The planned target died / vanished (a freed one compares equal to null, so track it).
+	if _plan_had_target and (not valid(_plan_t) or not _plan_t.is_targetable()):
+		_plan_had_target = false
+		return true
+	if not (valid(_plan_t) and _plan_t is Monster):
+		if nearest_in_group("monsters", Config.SELF_DEFENSE_RANGE, true) != null:
+			return true
+		if not is_rogue() and _raider_near(Config.DEFEND_RANGE) != null:
+			return true
+	return false
+
+
+## The best thing to do right now: [target or null, shop or null].
+func _choose(healthy: bool) -> Array:
+	# Fight back against monsters right next to us; warriors defend buildings; then rewards.
+	var t: Entity = nearest_in_group("monsters", Config.SELF_DEFENSE_RANGE, true)
+	if t == null and not is_rogue():
+		t = _raider_near(Config.DEFEND_RANGE)
+	if t == null:
+		t = _find_bounty()
+	# Loot bags compete with rewards by personality (a rogue grabs them even mid-hunt).
+	if t == null or not (t is Monster and gap_to(t) < 60.0):
+		var lt := _find_loot()
+		if lt[0] != null and (t == null or t.bounty <= 0 or float(lt[1]) > _bounty_score(t)):
+			t = lt[0]
+	if t == null and healthy:
+		var shop := _find_shopping()
+		if shop != null:
+			return [null, shop]
+		# Warriors hunt anything nearby for free; a rogue only fights when cornered (above).
+		if ranged:
+			t = _weakest_monster(def["aggro"])
+		elif not is_rogue():
+			t = nearest_in_group("monsters", def["aggro"], true)
+			if t == null:
+				t = _nearest_known_den(def["aggro"])
+	return [t, null]
+
+
+## Sticky commitment: within HERO_STICKY s of picking it, the current target is only dropped for
+## one that scores HERO_SWITCH_FACTOR x better (urgent re-plans switch at once).
+func _commit(t: Entity, shop: Building, urgent: bool) -> void:
+	var cur_ok := valid(_plan_t) and _plan_t.is_targetable()
+	if t == _plan_t and cur_ok:
+		return
+	# Still nothing to do (no target before or now): only the shop may change.
+	if t == null and not cur_ok and not _plan_had_target:
+		_plan_t = null
+		_plan_shop = shop
+		return
+	if cur_ok and not urgent and not Unit.cadence_off and Game.elapsed - _plan_since < Config.HERO_STICKY \
+			and _plan_score(t) < _plan_score(_plan_t) * Config.HERO_SWITCH_FACTOR:
+		return
+	# Counters: voluntary switches (the cadence should make these rare) vs forced re-targets.
+	Monster.note("hero_retargets" if urgent or not cur_ok else "hero_switches")
+	_plan_t = t
+	_plan_had_target = t != null
+	_plan_shop = shop
+	_plan_since = Game.elapsed
+
+
+## How attractive a planned target is (rewards like _find_bounty; a free fight like a 10g one).
+func _plan_score(e: Entity) -> float:
+	if not valid(e):
+		return 0.0
+	var dist := global_position.distance_to(e.global_position)
+	if e is LootBag:
+		return float((e as LootBag).value()) / (dist + Config.BOUNTY_DISTANCE_BIAS)
+	if e.bounty > 0:
+		return _bounty_score(e)
+	return 10.0 / (dist + Config.BOUNTY_DISTANCE_BIAS)
 
 
 ## fleeing: a hurried retreat (RETREAT, faster while monsters are near); else a calm walk (REST).
@@ -805,7 +885,7 @@ func _raider_near(max_dist: float) -> Entity:
 	var best_d := max_dist
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
-		if m.is_alive() and m.target is Building and is_instance_valid(m.target):
+		if m.is_alive() and is_instance_valid(m.target) and m.target is Building:
 			var d := global_position.distance_to(m.global_position)
 			if d < best_d:
 				best_d = d
@@ -1080,6 +1160,7 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		Game.say("%s vanishes into the shadows!" % hero_name)
 		return
 	_last_hurt = Game.elapsed
+	_hit_since_plan = true  # interrupt: re-plan at once
 	super(amount, attacker)
 
 

@@ -21,8 +21,9 @@
   "art/env/src/castle_l2-v3.png"
  ],
  "tavern_l4": [
-  "art/env/src/tavern-v3.png",
-  "art/env/src/castle_l2-v3.png"
+  "art/old-levels/refs/tavern_l4_old.png",
+  "art/env/src/castle_l3-v3.png",
+  "art/old-levels/refs/tavern_l3_old.png"
  ],
  "blacksmith_l1": [
   "art/env/src/blacksmith-v3.png",

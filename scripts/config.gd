@@ -323,22 +323,28 @@ const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
 ## Raid pack members only turn on heroes this close (they keep marching on the town).
 const RAIDER_AGGRO := 45.0
 
-## Monster targeting strategy (Monster.ai_mode; override per run with --monster-ai=...):
-##   "classic": heroes it notices, else a building close by, else a worker, else it marches on
-##              the nearest building (every den monster is pressure on the town);
-##   "natural": den monsters guard their territory (MONSTER_LEASH around the den, chase up to
-##              MONSTER_CHASE x that, then walk home healing), hit back at whoever hurts them,
-##              keep a target MONSTER_STICKY s unless one MONSTER_SWITCH_FACTOR x better shows up,
-##              and weigh targets by MONSTER_TARGET_WEIGHT x their kind's "ai" tastes. Only raids
-##              march on the town (each raider picks one building and keeps it).
-## Bosses always guard their lair.
-const MONSTER_AI := "classic"
+## Monster targeting (classic): heroes it notices > a building close by > a worker, else it
+## marches on the nearest building. Bosses and their summoned brood ("guardian") instead guard
+## their lair: they fight within MONSTER_LEASH of it, chase up to MONSTER_CHASE x that, then walk
+## home healing MONSTER_LEASH_REGEN of their HP per second.
 const MONSTER_LEASH := 350.0
 const MONSTER_CHASE := 1.5
 const MONSTER_LEASH_REGEN := 0.25
+## How much a kind wants a target group (x its "ai" tastes, / distance): used to compare targets.
+const MONSTER_TARGET_WEIGHT := {"heroes": 3.0, "buildings": 2.0, "workers": 1.0}
+
+# --- Decision cadence (stops frame-by-frame flip-flopping) ---------------------------------
+## Units re-plan (pick a target / bounty / job) every *_PLAN_INTERVAL s, each with its own random
+## offset; moving and attacking still run every frame. A new target only replaces the current
+## one within *_STICKY s if it scores *_SWITCH_FACTOR x better. Interrupts re-plan at once:
+## being hit, the target dead / gone / untargetable, HP below the retreat line, a raider hitting
+## a building near a defender.
+const MONSTER_PLAN_INTERVAL := 0.5
 const MONSTER_STICKY := 3.0
 const MONSTER_SWITCH_FACTOR := 1.5
-const MONSTER_TARGET_WEIGHT := {"heroes": 3.0, "buildings": 2.0, "workers": 1.0}
+const HERO_PLAN_INTERVAL := 1.0
+const HERO_STICKY := 4.5
+const HERO_SWITCH_FACTOR := 1.5
 ## Den defaults; each den in a map layout can override any of these.
 const DEN := {
 	"name": "Wolf Den",

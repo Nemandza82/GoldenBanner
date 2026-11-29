@@ -1,16 +1,15 @@
 class_name Monster
 extends Unit
-## Monster spawned by a den (or a raid, or a boss). Who it goes for is a strategy picked by
-## Config.MONSTER_AI (override: --monster-ai=classic|natural):
-##   classic: heroes it notices, else a building close by, else a worker, else marches on the
-##            nearest building of the kingdom (every monster is pressure on the town);
-##   natural: guards its den (leash), hits back at whoever hurts it, keeps its target for a
-##            while, picks targets by its kind's taste (Config.ENEMIES "ai"); only raids march.
+## Monster spawned by a den (or a raid, or a boss). It goes for heroes it notices, else a
+## building close by, else a worker, else marches on the nearest building of the kingdom (every
+## monster is pressure on the town). Bosses and their summoned brood guard their lair instead
+## (leash, walk home healing). Targets are re-planned every Config.MONSTER_PLAN_INTERVAL s with
+## a sticky commitment (Config.MONSTER_STICKY / MONSTER_SWITCH_FACTOR); being hit or losing
+## the target re-plans at once.
 ## Kind traits are data in Config.ENEMIES: steal_gold, regen, ignores_armor, ranged,
 ## prefers_heroes, pack_leader, charge, lifesteal, resist, boss phases.
 
-## Active targeting strategy ("classic" | "natural") and counters for test runs.
-static var ai_mode: String = Config.MONSTER_AI
+## Counters for test runs (max level, boss phases, target switches).
 static var ai_stats: Dictionary = {}
 
 var enemy_kind: String = "wolf"
@@ -23,15 +22,16 @@ var raider: bool = false
 ## Gold a bandit stole from heroes; returned to the kingdom (or the killer) when it dies.
 var carried_gold: int = 0
 
-## Natural AI: where it lives (den door / spawn point), walking back there, the target's score
-## and since when it has it, the one that last hurt it, and the raid's chosen building.
+## Where it lives (den door / spawn point; guards walk back there), since when it has its
+## target, the one that last hurt it, and the plan timer (cadence).
 var home: Vector2 = Vector2(INF, INF)
 var returning: bool = false
 var _target_since: float = -100.0
 var _target_score: float = 0.0
 var _avenge: Entity = null
 var _avenge_at: float = -100.0
-var _raid_target: Building = null
+var _plan_left: float = -1.0
+var _hit_now: bool = false
 ## Wild boar charge: ready for a doubled first hit after a run-up.
 var _charge_ready: bool = false
 ## Bosses: phases already used (index into def "phases"), hiding in the lair until this time.
@@ -39,7 +39,7 @@ var _phases_done: Array[int] = []
 var _hidden_until: float = -1.0
 ## A fled boss sitting inside its lair (hidden from the fog view too).
 var in_lair: bool = false
-## Summoned by a boss: always guards the lair (natural AI with a leash), even in classic mode.
+## Summoned by a boss: guards the lair with a leash like the boss.
 var guardian: bool = false
 ## Stealthy kinds (forest spirit): hidden and untargetable until a hero comes close (set by
 ## the kingdom's fog update).
@@ -59,7 +59,7 @@ static func stats_text() -> String:
 	var parts: Array[String] = []
 	for k: String in keys:
 		parts.append("%s=%d" % [k, int(ai_stats[k])])
-	return "monster_ai=%s [%s]" % [ai_mode, ", ".join(parts)]
+	return "monsters [%s]" % ", ".join(parts)
 
 
 ## Call before add_child. Each level above 1 adds Config.MONSTER_LEVEL fractions of base stats.
@@ -101,6 +101,8 @@ func _ready() -> void:
 	add_to_group("monsters")
 	if home.x == INF:
 		home = position
+	# Spread the re-planning over frames.
+	_plan_left = randf() * Config.MONSTER_PLAN_INTERVAL
 	super()
 
 
@@ -236,9 +238,10 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		amount *= 1.0 - float(resist.get(kind, 0.0))
 	if armor > 0.0:
 		amount = Unit.after_armor(amount, armor)
-	if is_instance_valid(attacker) and attacker != self and not (attacker is Monster):
+	if is_instance_valid(attacker) and attacker is Unit and not (attacker is Monster):
 		_avenge = attacker
 		_avenge_at = Game.elapsed
+		_hit_now = true  # interrupt: re-plan at once
 	super(amount, attacker)
 	if is_alive():
 		_check_phases()
@@ -288,30 +291,51 @@ func think(delta: float) -> void:
 				var m := n as Monster
 				if m.is_alive() and m.hp < m.max_hp and m.global_position.distance_to(global_position) < float(mend["radius"]):
 					m.hp = minf(m.max_hp, m.hp + float(mend["amount"]))
-	# Bosses always guard their lair (both modes): they are set pieces, not raiders.
-	var t: Entity = _pick_classic() if ai_mode == "classic" and not is_boss() and not guardian else _pick_natural(delta)
-	if returning:
+	# Bosses and their brood guard the lair: too far from home -> walk back healing.
+	var guard := (is_boss() or guardian) and not raider and home.x != INF
+	if guard and _leash(delta):
 		return
-	if t != target:
-		_on_new_target(t)
-	target = t
+	# Plan on a timer (with a random offset), or at once on an interrupt.
+	_plan_left -= delta
+	var lost := not valid(target) or not target.is_targetable()
+	if lost or _hit_now or _plan_left <= 0.0 or Unit.cadence_off:
+		_plan_left = Config.MONSTER_PLAN_INTERVAL
+		_replan(guard, lost or _hit_now)
+	_hit_now = false
 	if valid(target):
 		_engage_with_charge(delta)
 	elif not raider:
 		wander(home, 90.0, delta)
 
 
-func _on_new_target(t: Entity) -> void:
+## Picks the best target now and switches to it if the commitment allows (see Config cadence).
+func _replan(guard: bool, urgent: bool) -> void:
+	var t: Entity = _pick_guard() if guard else _pick_classic()
+	# Hit back at a hero (or worker) that just hurt us, even from outside our aggro (archers).
+	if _hit_now and valid(_avenge) and _avenge.is_targetable() and not (valid(target) and target is Hero):
+		if not guard or _avenge.global_position.distance_to(home) < Config.MONSTER_LEASH * Config.MONSTER_CHASE:
+			t = _avenge
+			urgent = true
+	if t == target:
+		return
+	var keep := valid(target) and target.is_targetable() and not urgent and not Unit.cadence_off \
+			and Game.elapsed - _target_since < Config.MONSTER_STICKY \
+			and _pref(t) < _pref(target) * Config.MONSTER_SWITCH_FACTOR
+	if keep:
+		return
+	# Counters: voluntary switches (the cadence should make these rare) vs forced re-targets.
+	note("retargets" if urgent or not (valid(target) and target.is_targetable()) else "switches")
+	target = t
 	_target_since = Game.elapsed
 	_charge_ready = false
-	if t == null:
-		return
-	if t is Hero:
-		note("target_hero")
-	elif t is Worker:
-		note("target_worker")
-	elif t is Building:
-		note("target_building")
+
+
+## How much this monster wants `e` right now (Config.MONSTER_TARGET_WEIGHT x tastes / distance).
+func _pref(e: Entity) -> float:
+	if not valid(e):
+		return 0.0
+	var group := "heroes" if e is Hero else ("workers" if e is Worker else "buildings")
+	return _score(group, e) / (1.0 + global_position.distance_to(e.global_position) / 150.0)
 
 
 ## Engage; a charger (wild boar) farther than its "min_dist" runs up faster and its next blow
@@ -330,8 +354,9 @@ func _engage_with_charge(delta: float) -> void:
 	speed = s
 
 
-# --- Classic strategy: today's behaviour (buildings now come before workers) ---------------
+# --- Targeting -------------------------------------------------------------------------------
 
+## Heroes it notices > a building close by > a worker > the nearest building anywhere.
 func _pick_classic() -> Entity:
 	var aggro: float = Config.RAIDER_AGGRO if raider else def["aggro"]
 	# Hero hunters (bandits, wraiths) notice heroes from much farther away.
@@ -347,62 +372,41 @@ func _pick_classic() -> Entity:
 	return t
 
 
-# --- Natural strategy -------------------------------------------------------------------------
+## Guards (bosses, their brood): too far from home -> walk back healing, ignoring everything until
+## home. Returns true while walking back.
+func _leash(delta: float) -> bool:
+	var from_home := global_position.distance_to(home)
+	if returning:
+		hp = minf(max_hp, hp + max_hp * Config.MONSTER_LEASH_REGEN * delta)
+		if from_home < 40.0 or move_to(home, delta):
+			returning = false
+		return true
+	if from_home > Config.MONSTER_LEASH * Config.MONSTER_CHASE:
+		returning = true
+		target = null
+		_avenge = null
+		return true
+	return false
 
-func _pick_natural(delta: float) -> Entity:
-	var guard := not raider and home.x != INF
-	# Leash: too far from home -> walk back, healing, ignoring everything until home.
-	if guard:
-		var from_home := global_position.distance_to(home)
-		if returning:
-			hp = minf(max_hp, hp + max_hp * Config.MONSTER_LEASH_REGEN * delta)
-			if from_home < 40.0 or move_to(home, delta):
-				returning = false
-			return null
-		if from_home > Config.MONSTER_LEASH * Config.MONSTER_CHASE:
-			returning = true
-			target = null
-			_avenge = null
-			note("leash_return")
-			return null
-	# Hit back at whoever hurt us (also archers and towers), within reason.
-	if valid(_avenge) and _avenge.is_targetable() and Game.elapsed - _avenge_at < Config.MONSTER_STICKY * 2.0:
-		if target != _avenge:
-			note("retaliate")
-		return _avenge
+
+## Guards: the best hero / building / worker in reach inside the territory (by _score).
+func _pick_guard() -> Entity:
 	var best: Entity = null
 	var best_score := 0.0
 	var aggro: float = def["aggro"] * (2.0 if def.get("prefers_heroes", false) else 1.0)
-	if raider:
-		aggro = Config.RAIDER_AGGRO
-	# (A raid does not get distracted by other buildings on the way: it keeps its pick.)
-	for group: String in (["heroes", "workers"] if raider else ["heroes", "buildings", "workers"]):
+	for group: String in ["heroes", "buildings", "workers"]:
 		var reach := aggro if group != "workers" else maxf(Config.WORKER_AGGRO, aggro * 0.5)
 		for n in get_tree().get_nodes_in_group(group):
 			var e := n as Entity
 			if not e.is_targetable():
 				continue
 			var d := global_position.distance_to(e.global_position) - e.radius
-			if d > reach:
+			if d > reach or e.global_position.distance_to(home) > Config.MONSTER_LEASH:
 				continue
-			if guard and e.global_position.distance_to(home) > Config.MONSTER_LEASH:
-				continue  # outside our territory
-			var s := _score(group, e) / (1.0 + d / 150.0)
-			if s > best_score:
-				best_score = s
+			var sc := _score(group, e) / (1.0 + d / 150.0)
+			if sc > best_score:
+				best_score = sc
 				best = e
-	# A raid marches on one building it picked and keeps it.
-	if raider:
-		if not is_instance_valid(_raid_target) or not _raid_target.is_alive():
-			_raid_target = _pick_raid_target()
-		if best == null:
-			return _raid_target
-	# Sticky: keep the current target a while unless something much better shows up.
-	if valid(target) and target.is_targetable() and target != best and Game.elapsed - _target_since < Config.MONSTER_STICKY:
-		var still := global_position.distance_to(target.global_position) < aggro * 1.5
-		if still and best_score < _target_score * Config.MONSTER_SWITCH_FACTOR:
-			return target
-	_target_score = best_score
 	return best
 
 
@@ -423,24 +427,6 @@ func _score(group: String, e: Entity) -> float:
 		if (e as Building).stats.get("tower", false):
 			s *= 1.0 + float(taste.get("towers", 0.0))
 	return s
-
-
-## The raid's goal: the nearest town building, or the weakest one for kinds that like buildings.
-func _pick_raid_target() -> Building:
-	var best: Building = null
-	var best_v := INF
-	var weakest := float(def.get("ai", {}).get("buildings", 0.0)) > 0.0
-	for n in get_tree().get_nodes_in_group("buildings"):
-		var b := n as Building
-		if not b.is_alive():
-			continue
-		var v := b.hp if weakest else global_position.distance_to(b.global_position)
-		if v < best_v:
-			best_v = v
-			best = b
-	if best != null:
-		note("raid_target")
-	return best
 
 
 # --- Bosses ----------------------------------------------------------------------------------

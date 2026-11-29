@@ -57,6 +57,7 @@ var _time_limit: float = AUTOPLAY_TIME_LIMIT
 ## grow a level every SOAK_GROWTH s (up to 25), and the treasury gets SOAK_GOLD per bot tick so
 ## the bot survives; prints a level table every 300 s.
 var _soak: bool = false
+var _probe_react: bool = false
 var _soak_next: float = 300.0
 const SOAK_GROWTH := 150.0
 const SOAK_GOLD := 12
@@ -105,6 +106,10 @@ func _ready() -> void:
 			_probe_boss = a.trim_prefix("--probe-boss-save=")
 		elif a.begins_with("--time-limit="):
 			_time_limit = float(a.trim_prefix("--time-limit="))
+		elif a == "--no-cadence":
+			Unit.cadence_off = true
+		elif a == "--probe-react":
+			_probe_react = true
 		elif a == "--soak":
 			_soak = true
 		elif a.begins_with("--showcase="):
@@ -117,8 +122,6 @@ func _ready() -> void:
 			_probe_power = true
 		elif a == "--probe-roster":
 			_probe_roster = true
-		elif a.begins_with("--monster-ai="):
-			Monster.ai_mode = a.trim_prefix("--monster-ai=")
 		elif a.begins_with("--probe-enter="):
 			_enter_dir = a.trim_prefix("--probe-enter=")
 		elif a == "--probe-worker-flee":
@@ -595,6 +598,9 @@ func _test_hooks(delta: float) -> void:
 	if _probe_names and kingdom.started:
 		_probe_names = false
 		_run_names_probe()
+	if _probe_react and kingdom.started:
+		_probe_react = false
+		_run_react_probe()
 	if _probe_roster2 and kingdom.started:
 		_probe_roster2 = false
 		_run_roster2_probe()
@@ -965,6 +971,9 @@ func _autoplay_tick() -> void:
 		_report("RESULT: timeout at t=%ds %s" % [int(Game.elapsed), _result_stats()])
 		get_tree().quit()
 		return
+	# Unit-seconds for the target-switch rate in the result line.
+	Monster.ai_stats["monster_secs"] = int(Monster.ai_stats.get("monster_secs", 0)) + int(get_tree().get_nodes_in_group("monsters").size() * AUTOPLAY_TICK)
+	Monster.ai_stats["hero_secs"] = int(Monster.ai_stats.get("hero_secs", 0)) + int(get_tree().get_nodes_in_group("heroes").size() * AUTOPLAY_TICK)
 	if _soak:
 		Game.add_gold(SOAK_GOLD)
 		if Game.elapsed >= _soak_next:
@@ -1039,7 +1048,7 @@ func _autoplay_tick() -> void:
 	if int(spare.call()) >= 75:
 		for n in get_tree().get_nodes_in_group("monsters"):
 			var m := n as Monster
-			if m.visible and m.bounty == 0 and m.target is Building:
+			if m.visible and m.bounty == 0 and is_instance_valid(m.target) and m.target is Building:
 				kingdom.try_action(m, "bounty", 25)
 				break
 	# 5. Explore while dens are missing: corners first (dens tend to hide there), about one flag
@@ -1179,7 +1188,14 @@ func _hero_levels() -> String:
 
 func _result_stats() -> String:
 	var hp := castle.hp / castle.max_hp if is_instance_valid(castle) and castle.is_alive() else 0.0
-	return Monster.stats_text() + " killers=%s " % str(Game.stats.get("hero_killers", {})) + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
+	var st := Monster.ai_stats
+	var mm := maxf(1.0, float(st.get("monster_secs", 0)) / 60.0)
+	var hm := maxf(1.0, float(st.get("hero_secs", 0)) / 60.0)
+	var rate := "per unit/min: voluntary switches monsters=%.2f heroes=%.2f, forced retargets monsters=%.2f heroes=%.2f%s " % [
+		float(st.get("switches", 0)) / mm, float(st.get("hero_switches", 0)) / hm,
+		float(st.get("retargets", 0)) / mm, float(st.get("hero_retargets", 0)) / hm,
+		" (no cadence)" if Unit.cadence_off else ""]
+	return rate + Monster.stats_text() + " killers=%s " % str(Game.stats.get("hero_killers", {})) + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
 			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
@@ -1232,6 +1248,44 @@ func _run_boss_save_probe(phase: String) -> void:
 	var after := _bosses()
 	var ok := start == 1 and after.size() <= 1 and spawned and (after.is_empty() or after[0]._phases_done == [0])
 	print("PROBE boss after 20 s: %s lair_boss_spawned=%s -> %s" % [_boss_line(), spawned, "PASS" if ok else "FAIL"])
+	get_tree().quit()
+
+
+## --probe-react: heroes still react at once when hit (cadence interrupts): a warrior walking to
+## a far explore flag is bitten from behind; how long until it turns on the biter?
+func _run_react_probe() -> void:
+	Game.gold = 5000
+	var g := _instant_guild()
+	var times: Array[float] = []
+	for i in 5:
+		var h := kingdom.spawn_hero("warrior", g)
+		h.global_position = Game.nearest_open_point(castle.global_position + Vector2(-200 + i * 100, 260))
+		var flag := ExploreFlag.new()
+		flag.position = Game.nearest_open_point(castle.global_position + Vector2(-200 + i * 100, 700))
+		flag.bounty = 100
+		add_child(flag)
+		var t0 := Game.elapsed
+		while Game.elapsed - t0 < 2.0:
+			await get_tree().process_frame
+		var wolf := Monster.new().setup("wolf", 1, null)
+		wolf.position = Game.nearest_open_point(h.global_position + Vector2(0, -12))
+		add_child(wolf)
+		while is_instance_valid(h) and h.hp >= h.max_hp and Game.elapsed - t0 < 8.0:
+			await get_tree().process_frame
+		var hit_at := Game.elapsed
+		while is_instance_valid(h) and is_instance_valid(wolf) and h.target != wolf and Game.elapsed - hit_at < 5.0:
+			await get_tree().process_frame
+		times.append(Game.elapsed - hit_at)
+		if is_instance_valid(wolf):
+			wolf.take_damage(9999.0, null)
+		if is_instance_valid(flag):
+			flag.queue_free()
+		h.queue_free()
+	var worst := 0.0
+	for x in times:
+		worst = maxf(worst, x)
+	print("PROBE react: warrior turns on the biter after %s s (re-plan interval %.1f s) -> %s" % [str(times),
+		Config.HERO_PLAN_INTERVAL, "PASS" if worst < 0.3 else "FAIL"])
 	get_tree().quit()
 
 
