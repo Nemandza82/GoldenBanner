@@ -95,6 +95,11 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   Lv2 Castle (Blacksmith, Marketplace, Rangers' Guild, Temple), Lv3 Stronghold (Wizard Tower,
   Knights' Hall, Berserker Lodge, Monastery, druga gilda). Gilda Lv4 (+1 mesto) je skupa
   nadogradnja same gilde, ne zavisi od zamka. Nivo zgrade ≤ nivo zamka (Lv4 gilde izuzetak).
+- Heroji: Outrider je IZBAČEN (preklapa se sa Rangerom); na njegovom mestu u konceptima je Rogue.
+- Močvara: koliba iz „Fearbane Swamp Concept Compendium.png“ (Hut → Shrine → Lair → Brood Nest);
+  boss stanište Bog Mother iz „Fearbane Swamp and Bog Mother’s Lair.png“. Staništa sa 4 stadijuma:
+  I-III su nivoi staništa, IV je „boss“ verzija samo na boss mapama.
+- Korisnik pravi nove koncepte (zgrade novih heroja, staništa wyverna/šume, staništa bossova): čekati.
 - Bossovi (koncept „Fearbane Creeps - Bone Abbot and Bog Mother.png“ postoji) čekaju svoj red u
   dogovoru oko predloga.
 - Balans čeka.
