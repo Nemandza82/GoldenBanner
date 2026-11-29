@@ -30,6 +30,10 @@ PROP_SPEC = {  # category -> (axis, min, max)
     'conifer': ('h', 70, 150), 'autumn': ('h', 100, 125), 'leafy': ('h', 95, 125), 'dead': ('h', 85, 110),
     'cliff': ('w', 110, 230), 'boulder': ('w', 25, 85), 'ruins': ('w', 140, 200), 'bridge_d': ('w', 180, 230), 'bridge_h': ('w', 180, 230), 'bridge_v': ('h', 160, 210),
     'pillar': ('h', 25, 60),
+    # terrain enrichment 2026-11-29 (larger ground props)
+    'mossrock': ('w', 14, 60), 'log': ('w', 18, 60), 'cart': ('w', 40, 56), 'fence_up': ('w', 30, 52),
+    'fence_down': ('w', 30, 52), 'puddle': ('w', 16, 60), 'sapling': ('h', 40, 56), 'sapling_autumn': ('h', 40, 56),
+    'well': ('h', 40, 56),
 }
 SMALL = ('w', 8, 45)  # every other prop category
 MAX_PX, MIN_SHARP, MAX_SEMI = 1.6, 0.18, 0.02

@@ -1,6 +1,20 @@
 [
  {
   "pos": [
+   106.7,
+   115.4
+  ],
+  "manual": true,
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.652,
+   0.281
+  ],
+  "area": 16
+ },
+ {
+  "pos": [
    60.5,
    45.5
   ],
@@ -25,14 +39,6 @@
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   106.7,
-   115.4
-  ],
-  "manual": true,
-  "kind": "candle"
  },
  {
   "pos": [

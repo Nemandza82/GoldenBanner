@@ -1,19 +1,25 @@
 [
  {
   "pos": [
+   104.1,
+   110.2
+  ],
+  "manual": true,
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.641,
+   0.196
+  ],
+  "area": 39
+ },
+ {
+  "pos": [
    122.6,
    106.3
   ],
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   104.1,
-   110.2
-  ],
-  "manual": true,
-  "kind": "torch"
  }
 ]

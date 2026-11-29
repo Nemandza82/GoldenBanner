@@ -337,7 +337,7 @@ const BUILDINGS := {
 	},
 	"blacksmith": {
 		## Castle level needed to build it (see CASTLE_NAMES).
-		"castle_level": 2,
+		"castle_level": 1,
 		"name": "Blacksmith",
 		"description": "Forges weapons and armor. Each level unlocks a better tier that heroes buy with their gold.",
 		"cost": 250,

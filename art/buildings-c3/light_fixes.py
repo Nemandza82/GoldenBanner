@@ -29,7 +29,11 @@ def kind_for(key: str, f: dict) -> str:
     return 'torch' if area > 14 else 'candle'
 
 
-FORCE: dict[str, dict[tuple, str]] = {}
+FORCE: dict[str, dict[tuple, str]] = {
+    'wizard_tower_l3': {(141.2, 18.8): 'off'},        # sunlit brass armillary on the tower top
+    'wolf_king_den': {(189.1, 171.3): 'den_torch'},   # campfire deep in the cave
+}
+HERO = ('temple', 'wizard_tower', 'guild_knight', 'guild_berserker', 'monastery')
 
 if __name__ == '__main__':
     keys = sys.argv[1:] or list(json.load(open('art/buildings-c3/prompts/jobs.json')))
@@ -38,7 +42,10 @@ if __name__ == '__main__':
         p.write_text('[]')                        # start clean (auto detection), then re-classify
         ents = []
         for f in feats(k):
-            kind = FORCE.get(k, {}).get(tuple(f['pos']), kind_for(k, f))
+            kind = kind_for(k, f)
+            if kind == 'torch' and not k.startswith(HERO):
+                kind = 'den_torch'               # lairs: den torch preset (like the wolf den and cave)
+            kind = FORCE.get(k, {}).get(tuple(f['pos']), kind)
             e = {'pos': f['pos'], 'manual': True}
             if kind == 'off':
                 e.update(kind='window', off=True)

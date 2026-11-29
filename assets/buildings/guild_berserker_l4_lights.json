@@ -5,7 +5,13 @@
    9.4
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.663,
+   0.194
+  ],
+  "area": 132
  },
  {
   "pos": [
@@ -13,7 +19,13 @@
    28.9
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.65,
+   0.16
+  ],
+  "area": 147
  },
  {
   "pos": [
@@ -21,7 +33,13 @@
    53.8
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.647,
+   0.14
+  ],
+  "area": 133
  },
  {
   "pos": [
@@ -29,7 +47,13 @@
    155.8
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.541,
+   0.163
+  ],
+  "area": 374
  },
  {
   "pos": [
@@ -37,6 +61,12 @@
    173.2
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.545,
+   0.157
+  ],
+  "area": 336
  }
 ]

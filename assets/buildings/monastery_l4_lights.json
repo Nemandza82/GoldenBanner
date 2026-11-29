@@ -1,6 +1,118 @@
 [
  {
   "pos": [
+   130.8,
+   72.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.533,
+   0.107
+  ],
+  "area": 33
+ },
+ {
+  "pos": [
+   113.4,
+   72.1
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.528,
+   0.099
+  ],
+  "area": 36
+ },
+ {
+  "pos": [
+   83.8,
+   126.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.541,
+   0.079
+  ],
+  "area": 177
+ },
+ {
+  "pos": [
+   18.9,
+   143.2
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.545,
+   0.118
+  ],
+  "area": 68
+ },
+ {
+  "pos": [
+   219.5,
+   167.6
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.559,
+   0.073
+  ],
+  "area": 142
+ },
+ {
+  "pos": [
+   202.5,
+   176.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.551,
+   0.089
+  ],
+  "area": 135
+ },
+ {
+  "pos": [
+   170.4,
+   178.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.546,
+   0.067
+  ],
+  "area": 97
+ },
+ {
+  "pos": [
+   72.4,
+   178.9
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.54,
+   0.114
+  ],
+  "area": 269
+ },
+ {
+  "pos": [
    119.8,
    19.0
   ],
@@ -10,75 +122,11 @@
  },
  {
   "pos": [
-   113.4,
-   72.1
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
-   130.8,
-   72.0
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
    183.0,
    91.5
   ],
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   83.8,
-   126.0
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
-   18.9,
-   143.2
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
-   219.5,
-   167.6
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
-   202.5,
-   176.5
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
-   72.4,
-   178.9
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
-   170.4,
-   178.7
-  ],
-  "manual": true,
-  "kind": "window"
  }
 ]

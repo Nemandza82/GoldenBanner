@@ -5,6 +5,12 @@
    171.3
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.482,
+   0.139
+  ],
+  "area": 351
  }
 ]

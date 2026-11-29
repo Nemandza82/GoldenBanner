@@ -1,19 +1,30 @@
 extends Control
 ## Campaign world map: the painted map with the locations of data/campaign.json (Campaign)
 ## joined by paths. Locked locations are dimmed with a lock, conquered ones fly a golden banner.
-## Clicking a location opens its card (description, what is new, difficulty, best result, Play).
+## Clicking a location opens its card: status and best result, description, objective, what is
+## new, enemies (portraits), buildings (icons), map size and castle level, how-to-play tips; the
+## details scroll, Play stays pinned at the bottom with the "Chronicle of the Fallen" link under
+## it (an overlay listing the heroes lost on that map, or on all maps). Clicking the location
+## again, clicking empty land or Esc closes the card. Play starts the game directly.
 
 const CARD_WIDTH := 370.0
+const CAPTION := Color(0.75, 0.6, 0.45)
+const SIZE_NAMES := {"S": "Small", "M": "Medium", "L": "Large", "XL": "Huge"}
 
 var _view: _MapView
+var _card: PanelContainer
 var _card_name: Label
 var _card_sub: Label
-var _card_status: Label
-var _card_desc: Label
-var _card_new_title: Label
-var _card_new: Label
+var _body: VBoxContainer
 var _play: Button
+var _chron_link: LinkButton
+var _chronicle: Control
+var _chron_list: VBoxContainer
+var _chron_all: CheckButton
+var _chron_map: String = ""
 var _selected: String = ""
+## map id -> enemy kinds met there (from a sample layout; cached).
+var _enemy_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -32,7 +43,7 @@ func _ready() -> void:
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_view.texture = load(Campaign.world_map_texture_path())
 	_view.zoom = clampf(float(Campaign.data().get("map_zoom", 1.0)), 1.0, _MapView.MAX_ZOOM)
-	_view.node_clicked.connect(_select)
+	_view.node_clicked.connect(_on_node_clicked)
 	_view.node_activated.connect(func(id: String) -> void:
 		_select(id)
 		_on_play())
@@ -44,12 +55,33 @@ func _ready() -> void:
 	_focus_selected.call_deferred()
 	if Session.ui_args.has("ui-play"):
 		get_tree().create_timer(1.0).timeout.connect(_on_play)
+	if Session.ui_args.has("ui-chronicle"):
+		_show_chronicle.call_deferred()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
-		Session.go_campaign_menu()
+		if _chronicle != null and _chronicle.visible:
+			_chronicle.visible = false
+		elif _selected != "":
+			_deselect()
+		else:
+			Session.go_campaign_menu()
+
+
+## A click on a location toggles its card; a click on empty land ("") closes it.
+func _on_node_clicked(id: String) -> void:
+	if id == "" or id == _selected:
+		_deselect()
+	else:
+		_select(id)
+
+
+func _deselect() -> void:
+	_selected = ""
+	_view.selected = ""
+	_card.visible = false
 
 
 ## The node last played (after a game), else the suggested next one.
@@ -88,6 +120,8 @@ func _build_header() -> void:
 
 func _build_card() -> void:
 	var p := PanelContainer.new()
+	_card = p
+	p.visible = false
 	p.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	p.offset_left = -CARD_WIDTH - 20.0
 	p.offset_right = -20.0
@@ -95,7 +129,7 @@ func _build_card() -> void:
 	p.offset_bottom = -20.0
 	add_child(p)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
 	_card_name = UiTheme.label("", 34, UiTheme.GOLD)
 	_card_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -106,40 +140,30 @@ func _build_card() -> void:
 	var d := UiTheme.divider(CARD_WIDTH - 60.0)
 	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(d)
-	_card_status = UiTheme.label("", 17)
-	_card_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(_card_status)
-	_card_desc = UiTheme.label("", 17)
-	_card_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_desc.custom_minimum_size.x = CARD_WIDTH - 40.0
-	v.add_child(_card_desc)
-	_card_new_title = UiTheme.label("NEW HERE", 14, Color(0.75, 0.6, 0.45))
-	v.add_child(_card_new_title)
-	_card_new = UiTheme.label("", 17, UiTheme.GOLD)
-	_card_new.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_new.custom_minimum_size.x = CARD_WIDTH - 40.0
-	v.add_child(_card_new)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(spacer)
-	# Chronicle of the fallen (all maps, newest first).
-	var fallen := Campaign.fallen()
-	if not fallen.is_empty():
-		v.add_child(UiTheme.label("CHRONICLE OF THE FALLEN", 14, Color(0.75, 0.6, 0.45)))
-		var lines: Array[String] = []
-		for i in range(fallen.size() - 1, maxi(-1, fallen.size() - 7), -1):
-			var f: Dictionary = fallen[i]
-			lines.append("%s the %s, level %d, %d kills, %s" % [f.get("name", "?"), f.get("class", "?"),
-					int(f.get("level", 1)), int(f.get("kills", 0)), f.get("map", "")])
-		var chron := UiTheme.label("\n".join(lines), 14)
-		chron.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		chron.custom_minimum_size.x = CARD_WIDTH - 40.0
-		v.add_child(chron)
+	# The details scroll; Play and the chronicle link stay pinned at the bottom.
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(scroll)
+	_body = VBoxContainer.new()
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", 8)
+	scroll.add_child(_body)
 	_play = UiTheme.button("Play", 24, Vector2(240, 54))
 	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_play.pressed.connect(_on_play)
 	v.add_child(_play)
+	_chron_link = LinkButton.new()
+	_chron_link.underline = LinkButton.UNDERLINE_MODE_ALWAYS
+	_chron_link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_chron_link.focus_mode = Control.FOCUS_NONE
+	_chron_link.add_theme_font_size_override("font_size", 15)
+	_chron_link.add_theme_color_override("font_color", UiTheme.GOLD)
+	_chron_link.add_theme_color_override("font_hover_color", UiTheme.GOLD_BRIGHT.lightened(0.25))
+	_chron_link.add_theme_color_override("font_pressed_color", UiTheme.GOLD_BRIGHT)
+	_chron_link.add_theme_color_override("font_disabled_color", UiTheme.MUTED)
+	_chron_link.pressed.connect(_show_chronicle)
+	v.add_child(_chron_link)
 
 
 func _select(id: String) -> void:
@@ -147,39 +171,92 @@ func _select(id: String) -> void:
 	if n.is_empty():
 		return
 	_selected = id
+	_card.visible = true
 	_view.selected = id
 	_view.queue_redraw()
 	var unlocked := Campaign.is_unlocked(id)
 	var done := Campaign.is_completed(id)
 	var playable := Campaign.is_playable(n)
-	_card_name.text = Campaign.display_name(n)
+	var map_name := Campaign.display_name(n)
+	_card_name.text = map_name
 	_card_sub.text = "Difficulty: %s" % str(n.get("difficulty", "Normal"))
+	for c in _body.get_children():
+		c.queue_free()
+	var info: Dictionary = MapGen.map_info(str(n["map"])) if playable else {}
+
+	# Status and best result.
 	var p := Campaign.progress_of(id)
+	var status := ""
+	var status_col := UiTheme.GOLD_BRIGHT
 	if not playable:
-		_card_status.text = "Coming soon"
-		_card_status.add_theme_color_override("font_color", UiTheme.MUTED)
+		status = "Coming soon"
+		status_col = UiTheme.MUTED
 	elif done:
 		var best := float(p.get("best_time", -1.0))
 		var parts: Array[String] = ["Conquered"]
 		if best >= 0.0:
 			parts.append("Best time %d:%02d" % [int(best) / 60, int(best) % 60])
-		if int(p.get("wins", 1)) > 1:
-			parts.append("Won %d times" % int(p["wins"]))
-		_card_status.text = "  ·  ".join(PackedStringArray(parts))
-		_card_status.add_theme_color_override("font_color", Color(0.55, 0.9, 0.55))
+		parts.append("Wins: %d" % maxi(1, int(p.get("wins", 1))))
+		status = "  ·  ".join(PackedStringArray(parts))
+		status_col = Color(0.55, 0.9, 0.55)
 	elif unlocked:
-		_card_status.text = "Not yet conquered"
-		_card_status.add_theme_color_override("font_color", UiTheme.GOLD_BRIGHT)
+		status = "Not yet conquered"
 	else:
 		var names: Array[String] = []
 		for par in Campaign.parents(id):
 			names.append(Campaign.display_name(par))
-		_card_status.text = "Locked: free %s first" % " or ".join(PackedStringArray(names))
-		_card_status.add_theme_color_override("font_color", Color(0.85, 0.45, 0.38))
-	_card_desc.text = str(n.get("description", ""))
+		status = "Locked: free %s first" % " or ".join(PackedStringArray(names))
+		status_col = Color(0.85, 0.45, 0.38)
+	var st := _text(status, 17, status_col)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_text(str(n.get("description", "")), 17, UiTheme.TEXT)
+	if info.has("objective"):
+		_text("Objective: %s" % str(info["objective"]), 16, Color(0.86, 0.85, 0.9))
+
 	var items := Campaign.new_items(n)
-	_card_new_title.visible = not items.is_empty()
-	_card_new.text = "\n".join(PackedStringArray(items.map(func(s: String) -> String: return "·  " + s)))
+	if not items.is_empty():
+		_caption("NEW HERE")
+		_text("\n".join(PackedStringArray(items.map(func(s: String) -> String: return "·  " + s))), 16, UiTheme.GOLD)
+
+	if playable:
+		var enemies := _enemies_of(str(n["map"]))
+		if not enemies.is_empty():
+			_caption("ENEMIES")
+			var flow := HFlowContainer.new()
+			flow.add_theme_constant_override("h_separation", 8)
+			flow.add_theme_constant_override("v_separation", 6)
+			_body.add_child(flow)
+			for k in enemies:
+				var e: Dictionary = Config.ENEMIES.get(k, {})
+				flow.add_child(_icon_tile(_first_existing(["res://assets/ui/portrait_%s.png" % k]),
+					str(e.get("name", k.capitalize())), 44))
+		var buildings: Array = info.get("buildings", Config.BUILD_ORDER)
+		if not buildings.is_empty():
+			_caption("BUILDINGS")
+			var flow2 := HFlowContainer.new()
+			flow2.add_theme_constant_override("h_separation", 4)
+			flow2.add_theme_constant_override("v_separation", 4)
+			_body.add_child(flow2)
+			for k: String in buildings:
+				var icon := _first_existing(["res://assets/ui/icon_%s.png" % k, "res://assets/buildings/%s.png" % k,
+					"res://assets/buildings/%s_l1.png" % k])
+				var t := _icon_tile(icon, "", 40)
+				t.tooltip_text = Building.label_for(k) if Config.BUILDINGS.has(k) else k.capitalize()
+				flow2.add_child(t)
+		_caption("MAP")
+		var dims: Vector2 = info.get("size", MapGen.BASE_SIZE)
+		var size_name := "Medium"
+		for sid: String in Session.SIZES:
+			if (Session.SIZES[sid] as Vector2).x <= dims.x + 1.0:
+				size_name = SIZE_NAMES[sid]
+		_text("%s map (%d × %d)  ·  Castle up to level %d" % [size_name, int(dims.x), int(dims.y),
+			int(info.get("max_castle_level", info.get("max_building_level", 3)))], 16, UiTheme.TEXT)
+
+	var tips: Array = n.get("tips", [])
+	if not tips.is_empty():
+		_caption("HOW TO PLAY")
+		_text("\n".join(PackedStringArray(tips.map(func(t: Variant) -> String: return "·  " + str(t)))), 15, UiTheme.TEXT)
+
 	_play.disabled = not (playable and unlocked)
 	_play.text = "Play Again" if done else "Play"
 	# A match on this node left with Save & Quit: resume it.
@@ -187,6 +264,155 @@ func _select(id: String) -> void:
 	if not sus.is_empty() and str(sus["meta"]["node_id"]) == id:
 		_play.text = "Resume (in progress)"
 		_play.disabled = false
+	# Chronicle link: the heroes who fell on this map.
+	_chron_map = map_name
+	var lost := _fallen_on(map_name).size()
+	_chron_link.text = "Chronicle of the Fallen (%d)" % lost
+	_chron_link.tooltip_text = "Heroes lost in %s (all maps inside)" % map_name
+
+
+func _caption(text: String) -> void:
+	_body.add_child(UiTheme.label(text, 14, CAPTION))
+
+
+func _text(text: String, font_size: int, color: Color) -> Label:
+	var l := UiTheme.label(text, font_size, color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = CARD_WIDTH - 52.0
+	_body.add_child(l)
+	return l
+
+
+## A small framed picture with an optional caption under it.
+func _icon_tile(path: String, caption: String, px: float) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	var tex := TextureRect.new()
+	if path != "":
+		tex.texture = load(path)
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tex.custom_minimum_size = Vector2(px, px)
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(tex)
+	if caption != "":
+		var l := UiTheme.label(caption, 13, UiTheme.MUTED)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.custom_minimum_size.x = px + 16.0
+		box.add_child(l)
+		box.tooltip_text = caption
+	return box
+
+
+func _first_existing(paths: Array) -> String:
+	for p: String in paths:
+		if ResourceLoader.exists(p):
+			return p
+	return ""
+
+
+## Monster kinds of a map: what its dens spawn (a sample layout, as Building.setup reads den
+## specs) and its raid packs.
+func _enemies_of(map_id: String) -> Array[String]:
+	if _enemy_cache.has(map_id):
+		return _enemy_cache[map_id]
+	var out: Array[String] = []
+	var add := func(k: String) -> void:
+		var kind := k if Config.ENEMIES.has(k) else Config.FALLBACK_ENEMY
+		if not out.has(kind):
+			out.append(kind)
+	var layout := MapGen.generate_map(map_id, 1)
+	for d: Dictionary in layout.dens:
+		var lair := str(d.get("lair", "lair"))
+		if lair == "lair":
+			add.call(str(d.get("kind", Config.FALLBACK_ENEMY)))
+		elif Config.LAIRS.has(lair):
+			for e: String in Config.LAIRS[lair]["enemies"]:
+				add.call(e)
+	var raids: Dictionary = MapGen.map_info(map_id).get("raids", {})
+	for k: String in raids.get("pack", []):
+		add.call(k)
+	_enemy_cache[map_id] = out
+	return out
+
+
+func _fallen_on(map_name: String) -> Array:
+	return Campaign.fallen().filter(func(f: Dictionary) -> bool: return str(f.get("map", "")) == map_name)
+
+
+## Overlay with the fallen heroes of the selected map ("All maps" shows every map), newest
+## first; Close or Esc hides it.
+func _show_chronicle() -> void:
+	if _chronicle == null:
+		_build_chronicle()
+	_chron_all.set_pressed_no_signal(_chron_map == "")
+	_fill_chronicle()
+	_chronicle.visible = true
+
+
+func _build_chronicle() -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0.01, 0.01, 0.012, 0.72)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	_chronicle = shade
+	add_child(shade)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.add_child(center)
+	var card := PanelContainer.new()
+	center.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	v.custom_minimum_size = Vector2(620, 0)
+	card.add_child(v)
+	var title := UiTheme.label("CHRONICLE OF THE FALLEN", 30, UiTheme.GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var d := UiTheme.divider(380)
+	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(d)
+	_chron_all = CheckButton.new()
+	_chron_all.text = "All maps"
+	_chron_all.focus_mode = Control.FOCUS_NONE
+	_chron_all.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_chron_all.add_theme_color_override("font_color", UiTheme.GOLD)
+	_chron_all.add_theme_color_override("font_hover_color", UiTheme.GOLD_BRIGHT)
+	_chron_all.add_theme_color_override("font_pressed_color", UiTheme.GOLD_BRIGHT)
+	_chron_all.toggled.connect(func(_on: bool) -> void: _fill_chronicle())
+	v.add_child(_chron_all)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(600, minf(400.0, size.y - 280.0))
+	v.add_child(scroll)
+	_chron_list = VBoxContainer.new()
+	_chron_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chron_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(_chron_list)
+	var close := UiTheme.button("Close", 20, Vector2(180, 46))
+	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	close.pressed.connect(func() -> void: _chronicle.visible = false)
+	v.add_child(close)
+
+
+func _fill_chronicle() -> void:
+	for c in _chron_list.get_children():
+		c.queue_free()
+	var all := _chron_all.button_pressed or _chron_map == ""
+	var fallen: Array = Campaign.fallen() if all else _fallen_on(_chron_map)
+	if fallen.is_empty():
+		var none := UiTheme.label("No hero has fallen %s yet." % ("" if all else "in " + _chron_map), 17, UiTheme.MUTED)
+		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_chron_list.add_child(none)
+	for i in range(fallen.size() - 1, -1, -1):
+		var f: Dictionary = fallen[i]
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		row.add_child(UiTheme.label("%s the %s" % [f.get("name", "?"), str(f.get("class", "?")).capitalize()], 19, UiTheme.GOLD_BRIGHT))
+		row.add_child(UiTheme.label("Level %d  ·  %d kills  ·  fell in %s" % [int(f.get("level", 1)), int(f.get("kills", 0)),
+			f.get("map", "?")], 15, UiTheme.MUTED))
+		_chron_list.add_child(row)
 
 
 func _focus_selected() -> void:
@@ -307,10 +533,10 @@ class _MapView extends Control:
 					if id2 != "":
 						node_activated.emit(id2)
 			else:
-				if not _dragged and mb.button_index == MOUSE_BUTTON_LEFT:
-					var id := _node_at(mb.position)
-					if id != "":
-						node_clicked.emit(id)
+				# Only a release that follows a press on the map counts as a click.
+				if not _dragged and _drag_from.x != INF and mb.button_index == MOUSE_BUTTON_LEFT:
+					# Empty land emits "" (closes the card).
+					node_clicked.emit(_node_at(mb.position))
 				_drag_from = Vector2(INF, INF)
 				_dragged = false
 

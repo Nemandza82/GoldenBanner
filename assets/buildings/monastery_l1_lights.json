@@ -5,7 +5,13 @@
    106.0
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.637,
+   0.176
+  ],
+  "area": 49
  },
  {
   "pos": [
@@ -13,6 +19,12 @@
    116.5
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.572,
+   0.158
+  ],
+  "area": 106
  }
 ]

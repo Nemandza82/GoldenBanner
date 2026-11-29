@@ -5,7 +5,13 @@
    148.6
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.729,
+   0.23
+  ],
+  "area": 118
  },
  {
   "pos": [
@@ -13,6 +19,12 @@
    163.5
   ],
   "manual": true,
-  "kind": "candle"
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.651,
+   0.167
+  ],
+  "area": 22
  }
 ]

@@ -1,20 +1,68 @@
 [
  {
   "pos": [
+   149.7,
+   146.9
+  ],
+  "manual": true,
+  "kind": "forge",
+  "color": [
+   1.0,
+   0.272,
+   0.031
+  ],
+  "area": 1330
+ },
+ {
+  "pos": [
+   191.2,
+   195.9
+  ],
+  "manual": true,
+  "kind": "forge",
+  "color": [
+   1.0,
+   0.319,
+   0.053
+  ],
+  "area": 273
+ },
+ {
+  "pos": [
+   173.3,
+   218.1
+  ],
+  "manual": true,
+  "kind": "forge",
+  "color": [
+   1.0,
+   0.258,
+   0.077
+  ],
+  "area": 40
+ },
+ {
+  "pos": [
+   117.0,
+   224.8
+  ],
+  "manual": true,
+  "kind": "forge",
+  "color": [
+   1.0,
+   0.312,
+   0.039
+  ],
+  "area": 275
+ },
+ {
+  "pos": [
    158.7,
    95.5
   ],
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   149.7,
-   146.9
-  ],
-  "manual": true,
-  "kind": "forge"
  },
  {
   "pos": [
@@ -45,14 +93,6 @@
  },
  {
   "pos": [
-   191.2,
-   195.9
-  ],
-  "manual": true,
-  "kind": "forge"
- },
- {
-  "pos": [
    162.3,
    185.7
   ],
@@ -68,22 +108,6 @@
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   117.0,
-   224.8
-  ],
-  "manual": true,
-  "kind": "forge"
- },
- {
-  "pos": [
-   173.3,
-   218.1
-  ],
-  "manual": true,
-  "kind": "forge"
  },
  {
   "pos": [

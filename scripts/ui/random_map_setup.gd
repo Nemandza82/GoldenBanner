@@ -33,7 +33,8 @@ func _ready() -> void:
 	var title := UiTheme.label("RANDOM MAP", 42, UiTheme.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	var sub := UiTheme.label("A new land every time. All buildings and heroes are available.", 16, UiTheme.MUTED)
+	var sub := UiTheme.label("A new land every time. All buildings and heroes are available.
+Goal: find and destroy every monster lair before they overrun your castle.", 16, UiTheme.MUTED)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sub)
 	var d := UiTheme.divider(420)

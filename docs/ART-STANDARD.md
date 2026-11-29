@@ -182,6 +182,16 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   `art/env/src/<kind>_l<N>-v3.png`; podaci u `LEVEL_KINDS` u `export_buildings.py`. Model je ovaj put
   dao sprite-ove bez ploče, pa B1 sečenje nije trebalo (dva sprite-a: `main_only` uklanja odvojene AI
   ostatke). UI ikone: `assets/ui/icon_<kind>.png` (64x64, iz ikona koncepta).
+- **Sadržaj 3 (2026-11-29):** zgrade heroja sa 4 nivoa (`temple`, `wizard_tower`, `guild_knight`,
+  `guild_berserker`, `monastery`, nivo IV ima svoj art), staništa sa 4 stadijuma (`wyvern_roost`,
+  `sacred_grove`, `swamp_lair`: I-III nivoi, IV boss mapa), `bog_mother_lair_l1..l4` i boss staništa
+  (`wolf_king_den`, `bandit_lord_hold`, `bone_abbot_abbey`, `dragon_lair`). Sve je u `art/buildings-c3/`
+  (`crops.py` sa maskom teksta na boss tabli, `make_prompts.py`, `gen.py`, `clean.py` briše zalutali crveni
+  krov koji model kopira iz reference ceha, `measure.py` + `measure.json` za anchor/door/foot, `entries.py`
+  piše unose u `LEVEL_KINDS` između `BEGIN/END content3`, `light_fixes.py` klasifikuje svetla pravilima:
+  amblemi na crvenim zastavama, mesing, pečurke su `off`; prozori bez belog jezgra su `window`; u jazbinama
+  baklje su `den_torch`; lava zmaja je `forge`). Zgrade heroja na svim nivoima imaju `lot` nivoa IV (kao
+  zamak). `TONE` opcija `glow: True` (zmaj) izuzima crveno-narandžasti sjaj iz tone match-a.
 - **Provera u igri:** `godot --path . res://tools/art/building_preview.tscn -- --out=<dir>
   [--rows=castle,guard_tower@2;...]` stavlja prave `Building` čvorove (isti sprite, svetla, senke) na
   teren grada i snima 1x screenshot po redu.
@@ -209,7 +219,68 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   - putevi nikad ne vode do jazbina i nema vidljivih staza do njih;
   - oko jazbina, grada, puteva i mostova nema visokih prop-ova.
 - Pregled bez igre: `godot --path . -s res://scripts/terrain_preview.gd -- --map=<id> --seed=N
-  "--shots=x,y,zoom,file.png;..." [--nav] [--units]`.
+  "--shots=x,y,zoom,file.png;..." [--nav] [--units] [--fps]`.
+
+### Bogatiji teren (2026-11-29, po dioramu sa koncepta)
+- **Tlo (shader):** novi materijali `MOSS`, `GRASS_DRY` (AI tile-ovi `tile-moss`, `tile-grass_dry`,
+  dry je u `export_tiles.py` zagrejan ka slami, tabela `TINT`) i `RUT` (proceduralno iz dirt-a).
+  - ivice između materijala su iskrzane u grupicama od par piksela (treći, sitni jitter lookup-a);
+  - trava gleda okolinu (16 uzoraka id mape na 22 i 44 px): iz šume se izliva mahovina i šumsko tle,
+    uz vodu i blato raste vlažna mahovina, oko puteva/grada/zemlje izgažena trava (dither 2x2 px).
+    Ovo je samo izgled; navigacija i dalje čita id mapu iz `terrain.gd`;
+  - livade imaju stepenaste zone suve trave, udubljenja sa mahovinom i cvetne mrlje;
+  - voda ima pikselnu penu uz obalu, u mrljama koje sporo plove (ne ravnomeran obod).
+  - `Terrain.APRON` = 18 ćelija (72 px) mora da pokrije jitter + prsten suseda.
+- **Id mapa (`terrain.gd`):** isprekidani kolotrazi (`RUT`) uz svaki put (ne u samom gradu), par
+  slabih staza (`WORN_LIGHT`) koje se od puta odvajaju u livadu i završavaju se u prazno (nikad ka
+  jazbini: kraj > 520 px od jazbine), izgaženi placevi ispod scena na obodu grada.
+- **Prop-ovi:** 4 nova sheet-a (`art/terrain/src/sheet-veg|nature|village|water.png`, promptovi u
+  `art/terrain/prompts/`, „lit from the front-right“). `export_props.py` tone-match-uje ceo sheet
+  odjednom (tabela `TONE`, ref `terrain`) pa množi RGB (`GAIN`: biljke ~L 15–20 kao stari žbunovi i
+  borovi). Nove kategorije: fern, tallgrass(_dry), clover, poppies, thistle, weeds, shrub(_autumn),
+  moss, sapling(_autumn/_pine), bramble, log, stump, mossrock, pebbles, flatstone, mushrooms,
+  fairyring, twigs, leaves, bone, hide, cairn, fence_up/down/broken, signpost, cart, well, haystack,
+  haybale, barrels, crates, woodpile, sacks, campfire(_ember), trough, wheelbarrow, milestone, wheel,
+  chopblock, lily, reeds, rushes, bankrock, stepstones, puddle, driftwood, mooring.
+- **Raspoređivanje (sve po `layout.seed`, u grupama, ne ravnomerno):**
+  - `RECIPES` u `terrain.gd`: recepti grupa (kategorija, min, max, raspon, ista tekstura), npr.
+    cvetna leja, visoka trava, suva trava, žbunje sa paprati, kamenje sa mahovinom, oboreno drvo sa
+    pečurkama, panj, mladi gaj, vilinski krug, jesenji akcenti (više na temi autumn), stari logor;
+  - šum `clump` (`_lush`) odlučuje gde se dekor gomila, a gde livada ostaje otvorena;
+  - `_place_biomes`: jedan prolaz po mreži od 15 px klasifikuje mesto: ivica šume (paprat, mladi
+    borovi, kupine, panjevi, oborena stabla, mahovina; paprat i ispod spoljnih stabala), obala
+    (trska, rogoz, mokro kamenje, naplavljeno drvo), plitka voda uz obalu (lokvanji, nikad kod mosta);
+  - putevi: trava, kamenčići i šljunak uz ivice, barice u kolotrazima, putokaz gde put izlazi iz grada
+    i miljokaz dalje (jedini visoki prop-ovi dozvoljeni pored puta, nisu solidni);
+  - obod grada (`_plan_vignettes`): 1,1–1,4 × zona grada, van zone gradnje i puteva: farma (ograda,
+    plast, bala, tačke), drvoseča, kola sa džakovima, bunar sa koritom, dvorište;
+  - jazbine: blato sa kostima, lobanjama, kožom, granjem, kamenčićima, baricama; logori (goblin,
+    bandit, trol) i ugašeno ognjište. Samo ravni dekali; rub čistine dobija travu i paprat;
+  - oko velikih stena, litica, ruševina i usamljenih stabala: šljunak, trava, paprat (`_dress_base`).
+- **Pravila:** `TALL` kategorije su y-sortirani sprite-ovi (senka samo ako su visoki ≥ 22 px,
+  `SHADOW_MIN_H`) i važe im zone bez visokih prop-ova (`_is_clear`) i koridori do jazbina
+  (`_near_path`). `SOLID` kategorije širine ≥ 28 px blokiraju navigaciju dijamantom (stene, oborena
+  stabla, kola, bunar, plast, drva, korito, sanduci, ograde, kupine). Sve ostalo su ravni dekali
+  (prohodni, bez senke).
+- **Jedinice se nikad ne zapliću o detalje (zahtev korisnika):**
+  - dekali i nesolidni stojeći prop-ovi (trava, cveće, kamenčići, pečurke, barice, kosti, mali
+    panjevi i grane, putokazi) su čist izgled: nemaju koliziju, ne diraju nav i ništa u kretanju
+    jedinica ne reaguje na njih;
+  - solidni dekor (`"decor": true` u `solids`) blokira CELE nav ćelije (dijamant proširen za pola
+    ćelije, `_block_diamond`), pa A* obilazi, nikad kroz polublokiran procep;
+  - postavlja se samo uz `SOLID_CLEARANCE` = 40 px slobodno do šume, vode, blata i drugih solida
+    (delovi jedne ograde dele `group`), nikad na putevima, mostovima, čistinama jazbina, koridorima
+    do jazbina ni u zoni grada; inače se prop uopšte ne stavlja;
+  - `_add_decor_solids` u `nav_mask()` proverava povezanost: svaka ćelija dostupna iz grada bez
+    dekor-solida mora ostati dostupna i sa njima; solidi kraj izgubljenih ćelija se uklanjaju (i
+    sprite) i provera se ponavlja;
+  - sonda: `godot --headless --path . -s res://tools/art/stuck_probe.gd -- --autoplay --speed=6
+    --map=<id> --seed=N [--probe-time=600]` loguje jedinice koje stoje > 2 s dok imaju putanju
+    (`STUCK ...`, na kraju `PROBE ... stuck_events=.. stuck_s=..`).
+- **Performanse:** ravni dekali nisu čvorovi: `DecalBatch` (jedan canvas item po 512×512 px) ih crta
+  iz jednog runtime atlasa (`_build_decal_atlas`, svi prop-ovi do 72 px), pa se batch-uju.
+  Troll Bridge 3840×2160 (preview, 1920×1080): ranije ~7,0 ms/frame (~140 fps), sada ~8,2–8,5 ms
+  (~120 fps); izgradnja terena ~0,75 s (ranije ~0,57 s).
 
 ## Pipeline
 1. **Tile-ovi:** `node tools/art/nb.mjs art/terrain/prompts/<m>.txt art/terrain/src/tile-<m>.png

@@ -1,6 +1,6 @@
 """Comparison sheets for the new buildings and lairs (1x on grass next to castle/guild/tavern,
 plus 2x). With --debug draws the meta footprint (magenta), anchor and door (cyan).
-Usage: python art/buildings-new/sheets.py <out_dir> [--debug] [--base]
+Usage: python art/buildings-c3/sheets.py <out_dir> [--debug] [--base]
 --base uses the unlit <key>_base.png + emission (closer to in-game) instead of the original."""
 import json
 import sys

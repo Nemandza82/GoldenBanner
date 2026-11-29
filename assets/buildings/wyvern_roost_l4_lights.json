@@ -1,6 +1,62 @@
 [
  {
   "pos": [
+   121.4,
+   156.3
+  ],
+  "manual": true,
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.539,
+   0.134
+  ],
+  "area": 265
+ },
+ {
+  "pos": [
+   206.4,
+   171.2
+  ],
+  "manual": true,
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.549,
+   0.099
+  ],
+  "area": 225
+ },
+ {
+  "pos": [
+   155.6,
+   189.7
+  ],
+  "manual": true,
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.609,
+   0.23
+  ],
+  "area": 110
+ },
+ {
+  "pos": [
+   123.0,
+   198.7
+  ],
+  "manual": true,
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.606,
+   0.182
+  ],
+  "area": 93
+ },
+ {
+  "pos": [
    153.9,
    127.4
   ],
@@ -16,14 +72,6 @@
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   121.4,
-   156.3
-  ],
-  "manual": true,
-  "kind": "torch"
  },
  {
   "pos": [
@@ -45,35 +93,11 @@
  },
  {
   "pos": [
-   206.4,
-   171.2
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
    152.9,
    164.2
   ],
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   155.6,
-   189.7
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
-   123.0,
-   198.7
-  ],
-  "manual": true,
-  "kind": "torch"
  }
 ]

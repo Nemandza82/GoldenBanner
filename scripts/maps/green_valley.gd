@@ -26,7 +26,7 @@ static func info() -> Dictionary:
 		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith"],
 		"new": [
 			{"icon": "res://assets/buildings/guild_warrior.png", "caption": "BUILD", "text": "Warriors' Guild and Tavern: recruit Warriors and Rogues"},
-			{"icon": "res://assets/buildings/blacksmith.png", "caption": "BUILD", "text": "Guard Tower; Blacksmith at Castle Lv2"},
+			{"icon": "res://assets/buildings/blacksmith.png", "caption": "BUILD", "text": "Guard Tower and Blacksmith: defense and gear"},
 			{"icon": "res://assets/ui/bounty_flag.png", "caption": "NEW", "text": "Explore flags find hidden dens; bounties send heroes in"},
 			{"icon": "res://assets/ui/portrait_wolf.png", "caption": "NEW ENEMY", "text": "Wolf"},
 		],

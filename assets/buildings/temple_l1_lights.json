@@ -1,20 +1,17 @@
 [
  {
   "pos": [
-   156.9,
-   98.0
-  ],
-  "manual": true,
-  "kind": "window",
-  "off": true
- },
- {
-  "pos": [
    144.3,
    121.5
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.6,
+   0.189
+  ],
+  "area": 120
  },
  {
   "pos": [
@@ -22,7 +19,13 @@
    126.8
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.614,
+   0.147
+  ],
+  "area": 38
  },
  {
   "pos": [
@@ -30,6 +33,21 @@
    143.6
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.674,
+   0.199
+  ],
+  "area": 106
+ },
+ {
+  "pos": [
+   156.9,
+   98.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
  }
 ]

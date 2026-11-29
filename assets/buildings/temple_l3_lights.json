@@ -5,7 +5,13 @@
    9.5
   ],
   "manual": true,
-  "kind": "candle"
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.714,
+   0.268
+  ],
+  "area": 27
  },
  {
   "pos": [
@@ -13,7 +19,55 @@
    86.1
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.524,
+   0.106
+  ],
+  "area": 19
+ },
+ {
+  "pos": [
+   58.1,
+   125.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.515,
+   0.072
+  ],
+  "area": 50
+ },
+ {
+  "pos": [
+   168.8,
+   160.8
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.588,
+   0.157
+  ],
+  "area": 100
+ },
+ {
+  "pos": [
+   136.1,
+   170.0
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.597,
+   0.169
+  ],
+  "area": 98
  },
  {
   "pos": [
@@ -26,35 +80,11 @@
  },
  {
   "pos": [
-   58.1,
-   125.8
-  ],
-  "manual": true,
-  "kind": "window"
- },
- {
-  "pos": [
    183.0,
    133.5
   ],
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   168.8,
-   160.8
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
-   136.1,
-   170.0
-  ],
-  "manual": true,
-  "kind": "torch"
  }
 ]

@@ -61,6 +61,8 @@ var clump := FastNoiseLite.new()
 var _vignettes: Array[Dictionary] = []
 ## Counters for tools/benchmarks: decals, tall props (y-sorted sprites).
 var stats := {"decals": 0, "tall": 0}
+## Connectivity passes that had to drop terrain-dressing solids (nav_mask).
+var dropped_solids := 0
 
 
 func _init(l: MapLayout) -> void:
@@ -405,20 +407,20 @@ func _refresh_chunks(cells: Rect2i) -> void:
 
 # --- Props ------------------------------------------------------------------------
 
-## Flat decals of one map square, drawn by a single canvas item (one draw call batch per
-## texture run instead of one node per decal). Items: [Texture2D, top-left Vector2, flip].
+## Flat decals of one map square, drawn by a single canvas item from one shared atlas
+## texture (so the renderer batches them). Items: [source Rect2 in the atlas, top-left, flip].
 class DecalBatch extends Node2D:
+	var atlas: Texture2D
 	var items: Array = []
 
 	func _draw() -> void:
 		for it: Array in items:
-			var t: Texture2D = it[0]
+			var src: Rect2 = it[0]
 			var tl: Vector2 = it[1]
 			if it[2]:
-				var sz := Vector2(t.get_size())
-				draw_texture_rect(t, Rect2(tl + Vector2(sz.x, 0), Vector2(-sz.x, sz.y)), false)
+				draw_texture_rect_region(atlas, Rect2(tl + Vector2(src.size.x, 0), Vector2(-src.size.x, src.size.y)), src)
 			else:
-				draw_texture(t, tl)
+				draw_texture_rect_region(atlas, Rect2(tl, src.size), src)
 
 
 const DECAL_CHUNK := 512.0
@@ -438,6 +440,16 @@ const SOLID := {
 	"fence_up": Vector2(0.5, 0.25), "fence_down": Vector2(0.5, 0.25), "bramble": Vector2(0.38, 0.18),
 }
 const SOLID_MIN_W := 28
+var _fence_groups := 0
+## Standing props lower than this get no cast shadow (they read as ground detail and every
+## shadow costs a draw in the shadow layer).
+const SHADOW_MIN_H := 22
+## Decal atlas: every prop texture up to DECAL_ATLAS_MAX px packed into one runtime texture.
+const DECAL_ATLAS_W := 1024
+const DECAL_ATLAS_MAX := 72
+var _atlas: ImageTexture
+## Texture2D -> Rect2 in _atlas.
+var _atlas_rect: Dictionary = {}
 
 
 func _load_catalog() -> void:
@@ -451,6 +463,39 @@ func _load_catalog() -> void:
 		for n: String in data[cat]:
 			list.append(load(PROPS_DIR + n + ".png") as Texture2D)
 		catalog[cat] = list
+	_build_decal_atlas()
+
+
+## Shelf-packs the small prop textures into one image (1 px gaps, no filtering bleed with
+## nearest sampling).
+func _build_decal_atlas() -> void:
+	var texs: Array[Texture2D] = []
+	for list: Array in catalog.values():
+		for t: Texture2D in list:
+			if t.get_width() <= DECAL_ATLAS_MAX and t.get_height() <= DECAL_ATLAS_MAX and not (t in texs):
+				texs.append(t)
+	texs.sort_custom(func(a: Texture2D, b: Texture2D) -> bool: return a.get_height() > b.get_height())
+	var places: Array[Vector2i] = []
+	var x := 0
+	var y := 0
+	var row_h := 0
+	for t in texs:
+		if x + t.get_width() > DECAL_ATLAS_W:
+			x = 0
+			y += row_h + 1
+			row_h = 0
+		places.append(Vector2i(x, y))
+		x += t.get_width() + 1
+		row_h = maxi(row_h, t.get_height())
+	var img := Image.create(DECAL_ATLAS_W, y + row_h + 1, false, Image.FORMAT_RGBA8)
+	for i in texs.size():
+		var src := texs[i].get_image()
+		if src.is_compressed():
+			src.decompress()
+		src.convert(Image.FORMAT_RGBA8)
+		img.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), places[i])
+		_atlas_rect[texs[i]] = Rect2(places[i], src.get_size())
+	_atlas = ImageTexture.create_from_image(img)
 
 
 func _pick(cat: String) -> Texture2D:
@@ -502,21 +547,29 @@ func _decal(tex: Texture2D, pos: Vector2, flip: bool = false) -> void:
 	if tex == null:
 		return
 	var key := Vector2i((pos / DECAL_CHUNK).floor())
+	if not _atlas_rect.has(tex):
+		_sprite(_decals, tex, pos, flip)
+		return
 	var b: DecalBatch = _batches.get(key)
 	if b == null:
 		b = DecalBatch.new()
+		b.atlas = _atlas
 		b.name = "Decals_%d_%d" % [key.x, key.y]
 		_decals.add_child(b)
 		_batches[key] = b
 	var p := pos.round()
-	b.items.append([tex, Vector2(p.x - floorf(tex.get_width() / 2.0), p.y - tex.get_height()), flip])
+	b.items.append([_atlas_rect[tex], Vector2(p.x - floorf(tex.get_width() / 2.0), p.y - tex.get_height()), flip])
 	stats.decals += 1
 
 
 ## Places one prop of `cat` at `p`: tall categories become y-sorted sprites with a shadow (only
 ## where tall props are allowed, solid ones block navigation), the rest flat decals.
 ## `force`: tall prop placed on purpose inside a keep-clear zone (signposts by the road).
-func _put(cat: String, p: Vector2, tex: Texture2D = null, force: bool = false) -> bool:
+## Props never touch units directly: decals and non-solid standing props are pure visuals;
+## solid ones only block navigation cells (see nav_mask), and only where they leave wide
+## passages (SOLID_CLEARANCE px to forest, water, mud and other solids; the pieces of one
+## fence run share a `group` and may touch). A solid that does not fit is not placed at all.
+func _put(cat: String, p: Vector2, tex: Texture2D = null, force: bool = false, group: int = 0) -> bool:
 	if tex == null:
 		tex = _pick(cat)
 	if tex == null:
@@ -527,11 +580,38 @@ func _put(cat: String, p: Vector2, tex: Texture2D = null, force: bool = false) -
 		return true
 	if not force and (not _is_clear(p) or _near_path(p, 40.0)):
 		return false
-	_sprite(_root, tex, p, flip, true)
+	var solid := {}
 	if SOLID.has(cat) and tex.get_width() >= SOLID_MIN_W:
 		var f: Vector2 = SOLID[cat]
 		var half := Vector2(tex.get_width() * f.x, maxf(tex.get_width() * f.y, 6.0))
-		solids.append({"pos": p + Vector2(0, -half.y * 0.6), "half": half})
+		solid = {"pos": p + Vector2(0, -half.y * 0.6), "half": half, "decor": true, "group": group}
+		if not _solid_fits(solid):
+			return false
+	var spr := _sprite(_root, tex, p, flip, tex.get_height() >= SHADOW_MIN_H)
+	if not solid.is_empty():
+		solid["sprite"] = spr
+		solids.append(solid)
+	return true
+
+
+const SOLID_CLEARANCE := 40.0
+
+
+func _solid_fits(s: Dictionary) -> bool:
+	var c: Vector2 = s.pos
+	var half: Vector2 = s.half
+	for i in 8:
+		var a := i * TAU / 8.0
+		var q := c + Vector2(cos(a) * (half.x + SOLID_CLEARANCE), sin(a) * (half.y + SOLID_CLEARANCE * 0.7))
+		if mat_at(q) in [Mat.FOREST, Mat.WATER, Mat.MUD]:
+			return false
+	for o in solids:
+		if int(s.group) != 0 and int(o.get("group", 0)) == int(s.group):
+			continue
+		var oh: Vector2 = o.half
+		var d: Vector2 = (o.pos as Vector2) - c
+		if absf(d.x) < half.x + oh.x + SOLID_CLEARANCE and absf(d.y) < half.y + oh.y + SOLID_CLEARANCE * 0.7:
+			return false
 	return true
 
 
@@ -832,13 +912,13 @@ func _place_biomes() -> void:
 			if _near_den(p, 150.0) or ((p - layout.town) / (_town_clear() * 0.9)).length() < 1.0:
 				continue
 			if (m == Mat.MUD or m in MEADOW) and _near_mat(p, 20.0, [Mat.WATER]):
-				if _near_bridge(p, 60.0) or gate > 0.05 + lush * 0.07:
+				if _near_bridge(p, 60.0) or gate > 0.07 + lush * 0.08:
 					continue
 				var r := rng.randf()
 				_cluster("bank_reeds" if r < 0.55 else ("bank_stones" if r < 0.92 else "bank_wood"), p, [Mat.MUD, Mat.GRASS, Mat.FLOWERS, Mat.WATER], 0.8)
 				continue
 			if m in MEADOW and _near_mat(p, 34.0, [Mat.FOREST]):
-				if gate > 0.035 + lush * 0.06:
+				if gate > 0.06 + lush * 0.09:
 					continue
 				var name := _choose([[5, "edge_ferns"], [3, "edge_young"], [2, "edge_brush"], [1, "edge_log"],
 						[1.2, "edge_stump"], [2, "edge_moss"], [0.8 if layout.theme == "autumn" else 0.3, "autumn"]])
@@ -1021,14 +1101,25 @@ func _fence_run(start: Vector2, n: int, rising: bool) -> void:
 	var tex := _pick(cat)
 	if tex == null:
 		return
+	_fence_groups += 1
 	var w := float(tex.get_width())
-	var step := Vector2(w - 6.0, -(w - 6.0) * 0.5 if rising else (w - 6.0) * 0.5)
+	# Chain post to post: measure the end posts' feet (lowest opaque pixel near each side).
+	var img := tex.get_image()
+	var foot := func(x0: int, x1: int) -> Vector2:
+		for y in range(img.get_height() - 1, -1, -1):
+			for x in range(x0, x1):
+				if img.get_pixel(x, y).a > 0.5:
+					return Vector2(x, y)
+		return Vector2(x0, img.get_height() - 1)
+	var l: Vector2 = foot.call(0, 6)
+	var r: Vector2 = foot.call(img.get_width() - 6, img.get_width())
+	var step := Vector2(r.x - l.x, r.y - l.y)
 	var p := start
 	for i in n:
 		if i == n - 1 and rng.randf() < 0.4:
-			_put("fence_broken", p + Vector2(-w * 0.25, 0))
+			_put("fence_broken", p + Vector2(-w * 0.25, 0), null, false, _fence_groups)
 		else:
-			_put(cat, p, tex)
+			_put(cat, p, tex, false, _fence_groups)
 		p += step
 
 
@@ -1046,7 +1137,7 @@ func _place_meadow() -> void:
 		_put(cat, d.pos)
 	var area := rect.size.x * rect.size.y
 	# Single tufts, flowers and pebbles, denser in lush zones...
-	for i in int(area / 9000.0):
+	for i in int(area / 6000.0):
 		var p := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		if rng.randf() > 0.25 + _lush(p) * 0.75 or not _free_meadow(p, 10.0):
 			continue
@@ -1067,7 +1158,7 @@ func _place_meadow() -> void:
 		_decal(_pick(cat), p, rng.randf() < 0.5)
 	# ...and hand-made looking groups.
 	var autumn := layout.theme == "autumn"
-	for i in int(area / 20000.0):
+	for i in int(area / 12000.0):
 		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		var lush := _lush(c)
 		if rng.randf() > 0.2 + lush * 0.8 or not _free_meadow(c, 26.0):
@@ -1125,15 +1216,8 @@ func nav_mask() -> Image:
 			blocked[ny * nw + nx] = 1 if bad * 2 >= k * k else 0
 	var origin := rect.position
 	for s in solids:
-		var c: Vector2 = s.pos
-		var hf: Vector2 = s.half
-		for ny in range(int((c.y - hf.y - origin.y) / NAV_CELL), int((c.y + hf.y - origin.y) / NAV_CELL) + 1):
-			for nx in range(int((c.x - hf.x - origin.x) / NAV_CELL), int((c.x + hf.x - origin.x) / NAV_CELL) + 1):
-				if nx < 0 or ny < 0 or nx >= nw or ny >= nh:
-					continue
-				var p := origin + Vector2(nx + 0.5, ny + 0.5) * NAV_CELL - c
-				if absf(p.x) / hf.x + absf(p.y) / hf.y <= 1.0:
-					blocked[ny * nw + nx] = 1
+		if not s.get("decor", false):
+			_block_diamond(blocked, s, 0.0, nw, nh)
 	var open_line := func(a: Vector2, b: Vector2, half_w: float) -> void:
 		var d := (b - a).normalized()
 		var n := d.orthogonal()
@@ -1155,12 +1239,99 @@ func nav_mask() -> Image:
 	# Corridors to dens: walkable but invisible (no trail is drawn, dens stay hidden).
 	for path in layout.data.get("paths", []):
 		open_line.call(path.from, path.to, float(path.get("width", 60.0)) * 0.35)
+	_add_decor_solids(blocked, nw, nh)
 	_keep_reachable(blocked, nw, nh)
 	var img := Image.create(nw, nh, false, Image.FORMAT_L8)
 	for ny in nh:
 		for nx in nw:
 			img.set_pixel(nx, ny, Color.BLACK if blocked[ny * nw + nx] else Color.WHITE)
 	return img
+
+
+## Blocks the nav cells of a solid's footprint diamond. `grow` > 0 also blocks every cell the
+## diamond merely touches (whole cells, so no half-blocked gaps for the path finder).
+## Returns the indices of the cells it newly blocked.
+func _block_diamond(blocked: PackedByteArray, s: Dictionary, grow: float, nw: int, nh: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var origin := rect.position
+	var c: Vector2 = s.pos
+	var hf: Vector2 = s.half
+	var g := Vector2(grow, grow)
+	var lo := Vector2i(((c - hf - g - origin) / NAV_CELL).floor())
+	var hi := Vector2i(((c + hf + g - origin) / NAV_CELL).floor())
+	for ny in range(lo.y, hi.y + 1):
+		for nx in range(lo.x, hi.x + 1):
+			if nx < 0 or ny < 0 or nx >= nw or ny >= nh:
+				continue
+			var p := origin + Vector2(nx + 0.5, ny + 0.5) * NAV_CELL - c
+			if maxf(absf(p.x) - grow, 0.0) / hf.x + maxf(absf(p.y) - grow, 0.0) / hf.y <= 1.0:
+				var i := ny * nw + nx
+				if not blocked[i]:
+					out.append(i)
+				blocked[i] = 1
+	return out
+
+
+## Terrain-dressing solids (rocks, logs, carts, fences, ...) block whole nav cells, but only if
+## they never cut anything off: every cell reachable from the town without them must stay
+## reachable with them. Solids near a lost cell are dropped (sprite removed), then re-checked.
+func _add_decor_solids(blocked: PackedByteArray, nw: int, nh: int) -> void:
+	var seen0 := _reach(blocked, nw, nh)
+	for attempt in 4:
+		var trial := blocked.duplicate()
+		var owned := {}
+		for s in solids:
+			if s.get("decor", false):
+				for i in _block_diamond(trial, s, NAV_CELL * 0.5, nw, nh):
+					owned[i] = true
+		var seen1 := _reach(trial, nw, nh)
+		var lost: Array[Vector2] = []
+		for i in nw * nh:
+			if seen0[i] and not seen1[i] and not owned.has(i):
+				lost.append(rect.position + Vector2(i % nw + 0.5, i / nw + 0.5) * NAV_CELL)
+		if lost.is_empty():
+			for i in nw * nh:
+				blocked[i] = trial[i]
+			return
+		dropped_solids += 1
+		var keep: Array[Dictionary] = []
+		for s in solids:
+			var drop := false
+			if s.get("decor", false):
+				var r := (s.half as Vector2).length() + NAV_CELL * 3.0
+				for q in lost:
+					if q.distance_to(s.pos) < r:
+						drop = true
+						break
+			if drop:
+				var spr: Variant = s.get("sprite")
+				if is_instance_valid(spr):
+					(spr as Node).queue_free()
+			else:
+				keep.append(s)
+		solids = keep
+	push_warning("Terrain: decor solids still cut off cells; ignoring them for navigation")
+
+
+## Cells reachable from the town (4-neighbour flood fill).
+func _reach(blocked: PackedByteArray, nw: int, nh: int) -> PackedByteArray:
+	var start := Vector2i(((layout.town - rect.position) / NAV_CELL).floor())
+	var seen := PackedByteArray()
+	seen.resize(nw * nh)
+	var stack: Array[Vector2i] = [start]
+	while not stack.is_empty():
+		var c: Vector2i = stack.pop_back()
+		if c.x < 0 or c.y < 0 or c.x >= nw or c.y >= nh:
+			continue
+		var i := c.y * nw + c.x
+		if seen[i] or blocked[i]:
+			continue
+		seen[i] = 1
+		stack.append(c + Vector2i(1, 0))
+		stack.append(c + Vector2i(-1, 0))
+		stack.append(c + Vector2i(0, 1))
+		stack.append(c + Vector2i(0, -1))
+	return seen
 
 
 ## Blocks every walkable cell that cannot be reached from the town.

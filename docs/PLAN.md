@@ -91,8 +91,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Odobreno do sada: zamak otključava zgrade (dva sloja: kampanja „šta“, zamak „kada“), uloge
   neprijatelja kao podaci, vrednost heroja (hronika palih, plen po ličnosti, Rite of Return),
   spasavanje na mapama 8 i 14 sme da oslobodi heroje (quest).
-- Zamak ima 3 nivoa (kao StarCraft tier 1/2/3): Lv1 Keep (Warriors' Guild, Tavern, Guard Tower),
-  Lv2 Castle (Blacksmith, Marketplace, Rangers' Guild, Temple), Lv3 Stronghold (Wizard Tower,
+- Zamak ima 3 nivoa (kao StarCraft tier 1/2/3): Lv1 Keep (Warriors' Guild, Tavern, Guard Tower,
+  Blacksmith), Lv2 Castle (Marketplace, Rangers' Guild, Temple), Lv3 Stronghold (Wizard Tower,
   Knights' Hall, Berserker Lodge, Monastery, druga gilda). Gilda Lv4 (+1 mesto) je skupa
   nadogradnja same gilde, ne zavisi od zamka. Nivo zgrade ≤ nivo zamka (Lv4 gilde izuzetak).
 - Heroji: Outrider je IZBAČEN (preklapa se sa Rangerom); na njegovom mestu u konceptima je Rogue.

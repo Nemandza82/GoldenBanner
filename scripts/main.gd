@@ -249,11 +249,10 @@ func _ready() -> void:
 			var path := Game.find_path(castle.entrance(), den.door())
 			var end := path[path.size() - 1] if path.size() > 0 else castle.global_position
 			print("  den %s reachable=%s (path end %d px from door)" % [den.global_position, end.distance_to(den.door()) < 80.0, int(end.distance_to(den.door()))])
-	if _autoplay or _shot_path != "":
-		hud.overlay.visible = false
-		_begin()
-	else:
-		get_tree().paused = true
+	# [Session] No intro card: the world map card / random map setup already showed the map's
+	# info; the game starts right away (GameMenus shows the objective and tips as toasts).
+	hud.overlay.visible = false
+	_begin()
 
 
 ## Terrain for the layout. Until WorldMap.build(root, layout) exists, the old painted map is

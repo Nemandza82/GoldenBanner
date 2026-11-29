@@ -1,19 +1,17 @@
 [
  {
   "pos": [
-   141.2,
-   18.8
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
    153.8,
    93.8
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.651,
+   0.137
+  ],
+  "area": 34
  },
  {
   "pos": [
@@ -21,7 +19,13 @@
    97.6
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.649,
+   0.086
+  ],
+  "area": 25
  },
  {
   "pos": [
@@ -29,7 +33,13 @@
    101.5
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.638,
+   0.109
+  ],
+  "area": 75
  },
  {
   "pos": [
@@ -37,7 +47,13 @@
    102.4
   ],
   "manual": true,
-  "kind": "window"
+  "kind": "window",
+  "color": [
+   1.0,
+   0.566,
+   0.071
+  ],
+  "area": 56
  },
  {
   "pos": [
@@ -45,7 +61,78 @@
    105.2
   ],
   "manual": true,
-  "kind": "candle"
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.648,
+   0.23
+  ],
+  "area": 6
+ },
+ {
+  "pos": [
+   173.2,
+   171.2
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.602,
+   0.13
+  ],
+  "area": 153
+ },
+ {
+  "pos": [
+   190.8,
+   171.8
+  ],
+  "manual": true,
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.701,
+   0.303
+  ],
+  "area": 5
+ },
+ {
+  "pos": [
+   130.4,
+   181.4
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.621,
+   0.112
+  ],
+  "area": 238
+ },
+ {
+  "pos": [
+   194.6,
+   186.8
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.746,
+   0.212
+  ],
+  "area": 24
+ },
+ {
+  "pos": [
+   141.2,
+   18.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
  },
  {
   "pos": [
@@ -76,43 +163,11 @@
  },
  {
   "pos": [
-   173.2,
-   171.2
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
-   130.4,
-   181.4
-  ],
-  "manual": true,
-  "kind": "torch"
- },
- {
-  "pos": [
    73.2,
    173.4
   ],
   "manual": true,
   "kind": "window",
   "off": true
- },
- {
-  "pos": [
-   190.8,
-   171.8
-  ],
-  "manual": true,
-  "kind": "candle"
- },
- {
-  "pos": [
-   194.6,
-   186.8
-  ],
-  "manual": true,
-  "kind": "torch"
  }
 ]

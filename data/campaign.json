@@ -1,5 +1,5 @@
 {
-	"_doc": "Campaign graph for the world map (scripts/campaign.gd). pos = [x, y] as a fraction of the world map image (0..1). id = node id (usually the map id), map = map script id in scripts/maps ('' = not playable yet, shown as 'Coming soon'). next = node ids unlocked by winning this node. start = nodes unlocked from the beginning. new = optional override of what the node introduces (empty = the map's info 'new', the same list the intro card shows). difficulty = label shown on the card and intro. The display name is the map's info 'name' (an optional 'name' overrides it). icon = sprite drawn at the location on the world map.",
+	"_doc": "Campaign graph for the world map (scripts/campaign.gd). pos = [x, y] as a fraction of the world map image (0..1). id = node id (usually the map id), map = map script id in scripts/maps ('' = not playable yet, shown as 'Coming soon'). next = node ids unlocked by winning this node. start = nodes unlocked from the beginning. new = optional override of what the node introduces (empty = the map's info 'new'). difficulty = label shown on the card and in the game's first message. The display name is the map's info 'name' (an optional 'name' overrides it). icon = sprite drawn at the location on the world map. tips = optional lines shown as messages in the first seconds of the map (the game starts directly, there is no intro card).",
 	"world_map": "res://assets/ui/menu/world_map.png",
 	"_doc_zoom": "map_zoom >= 1: how much bigger than the screen the world map is drawn; above 1 the player pans it (drag, WASD/arrows, mouse wheel zooms 1..2.2). Raise it when many locations (~20) crowd the map.",
 	"map_zoom": 1.0,
@@ -13,7 +13,12 @@
 			"new": [],
 			"difficulty": "Easy",
 			"next": ["howling_hills", "spider_woods"],
-			"icon": "res://assets/buildings/castle.png"
+			"icon": "res://assets/buildings/castle.png",
+			"tips": [
+				"You never command your heroes: build guilds, hire heroes and post rewards. Heroes decide for themselves what is worth their while.",
+				"Plant an Explore flag to send heroes scouting; put a bounty on each den you find.",
+				"WASD / arrows: camera  ·  Click: select  ·  Space: pause  ·  Esc: menu"
+			]
 		},
 		{
 			"id": "howling_hills",

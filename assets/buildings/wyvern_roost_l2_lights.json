@@ -5,6 +5,12 @@
    97.4
   ],
   "manual": true,
-  "kind": "torch"
+  "kind": "den_torch",
+  "color": [
+   1.0,
+   0.523,
+   0.141
+  ],
+  "area": 396
  }
 ]

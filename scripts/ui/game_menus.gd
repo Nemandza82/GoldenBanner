@@ -31,7 +31,28 @@ func _ready() -> void:
 	var card_box := _hud._overlay_button.get_parent()
 	card_box.add_child(_row)
 	_fill_row(false)
+	_start_messages()
 	_test_hooks()
+
+
+## The game starts without an intro card: the objective and the controls appear as the first
+## toasts (the world map card / random map setup showed the rest before Play).
+## Campaign nodes may add "tips" (data/campaign.json), shown one by one after the objective.
+func _start_messages() -> void:
+	get_tree().create_timer(0.4).timeout.connect(_say_objective)
+	var tips: Array = Campaign.node(Session.node_id).get("tips", []) if Session.mode == "campaign" else []
+	if tips.is_empty():
+		get_tree().create_timer(4.5).timeout.connect(_say_controls)
+	for i in tips.size():
+		get_tree().create_timer(4.5 + 4.0 * i).timeout.connect(Game.say.bind(str(tips[i])))
+
+
+func _say_objective() -> void:
+	Game.say("%s: %s" % [str(Game.map_value("name", "")), str(Game.map_value("objective", Config.OBJECTIVE))])
+
+
+func _say_controls() -> void:
+	Game.say("WASD: camera  ·  Click: select  ·  Space: pause  ·  Esc: menu")
 
 
 ## Buttons under the result card's main button (Play Again / Try Again stay on the HUD).

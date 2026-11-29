@@ -5,6 +5,12 @@
    138.2
   ],
   "manual": true,
-  "kind": "candle"
+  "kind": "candle",
+  "color": [
+   1.0,
+   0.727,
+   0.273
+  ],
+  "area": 13
  }
 ]
