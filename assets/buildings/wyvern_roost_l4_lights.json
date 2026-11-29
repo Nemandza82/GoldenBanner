@@ -1,0 +1,79 @@
+[
+ {
+  "pos": [
+   153.9,
+   127.4
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   152.8,
+   150.6
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   121.4,
+   156.3
+  ],
+  "manual": true,
+  "kind": "torch"
+ },
+ {
+  "pos": [
+   144.0,
+   151.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   170.5,
+   151.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   206.4,
+   171.2
+  ],
+  "manual": true,
+  "kind": "torch"
+ },
+ {
+  "pos": [
+   152.9,
+   164.2
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   155.6,
+   189.7
+  ],
+  "manual": true,
+  "kind": "torch"
+ },
+ {
+  "pos": [
+   123.0,
+   198.7
+  ],
+  "manual": true,
+  "kind": "torch"
+ }
+]

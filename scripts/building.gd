@@ -328,7 +328,7 @@ func _process(delta: float) -> void:
 	if Game.over or not is_instance_valid(Game.kingdom) or not Game.kingdom.started:
 		return
 	if constructing:
-		var step := delta / float(stats["build_time"])
+		var step := delta * work_multiplier() / float(stats["build_time"])
 		build_progress = minf(1.0, build_progress + step)
 		# HP grows with progress; damage taken while building is kept.
 		hp = minf(max_hp, hp + max_hp * (1.0 - Config.CONSTRUCTION_START_HEALTH) * step)
@@ -338,7 +338,7 @@ func _process(delta: float) -> void:
 			if not Game.kingdom.on_building_completed(self):
 				Game.say("%s completed!" % display_name())
 	elif upgrading:
-		upgrade_left -= delta
+		upgrade_left -= delta * work_multiplier()
 		if upgrade_left <= 0.0:
 			_finish_upgrade()
 	elif not train_queue.is_empty() and not is_den():
@@ -447,6 +447,19 @@ func _set_lights(on: bool) -> void:
 
 # --- Heroes, monsters ------------------------------------------------------------------
 
+## Construction / upgrade speed: 1 (by itself) plus Config.WORK_BONUS for each worker on site.
+func work_multiplier() -> float:
+	var n := 0
+	for w in get_tree().get_nodes_in_group("workers"):
+		var wk := w as Worker
+		if wk.working and wk.site == self:
+			n += 1
+	var m := 1.0
+	for i in mini(n, Config.WORK_BONUS.size()):
+		m += float(Config.WORK_BONUS[i])
+	return m
+
+
 func hero_count() -> int:
 	var c := 0
 	for n in get_tree().get_nodes_in_group("heroes"):
@@ -515,7 +528,10 @@ func describe() -> String:
 func _describe_plain() -> String:
 	match kind:
 		"castle":
-			return "Your seat of power. Earns %d gold per second.\nIf it falls, the battle is lost." % int(stats["income"])
+			var t := "Your seat of power. Earns %d gold per second.\nIf it falls, the battle is lost." % int(stats["income"])
+			if is_instance_valid(Game.kingdom):
+				t += "\n" + Game.kingdom.workers_text()
+			return t
 		"blacksmith":
 			return "Heroes buy weapons and armor here with their own gold.\n" + Config.shop_list(kind, int(stats["gear_tier"]))
 		"marketplace":

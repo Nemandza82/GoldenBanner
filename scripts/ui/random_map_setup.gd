@@ -15,7 +15,7 @@ var _seed_edit: LineEdit
 
 func _ready() -> void:
 	theme = UiTheme.make()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiScale.fit_control(self)
 	add_child(UiTheme.background(BG, 0.55))
 	_settings = Session.random_settings.duplicate()
 	if int(_settings.get("seed", -1)) < 0:

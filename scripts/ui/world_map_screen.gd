@@ -18,7 +18,7 @@ var _selected: String = ""
 
 func _ready() -> void:
 	theme = UiTheme.make()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiScale.fit_control(self)
 	# Test hooks: --ui-progress=<id,id,...> (fake progress, not saved), --ui-progress-path=<cfg>.
 	if Session.ui_args.has("ui-progress-path"):
 		Campaign.use_progress_path(str(Session.ui_args["ui-progress-path"]))
@@ -49,11 +49,15 @@ func _ready() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
-		Session.go_main_menu()
+		Session.go_campaign_menu()
 
 
 ## The node last played (after a game), else the suggested next one.
 func _initial_node() -> String:
+	# Continue: a suspended match on this profile is selected first ("Resume (in progress)").
+	var sus := Session.campaign_suspend()
+	if not sus.is_empty() and not Campaign.node(str(sus["meta"]["node_id"])).is_empty():
+		return str(sus["meta"]["node_id"])
 	if Session.node_id != "" and not Campaign.node(Session.node_id).is_empty():
 		return Session.node_id
 	return Campaign.suggested_node()
@@ -68,22 +72,17 @@ func _build_header() -> void:
 	p.add_child(v)
 	v.add_child(UiTheme.label("WORLD MAP", 30, UiTheme.GOLD))
 	v.add_child(UiTheme.label("Choose a realm", 17, UiTheme.MUTED))
-	var done := 0
-	var total := 0
-	for n in Campaign.nodes():
-		if Campaign.is_playable(n):
-			total += 1
-			if Campaign.is_completed(str(n["id"])):
-				done += 1
-	v.add_child(UiTheme.label("Realms freed: %d of %d" % [done, total], 16, Color(0.78, 0.62, 0.45)))
+	var who := Campaign.active_profile_name()
+	var freed := "Realms freed: %d of %d" % [Campaign.completed_count(), Campaign.playable_count()]
+	v.add_child(UiTheme.label(("%s  ·  %s" % [who, freed]) if who != "" else freed, 16, Color(0.78, 0.62, 0.45)))
 
-	var back := UiTheme.button("Main Menu", 18, Vector2(170, 42))
+	var back := UiTheme.button("Back", 18, Vector2(170, 42))
 	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	back.offset_left = 20.0
 	back.offset_top = -62.0
 	back.offset_bottom = -20.0
 	back.offset_right = 190.0
-	back.pressed.connect(Session.go_main_menu)
+	back.pressed.connect(Session.go_campaign_menu)
 	add_child(back)
 
 
@@ -153,9 +152,8 @@ func _select(id: String) -> void:
 	var unlocked := Campaign.is_unlocked(id)
 	var done := Campaign.is_completed(id)
 	var playable := Campaign.is_playable(n)
-	_card_name.text = str(n.get("name", id))
-	var map_name := str(MapGen.map_info(str(n["map"])).get("name", "")) if playable else ""
-	_card_sub.text = _subtitle(map_name, str(n.get("difficulty", "Normal")))
+	_card_name.text = Campaign.display_name(n)
+	_card_sub.text = "Difficulty: %s" % str(n.get("difficulty", "Normal"))
 	var p := Campaign.progress_of(id)
 	if not playable:
 		_card_status.text = "Coming soon"
@@ -175,7 +173,7 @@ func _select(id: String) -> void:
 	else:
 		var names: Array[String] = []
 		for par in Campaign.parents(id):
-			names.append(str(par.get("name", "")))
+			names.append(Campaign.display_name(par))
 		_card_status.text = "Locked: free %s first" % " or ".join(PackedStringArray(names))
 		_card_status.add_theme_color_override("font_color", Color(0.85, 0.45, 0.38))
 	_card_desc.text = str(n.get("description", ""))
@@ -184,6 +182,11 @@ func _select(id: String) -> void:
 	_card_new.text = "\n".join(PackedStringArray(items.map(func(s: String) -> String: return "·  " + s)))
 	_play.disabled = not (playable and unlocked)
 	_play.text = "Play Again" if done else "Play"
+	# A match on this node left with Save & Quit: resume it.
+	var sus := Session.campaign_suspend()
+	if not sus.is_empty() and str(sus["meta"]["node_id"]) == id:
+		_play.text = "Resume (in progress)"
+		_play.disabled = false
 
 
 func _focus_selected() -> void:
@@ -192,11 +195,11 @@ func _focus_selected() -> void:
 		_view.focus(Campaign.node_pos(n), CARD_WIDTH + 40.0)
 
 
-func _subtitle(map_name: String, difficulty: String) -> String:
-	return ("%s  ·  Difficulty: %s" % [map_name, difficulty]) if map_name != "" else "Difficulty: %s" % difficulty
-
-
 func _on_play() -> void:
+	var sus := Session.campaign_suspend()
+	if not sus.is_empty() and str(sus["meta"]["node_id"]) == _selected:
+		Session.resume(Session.campaign_suspend_path())
+		return
 	var n := Campaign.node(_selected)
 	if n.is_empty() or not Campaign.is_playable(n) or not Campaign.is_unlocked(_selected):
 		return
@@ -392,7 +395,7 @@ class _MapView extends Control:
 		elif not unlocked:
 			_lock(p + Vector2(0, -ICON_HEIGHT * 0.45))
 		# Name plate.
-		var name := str(n.get("name", id))
+		var name := Campaign.display_name(n)
 		var fs := 20
 		var tw := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var base := p + Vector2(-tw * 0.5, rx * 0.6 + 26.0)

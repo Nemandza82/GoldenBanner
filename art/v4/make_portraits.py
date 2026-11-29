@@ -14,6 +14,7 @@ JOBS = {  # kind: (sheet, x0, y0, width) -> height follows the 96x104 aspect
     'cave_troll': (C + 'Mountain Cave Creeps.png', 205, 238, 190, 0.7),
     'skeleton': (C + 'Graveyard Creature Compendium.png', 140, 238, 190, 0),
     'wraith': (C + 'Graveyard Creature Compendium.png', 205, 735, 215, 0),
+    'worker': (C + 'Town NPC Concept Art.png', 40, 245, 180, 0),
 }
 only = sys.argv[1:]
 for k, (sheet, x, y, w, tm) in JOBS.items():

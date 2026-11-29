@@ -1,0 +1,4 @@
+Image 1 is our meadow grass texture (match its style, palette and pixel scale), image 2 is a concept scene that defines the art style.
+Paint ONE seamless, tileable texture of a damp mossy forest-edge ground filling the whole square image edge to edge, evenly lit, no vignette, no text, no border.
+
+STRICT SCALE: this texture is 256x256 game pixels drawn enlarged 4x, so every art pixel is a 4x4 block of image pixels. Details must be tiny: thick soft cushions of dark olive moss with slightly brighter yellow-green moss tips, small clover leaves, a few fallen brown leaves and tiny twigs, small dark gaps of earth between moss cushions. Slightly darker and richer than image 1, same value range. No big plants.

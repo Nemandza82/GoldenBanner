@@ -48,6 +48,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = _make_theme()
 	add_child(root)
+	UiScale.fit_layer(self, root) # [UiScale] bigger UI on big windows (scripts/ui/ui_scale.gd)
 	_build_top(root)
 	_build_bottom(root)
 	panel = SelectionPanel.new()
@@ -310,7 +311,7 @@ func _intro_item(texture_path: String, caption: String, text: String) -> void:
 func show_intro() -> void:
 	overlay.visible = true
 	_overlay_title.text = _map_name().to_upper()
-	var where := "Skirmish" if Game.skirmish else "Map %d of %d" % [Game.campaign_index + 1, MapGen.CAMPAIGN.size()]
+	var where := Session.intro_tag() # [Session] e.g. "Campaign · Difficulty: Easy"
 	_overlay_sub.text = "%s  ·  %s" % [where, _objective_text()]
 	_overlay_text.text = (str(Game.map_value("description", "")) + "\n\nYou never command your heroes. Build guilds, hire heroes and post "
 		+ "rewards: bounties on wolves and dens, explore flags on unknown land. Heroes decide for themselves "
@@ -375,7 +376,7 @@ func ui_margins() -> Vector4:
 	var top := _top_bar.position.y + _top_bar.size.y + 8.0 if _top_bar else 60.0
 	var bottom := _build_bar.size.y + 12.0 + 30.0 if _build_bar else 90.0
 	var right := panel.custom_minimum_size.x + 24.0 if panel else 310.0
-	return Vector4(60.0, round(top), round(right), round(bottom))
+	return Vector4(60.0, round(top), round(right), round(bottom)) * scale.x # [UiScale] screen px
 
 
 func toast(text: String) -> void:

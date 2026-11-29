@@ -1,0 +1,562 @@
+{
+"temple_l1": {
+"anchor": [
+1004,
+1238
+],
+"door": [
+1193,
+1396
+],
+"foot_src": [
+632,
+316
+]
+},
+"temple_l2": {
+"anchor": [
+980,
+1412
+],
+"door": [
+1179,
+1578
+],
+"foot_src": [
+664,
+332
+]
+},
+"temple_l3": {
+"anchor": [
+992,
+1496
+],
+"door": [
+1208,
+1677
+],
+"foot_src": [
+722,
+361
+]
+},
+"temple_l4": {
+"anchor": [
+1046,
+1559
+],
+"door": [
+1271,
+1747
+],
+"foot_src": [
+750,
+375
+]
+},
+"wizard_tower_l1": {
+"anchor": [
+1096,
+1318
+],
+"door": [
+1289,
+1479
+],
+"foot_src": [
+644,
+322
+]
+},
+"wizard_tower_l2": {
+"anchor": [
+1036,
+1233
+],
+"door": [
+1225,
+1390
+],
+"foot_src": [
+629,
+314
+]
+},
+"wizard_tower_l3": {
+"anchor": [
+1032,
+1496
+],
+"door": [
+1246,
+1675
+],
+"foot_src": [
+714,
+357
+]
+},
+"wizard_tower_l4": {
+"anchor": [
+998,
+1319
+],
+"door": [
+1224,
+1507
+],
+"foot_src": [
+753,
+376
+]
+},
+"guild_knight_l1": {
+"anchor": [
+1088,
+1344
+],
+"door": [
+1315,
+1533
+],
+"foot_src": [
+757,
+379
+]
+},
+"guild_knight_l2": {
+"anchor": [
+1044,
+1468
+],
+"door": [
+1284,
+1667
+],
+"foot_src": [
+797,
+399
+]
+},
+"guild_knight_l3": {
+"anchor": [
+1059,
+1418
+],
+"door": [
+1280,
+1602
+],
+"foot_src": [
+736,
+368
+]
+},
+"guild_knight_l4": {
+"anchor": [
+1005,
+1327
+],
+"door": [
+1216,
+1503
+],
+"foot_src": [
+703,
+352
+]
+},
+"guild_berserker_l1": {
+"anchor": [
+1016,
+1173
+],
+"door": [
+1246,
+1364
+],
+"foot_src": [
+766,
+383
+]
+},
+"guild_berserker_l2": {
+"anchor": [
+1044,
+1181
+],
+"door": [
+1270,
+1370
+],
+"foot_src": [
+754,
+377
+]
+},
+"guild_berserker_l3": {
+"anchor": [
+1044,
+1504
+],
+"door": [
+1282,
+1702
+],
+"foot_src": [
+794,
+397
+]
+},
+"guild_berserker_l4": {
+"anchor": [
+1000,
+1504
+],
+"door": [
+1235,
+1700
+],
+"foot_src": [
+786,
+393
+]
+},
+"monastery_l1": {
+"anchor": [
+1020,
+1184
+],
+"door": [
+1232,
+1362
+],
+"foot_src": [
+709,
+355
+]
+},
+"monastery_l2": {
+"anchor": [
+1044,
+1591
+],
+"door": [
+1257,
+1769
+],
+"foot_src": [
+709,
+355
+]
+},
+"monastery_l3": {
+"anchor": [
+1020,
+1474
+],
+"door": [
+1240,
+1657
+],
+"foot_src": [
+735,
+367
+]
+},
+"monastery_l4": {
+"anchor": [
+1024,
+1495
+],
+"door": [
+1256,
+1688
+],
+"foot_src": [
+773,
+386
+]
+},
+"wyvern_roost_l1": {
+"anchor": [
+1004,
+1506
+],
+"door": [
+1226,
+1690
+],
+"foot_src": [
+740,
+370
+]
+},
+"wyvern_roost_l2": {
+"anchor": [
+1016,
+1648
+],
+"door": [
+1250,
+1844
+],
+"foot_src": [
+779,
+390
+]
+},
+"wyvern_roost_l3": {
+"anchor": [
+959,
+1639
+],
+"door": [
+1180,
+1824
+],
+"foot_src": [
+738,
+369
+]
+},
+"wyvern_roost_l4": {
+"anchor": [
+1003,
+1528
+],
+"door": [
+1224,
+1712
+],
+"foot_src": [
+736,
+368
+]
+},
+"sacred_grove_l1": {
+"anchor": [
+998,
+1529
+],
+"door": [
+1193,
+1691
+],
+"foot_src": [
+650,
+325
+]
+},
+"sacred_grove_l2": {
+"anchor": [
+1000,
+1358
+],
+"door": [
+1216,
+1538
+],
+"foot_src": [
+720,
+360
+]
+},
+"sacred_grove_l3": {
+"anchor": [
+1027,
+1600
+],
+"door": [
+1245,
+1782
+],
+"foot_src": [
+728,
+364
+]
+},
+"sacred_grove_l4": {
+"anchor": [
+1049,
+1610
+],
+"door": [
+1291,
+1811
+],
+"foot_src": [
+806,
+403
+]
+},
+"swamp_lair_l1": {
+"anchor": [
+1024,
+1474
+],
+"door": [
+1261,
+1633
+],
+"foot_src": [
+635,
+317
+]
+},
+"swamp_lair_l2": {
+"anchor": [
+1010,
+1495
+],
+"door": [
+1236,
+1645
+],
+"foot_src": [
+600,
+300
+]
+},
+"swamp_lair_l3": {
+"anchor": [
+977,
+1331
+],
+"door": [
+1194,
+1512
+],
+"foot_src": [
+723,
+362
+]
+},
+"swamp_lair_l4": {
+"anchor": [
+1024,
+1342
+],
+"door": [
+1238,
+1522
+],
+"foot_src": [
+716,
+358
+]
+},
+"bog_mother_lair_l1": {
+"anchor": [
+1028,
+1169
+],
+"door": [
+1255,
+1358
+],
+"foot_src": [
+756,
+378
+]
+},
+"bog_mother_lair_l2": {
+"anchor": [
+1042,
+1285
+],
+"door": [
+1270,
+1475
+],
+"foot_src": [
+762,
+381
+]
+},
+"bog_mother_lair_l3": {
+"anchor": [
+1028,
+1349
+],
+"door": [
+1260,
+1542
+],
+"foot_src": [
+772,
+386
+]
+},
+"bog_mother_lair_l4": {
+"anchor": [
+1024,
+1371
+],
+"door": [
+1261,
+1569
+],
+"foot_src": [
+793,
+397
+]
+},
+"wolf_king_den": {
+"anchor": [
+1031,
+1410
+],
+"door": [
+1245,
+1588
+],
+"foot_src": [
+713,
+356
+]
+},
+"bandit_lord_hold": {
+"anchor": [
+995,
+1365
+],
+"door": [
+1227,
+1558
+],
+"foot_src": [
+774,
+387
+]
+},
+"bone_abbot_abbey": {
+"anchor": [
+1029,
+1412
+],
+"door": [
+1268,
+1611
+],
+"foot_src": [
+797,
+398
+]
+},
+"dragon_lair": {
+"anchor": [
+1029,
+1499
+],
+"door": [
+1269,
+1700
+],
+"foot_src": [
+802,
+401
+]
+}
+}

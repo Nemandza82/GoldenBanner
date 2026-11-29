@@ -1,0 +1,65 @@
+[
+ {
+  "pos": [
+   160.2,
+   36.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   20.9,
+   44.6
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   45.3,
+   53.4
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   5.5,
+   64.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   33.3,
+   72.6
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   19.1,
+   97.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   119.7,
+   98.3
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

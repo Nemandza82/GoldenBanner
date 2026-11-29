@@ -1,0 +1,8 @@
+Image 1 shows our concept water and shore tiles. Images after the first are our concept art: they define the exact style (dark medieval pixel art, moody muted desaturated colors, crisp pixel clusters, dark outlines like the concept objects), lit from the front-right (light comes from the lower right, shaded sides face up-left), high three-quarter isometric camera like a strategy game (same camera as the buildings in our concept).
+Layout: draw every object separately on a flat pure bright green (#00FF00) background, with wide green gaps between objects, nothing touching, nothing cut by the image edge. No cast shadows on the green, no ground patches under the objects (except where stated), no text, no labels, no grid lines, no frame. No green-screen colored pixels inside the objects (use olive and dark muted greens for plants, never bright pure green).
+Draw a sprite sheet of separate river, pond and wet ground props, arranged in rows:
+row 1: four floating lily pad groups seen from above (dark green round leaves, two with small white flowers), drawn flat,
+row 2: three clumps of tall reeds and cattails (olive and brown, standing upright, bottom edge flat as if growing from water), two small clumps of rushes,
+row 3: four wet dark grey bank stones half sunk (shiny wet tops, small), one pair of stepping stones,
+row 4: four shallow muddy rain puddles seen from above, flat on the ground (irregular outlines, dark grey-blue reflective water with a thin muddy brown rim), different sizes, wide and flat,
+row 5: one rotten driftwood branch lying flat, one small wooden jetty post with rope, one clump of marsh grass, one patch of water plants (floating green weed, flat).

@@ -60,10 +60,15 @@
   "bush_2"
  ],
  "stump": [
-  "stump_0"
+  "stump_0",
+  "stump_1",
+  "stump_2"
  ],
  "log": [
-  "log_0"
+  "log_0",
+  "log_1",
+  "log_2",
+  "log_3"
  ],
  "rock": [
   "rock_0",
@@ -73,7 +78,9 @@
  ],
  "flatstone": [
   "flatstone_0",
-  "flatstone_1"
+  "flatstone_1",
+  "flatstone_2",
+  "flatstone_3"
  ],
  "bones": [
   "bones_0",
@@ -92,22 +99,202 @@
  "flowers": [
   "flowers_0",
   "flowers_1",
-  "flowers_2"
+  "flowers_2",
+  "flowers_3",
+  "flowers_4",
+  "flowers_5"
  ],
  "mushrooms": [
   "mushrooms_0",
-  "mushrooms_1"
+  "mushrooms_1",
+  "mushrooms_2",
+  "mushrooms_3",
+  "mushrooms_4"
  ],
  "reeds": [
   "reeds_0",
-  "reeds_1"
+  "reeds_1",
+  "reeds_2",
+  "reeds_3",
+  "reeds_4"
  ],
  "bankrock": [
   "bankrock_0",
   "bankrock_1",
-  "bankrock_2"
+  "bankrock_2",
+  "wetstone_0",
+  "wetstone_1",
+  "wetstone_2",
+  "wetstone_3"
  ],
  "branch": [
   "branch_0"
+ ],
+ "fern": [
+  "fern_0",
+  "fern_1",
+  "fern_2"
+ ],
+ "tallgrass": [
+  "tallgrass_0"
+ ],
+ "tallgrass_dry": [
+  "tallgrass_1"
+ ],
+ "clover": [
+  "clover_0"
+ ],
+ "poppies": [
+  "flowers_6"
+ ],
+ "thistle": [
+  "thistle_0",
+  "thistle_1"
+ ],
+ "shrub": [
+  "shrub_0",
+  "shrub_1"
+ ],
+ "shrub_autumn": [
+  "shrub_2"
+ ],
+ "moss": [
+  "moss_0",
+  "moss_1"
+ ],
+ "sapling": [
+  "sapling_0",
+  "sapling_1",
+  "sapling_2"
+ ],
+ "sapling_autumn": [
+  "sapling_3"
+ ],
+ "sapling_pine": [
+  "sapling_4",
+  "sapling_5"
+ ],
+ "bramble": [
+  "bramble_0",
+  "bramble_1"
+ ],
+ "weeds": [
+  "nettle_0",
+  "heather_0"
+ ],
+ "mossrock": [
+  "mossrock_0",
+  "mossrock_1",
+  "mossrock_2",
+  "mossrock_3",
+  "mossrock_4"
+ ],
+ "pebbles": [
+  "pebbles_0",
+  "pebbles_1",
+  "pebbles_2"
+ ],
+ "fairyring": [
+  "fairyring_0"
+ ],
+ "twigs": [
+  "twigs_0",
+  "twigs_1"
+ ],
+ "leaves": [
+  "leaves_0"
+ ],
+ "bone": [
+  "bone_0"
+ ],
+ "hide": [
+  "hide_0"
+ ],
+ "cairn": [
+  "cairn_0"
+ ],
+ "fence_up": [
+  "fence_0"
+ ],
+ "fence_down": [
+  "fence_1"
+ ],
+ "fence_broken": [
+  "fence_2",
+  "fence_3"
+ ],
+ "signpost": [
+  "signpost_0"
+ ],
+ "cart": [
+  "cart_0"
+ ],
+ "well": [
+  "well_0"
+ ],
+ "haystack": [
+  "haystack_0"
+ ],
+ "haybale": [
+  "haybale_0"
+ ],
+ "barrels": [
+  "barrels_0"
+ ],
+ "crates": [
+  "crates_0"
+ ],
+ "woodpile": [
+  "woodpile_0"
+ ],
+ "sacks": [
+  "sacks_0"
+ ],
+ "campfire": [
+  "campfire_0"
+ ],
+ "campfire_ember": [
+  "campfire_1"
+ ],
+ "trough": [
+  "trough_0"
+ ],
+ "wheelbarrow": [
+  "wheelbarrow_0"
+ ],
+ "milestone": [
+  "milestone_0"
+ ],
+ "wheel": [
+  "wheel_0"
+ ],
+ "chopblock": [
+  "chopblock_0"
+ ],
+ "lily": [
+  "lily_0",
+  "lily_1",
+  "lily_2",
+  "lily_3"
+ ],
+ "rushes": [
+  "rushes_0",
+  "rushes_1",
+  "rushes_2"
+ ],
+ "stepstones": [
+  "stepstones_0"
+ ],
+ "puddle": [
+  "puddle_0",
+  "puddle_1",
+  "puddle_2",
+  "puddle_3"
+ ],
+ "driftwood": [
+  "driftwood_0"
+ ],
+ "mooring": [
+  "mooring_0"
  ]
 }

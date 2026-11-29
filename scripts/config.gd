@@ -158,6 +158,21 @@ const LOOT_REACH := 22.0
 const ENTER_CALM := 1.5
 const MIN_STAY := 2.0
 const REENTER_COOLDOWN := 3.0
+## Town workers: the castle keeps WORKERS_BASE + castle level of them and replaces a dead one
+## after WORKER_REPLACE_TIME. Buildings build/upgrade by themselves; each working worker adds
+## WORK_BONUS[i] to the speed (diminishing). Workers repair WORKER_REPAIR_HP HP/s and run to the
+## castle from monsters within WORKER_FLEE_RADIUS.
+const WORKER := {
+	"name": "Worker", "max_hp": 40.0, "speed": 55.0,
+	"placeholder": {"art": "warrior", "tint": Color(0.85, 0.72, 0.55), "scale": 0.85},
+}
+const WORKERS_BASE := 1
+const WORKER_REPLACE_TIME := 30.0
+const WORK_BONUS := [1.0, 0.5, 0.25, 0.125]
+const WORKER_REPAIR_HP := 6.0
+const WORKER_FLEE_RADIUS := 120.0
+## Monsters go for a worker this close to them.
+const WORKER_AGGRO := 60.0
 ## Rogues bolt when this many monsters are within CROWD_RADIUS.
 const ROGUE_CROWD := 2
 const CROWD_RADIUS := 110.0
@@ -270,7 +285,8 @@ const FLAG_SIGHT := 84.0
 
 # --- Buildings ----------------------------------------------------------------------
 ## Stats that change with level live in "levels" (index 0 = level 1). A level may grant
-## its guild's heroes an ability.
+## its guild's heroes an ability. Optional "exclusive_with": [kinds] makes buildings mutually
+## exclusive per match (building one locks the others, e.g. Temple and Monastery).
 const BUILDINGS := {
 	"castle": {
 		"name": "Castle",

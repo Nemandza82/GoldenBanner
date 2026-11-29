@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing, size and pose; ignore its grey colors, its cape, shield and sword.
+Images 2 and 3 show the PEASANT / WORKER town citizen from our concept art (a painting and small sprites).
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions and spacing, but replace the character in every frame with ONE town worker, in full color, slightly smaller and stockier than the template figure, NO cape, NO shield, NO sword:
+a sturdy working man with a short dark-brown beard, a soft tan cloth cap, a dirty off-white linen shirt with rolled sleeves, a dark brown leather vest, a leather belt with a small tool pouch, grey-blue work trousers, brown boots. He carries a WOODEN MALLET / HAMMER resting on his right shoulder. Muted, dusty, dark-medieval colors as in image 3.
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the legs must clearly alternate.
+Frames facing north show his back (vest, cap); west and east are true side profiles.
+Pixel-art style, palette, dark outline and pixel size of image 3. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

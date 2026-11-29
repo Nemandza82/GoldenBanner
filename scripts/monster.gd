@@ -93,6 +93,8 @@ func think(delta: float) -> void:
 		aggro *= 2.0
 	var t := nearest_in_group("heroes", aggro, true)
 	if t == null:
+		t = nearest_in_group("workers", Config.WORKER_AGGRO, true)
+	if t == null:
 		t = nearest_in_group("buildings", INF)
 	target = t
 	if valid(target):

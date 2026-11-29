@@ -1,0 +1,4 @@
+Image 1 is our meadow grass texture (match its style, palette and pixel scale), image 2 is a concept scene that defines the art style.
+Paint ONE seamless, tileable texture of dry late-summer meadow grass filling the whole square image edge to edge, evenly lit, no vignette, no text, no border.
+
+STRICT SCALE: this texture is 256x256 game pixels drawn enlarged 4x, so every art pixel is a 4x4 block of image pixels. Details must be tiny: short dry grass with muted straw-yellow and ochre blades mixed with dark olive green, tiny dry tufts, a few tiny bare earth specks and tiny pebbles. Muted and dark like image 1 (dusk light), only slightly more yellow; no bright yellow. No big plants.

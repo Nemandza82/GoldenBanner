@@ -62,3 +62,15 @@ $S art/v4/skeleton-death.png --grid 4,2 --out assets/units/skeleton --scale 11.6
 $S art/v4/wraith-walk.png   --out assets/units/wraith --scale 4.4  --cell 72,72 --pick "$(pick walk)"
 $S art/v4/wraith-attack.png --out assets/units/wraith --scale 5.11 --cell 72,72 --pick "$(pick5 attack)"
 $S art/v4/wraith-death.png --grid 4,2 --out assets/units/wraith --scale 10.5 --cell 72,72 --pick "death_S:0-3;death_E:4-7"
+
+# Worker (town NPC, v4, from concept/Fearbane Town NPC Concept Art.png): builds and repairs, ~50 px (smaller than heroes).
+# "work" = looping hammering. The model would not keep per-row facing on a 5-row sheet, so every direction
+# except E is its own one-row sheet (ref: that walk row + the E work row); E comes from worker-work-a.png row 3.
+# Scales differ per sheet because the one-row sheets are drawn much larger; each matches the walk height.
+$S art/v4/worker-walk.png      --out assets/units/worker --scale 5.0  --cell 64,64 --min-h 120 --pick "$(pick walk)"
+$S art/v4/worker-work-S.png    --out assets/units/worker --scale 21.0 --cell 80,64 --min-h 120 --pick "work_S:0-3"
+$S art/v4/worker-work-SE-b.png --out assets/units/worker --scale 18.7 --cell 80,64 --min-h 120 --pick "work_SE:0-3"
+$S art/v4/worker-work-a.png    --out assets/units/worker --scale 5.5  --cell 80,64 --min-h 120 --pick "work_E:8-11"
+$S art/v4/worker-work-NE.png   --out assets/units/worker --scale 19.4 --cell 80,64 --min-h 120 --pick "work_NE:0-3"
+$S art/v4/worker-work-N-b.png  --out assets/units/worker --scale 20.4 --cell 80,64 --min-h 120 --pick "work_N:0-3"
+$S art/v4/worker-death.png --grid 4,2 --out assets/units/worker --scale 10.6 --cell 80,64 --pick "death_S:0-3;death_E:4-7"

@@ -11,7 +11,7 @@ func _ready() -> void:
 		return
 	Session.mode = ""
 	theme = UiTheme.make()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiScale.fit_control(self)
 	add_child(UiTheme.background(BG))
 	add_child(_left_shade())
 
@@ -37,8 +37,13 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 30
 	col.add_child(gap)
 
+	# A suspended random map can be resumed (once).
+	if Session.has_random_suspend():
+		var cont := _menu_button(col, "Continue Random Map")
+		cont.pressed.connect(func() -> void: Session.resume(Session.RANDOM_SUSPEND))
+		cont.tooltip_text = "Resume the random map you left with Save & Quit."
 	var campaign := _menu_button(col, "Campaign")
-	campaign.pressed.connect(Session.go_world_map)
+	campaign.pressed.connect(Session.go_campaign_menu)
 	campaign.tooltip_text = "Travel the world map and free the realms one by one."
 	var random := _menu_button(col, "Random Map")
 	random.pressed.connect(Session.go_random_setup)
@@ -57,6 +62,7 @@ func _ready() -> void:
 
 	# Test hook: --ui=world|random opens that screen right away.
 	match str(Session.ui_args.get("ui", "")):
+		"campaign": Session.go_campaign_menu()
 		"world": Session.go_world_map()
 		"random": Session.go_random_setup()
 

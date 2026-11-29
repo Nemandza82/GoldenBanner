@@ -39,16 +39,21 @@ func show_result_buttons() -> void:
 	_fill_row(true)
 
 
+## Intro card: only Back (cancel: world map / random map setup / main menu) under Begin.
+## Result card: World Map or New Random Map, and Main Menu.
 func _fill_row(after_game: bool) -> void:
 	for c in _row.get_children():
 		c.queue_free()
+	if not after_game:
+		match Session.mode:
+			"campaign": _row_button("Back", Session.go_world_map)
+			"skirmish": _row_button("Back", Session.go_random_setup)
+			_: _row_button("Back", Session.go_main_menu)
+		return
 	if Session.mode == "campaign":
-		_row_button("World Map" if after_game else "Back to World Map", Session.go_world_map)
+		_row_button("World Map", Session.go_world_map)
 	elif Session.mode == "skirmish":
-		if after_game:
-			_row_button("New Random Map", Session.new_random_map)
-		else:
-			_row_button("Back", Session.go_random_setup)
+		_row_button("New Random Map", Session.new_random_map)
 	_row_button("Main Menu", Session.go_main_menu)
 
 
@@ -99,6 +104,7 @@ func _build_esc_menu() -> void:
 	_menu.theme = UiTheme.make()
 	_menu.visible = false
 	add_child(_menu)
+	UiScale.fit_layer(self, _menu)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_menu.add_child(center)
@@ -119,10 +125,12 @@ func _build_esc_menu() -> void:
 	v.add_child(d)
 	var resume := _menu_button(v, "Resume")
 	resume.pressed.connect(_close)
+	# Save & Quit: the match is suspended and can be resumed later (once).
+	_menu_button(v, "Save & Quit").pressed.connect(func() -> void: Session.save_and_quit(_world))
 	if Session.mode == "campaign":
 		_menu_button(v, "World Map").pressed.connect(Session.go_world_map)
 	_menu_button(v, "Main Menu").pressed.connect(Session.go_main_menu)
-	var hint := UiTheme.label("Esc to resume  ·  progress on this map is lost when you leave", 13, UiTheme.MUTED)
+	var hint := UiTheme.label("Esc to resume  ·  leaving without Save & Quit loses this map's progress", 13, UiTheme.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
 
@@ -136,7 +144,8 @@ func _menu_button(parent: Control, text: String) -> Button:
 
 # --- Test hooks -----------------------------------------------------------------------------
 
-## --ui-end=win|lose: end the game after 2 s (result card); --ui-esc: begin and open the Esc menu.
+## --ui-end=win|lose: end the game after 2 s (result card); --ui-begin: press Begin;
+## --ui-esc: begin and open the Esc menu.
 func _test_hooks() -> void:
 	var args := Session.ui_args
 	if args.has("ui-end"):
@@ -147,6 +156,10 @@ func _test_hooks() -> void:
 			if Game.kingdom != null:
 				Game.elapsed = 754.0
 				Game.kingdom.finish(str(args["ui-end"]) != "lose"))
+	if args.has("ui-begin"):
+		get_tree().create_timer(1.0).timeout.connect(func() -> void:
+			_hud.overlay.visible = false
+			_hud.begin_pressed.emit())
 	if args.has("ui-esc"):
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			_hud.overlay.visible = false

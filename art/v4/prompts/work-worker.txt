@@ -1,0 +1,9 @@
+Image 1 is a pixel-art walking sprite sheet of a town worker (tan cloth cap, beard, linen shirt, brown leather vest, tool pouch, wooden-handled hammer): 5 rows, one row per facing direction (labels on the left: south, south-east, east, north-east, north), 4 frames per row.
+Image 2 is our concept art of this worker (the last small sprite hammers at a timber scaffold).
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row, 4 frames per row, same character size and spacing.
+IMPORTANT: all 4 frames in a row face the SAME direction as that row of image 1 (row 1 all facing the viewer, row 2 all down-right, row 3 all right in profile, row 4 all up-right showing his back, row 5 all away from the viewer showing his back). Only his arms and the hammer move; his feet stay where they are.
+Each row is now a looping WORK animation facing that row's direction: he is HAMMERING / REPAIRING a building in front of him, holding the hammer in his right hand: frame 1: hammer raised high above his shoulder, slightly leaning back; frame 2: swinging the hammer forward; frame 3: the hammer strikes forward-down at chest height toward the facing direction, body leaning in; frame 4: hammer bouncing back up halfway. Feet planted, he does not walk. Do NOT draw the building, beam or anvil he hits, only the man.
+In the north rows we see his back while he hammers away from the viewer; in the south row he hammers toward the viewer; east is a true side profile.
+Same man in every frame, identical design and colors to image 1.
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines, sparks or dust. Remove all text and labels. Only the sprites on green.

@@ -6,7 +6,7 @@ extends AnimatedSprite2D
 
 const DIRS := ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
 const MIRROR := {"E": "W", "W": "E", "NE": "NW", "NW": "NE", "SE": "SW", "SW": "SE", "N": "N", "S": "S"}
-const FPS := {"walk": 10.0, "attack": 10.0, "death": 7.0}
+const FPS := {"walk": 10.0, "attack": 10.0, "death": 7.0, "work": 8.0}
 ## Walk animations are played at FPS.walk for a unit moving at this speed and scaled with
 ## the unit's actual speed, so feet don't slide.
 const WALK_REF_SPEED := 60.0
@@ -57,11 +57,18 @@ static func frames_for(kind: String) -> SpriteFrames:
 			var n := "%s_%s" % [anim, d]
 			sf.add_animation(n)
 			sf.set_animation_speed(n, FPS[anim])
-			sf.set_animation_loop(n, anim == "walk")
+			sf.set_animation_loop(n, anim == "walk" or anim == "work")
 			for t in textures:
 				sf.add_frame(n, t)
 	_cache[kind] = sf
 	return sf
+
+
+func _has_base(base: String) -> bool:
+	for n in sprite_frames.get_animation_names():
+		if String(n).begins_with(base + "_"):
+			return true
+	return false
 
 
 static func dir_name(v: Vector2) -> String:
@@ -92,6 +99,9 @@ func _update(force: bool) -> void:
 	var base := "walk"
 	if unit.dead:
 		base = "death"
+	elif unit.working:
+		# Workers hammering: their own "work" animation, else the attack one.
+		base = "work" if _has_base("work") else "attack"
 	elif unit.attack_anim_left > 0.0:
 		base = "attack"
 	var dir := dir_name(unit.facing)

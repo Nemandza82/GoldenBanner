@@ -176,7 +176,7 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   Postojeće vrste za sada imaju jedan izgled.
 - **Nove zgrade (2026-11-28):** kula (`guard_tower`), pijaca (`marketplace`), ceh rendžera
   (`guild_ranger`, nivo 4 = izgled III), groblje (`graveyard`) i pećina (`cave`), svaka sa 3 nivoa po
-  konceptima `Fearbane Buildings Concepts 2`, `Graveyard Building Concept`, `Mountain Cave Building
+  konceptima `Fearbane Buildings Concept Sheet 2`, `Graveyard Building Concept`, `Mountain Cave Building
   Concept`. Izvori, promptovi, isečci i skripte su u `art/buildings-new/` (`crops.py`,
   `make_prompts.py`, `gen.py`, `light_fixes.py`, `icons.py`, `sheets.py`), izvori za export
   `art/env/src/<kind>_l<N>-v3.png`; podaci u `LEVEL_KINDS` u `export_buildings.py`. Model je ovaj put

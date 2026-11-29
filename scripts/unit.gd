@@ -44,6 +44,8 @@ var projectile: String = "arrow"
 var projectile_speed: float = Config.ARROW_SPEED
 ## Stand-in art for kinds without sprites: {"art": kind, "tint": Color, "scale": float}.
 var placeholder: Dictionary = {}
+## Busy with a job on the spot (workers hammering): the view plays "work" (or "attack").
+var working: bool = false
 ## Selection ring radii on the ground (footprint of the unit).
 var ring_radii: Vector2 = Vector2(16, 8)
 

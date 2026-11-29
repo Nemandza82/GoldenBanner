@@ -9,19 +9,18 @@ static func info() -> Dictionary:
 		"description": ("Wolves howl in the hills while raiders strike your borders. "
 			+ "Clear out every lair."),
 		"objective": "Destroy all monster lairs",
-		"size": Vector2(2752, 1536),
+		"size": Vector2(3104, 1760),
 		"starting_gold": 480,
-		"max_castle_level": 1,
+		"max_castle_level": 2,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
 		"raids": {"first": 190.0, "interval": 124.0, "size": 5, "growth": 3, "level": 1, "level_growth": 0.85, "pack": ["wolf"], "size_cap": 11},
 		"grace_period": 75.0,
 		"den_growth_interval": 150.0,
 		"den_growth_cap": 1,
-		"buildings": ["guild_warrior", "tavern", "guard_tower"],
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "marketplace", "guild_ranger"],
 		"new": [
-			{"icon": "res://assets/buildings/blacksmith.png", "caption": "NEW BUILDING", "text": "Guard Tower: shoots monsters near town"},
-			{"icon": "res://assets/buildings/tavern.png", "caption": "NEW BUILDING", "text": "Tavern: recruit Rogues, heroes rest here"},
-			{"icon": "res://assets/ui/portrait_rogue.png", "caption": "NEW HERO", "text": "Rogue: greedy, bolts when crowded"},
+			{"icon": "res://assets/ui/portrait_rogue.png", "caption": "NEW HERO", "text": "Rangers' Guild: archers who keep their distance"},
+			{"icon": "res://assets/buildings/tavern.png", "caption": "NEW BUILDING", "text": "Marketplace: heroes buy healing potions"},
 		],
 	}
 

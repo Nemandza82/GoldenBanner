@@ -152,8 +152,6 @@ func reward_amount() -> int:
 func _shown_actions(e: Entity) -> Array[String]:
 	var out: Array[String] = []
 	for a in e.actions():
-		if a == "upgrade" and Game.kingdom != null and Game.kingdom.max_castle_level() <= 1:
-			continue
 		out.append(a)
 	return out
 
@@ -174,9 +172,6 @@ func select(e: Entity) -> void:
 		visible = false
 		return
 	for a in e.actions():
-		# No upgrades at all on this map (max level 1): don't show a locked button.
-		if a == "upgrade" and Game.kingdom != null and Game.kingdom.max_castle_level() <= 1:
-			continue
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE

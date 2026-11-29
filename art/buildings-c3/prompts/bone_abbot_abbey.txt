@@ -1,0 +1,10 @@
+Image 1 is the approved concept of the "Bone Abbot's Abbey" Bone Abbot's abbey (a boss lair) for an isometric dark-medieval pixel-art strategy game. Images 2 and 3 are finished in-game sprites from the same game (the castle and the wolf den): copy their camera angle (classic 2:1 isometric, same height and tilt), their pixel-art rendering style, dark outline, palette and lighting (soft light from the upper left, warm glowing windows and flames).
+
+Draw ONE game sprite of the "Bone Abbot's Abbey" Bone Abbot's abbey (a boss lair) exactly as designed in image 1: a desecrated ruined gothic stone abbey with a bell gable, a tall gothic window with candlelight, an arched doorway glowing deep red inside, stone steps, hooded stone monk statues, rib bones and skulls in niches, candles, crumbling arches.
+Keep the same side, orientation and viewpoint as image 1 (do not mirror or rotate it). The entrance faces the viewer on the lower right side as in image 1. Use the same dark, desaturated dusk palette as images 2 and 3 (muted colours, not bright or saturated).
+
+Important:
+- NO trees, NO bushes, NO grass tufts, NO reeds around it (only what is part of the design itself), NO cobblestone, NO paved yard, NO ground platform, NO base slab, NO plinth, NO tile under it. The lair stands directly on nothing, as a cut-out sprite placed on the game terrain; a little dark earth may show just inside the entrance, but there is NO ground around it, NO slab, NO thick base with side faces, NO pond or swamp water around it. It is NOT a diorama: do not draw an isometric block or cube of earth under it; the rocks, roots and walls simply end at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

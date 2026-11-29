@@ -34,6 +34,14 @@ var _result_file: String = ""
 var _probe_door: bool = false
 ## Regression probe: heroes of a destroyed guild move into the rebuilt guild and count.
 var _probe_orphans: bool = false
+## Probe: exclusive buildings (two existing kinds as a stand-in) and workers speeding up builds.
+var _probe_features: bool = false
+## Suspend / resume: the saved match being resumed ({} = new game) and test hooks
+## (--suspend-at=<s> --suspend-file=<path>: suspend at that game time and quit;
+## --resume-file=<path>: resume it directly).
+var _resume: Dictionary = {}
+var _suspend_file: String = ""
+var _suspend_at: float = -1.0
 ## Test hook --roster: open the hero roster (for screenshots).
 var _open_roster: bool = false
 var _probe_hero: Hero = null
@@ -61,6 +69,14 @@ func _ready() -> void:
 			Engine.time_scale = float(a.trim_prefix("--speed="))
 		elif a == "--roster":
 			_open_roster = true
+		elif a.begins_with("--resume-file="):
+			_resume = SaveGame.load_file(a.trim_prefix("--resume-file="))
+		elif a.begins_with("--suspend-file="):
+			_suspend_file = a.trim_prefix("--suspend-file=")
+		elif a.begins_with("--suspend-at="):
+			_suspend_at = float(a.trim_prefix("--suspend-at="))
+		elif a == "--probe-features":
+			_probe_features = true
 		elif a == "--probe-orphans":
 			_probe_orphans = true
 		elif a == "--probe-door":
@@ -95,6 +111,20 @@ func _ready() -> void:
 			Game.campaign_index = MapGen.CAMPAIGN.find(map_arg)
 	_first_start = false
 
+	if not Session.resume_data.is_empty():
+		_resume = Session.resume_data
+		Session.resume_data = {}
+	var resume_size := Vector2.ZERO
+	var resume_difficulty := -1
+	if not _resume.is_empty():
+		# Resuming: the same map is regenerated from its id, seed, size and difficulty.
+		var meta: Dictionary = _resume["meta"]
+		Game.skirmish = bool(meta["skirmish"])
+		Game.campaign_index = int(meta["campaign_index"])
+		seed_value = int(meta["seed"])
+		map_arg = str(meta["map_id"])
+		resume_size = meta["size"]
+		resume_difficulty = int(meta["difficulty"])
 	# A fresh random layout every start (the seed is printed so a layout can be repeated).
 	Game.campaign_index = clampi(Game.campaign_index, 0, MapGen.CAMPAIGN.size() - 1)
 	if seed_value < 0:
@@ -105,7 +135,10 @@ func _ready() -> void:
 		map_id = MapGen.CAMPAIGN[seed_value % MapGen.CAMPAIGN.size()]
 	if Session.active() and not Game.skirmish:
 		map_id = Session.map_id # [Session] the world map node's map
-	var layout := MapGen.generate_map(map_id, seed_value, Session.map_size(seed_value, Game.skirmish))
+	if not _resume.is_empty():
+		map_id = str(_resume["meta"]["map_id"])
+	var size := resume_size if not _resume.is_empty() else Session.map_size(seed_value, Game.skirmish)
+	var layout := MapGen.generate_map(map_id, seed_value, size)
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
 	if Game.skirmish:
@@ -115,7 +148,7 @@ func _ready() -> void:
 		Game.map_info["max_castle_level"] = 3
 		Game.map_info["new"] = []
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
-	Difficulty.apply(layout, Game.map_info, Session.difficulty(Game.skirmish))
+	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))
 	Game.reset(layout.rect(), self)
 	print("map=%s seed=%d theme=%s dens=%d bridges=%d" % [map_id, seed_value, layout.theme,
 		layout.dens.size(), layout.bridges.size()])
@@ -126,11 +159,20 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	_build_terrain(layout)
-	castle = _place("castle", layout.town)
-	for d in layout.dens:
-		var den := Building.new().setup(d.get("lair", "lair"), d)
-		den.position = d["pos"]
-		add_child(den)
+	var restored: Array[Building] = []
+	if _resume.is_empty():
+		castle = _place("castle", layout.town)
+		for i in layout.dens.size():
+			var d: Dictionary = layout.dens[i]
+			var den := Building.new().setup(d.get("lair", "lair"), d)
+			den.position = d["pos"]
+			den.set_meta("den_index", i)
+			add_child(den)
+	else:
+		restored = SaveGame.restore_buildings(self, _resume, layout)
+		for i in restored.size():
+			if bool(_resume["buildings"][i]["castle"]):
+				castle = restored[i]
 
 	kingdom = Kingdom.new().setup(self, castle)
 	add_child(kingdom)
@@ -186,10 +228,19 @@ func _ready() -> void:
 		hud.toast(kingdom.try_action(t, a, amount)))
 	# Heroes the castle starts with (map info "starting_heroes": {class: count}); they don't
 	# take guild slots.
-	var start: Dictionary = Game.map_value("starting_heroes", {})
+	var start: Dictionary = Game.map_value("starting_heroes", {}) if _resume.is_empty() else {}
 	for cls: String in start:
 		for i in int(start[cls]):
 			kingdom.spawn_hero(cls, castle)
+	if not _resume.is_empty():
+		SaveGame.restore_rest(self, _resume, restored)
+		kingdom.update_fog()
+		hud.overlay.visible = false
+		get_tree().paused = false
+		kingdom.started = true
+		Game.say("Welcome back! The battle continues.")
+		print("RESUMED " + _snapshot())
+		return
 	kingdom.update_fog()
 	if _autoplay:
 		# Reachability check (debug): can heroes walk from the castle to every den?
@@ -412,7 +463,39 @@ func _on_finished(won: bool, text: String) -> void:
 
 # --- Test hooks -------------------------------------------------------------------------
 
+## Writes the match to the suspend slot (Save & Quit, or closing the window mid-match).
+func suspend() -> bool:
+	if kingdom == null or not kingdom.started or Game.over:
+		return false
+	var path := _suspend_file if _suspend_file != "" else Session.suspend_path()
+	var ok := SaveGame.save(self, path)
+	print("SUSPENDED %s -> %s" % [_snapshot(), path])
+	return ok
+
+
+func _notification(what: int) -> void:
+	# Quitting the app mid-match suspends it automatically.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		suspend()
+
+
+## Counts for the suspend/resume test.
+func _snapshot() -> String:
+	var lv := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		lv += (h as Hero).level
+	return "t=%d gold=%d heroes=%d hero_levels=%d buildings=%d dens=%d monsters=%d workers=%d" % [
+		int(Game.elapsed), Game.gold, get_tree().get_nodes_in_group("heroes").size(), lv,
+		get_tree().get_nodes_in_group("buildings").size(), get_tree().get_nodes_in_group("lairs").size(),
+		get_tree().get_nodes_in_group("monsters").size(), get_tree().get_nodes_in_group("workers").size()]
+
+
 func _test_hooks(delta: float) -> void:
+	if _suspend_at >= 0.0 and Game.elapsed >= _suspend_at:
+		_suspend_at = -1.0
+		suspend()
+		get_tree().quit()
+		return
 	if _open_roster and _shot_path != "" and _clock >= _shot_time - 1.0:
 		_open_roster = false
 		hud.roster.toggle()
@@ -421,6 +504,9 @@ func _test_hooks(delta: float) -> void:
 	if _probe_orphans:
 		_probe_orphans = false
 		_run_orphan_probe()
+	if _probe_features and kingdom.started:
+		_probe_features = false
+		_run_feature_probe()
 	if _autoplay and not Game.over:
 		_auto_next -= delta
 		if _auto_next <= 0.0:
@@ -472,6 +558,28 @@ func _run_orphan_probe() -> void:
 	var after := hud.panel._buttons.has("cancel_upgrade")
 	print("PROBE cancel button: during=%s after=%s level=%d -> %s" % [during, after, g2.level,
 		"PASS" if during and not after and g2.level == 2 else "FAIL"])
+	get_tree().quit()
+
+
+func _run_feature_probe() -> void:
+	# Exclusive: make Tavern and Rangers' Guild rivals for this test, build a Tavern.
+	kingdom.exclusive_override = {"tavern": ["guild_ranger"], "guild_ranger": ["tavern"]}
+	var tav := Building.new().setup("tavern")
+	tav.position = _free_spot("tavern")
+	add_child(tav)
+	var why := kingdom.build_blocked("guild_ranger")
+	print("PROBE exclusive: guild_ranger -> \"%s\" -> %s" % [why, "PASS" if why.begins_with("Your kingdom follows") else "FAIL"])
+	# Workers: a Warriors' Guild (8 s alone) must finish clearly faster with the workers on it.
+	Game.gold = 2000
+	var start := Game.elapsed
+	print("  ", kingdom.try_place_building("guild_warrior", _free_spot("guild_warrior")))
+	var g := _buildings_of("guild_warrior")[0]
+	while g.constructing and Game.elapsed - start < 20.0:
+		await get_tree().process_frame
+	var took := Game.elapsed - start
+	var workers := get_tree().get_nodes_in_group("workers").size()
+	print("PROBE workers: count=%d/%d guild built in %.1f s (8 s alone) -> %s" % [workers, kingdom.max_workers(), took,
+		"PASS" if workers == kingdom.max_workers() and took < 7.5 else "FAIL"])
 	get_tree().quit()
 
 

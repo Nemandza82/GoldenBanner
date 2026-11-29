@@ -14,6 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, 'tools/art')
 from pixel_standard import key_green, find_sprites, to_world, save_png  # noqa: E402
+from tone_match import tone_match  # noqa: E402
 
 SRC = Path('art/terrain/src')
 OUT = Path('assets/terrain/props')
@@ -61,7 +62,76 @@ PROPS = {
         'bankrock_0': ('bankrock', [42], 'w', 22), 'bankrock_1': ('bankrock', [43], 'w', 18), 'bankrock_2': ('bankrock', [45], 'w', 16),
         'branch_0': ('branch', [44], 'w', 20),
     },
+    # 2026-11-29 terrain enrichment (lit from the front-right, see ART-STANDARD.md)
+    'veg': {
+        'fern_0': ('fern', [4], 'w', 22), 'fern_1': ('fern', [5], 'w', 26), 'fern_2': ('fern', [6], 'w', 26),
+        'tallgrass_0': ('tallgrass', [7, 0, 1, 2, 3, 8], 'h', 22), 'tallgrass_1': ('tallgrass_dry', [9], 'h', 24),
+        'clover_0': ('clover', [10], 'w', 18),
+        'flowers_3': ('flowers', [11], 'w', 14), 'flowers_4': ('flowers', [12, 13], 'w', 14),
+        'flowers_5': ('flowers', [14], 'w', 13), 'flowers_6': ('poppies', [15], 'w', 14),
+        'thistle_0': ('thistle', [16], 'h', 18), 'thistle_1': ('thistle', [17], 'h', 20),
+        'shrub_0': ('shrub', [18], 'w', 24), 'shrub_1': ('shrub', [19], 'w', 26), 'shrub_2': ('shrub_autumn', [20], 'w', 24),
+        'moss_0': ('moss', [21, 23, 24], 'w', 42), 'moss_1': ('moss', [22], 'w', 44),
+        'sapling_0': ('sapling', [25], 'h', 46), 'sapling_1': ('sapling', [26], 'h', 50),
+        'sapling_2': ('sapling', [27], 'h', 52), 'sapling_3': ('sapling_autumn', [28], 'h', 48),
+        'sapling_4': ('sapling_pine', [29], 'h', 36), 'sapling_5': ('sapling_pine', [30], 'h', 30),
+        'bramble_0': ('bramble', [31], 'w', 38), 'bramble_1': ('bramble', [32], 'w', 42),
+        'nettle_0': ('weeds', [33], 'h', 20), 'heather_0': ('weeds', [34], 'w', 22),
+    },
+    'nature': {
+        'log_1': ('log', [0], 'w', 56), 'log_2': ('log', [1], 'w', 52), 'log_3': ('log', [2], 'w', 34),
+        'stump_1': ('stump', [3], 'w', 30), 'stump_2': ('stump', [4], 'w', 20),
+        'mossrock_0': ('mossrock', [5], 'w', 58), 'mossrock_1': ('mossrock', [6], 'w', 42),
+        'mossrock_2': ('mossrock', [7], 'w', 32), 'mossrock_3': ('mossrock', [8], 'w', 22),
+        'mossrock_4': ('mossrock', [9], 'w', 16),
+        'pebbles_0': ('pebbles', [13, 14, 21], 'w', 14), 'pebbles_1': ('pebbles', [18, 11, 22, 10], 'w', 18),
+        'pebbles_2': ('pebbles', [12, 20, 15, 19], 'w', 16),
+        'flatstone_2': ('flatstone', [16], 'w', 22), 'flatstone_3': ('flatstone', [17], 'w', 24),
+        'mushrooms_2': ('mushrooms', [26, 32], 'w', 12), 'mushrooms_3': ('mushrooms', [27, 33, 34], 'w', 12),
+        'mushrooms_4': ('mushrooms', [28], 'w', 11),
+        'fairyring_0': ('fairyring', [24, 25, 29, 30, 35, 36, 37, 38, 39], 'w', 26),
+        'twigs_0': ('twigs', [23, 31], 'w', 26), 'twigs_1': ('twigs', [40, 41], 'w', 26),
+        'leaves_0': ('leaves', [42, 43, 47, 48], 'w', 30),
+        'bone_0': ('bone', [44], 'w', 14), 'hide_0': ('hide', [45], 'w', 30), 'cairn_0': ('cairn', [46], 'h', 24),
+    },
+    'village': {
+        'fence_0': ('fence_up', [0], 'w', 48), 'fence_1': ('fence_down', [1], 'w', 48),
+        'fence_2': ('fence_broken', [2], 'w', 20), 'fence_3': ('fence_broken', [4], 'w', 16),
+        'signpost_0': ('signpost', [3], 'h', 34),
+        'cart_0': ('cart', [5], 'w', 50), 'well_0': ('well', [6], 'h', 50),
+        'haystack_0': ('haystack', [7], 'w', 44), 'haybale_0': ('haybale', [8], 'w', 24),
+        'barrels_0': ('barrels', [9], 'w', 22), 'crates_0': ('crates', [10], 'w', 26),
+        'woodpile_0': ('woodpile', [11], 'w', 28), 'sacks_0': ('sacks', [12], 'w', 20),
+        'campfire_0': ('campfire', [13], 'w', 28), 'campfire_1': ('campfire_ember', [14], 'w', 28),
+        'trough_0': ('trough', [15], 'w', 30), 'wheelbarrow_0': ('wheelbarrow', [16], 'w', 28),
+        'milestone_0': ('milestone', [17], 'h', 18), 'wheel_0': ('wheel', [19], 'w', 22),
+        'chopblock_0': ('chopblock', [20], 'w', 22),
+    },
+    'water': {
+        'lily_0': ('lily', [4, 7], 'w', 30), 'lily_1': ('lily', [0, 1, 8, 9], 'w', 30),
+        'lily_2': ('lily', [5, 2, 10], 'w', 30), 'lily_3': ('lily', [6, 3, 11], 'w', 28),
+        'reeds_2': ('reeds', [12], 'h', 30), 'reeds_3': ('reeds', [13], 'h', 30), 'reeds_4': ('reeds', [14], 'h', 26),
+        'rushes_0': ('rushes', [15], 'h', 18), 'rushes_1': ('rushes', [16], 'h', 14), 'rushes_2': ('rushes', [35], 'h', 22),
+        'wetstone_0': ('bankrock', [17], 'w', 18), 'wetstone_1': ('bankrock', [18], 'w', 22),
+        'wetstone_2': ('bankrock', [19], 'w', 16), 'wetstone_3': ('bankrock', [20], 'w', 20),
+        'stepstones_0': ('stepstones', [21, 22], 'w', 26),
+        'puddle_0': ('puddle', [29, 25], 'w', 24), 'puddle_1': ('puddle', [26, 30], 'w', 32),
+        'puddle_2': ('puddle', [27, 24, 31], 'w', 44), 'puddle_3': ('puddle', [28, 23, 32], 'w', 56),
+        'driftwood_0': ('driftwood', [33], 'w', 40), 'mooring_0': ('mooring', [34], 'h', 26),
+    },
 }
+
+# Sheets drawn brighter than the game: one tone_match over the whole sheet (all props of a
+# sheet keep their relative values), see docs/ART-STANDARD.md "Tone match".
+TONE = {
+    'veg': dict(strength=0.55, ref='terrain', sat=0.95),
+    'nature': dict(strength=0.65, ref='terrain', sat=0.85),
+    'village': dict(strength=0.45, ref='terrain', sat=0.9),
+    'water': dict(strength=0.5, ref='terrain', sat=0.85),
+}
+# RGB gain after the tone match: plants sit near the value of the old bushes and pines
+# (Lab L ~15-20), stones a little brighter.
+GAIN = {'veg': 0.78, 'nature': 0.85, 'village': 0.88, 'water': 0.85}
 
 
 # The AI drew the conifers teal (hue ~75, sat ~140 in OpenCV HSV); the concept pines are
@@ -102,6 +172,9 @@ def main() -> None:
     for sheet, props in PROPS.items():
         rgba = key_green(Image.open(SRC / f'sheet-{sheet}.png'))
         boxes, lab = blobs(rgba)
+        if sheet in TONE:
+            rgba = tone_match(rgba, **TONE[sheet])
+            rgba[..., :3] = np.clip(rgba[..., :3].astype(np.float32) * GAIN[sheet], 0, 255).astype(np.uint8)
         for name, (cat, idx, axis, size) in props.items():
             keep = np.zeros(lab.shape, bool)
             for i in idx:

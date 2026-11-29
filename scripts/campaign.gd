@@ -4,20 +4,32 @@ extends RefCounted
 ##
 ## Rules: the "start" nodes are unlocked from the beginning; winning a node unlocks its "next"
 ## nodes; every unlocked or completed node can be played again. Nodes without a map are shown
-## as "Coming soon".
+## as "Coming soon". A node's display name is its map's name (map info "name").
 ##
-## Progress lives in user://progress.cfg, section [nodes]: node id -> {"completed": bool,
+## Profiles: up to MAX_PROFILES campaigns, one file each (user://campaign_<slot>.cfg) with
+## [profile] name / created / last_played (unix time) and [nodes]: node id -> {"completed": bool,
 ## "best_time": seconds of the fastest win (-1 = unknown), "wins": int, "plays": int}.
-## Older saves only had [campaign] unlocked (index into MapGen.CAMPAIGN) and completed (map
-## ids); those are merged in on every load (a node counts as completed when its map was), so no
-## progress is lost and the old keys keep working for direct command-line starts.
+## user://profiles.cfg remembers the last used slot. The first time, the old user://progress.cfg
+## is copied into profile 1 (it stays in place for direct command-line starts).
+## Old saves only had [campaign] unlocked (index into MapGen.CAMPAIGN) and completed (map ids);
+## those are merged in on every load (a node counts as completed when its map was).
+## Without any profile (direct test starts) progress goes to user://progress.cfg as before.
 
 const DATA_PATH := "res://data/campaign.json"
 const DEFAULT_PROGRESS_PATH := "user://progress.cfg"
+const PROFILE_FILE := "campaign_%d.cfg"
+const PROFILES_INDEX_FILE := "profiles.cfg"
+const MAX_PROFILES := 5
 
 static var progress_path: String = DEFAULT_PROGRESS_PATH
 ## Test mode: progress is not written back (screenshots with fake progress).
 static var read_only: bool = false
+## Active profile slot (1..MAX_PROFILES), 0 = none (legacy progress.cfg).
+static var slot: int = 0
+static var _resolved: bool = false
+## Folder of the profile files (tests point it elsewhere with use_profile_dir).
+static var _dir: String = "user://"
+static var _legacy_path: String = DEFAULT_PROGRESS_PATH
 static var _data: Dictionary = {}
 static var _nodes: Array[Dictionary] = []
 static var _progress: Dictionary = {}
@@ -53,6 +65,31 @@ static func node_pos(n: Dictionary) -> Vector2:
 
 static func is_playable(n: Dictionary) -> bool:
 	return str(n.get("map", "")) != ""
+
+
+## Display name: the map's name (an optional "name" in the data overrides it).
+static func display_name(n: Dictionary) -> String:
+	if n.has("name"):
+		return str(n["name"])
+	if is_playable(n):
+		return str(MapGen.map_info(str(n["map"])).get("name", n["id"]))
+	return str(n.get("id", ""))
+
+
+static func playable_count() -> int:
+	var total := 0
+	for n in nodes():
+		if is_playable(n):
+			total += 1
+	return total
+
+
+static func completed_count() -> int:
+	var done := 0
+	for n in nodes():
+		if is_playable(n) and is_completed(str(n["id"])):
+			done += 1
+	return done
 
 
 static func is_completed(id: String) -> bool:
@@ -134,8 +171,10 @@ static func disable_saving() -> void:
 	read_only = true
 
 
-## Test hook: read and write progress in another file.
+## Test hook: read and write progress in another file (no profile).
 static func use_progress_path(path: String) -> void:
+	_resolved = true
+	slot = 0
 	progress_path = path
 	reload()
 
@@ -150,6 +189,8 @@ static func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.load(progress_path) # keep other sections (and the legacy [campaign] keys)
+	if slot > 0:
+		cfg.set_value("profile", "last_played", int(Time.get_unix_time_from_system()))
 	if cfg.has_section("nodes"):
 		cfg.erase_section("nodes")
 	for id: String in _progress:
@@ -167,12 +208,170 @@ static func save() -> void:
 	cfg.save(progress_path)
 
 
+# --- Profiles --------------------------------------------------------------------------------
+
+static func profile_path(s: int) -> String:
+	return _dir.path_join(PROFILE_FILE % s)
+
+
+static func _index_path() -> String:
+	return _dir.path_join(PROFILES_INDEX_FILE)
+
+
+## Test hook: keep profiles (and the legacy progress.cfg to migrate) in another folder.
+static func use_profile_dir(dir: String) -> void:
+	_dir = dir
+	_legacy_path = dir.path_join("progress.cfg")
+	_resolved = false
+	_loaded = false
+
+
+static func profile_exists(s: int) -> bool:
+	return FileAccess.file_exists(profile_path(s))
+
+
+## All slots: {slot, exists, name, done, total, last_played (unix, 0 = never)}.
+static func list_profiles() -> Array[Dictionary]:
+	_ensure()
+	var out: Array[Dictionary] = []
+	var total := playable_count()
+	for s in range(1, MAX_PROFILES + 1):
+		var info := {"slot": s, "exists": false, "name": "", "done": 0, "total": total, "last_played": 0}
+		var cfg := ConfigFile.new()
+		if cfg.load(profile_path(s)) == OK:
+			info["exists"] = true
+			info["name"] = str(cfg.get_value("profile", "name", "Profile %d" % s))
+			info["last_played"] = int(cfg.get_value("profile", "last_played", 0))
+			var prog := _read_progress(cfg)
+			var done := 0
+			for id: String in prog:
+				var n := node(id)
+				if not n.is_empty() and is_playable(n) and bool((prog[id] as Dictionary).get("completed", false)):
+					done += 1
+			info["done"] = done
+		out.append(info)
+	return out
+
+
+## The most recently used existing profile slot, 0 = none.
+static func last_slot() -> int:
+	_resolve()
+	var cfg := ConfigFile.new()
+	cfg.load(_index_path())
+	var s := int(cfg.get_value("profiles", "last", 0))
+	if s > 0 and profile_exists(s):
+		return s
+	var best := 0
+	var best_t := -1
+	for i in range(1, MAX_PROFILES + 1):
+		var c := ConfigFile.new()
+		if c.load(profile_path(i)) == OK and int(c.get_value("profile", "last_played", 0)) > best_t:
+			best_t = int(c.get_value("profile", "last_played", 0))
+			best = i
+	return best
+
+
+## First empty slot, 0 = all full.
+static func free_slot() -> int:
+	for i in range(1, MAX_PROFILES + 1):
+		if not profile_exists(i):
+			return i
+	return 0
+
+
+static func select_profile(s: int) -> void:
+	_resolved = true
+	slot = s
+	progress_path = profile_path(s)
+	read_only = false
+	var cfg := ConfigFile.new()
+	cfg.load(_index_path())
+	cfg.set_value("profiles", "last", s)
+	cfg.save(_index_path())
+	reload()
+
+
+## A new, empty campaign in slot `s` (replaces whatever was there) and makes it active.
+static func create_profile(s: int, profile_name: String) -> void:
+	var cfg := ConfigFile.new()
+	var now := int(Time.get_unix_time_from_system())
+	cfg.set_value("profile", "name", profile_name)
+	cfg.set_value("profile", "created", now)
+	cfg.set_value("profile", "last_played", now)
+	cfg.save(profile_path(s))
+	select_profile(s)
+
+
+static func active_profile_name() -> String:
+	_ensure()
+	if slot <= 0:
+		return ""
+	var cfg := ConfigFile.new()
+	cfg.load(progress_path)
+	return str(cfg.get_value("profile", "name", "Profile %d" % slot))
+
+
+## Marks the active profile as just played.
+static func touch() -> void:
+	_ensure()
+	if slot <= 0 or read_only:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(progress_path)
+	cfg.set_value("profile", "last_played", int(Time.get_unix_time_from_system()))
+	cfg.save(progress_path)
+
+
+## "Nov 29, 2026  14:05" in local time (0 -> "never").
+static func format_time(unix: int) -> String:
+	if unix <= 0:
+		return "never"
+	var bias := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var d := Time.get_datetime_dict_from_unix_time(unix + bias)
+	var months: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+	return "%s %d, %d  %02d:%02d" % [months[int(d["month"]) - 1], int(d["day"]), int(d["year"]), int(d["hour"]), int(d["minute"])]
+
+
+## Picks the progress file once: the last used profile (after the one-time migration of
+## progress.cfg into profile 1), else progress.cfg.
+static func _resolve() -> void:
+	if _resolved:
+		return
+	_resolved = true
+	_migrate_legacy()
+	var s := last_slot()
+	if s > 0:
+		slot = s
+		progress_path = profile_path(s)
+	else:
+		slot = 0
+		progress_path = _legacy_path
+
+
+static func _migrate_legacy() -> void:
+	var index := ConfigFile.new()
+	index.load(_index_path())
+	if bool(index.get_value("profiles", "migrated", false)):
+		return
+	index.set_value("profiles", "migrated", true)
+	var legacy := ConfigFile.new()
+	if free_slot() == 1 and legacy.load(_legacy_path) == OK:
+		var now := int(Time.get_unix_time_from_system())
+		legacy.set_value("profile", "name", "My Kingdom")
+		legacy.set_value("profile", "created", now)
+		legacy.set_value("profile", "last_played", now)
+		legacy.save(profile_path(1))
+		index.set_value("profiles", "last", 1)
+	index.save(_index_path())
+
+
 # --- Loading -------------------------------------------------------------------------------
 
 static func _ensure() -> void:
 	if _loaded:
 		return
 	_loaded = true
+	_resolve()
 	_data = {}
 	_nodes.clear()
 	var text := FileAccess.get_file_as_string(DATA_PATH)
@@ -192,13 +391,18 @@ static func _load_progress() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(progress_path) != OK:
 		return
+	_progress = _read_progress(cfg)
+
+
+## Node progress stored in `cfg`, with the old linear progress merged in: maps before the
+## "unlocked" index were won, and so were the maps in "completed".
+static func _read_progress(cfg: ConfigFile) -> Dictionary:
+	var progress := {}
 	if cfg.has_section("nodes"):
 		for id in cfg.get_section_keys("nodes"):
 			var v: Variant = cfg.get_value("nodes", id, {})
 			if v is Dictionary:
-				_progress[id] = (v as Dictionary).duplicate()
-	# Migration / merge of the old linear progress: maps before the "unlocked" index were won,
-	# and so were the maps in "completed".
+				progress[id] = (v as Dictionary).duplicate()
 	var won_maps: Array[String] = []
 	for v in cfg.get_value("campaign", "completed", []):
 		won_maps.append(str(v))
@@ -209,18 +413,20 @@ static func _load_progress() -> void:
 	for m in won_maps:
 		for n in _nodes:
 			var id := str(n["id"])
-			if str(n.get("map", "")) == m and not is_completed_raw(id):
-				var p: Dictionary = (_progress.get(id, {}) as Dictionary).duplicate()
+			if str(n.get("map", "")) == m and not bool((progress.get(id, {}) as Dictionary).get("completed", false)):
+				var p: Dictionary = (progress.get(id, {}) as Dictionary).duplicate()
 				p["completed"] = true
 				p["wins"] = maxi(1, int(p.get("wins", 0)))
 				if not p.has("best_time"):
 					p["best_time"] = -1.0
-				_progress[id] = p
+				progress[id] = p
 				break
+	return progress
 
 
 ## Chronicle of the fallen (all maps): [{name, class, level, kills, map, time}], newest last.
 static func fallen() -> Array:
+	_ensure()
 	var cfg := ConfigFile.new()
 	if cfg.load(progress_path) != OK:
 		return []
@@ -228,6 +434,7 @@ static func fallen() -> Array:
 
 
 static func add_fallen(entry: Dictionary) -> void:
+	_ensure()
 	if read_only:
 		return
 	var cfg := ConfigFile.new()
@@ -236,7 +443,3 @@ static func add_fallen(entry: Dictionary) -> void:
 	list.append(entry)
 	cfg.set_value("chronicle", "fallen", list)
 	cfg.save(progress_path)
-
-
-static func is_completed_raw(id: String) -> bool:
-	return bool((_progress.get(id, {}) as Dictionary).get("completed", false))

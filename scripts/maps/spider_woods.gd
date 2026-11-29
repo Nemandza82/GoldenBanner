@@ -9,20 +9,18 @@ static func info() -> Dictionary:
 		"description": ("Bandits hide in the caves of these woods and wolves hunt between the trees. "
 			+ "Rangers and a marketplace with healing potions will help your heroes hold out."),
 		"objective": "Destroy all monster lairs",
-		"size": Vector2(3104, 1760),
+		"size": Vector2(3488, 1952),
 		"starting_gold": 520,
-		"max_castle_level": 2,
+		"max_castle_level": 3,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
 		"raids": {"first": 180.0, "interval": 124.0, "size": 5, "growth": 3, "level": 1, "level_growth": 0.7, "pack": ["wolf", "bandit", "wolf", "bandit", "cave_troll"], "size_cap": 12},
 		"grace_period": 75.0,
 		"den_growth_interval": 140.0,
 		"den_growth_cap": 1,
-		"buildings": ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith"],
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "marketplace", "guild_ranger"],
 		"new": [
-			{"icon": "res://assets/ui/portrait_rogue.png", "caption": "NEW HERO", "text": "Rangers' Guild: archers who keep their distance"},
-			{"icon": "res://assets/buildings/tavern.png", "caption": "NEW BUILDING", "text": "Marketplace: heroes buy healing potions"},
-			{"icon": "res://assets/buildings/blacksmith.png", "caption": "NEW BUILDING", "text": "Blacksmith: heroes buy gear"},
-			{"icon": "res://assets/buildings/guild_warrior.png", "caption": "NEW", "text": "Upgrades to level 2: Shield Wall, Backstab"},
+			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Castle Lv3 Stronghold: a second guild of each type"},
+			{"icon": "res://assets/ui/portrait_wolf.png", "caption": "NEW ENEMIES", "text": "Bandits and cave trolls"},
 		],
 		"themes": ["spring", "summer", "autumn"], # a green or golden forest, never snowy
 	}

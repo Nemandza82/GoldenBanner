@@ -1,0 +1,18 @@
+[
+ {
+  "pos": [
+   107.6,
+   148.6
+  ],
+  "manual": true,
+  "kind": "window"
+ },
+ {
+  "pos": [
+   118.6,
+   163.5
+  ],
+  "manual": true,
+  "kind": "candle"
+ }
+]

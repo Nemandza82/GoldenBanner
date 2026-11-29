@@ -1,0 +1,18 @@
+[
+ {
+  "pos": [
+   143.0,
+   106.0
+  ],
+  "manual": true,
+  "kind": "window"
+ },
+ {
+  "pos": [
+   117.9,
+   116.5
+  ],
+  "manual": true,
+  "kind": "torch"
+ }
+]

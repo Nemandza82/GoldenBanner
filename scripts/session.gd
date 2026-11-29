@@ -13,6 +13,7 @@ extends Node
 
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 const WORLD_MAP := "res://scenes/world_map_screen.tscn"
+const CAMPAIGN_MENU := "res://scenes/campaign_menu.tscn"
 const RANDOM_SETUP := "res://scenes/random_map_setup.tscn"
 const GAME := "res://scenes/main.tscn"
 
@@ -32,12 +33,16 @@ var map_id: String = ""
 ## Random map settings: {"size": "S".."XL", "difficulty": 0..4 (Difficulty.NAMES),
 ## "seed": int (>= 0), "generator": "classic"}. Kept between games (the setup screen shows them).
 var random_settings: Dictionary = {"size": "M", "difficulty": Difficulty.NORMAL, "seed": -1, "generator": "classic"}
+## A suspended match being resumed (SaveGame data), read and cleared by main.gd.
+var resume_data: Dictionary = {}
 ## Command-line args after "--" that only drive the menus (any other arg starts the game directly).
 var ui_args: Dictionary = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_fit_window()
+	get_window().size_changed.connect(_fit_window)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ui"):
 			var kv := a.trim_prefix("--").split("=", true, 1)
@@ -47,6 +52,25 @@ func _ready() -> void:
 			random_settings["size"] = a.trim_prefix("--size=").to_upper()
 		elif a.begins_with("--difficulty="):
 			random_settings["difficulty"] = Difficulty.parse(a.trim_prefix("--difficulty="))
+	# Test hook: --ui-profile-dir=<folder> keeps campaign profiles out of user://.
+	if ui_args.has("ui-profile-dir"):
+		Campaign.use_profile_dir(str(ui_args["ui-profile-dir"]))
+
+
+## Pixel-perfect window scaling: the game is drawn at a whole-number scale k (1 world px = k
+## screen px) and the viewport is the window size / k, so any window is filled with no black
+## bars and no blurry fractional scaling. k = 1 up to 1920x1080 (1280x720 shows a smaller part
+## of the world at the same 1x), 2 from 3840x2160 (4K). The UI scales separately (UiScale).
+const PIXEL_BASE := Vector2(1920, 1080)
+
+
+func _fit_window() -> void:
+	var w := get_window()
+	var ws := Vector2(w.size)
+	if ws.x < 1.0 or ws.y < 1.0:
+		return
+	var k := maxf(1.0, floorf(minf(ws.x / PIXEL_BASE.x, ws.y / PIXEL_BASE.y)))
+	w.content_scale_size = Vector2i((ws / k).floor())
 
 
 ## Test hook: --ui-shot=<file.png> [--ui-shot-time=<sec>] saves a screenshot of whatever
@@ -62,7 +86,8 @@ func _process(delta: float) -> void:
 		var path := str(ui_args["ui-shot"])
 		ui_args.erase("ui-shot")
 		get_viewport().get_texture().get_image().save_png(path)
-		print("screenshot saved: ", path)
+		print("screenshot saved: %s (window %s, viewport %s, ui scale %.2f)" % [path, DisplayServer.window_get_size(),
+			get_viewport().get_visible_rect().size, UiScale.factor(self)])
 		get_tree().quit()
 
 
@@ -89,6 +114,7 @@ func start_campaign(id: String) -> void:
 	mode = "campaign"
 	node_id = id
 	map_id = str(node["map"])
+	Campaign.touch()
 	_change(GAME)
 
 
@@ -137,10 +163,72 @@ func difficulty(skirmish: bool) -> int:
 	return Difficulty.NORMAL
 
 
+## Second line of the intro card: where this map belongs and how hard it is.
+func intro_tag() -> String:
+	if mode == "campaign":
+		var n := Campaign.node(node_id)
+		return "Campaign  ·  Difficulty: %s" % str(n.get("difficulty", "Normal"))
+	if mode == "skirmish":
+		return "Random Map  ·  Size %s  ·  %s" % [str(random_settings.get("size", "M")),
+			Difficulty.name_of(int(random_settings.get("difficulty", Difficulty.NORMAL)))]
+	return "Random Map" if Game.skirmish else "Campaign"
+
+
 ## A game ended (called by main.gd): campaign results are saved on the world map node.
 func report_result(won: bool, seconds: float) -> void:
 	if mode == "campaign":
 		Campaign.record_result(node_id, won, seconds)
+
+
+# --- Suspend / resume (Save & Quit) -------------------------------------------------------
+
+## The suspend slot of the current game: one per campaign profile, one for random maps.
+func suspend_path() -> String:
+	if mode == "skirmish" or (mode == "" and Game.skirmish):
+		return RANDOM_SUSPEND
+	return campaign_suspend_path()
+
+
+const RANDOM_SUSPEND := "user://random_suspend.save"
+
+
+func campaign_suspend_path() -> String:
+	return "user://campaign_%d_suspend.save" % maxi(Campaign.slot, 0)
+
+
+## The suspended campaign match of the active profile: {} or its SaveGame data.
+func campaign_suspend() -> Dictionary:
+	return SaveGame.load_file(campaign_suspend_path())
+
+
+func has_random_suspend() -> bool:
+	return not SaveGame.load_file(RANDOM_SUSPEND).is_empty()
+
+
+## Resumes a suspended match (the file is deleted: one life, roguelike style).
+func resume(path: String) -> void:
+	var data := SaveGame.load_file(path)
+	if data.is_empty():
+		return
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var meta: Dictionary = data["meta"]
+	mode = str(meta["session_mode"])
+	node_id = str(meta["node_id"])
+	map_id = str(meta["session_map"])
+	random_settings = (meta["random_settings"] as Dictionary).duplicate()
+	resume_data = data
+	_change(GAME)
+
+
+## Save & Quit from the Esc menu: suspend the match and go back to the menus.
+func save_and_quit(main: Node) -> void:
+	if main.has_method("suspend"):
+		main.call("suspend")
+	get_tree().paused = false
+	if mode == "campaign":
+		go_world_map()
+	else:
+		go_main_menu()
 
 
 # --- Scene flow --------------------------------------------------------------------------
@@ -148,6 +236,11 @@ func report_result(won: bool, seconds: float) -> void:
 func go_main_menu() -> void:
 	mode = ""
 	_change(MAIN_MENU)
+
+
+func go_campaign_menu() -> void:
+	mode = ""
+	_change(CAMPAIGN_MENU)
 
 
 func go_world_map() -> void:

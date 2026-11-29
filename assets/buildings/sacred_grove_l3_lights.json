@@ -1,0 +1,45 @@
+[
+ {
+  "pos": [
+   111.7,
+   147.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   136.9,
+   166.8
+  ],
+  "manual": true,
+  "kind": "torch"
+ },
+ {
+  "pos": [
+   97.7,
+   175.8
+  ],
+  "manual": true,
+  "kind": "torch"
+ },
+ {
+  "pos": [
+   84.9,
+   173.9
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   153.7,
+   177.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

@@ -38,8 +38,8 @@ const DEN_NAMES := {
 ## this size and scaled to the actual map (counts by area, distances by width).
 const BASE_SIZE := Vector2(2752, 1536)
 ## Skirmish maps pick a random size between these (16:9-ish, multiples of 32).
-const SKIRMISH_MIN := Vector2(2400, 1344)
-const SKIRMISH_MAX := Vector2(3488, 1952)
+const SKIRMISH_MIN := Vector2(2752, 1536)
+const SKIRMISH_MAX := Vector2(3840, 2160)
 ## The campaign: map ids in order (scripts/maps/<id>.gd).
 const CAMPAIGN: Array[String] = ["green_valley", "howling_hills", "spider_woods", "troll_bridge"]
 

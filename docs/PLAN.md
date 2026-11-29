@@ -100,6 +100,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   boss stanište Bog Mother iz „Fearbane Swamp and Bog Mother’s Lair.png“. Staništa sa 4 stadijuma:
   I-III su nivoi staništa, IV je „boss“ verzija samo na boss mapama.
 - Korisnik pravi nove koncepte (zgrade novih heroja, staništa wyverna/šume, staništa bossova): čekati.
+- Worker (gradski NPC): zgrade se grade/nadograđuju same, worker ubrzava i popravlja; zamak daje
+  2 + 1 po nivou; beže od čudovišta, ginu, zamak šalje novog.
+- Save/Load: profili kampanje (Continue/New/Load) + „Save & Quit“ usred mape (jedan suspend slot
+  po profilu i jedan za random mapu, briše se pri nastavku). Bez klasičnog save/load usred mape.
+- Temple i Monastery su međusobno isključivi po partiji (opšte pravilo exclusive_with).
+- Kampanjske mape: raspored se generiše po šablonu mape sa novim seed-om pri svakom startu.
 - Bossovi (koncept „Fearbane Creeps - Bone Abbot and Bog Mother.png“ postoji) čekaju svoj red u
   dogovoru oko predloga.
 - Balans čeka.

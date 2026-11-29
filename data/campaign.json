@@ -1,64 +1,49 @@
 {
-	"_doc": "Campaign graph for the world map (scripts/campaign.gd). pos = [x, y] as a fraction of the world map image (0..1). map = map script id in scripts/maps ('' = not playable yet, shown as 'Coming soon'). next = node ids unlocked by winning this node. start = nodes unlocked from the beginning. new = optional override of what the node introduces (empty = the map's info 'new', the same list the intro card shows). difficulty = label shown on the card. icon = sprite drawn at the location on the world map.",
+	"_doc": "Campaign graph for the world map (scripts/campaign.gd). pos = [x, y] as a fraction of the world map image (0..1). id = node id (usually the map id), map = map script id in scripts/maps ('' = not playable yet, shown as 'Coming soon'). next = node ids unlocked by winning this node. start = nodes unlocked from the beginning. new = optional override of what the node introduces (empty = the map's info 'new', the same list the intro card shows). difficulty = label shown on the card and intro. The display name is the map's info 'name' (an optional 'name' overrides it). icon = sprite drawn at the location on the world map.",
 	"world_map": "res://assets/ui/menu/world_map.png",
 	"_doc_zoom": "map_zoom >= 1: how much bigger than the screen the world map is drawn; above 1 the player pans it (drag, WASD/arrows, mouse wheel zooms 1..2.2). Raise it when many locations (~20) crowd the map.",
 	"map_zoom": 1.0,
-	"start": ["wolfvale"],
+	"start": ["green_valley"],
 	"nodes": [
 		{
-			"id": "wolfvale",
+			"id": "green_valley",
 			"map": "green_valley",
-			"name": "Wolfvale",
 			"pos": [0.3, 0.5],
 			"description": "A quiet valley where your first castle stands. Wolves raid the farms from dens hidden in the wilds. Learn to raise a guild, scout with flags and put bounties on the dens.",
 			"new": [],
 			"difficulty": "Easy",
-			"next": ["whitburg", "blackwood"],
+			"next": ["howling_hills", "spider_woods"],
 			"icon": "res://assets/buildings/castle.png"
 		},
 		{
-			"id": "whitburg",
+			"id": "howling_hills",
 			"map": "howling_hills",
-			"name": "Whitburg",
 			"pos": [0.47, 0.25],
 			"description": "A hill town under the northern peaks. The howling never stops at night, and the packs grow bolder with every moon.",
 			"new": [],
 			"difficulty": "Normal",
-			"next": ["stonebridge"],
+			"next": ["troll_bridge"],
 			"icon": "res://assets/buildings/tavern.png"
 		},
 		{
-			"id": "blackwood",
+			"id": "spider_woods",
 			"map": "spider_woods",
-			"name": "Blackwood",
 			"pos": [0.6, 0.72],
 			"description": "A dark forest where few paths stay open for long. Something has woven its nests between the old trees.",
 			"new": [],
 			"difficulty": "Hard",
-			"next": ["stonebridge"],
+			"next": ["troll_bridge"],
 			"icon": "res://assets/buildings/blacksmith.png"
 		},
 		{
-			"id": "stonebridge",
+			"id": "troll_bridge",
 			"map": "troll_bridge",
-			"name": "Stonebridge",
 			"pos": [0.52, 0.45],
 			"description": "The old stone crossing of the great river. Whoever holds the bridge holds the road east, and the creatures under it know it.",
 			"new": [],
 			"difficulty": "Hard",
-			"next": ["kings_rest"],
-			"icon": "res://assets/buildings/guard_tower_l2.png"
-		},
-		{
-			"id": "kings_rest",
-			"map": "",
-			"name": "King's Rest",
-			"pos": [0.61, 0.13],
-			"description": "The tomb of the old kings in the shadow of the mountains. Its gates have been closed for a hundred years.",
-			"new": [],
-			"difficulty": "Very Hard",
 			"next": [],
-			"icon": "res://assets/buildings/graveyard_l3.png"
+			"icon": "res://assets/buildings/guard_tower_l2.png"
 		}
 	]
 }

@@ -1,0 +1,10 @@
+Image 1 is the approved concept of the Level IV "Hall of Fury" berserkers' lodge for an isometric dark-medieval pixel-art strategy game. Images 2 and 3 are finished in-game sprites from the same game (the castle and the warriors' guild): copy their camera angle (classic 2:1 isometric, same height and tilt), their pixel-art rendering style, dark outline, palette and lighting (soft light from the upper left, warm glowing windows and flames).
+
+Draw ONE game sprite of the Level IV "Hall of Fury" berserkers' lodge exactly as designed in image 1: a fortified timber-and-stone hall between tall square crenellated stone towers with fire burning on top, a huge horned bull skull hanging on chains over the door, dark red banners with a white wolf head, stone fire braziers at the steps, jagged rocks around the base. The biggest and grandest berserker lodge.
+Keep the same side, orientation and viewpoint as image 1 (do not mirror or rotate it). The entrance faces the viewer on the lower right side as in image 1. Use the same dark, desaturated dusk palette as images 2 and 3 (muted colours, not bright or saturated).
+
+Important:
+- NO trees, NO bushes, NO grass tufts, NO reeds around it (only what is part of the design itself), NO cobblestone, NO paved yard, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts, steps and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

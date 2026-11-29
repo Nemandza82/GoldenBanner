@@ -11,7 +11,7 @@ static func info() -> Dictionary:
 		"description": ("Wolf packs hold the crossings of the great river and raid the land beyond. "
 			+ "Find every den, on both banks, and clear them out."),
 		"objective": "Destroy all monster lairs",
-		"size": Vector2(3488, 1952),
+		"size": Vector2(3840, 2160),
 		"starting_gold": 700,
 		"max_castle_level": 3,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
@@ -19,9 +19,10 @@ static func info() -> Dictionary:
 		"grace_period": 90.0,
 		"den_growth_interval": 150.0,
 		"den_growth_cap": 1,
-		"buildings": ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith"],
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "marketplace", "guild_ranger"],
 		"new": [
-			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Upgrades to level 3: Cleave, Vanish"},
+			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Everything unlocked; guild level 4 (+1 hero)"},
+			{"icon": "res://assets/ui/portrait_wolf.png", "caption": "NEW ENEMIES", "text": "Skeletons and wraiths"},
 		],
 	}
 

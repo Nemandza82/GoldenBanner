@@ -1,6 +1,6 @@
 """Crops the concept views (level I-III, main view, UI icon) used as image-model refs."""
 from PIL import Image, ImageDraw
-C2 = 'concept/Fearbane Buildings Concepts 2.png'
+C2 = 'concept/Fearbane Buildings Concept Sheet 2.png'
 GY = 'concept/Fearbane Graveyard Building Concept.png'
 CV = 'concept/Fearbane Mountain Cave Building Concept.png'
 CROPS = {

@@ -1,0 +1,8 @@
+Image 1 shows our concept objects. Images after the first are our concept art: they define the exact style (dark medieval pixel art, moody muted desaturated colors, crisp pixel clusters, dark outlines like the concept objects), lit from the front-right (light comes from the lower right, shaded sides face up-left), high three-quarter isometric camera like a strategy game (same camera as the buildings in our concept).
+Layout: draw every object separately on a flat pure bright green (#00FF00) background, with wide green gaps between objects, nothing touching, nothing cut by the image edge. No cast shadows on the green, no ground patches under the objects (except where stated), no text, no labels, no grid lines, no frame. No green-screen colored pixels inside the objects (use olive and dark muted greens for plants, never bright pure green).
+Draw a sprite sheet of many separate natural ground props, arranged in rows:
+row 1: two long fallen mossy logs (one lying diagonally left-to-right, one lying diagonally right-to-left), one short rotten log with mushrooms, one big tree stump with moss, one small cut stump,
+row 2: five grey granite rocks of very different sizes (from a large mossy boulder to a small stone), each with patches of green moss on top,
+row 3: four scattered small pebble clusters (2-5 small grey stones each, flat on the ground), two pairs of flat half-buried stones,
+row 4: three clusters of forest mushrooms (brown caps, red caps with white dots, pale), one fairy ring of tiny mushrooms seen from above, two piles of fallen dry branches and twigs,
+row 5: one pile of autumn fallen leaves (flat), one old animal-gnawed bone with drag marks, one torn animal hide on the ground, one small cairn of stacked stones.

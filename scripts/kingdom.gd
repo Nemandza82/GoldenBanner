@@ -75,6 +75,7 @@ func _process(delta: float) -> void:
 			Game.say("The monster lairs grow stronger!")
 
 	_update_raids()
+	_update_workers()
 	_update_towers(delta)
 
 	_fog_timer -= delta
@@ -144,6 +145,39 @@ func _update_towers(delta: float) -> void:
 				cd = float(b.stats["cooldown"])
 				Projectile.launch(world, b.global_position, 70.0, tgt, b, float(b.stats["damage"]), "arrow", Config.ARROW_SPEED)
 		_tower_cooldown[id] = maxf(cd, 0.0)
+
+
+## Workers: the castle keeps WORKERS_BASE + castle level of them; a dead one is replaced after
+## WORKER_REPLACE_TIME.
+var _worker_ready_at: float = 0.0
+
+
+func max_workers() -> int:
+	return Config.WORKERS_BASE + castle_level() if is_instance_valid(castle) and castle.is_alive() else 0
+
+
+func _update_workers() -> void:
+	if not is_instance_valid(castle) or not castle.is_alive():
+		return
+	var n := get_tree().get_nodes_in_group("workers").size()
+	if n < max_workers() and Game.elapsed >= _worker_ready_at:
+		var w := Worker.new()
+		w.position = castle.door()
+		world.add_child(w)
+		_worker_ready_at = Game.elapsed + 0.5
+
+
+func on_worker_died() -> void:
+	_worker_ready_at = maxf(_worker_ready_at, Game.elapsed + Config.WORKER_REPLACE_TIME)
+	Game.say("A worker was killed. The castle will send another in %d s." % int(Config.WORKER_REPLACE_TIME))
+
+
+## "Workers 2/3: Building the Tavern, Repairing the Castle, Idle" for the castle panel.
+func workers_text() -> String:
+	var parts: Array[String] = []
+	for w in get_tree().get_nodes_in_group("workers"):
+		parts.append((w as Worker).status_text())
+	return "Workers %d/%d%s" % [parts.size(), max_workers(), (": " + ", ".join(parts)) if not parts.is_empty() else ""]
 
 
 ## Is a raid pack in the field right now?
@@ -305,7 +339,22 @@ func guild_limit() -> int:
 
 
 ## Why `kind` can't be built at all right now (regardless of the spot), or "".
+## Test hook: extra exclusive pairs (kind -> [kinds]) on top of Config "exclusive_with".
+var exclusive_override: Dictionary = {}
+
+
+## Kinds that can't stand together with `kind` in one match (Config "exclusive_with", e.g.
+## Temple and Monastery): building one locks the others.
+func exclusive_of(kind: String) -> Array:
+	var out: Array = (Config.BUILDINGS.get(kind, {}) as Dictionary).get("exclusive_with", []).duplicate()
+	out.append_array(exclusive_override.get(kind, []))
+	return out
+
+
 func build_blocked(kind: String) -> String:
+	for other: String in exclusive_of(kind):
+		if count_of(other) > 0:
+			return "Your kingdom has the %s" % Building.label_for(other)
 	# The castle level decides when a known building can be built (Config "castle_level").
 	var need := int(Config.BUILDINGS[kind].get("castle_level", 1))
 	if need > max_castle_level():
@@ -451,6 +500,8 @@ func action_blocked(target: Entity, action: String) -> String:
 					return why
 			elif nxt > castle_level() and not (is_guild(b.kind) and nxt == 4):
 				# Buildings can't outgrow the castle (a guild's level 4 is the exception).
+				if nxt > max_castle_level():
+					return "Locked on this map"
 				return "Requires Castle Lv%d" % nxt
 	return ""
 
@@ -604,6 +655,8 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		if target is Building:
 			var left := dens_left() - 1
 			Game.say("%s destroyed!" % target.display_name() + (" %d left." % left if left > 0 else ""))
+	elif target is Worker:
+		on_worker_died()
 	elif target is Hero:
 		Game.stats["hero_deaths"] += 1
 		var fallen := target as Hero

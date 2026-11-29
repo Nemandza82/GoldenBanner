@@ -1,0 +1,202 @@
+{
+ "temple_l1": [
+  "art\\buildings-c3\\refs\\temple_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "temple_l2": [
+  "art\\buildings-c3\\refs\\temple_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "temple_l3": [
+  "art\\buildings-c3\\refs\\temple_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/castle_l3-v3.png"
+ ],
+ "temple_l4": [
+  "art\\buildings-c3\\refs\\temple_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "wizard_tower_l1": [
+  "art\\buildings-c3\\refs\\wizard_tower_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "wizard_tower_l2": [
+  "art\\buildings-c3\\refs\\wizard_tower_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/castle_l3-v3.png"
+ ],
+ "wizard_tower_l3": [
+  "art\\buildings-c3\\refs\\wizard_tower_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "wizard_tower_l4": [
+  "art\\buildings-c3\\refs\\wizard_tower_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_knight_l1": [
+  "art\\buildings-c3\\refs\\guild_knight_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_ranger_l2-v3.png"
+ ],
+ "guild_knight_l2": [
+  "art\\buildings-c3\\refs\\guild_knight_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_knight_l3": [
+  "art\\buildings-c3\\refs\\guild_knight_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_knight_l4": [
+  "art\\buildings-c3\\refs\\guild_knight_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_berserker_l1": [
+  "art\\buildings-c3\\refs\\guild_berserker_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_berserker_l2": [
+  "art\\buildings-c3\\refs\\guild_berserker_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_berserker_l3": [
+  "art\\buildings-c3\\refs\\guild_berserker_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "guild_berserker_l4": [
+  "art\\buildings-c3\\refs\\guild_berserker_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "monastery_l1": [
+  "art\\buildings-c3\\refs\\monastery_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "monastery_l2": [
+  "art\\buildings-c3\\refs\\monastery_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "monastery_l3": [
+  "art\\buildings-c3\\refs\\monastery_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "monastery_l4": [
+  "art\\buildings-c3\\refs\\monastery_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_warrior-v3.png"
+ ],
+ "wyvern_roost_l1": [
+  "art\\buildings-c3\\refs\\wyvern_roost_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "wyvern_roost_l2": [
+  "art\\buildings-c3\\refs\\wyvern_roost_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "wyvern_roost_l3": [
+  "art\\buildings-c3\\refs\\wyvern_roost_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "wyvern_roost_l4": [
+  "art\\buildings-c3\\refs\\wyvern_roost_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "sacred_grove_l1": [
+  "art\\buildings-c3\\refs\\sacred_grove_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "sacred_grove_l2": [
+  "art\\buildings-c3\\refs\\sacred_grove_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "sacred_grove_l3": [
+  "art\\buildings-c3\\refs\\sacred_grove_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "sacred_grove_l4": [
+  "art\\buildings-c3\\refs\\sacred_grove_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "swamp_lair_l1": [
+  "art\\buildings-c3\\refs\\swamp_lair_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "swamp_lair_l2": [
+  "art\\buildings-c3\\refs\\swamp_lair_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "swamp_lair_l3": [
+  "art\\buildings-c3\\refs\\swamp_lair_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "swamp_lair_l4": [
+  "art\\buildings-c3\\refs\\swamp_lair_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "bog_mother_lair_l1": [
+  "art\\buildings-c3\\refs\\bog_mother_lair_l1-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "bog_mother_lair_l2": [
+  "art\\buildings-c3\\refs\\bog_mother_lair_l2-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "bog_mother_lair_l3": [
+  "art\\buildings-c3\\refs\\bog_mother_lair_l3-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "bog_mother_lair_l4": [
+  "art\\buildings-c3\\refs\\bog_mother_lair_l4-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "wolf_king_den": [
+  "art\\buildings-c3\\refs\\wolf_king_den-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "bandit_lord_hold": [
+  "art\\buildings-c3\\refs\\bandit_lord_hold-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "bone_abbot_abbey": [
+  "art\\buildings-c3\\refs\\bone_abbot_abbey-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ],
+ "dragon_lair": [
+  "art\\buildings-c3\\refs\\dragon_lair-x4.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/lair-v3.png"
+ ]
+}

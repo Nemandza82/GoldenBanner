@@ -13,13 +13,16 @@ extends RefCounted
 ## area, roads and bridges stay free of tall props.
 
 ## Material ids = tile order in assets/terrain/tiles/atlas.png (tools/art/export_tiles.py).
-enum Mat { GRASS, FLOWERS, FOREST, DIRT, COBBLE, MUD, WATER, COBBLE_RIM, COBBLE_WORN, WORN_LIGHT, WORN_HEAVY }
+## MOSS and GRASS_DRY are drawn by the shader only (meadow zones, forest/water edges); RUT =
+## wheel ruts painted along roads.
+enum Mat { GRASS, FLOWERS, FOREST, DIRT, COBBLE, MUD, WATER, COBBLE_RIM, COBBLE_WORN, WORN_LIGHT, WORN_HEAVY, MOSS, GRASS_DRY, RUT }
 
 const CELL := 4
 ## Ground chunk size in cells (64 cells = 256 world px) and the id border each chunk keeps
-## around itself for the shader's jittered lookup (max jitter ~18 px < APRON * CELL).
+## around itself for the shader's lookups (jitter ~22 px + the 44 px neighbour ring of the
+## edge blending < APRON * CELL).
 const CHUNK_CELLS := 64
-const APRON := 8
+const APRON := 18
 const NAV_CELL := 16
 const ATLAS := preload("res://assets/terrain/tiles/atlas.png")
 const SHADER := preload("res://scripts/terrain.gdshader")
@@ -50,6 +53,14 @@ var solids: Array[Dictionary] = []
 var _decals: Node2D
 ## Ground chunks: {"own": Rect2i cells drawn, "box": Rect2i cells in its id texture, "tex"}.
 var _chunks: Array[Dictionary] = []
+## Flat decals are batched: one DecalBatch canvas item per DECAL_CHUNK px square.
+var _batches: Dictionary = {}
+## Clumping noise for vegetation (where dressing gathers and where meadows stay open).
+var clump := FastNoiseLite.new()
+## Town outskirts vignettes planned in _rasterize: {"pos": Vector2, "kind": String}.
+var _vignettes: Array[Dictionary] = []
+## Counters for tools/benchmarks: decals, tall props (y-sorted sprites).
+var stats := {"decals": 0, "tall": 0}
 
 
 func _init(l: MapLayout) -> void:
@@ -61,6 +72,9 @@ func _init(l: MapLayout) -> void:
 	noise.seed = l.seed
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = 0.008
+	clump.seed = l.seed + 5
+	clump.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	clump.frequency = 0.0045
 	_load_catalog()
 
 
@@ -157,7 +171,7 @@ func _paint_trampled(center: Vector2, radii: Vector2) -> void:
 ## Wear order for _paint_trampled; -1 = never overwritten.
 func _wear_rank(m: int) -> int:
 	match m:
-		Mat.GRASS, Mat.FLOWERS:
+		Mat.GRASS, Mat.FLOWERS, Mat.MOSS, Mat.GRASS_DRY:
 			return 0
 		Mat.WORN_LIGHT:
 			return 1
@@ -226,6 +240,7 @@ func _rasterize() -> void:
 		_paint_trampled(c, Vector2(r, r * 0.65))
 	for road in layout.roads:
 		_paint_line(road.points, float(road.width), Mat.DIRT, 4.0)
+	_paint_trails()
 	# Roads run onto both bridge ends.
 	for b in layout.bridges:
 		var bd: Vector2 = (b.dir as Vector2).normalized()
@@ -239,6 +254,7 @@ func _rasterize() -> void:
 			_paint_line(_wobbly(layout.town + Vector2(0, 60), pts[0], 10.0), 10.0, Mat.DIRT, 1.5, -1, 2.0)
 	for den in layout.dens:
 		_paint_ellipse(den.pos, Vector2(125, 80), Mat.MUD, 0.25)
+	_paint_ruts()
 	# Wet earth banks first, then the water inside them (low-frequency wobble = irregular banks).
 	for wt in layout.water:
 		if wt.kind == "river":
@@ -252,6 +268,84 @@ func _rasterize() -> void:
 		else:
 			var wr: float = wt.radius
 			_paint_ellipse(wt.center, Vector2(wr, wr * 0.7), Mat.WATER, 0.18)
+	_plan_vignettes()
+
+
+## Two broken wheel ruts along every road (dark dented earth, only on the road's dirt).
+func _paint_ruts() -> void:
+	for road in layout.roads:
+		var pts: PackedVector2Array = road.points
+		var off := float(road.width) * 0.2
+		for k in range(pts.size() - 1):
+			var a := pts[k]
+			var b := pts[k + 1]
+			var n := (b - a).normalized().orthogonal()
+			var steps := maxi(1, int(a.distance_to(b) / 22.0))
+			for i in steps:
+				var p0 := a.lerp(b, float(i) / steps)
+				var p1 := a.lerp(b, float(i + 1) / steps)
+				if noise.get_noise_2dv(p0 * 2.3) < -0.3 or p0.distance_to(layout.town) < layout.build_radius * 0.6:
+					continue
+				for side in [-1.0, 1.0]:
+					var o: Vector2 = n * side * off
+					_paint_line(PackedVector2Array([p0 + o, p1 + o]), 6.0, Mat.RUT, 1.0, Mat.DIRT, 4.0)
+
+
+## A few faint foot trails branching off the roads into the meadows. They end in the open and
+## never lead toward a den (dens are found by exploring).
+func _paint_trails() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = layout.seed + 31
+	var want := int(rect.size.x * rect.size.y / 1500000.0) + 1
+	for road in layout.roads:
+		if want <= 0:
+			break
+		var pts: PackedVector2Array = road.points
+		if pts.size() < 2:
+			continue
+		var t := r.randf_range(0.35, 0.8)
+		var a := pts[0].lerp(pts[pts.size() - 1], t)
+		var dir := (pts[pts.size() - 1] - pts[0]).normalized().orthogonal() * (1.0 if r.randf() < 0.5 else -1.0)
+		dir = dir.rotated(r.randf_range(-0.5, 0.5))
+		var b := a + dir * r.randf_range(220.0, 380.0)
+		var ok := rect.grow(-120.0).has_point(b)
+		for den in layout.dens:
+			if b.distance_to(den.pos) < 520.0 or a.distance_to(den.pos) < 400.0:
+				ok = false
+		if not ok:
+			continue
+		_paint_line(_wobbly(a, b, 30.0), 7.0, Mat.WORN_LIGHT, 2.0, Mat.GRASS, 2.0)
+		want -= 1
+
+
+## Town outskirts: small farm/yard scenes just outside the build area, away from roads.
+func _plan_vignettes() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = layout.seed + 47
+	var kinds := ["farm", "woodcutter", "cart", "well", "farm", "yard"]
+	var tc := _town_clear()
+	var start := r.randf() * TAU
+	var n := 0
+	for i in 14:
+		if n >= kinds.size():
+			break
+		var ang := start + i * TAU / 14.0 + r.randf_range(-0.15, 0.15)
+		var d := r.randf_range(1.1, 1.4)
+		var c := layout.town + Vector2(cos(ang) * tc.x, sin(ang) * tc.y) * d
+		if not rect.grow(-160.0).has_point(c) or not _is_clear(c, 46.0) or _near_path(c, 70.0):
+			continue
+		var bad := false
+		for o in [Vector2.ZERO, Vector2(60, 0), Vector2(-60, 0), Vector2(0, 36), Vector2(0, -36)]:
+			if mat_at(c + o) in [Mat.FOREST, Mat.WATER, Mat.MUD]:
+				bad = true
+		for v in _vignettes:
+			if c.distance_to(v.pos) < 220.0:
+				bad = true
+		if bad:
+			continue
+		_vignettes.append({"pos": c, "kind": kinds[n]})
+		_paint_trampled(c + Vector2(0, 6), Vector2(70, 42))
+		n += 1
 
 
 ## The ground is split into chunks (CHUNK_CELLS x CHUNK_CELLS cells, one Sprite2D each) so
@@ -311,6 +405,41 @@ func _refresh_chunks(cells: Rect2i) -> void:
 
 # --- Props ------------------------------------------------------------------------
 
+## Flat decals of one map square, drawn by a single canvas item (one draw call batch per
+## texture run instead of one node per decal). Items: [Texture2D, top-left Vector2, flip].
+class DecalBatch extends Node2D:
+	var items: Array = []
+
+	func _draw() -> void:
+		for it: Array in items:
+			var t: Texture2D = it[0]
+			var tl: Vector2 = it[1]
+			if it[2]:
+				var sz := Vector2(t.get_size())
+				draw_texture_rect(t, Rect2(tl + Vector2(sz.x, 0), Vector2(-sz.x, sz.y)), false)
+			else:
+				draw_texture(t, tl)
+
+
+const DECAL_CHUNK := 512.0
+## Categories that stand up (y-sorted sprite + CastShadow); everything else is a flat decal.
+const TALL := [
+	"bush", "shrub", "shrub_autumn", "bramble", "sapling", "sapling_autumn", "sapling_pine", "young",
+	"stump", "log", "boulder", "mossrock", "cart", "well", "haystack", "haybale", "barrels",
+	"crates", "woodpile", "sacks", "signpost", "fence_up", "fence_down", "fence_broken", "trough",
+	"wheelbarrow", "milestone", "cairn", "chopblock", "mooring",
+]
+## Solid props block navigation: footprint diamond half extents as a fraction of the sprite
+## width (only sprites at least SOLID_MIN_W wide; smaller ones are walked around visually).
+const SOLID := {
+	"log": Vector2(0.38, 0.16), "boulder": Vector2(0.45, 0.22), "mossrock": Vector2(0.45, 0.22),
+	"cart": Vector2(0.42, 0.2), "well": Vector2(0.45, 0.24), "haystack": Vector2(0.45, 0.22),
+	"woodpile": Vector2(0.4, 0.2), "trough": Vector2(0.42, 0.18), "crates": Vector2(0.4, 0.2),
+	"fence_up": Vector2(0.5, 0.25), "fence_down": Vector2(0.5, 0.25), "bramble": Vector2(0.38, 0.18),
+}
+const SOLID_MIN_W := 28
+
+
 func _load_catalog() -> void:
 	var f := FileAccess.open(PROPS_DIR + "props.json", FileAccess.READ)
 	if f == null:
@@ -338,6 +467,15 @@ func _pick_width(cat: String, width: float) -> Texture2D:
 	return best
 
 
+## A random texture of `cat` no wider than `max_w`.
+func _pick_max(cat: String, max_w: float) -> Texture2D:
+	var ok: Array[Texture2D] = []
+	for t: Texture2D in catalog.get(cat, []):
+		if t.get_width() <= max_w:
+			ok.append(t)
+	return null if ok.is_empty() else ok[rng.randi() % ok.size()]
+
+
 ## Sprite with its bottom-center at `pos` (y-sort anchor). Tall props get a CastShadow.
 ## `ground_y`: px from the sprite bottom up to the middle of its ground footprint (objects
 ## standing on a base plate: cliffs, ruins); the shadow is mirrored there and kept shorter.
@@ -349,6 +487,7 @@ func _sprite(parent: Node, tex: Texture2D, pos: Vector2, flip: bool = false, sha
 	s.position = pos.round()
 	s.flip_h = flip
 	parent.add_child(s)
+	stats.tall += 1
 	if shadow:
 		var o := PROP_SHADOW.duplicate()
 		if ground_y > 0.0:
@@ -356,6 +495,44 @@ func _sprite(parent: Node, tex: Texture2D, pos: Vector2, flip: bool = false, sha
 			o["length"] = 0.45
 		CastShadow.attach(s, o)
 	return s
+
+
+## Flat decal with its bottom-center at `pos`, batched per DECAL_CHUNK square.
+func _decal(tex: Texture2D, pos: Vector2, flip: bool = false) -> void:
+	if tex == null:
+		return
+	var key := Vector2i((pos / DECAL_CHUNK).floor())
+	var b: DecalBatch = _batches.get(key)
+	if b == null:
+		b = DecalBatch.new()
+		b.name = "Decals_%d_%d" % [key.x, key.y]
+		_decals.add_child(b)
+		_batches[key] = b
+	var p := pos.round()
+	b.items.append([tex, Vector2(p.x - floorf(tex.get_width() / 2.0), p.y - tex.get_height()), flip])
+	stats.decals += 1
+
+
+## Places one prop of `cat` at `p`: tall categories become y-sorted sprites with a shadow (only
+## where tall props are allowed, solid ones block navigation), the rest flat decals.
+## `force`: tall prop placed on purpose inside a keep-clear zone (signposts by the road).
+func _put(cat: String, p: Vector2, tex: Texture2D = null, force: bool = false) -> bool:
+	if tex == null:
+		tex = _pick(cat)
+	if tex == null:
+		return false
+	var flip := rng.randf() < 0.5
+	if not (cat in TALL):
+		_decal(tex, p, flip)
+		return true
+	if not force and (not _is_clear(p) or _near_path(p, 40.0)):
+		return false
+	_sprite(_root, tex, p, flip, true)
+	if SOLID.has(cat) and tex.get_width() >= SOLID_MIN_W:
+		var f: Vector2 = SOLID[cat]
+		var half := Vector2(tex.get_width() * f.x, maxf(tex.get_width() * f.y, 6.0))
+		solids.append({"pos": p + Vector2(0, -half.y * 0.6), "half": half})
+	return true
 
 
 ## False inside the zones kept free of tall props: den clearings, the town area, along roads
@@ -366,16 +543,52 @@ func _is_clear(p: Vector2, margin: float = 0.0) -> bool:
 			return false
 	if ((p - layout.town) / (_town_clear() + Vector2(margin, margin))).length() < 1.0:
 		return false
-	for road in layout.roads:
-		var pts: PackedVector2Array = road.points
-		var keep := float(road.width) * 0.5 + 24.0 + margin
-		for k in range(pts.size() - 1):
-			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])) < keep:
-				return false
+	if _road_dist(p) < 24.0 + margin:
+		return false
 	for b in layout.bridges:
 		if p.distance_to(b.pos) < 130.0 + margin:
 			return false
 	return true
+
+
+## Distance from `p` to the nearest road edge (negative = on the road).
+func _road_dist(p: Vector2) -> float:
+	var best := INF
+	for road in layout.roads:
+		var pts: PackedVector2Array = road.points
+		for k in range(pts.size() - 1):
+			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])) - float(road.width) * 0.5
+			best = minf(best, d)
+	return best
+
+
+## True within `margin` of an open (invisible) corridor to a den.
+func _near_path(p: Vector2, margin: float) -> bool:
+	for path in layout.data.get("paths", []):
+		var half := float(path.get("width", 60.0)) * 0.5 + margin
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, path.from, path.to)) < half:
+			return true
+	return false
+
+
+func _near_bridge(p: Vector2, dist: float) -> bool:
+	for b in layout.bridges:
+		if p.distance_to(b.pos) < dist:
+			return true
+	return false
+
+
+func _near_den(p: Vector2, dist: float) -> bool:
+	for den in layout.dens:
+		if p.distance_to(den.pos) < dist:
+			return true
+	return false
+
+
+## 0..1: how much dressing gathers here (low-frequency clumps, so meadows have lush groves
+## and open stretches instead of an even scatter).
+func _lush(p: Vector2) -> float:
+	return clampf(clump.get_noise_2dv(p) * 1.4 + 0.5, 0.0, 1.0)
 
 
 func _tree_category() -> String:
@@ -391,13 +604,21 @@ func _tree_category() -> String:
 	return "conifer"
 
 
+var _root: Node2D
+
+
 func _place_props(root: Node2D) -> void:
+	_root = root
 	_place_forest(root)
 	_place_obstacles(root)
 	_place_bridges()
-	_place_banks()
+	_place_biomes()
+	_place_roadside()
 	_place_dens()
-	_place_meadow(root)
+	_place_vignettes()
+	_place_meadow()
+	for b: DecalBatch in _batches.values():
+		b.queue_redraw()
 
 
 func _place_forest(root: Node2D) -> void:
@@ -432,7 +653,12 @@ func _place_obstacles(root: Node2D) -> void:
 			"cliff":
 				tex = _pick_width("cliff", r * 2.0)
 			"rock":
-				tex = _pick_width("cliff", r * 2.0) if r >= 48.0 else _pick_width("boulder", r * 2.0)
+				if r >= 48.0:
+					tex = _pick_width("cliff", r * 2.0)
+				elif rng.randf() < 0.5:
+					tex = _pick_width("mossrock", r * 2.0)
+				else:
+					tex = _pick_width("boulder", r * 2.0)
 			"ruins":
 				tex = _pick_width("ruins", r * 2.0)
 			"tree":
@@ -447,6 +673,7 @@ func _place_obstacles(root: Node2D) -> void:
 		if kind == "tree" or kind == "pine":
 			_sprite(root, tex, pos, rng.randf() < 0.5, true)
 			solids.append({"pos": pos, "half": Vector2(12, 8)})
+			_dress_base(pos, 22.0, 3)
 			continue
 		# Iso footprint: a diamond of the sprite's width, its bottom corner at the sprite bottom.
 		var half := Vector2(tw * 0.5, tw * 0.25)
@@ -454,6 +681,19 @@ func _place_obstacles(root: Node2D) -> void:
 			half = Vector2(tw * 0.42, tw * 0.2)
 		_sprite(root, tex, pos + Vector2(0, half.y), rng.randf() < 0.5, true, half.y)
 		solids.append({"pos": pos, "half": half * 0.9})
+		# Rocks, cliffs and ruins sit in the ground: rubble, moss and weeds around the base.
+		_dress_base(pos + Vector2(0, half.y * 0.5), tw * 0.5, 4 + int(tw / 40.0))
+
+
+## Small flat dressing around the base of a big object (ground contact, like the concept).
+func _dress_base(c: Vector2, radius: float, n: int) -> void:
+	const BASE := ["pebbles", "tuft", "fern", "rock", "tallgrass", "moss", "flatstone", "tuft"]
+	for i in n:
+		var a := rng.randf() * TAU
+		var p := c + Vector2(cos(a) * radius, sin(a) * radius * 0.5) * rng.randf_range(0.8, 1.15)
+		if mat_at(p) in [Mat.WATER, Mat.FOREST] or _road_dist(p) < 2.0:
+			continue
+		_decal(_pick(BASE[rng.randi() % BASE.size()]), p, rng.randf() < 0.5)
 
 
 ## Bridge sprite for a crossing direction: straight across (bridge_h), steep (bridge_v,
@@ -483,80 +723,316 @@ func _place_bridges() -> void:
 		_decals.add_child(s)
 
 
-func _place_banks() -> void:
-	for wt in layout.water:
-		if wt.kind != "river":
-			continue
-		var pts: PackedVector2Array = wt.points
-		var half: float = float(wt.width) * 0.5
-		for k in range(pts.size() - 1):
-			var a := pts[k]
-			var b := pts[k + 1]
-			var n := (b - a).normalized().orthogonal()
-			var steps := int(a.distance_to(b) / 26.0)
-			for i in steps:
-				var c := a.lerp(b, (i + 0.5) / steps)
-				for side in [-1.0, 1.0]:
-					if rng.randf() > 0.4:
-						continue
-					var p: Vector2 = c + n * side * (half + rng.randf_range(8, 16))
-					if _near_bridge(p, 80.0) or mat_at(p) == Mat.WATER:
-						continue
-					var r := rng.randf()
-					if r < 0.3:
-						_sprite(_decals, _pick("reeds"), p, rng.randf() < 0.5)
-					elif r < 0.85:
-						_sprite(_decals, _pick("bankrock" if r < 0.7 else "rock"), p, rng.randf() < 0.5)
-					else:
-						_sprite(root_of(_decals), _pick_width("boulder", 30.0), p, rng.randf() < 0.5, true)
+## Weighted recipe pick: `table` = [[weight, recipe name], ...].
+func _choose(table: Array) -> String:
+	var total := 0.0
+	for e: Array in table:
+		total += float(e[0])
+	var r := rng.randf() * total
+	for e: Array in table:
+		r -= float(e[0])
+		if r <= 0.0:
+			return e[1]
+	return table[table.size() - 1][1]
 
 
-func root_of(n: Node) -> Node:
-	return n.get_parent()
+## Cluster recipes: [category, min, max, spread px, same texture for the whole group].
+const RECIPES := {
+	"flowerbed": [["flowers", 4, 8, 22, true], ["clover", 1, 2, 18, false], ["tuft", 1, 3, 24, false]],
+	"poppies": [["poppies", 3, 6, 18, true], ["tallgrass", 1, 2, 20, false]],
+	"grass": [["tallgrass", 2, 5, 18, false], ["tuft", 2, 4, 24, false], ["flowers", 0, 2, 20, false]],
+	"dry": [["tallgrass_dry", 2, 4, 18, false], ["tuft", 1, 3, 22, false], ["thistle", 0, 2, 18, false]],
+	"weeds": [["thistle", 1, 3, 16, false], ["weeds", 1, 2, 18, false], ["tallgrass", 1, 2, 20, false]],
+	"shrubs": [["shrub", 1, 2, 22, false], ["fern", 1, 2, 18, false], ["tuft", 1, 3, 24, false], ["flowers", 0, 2, 18, false]],
+	"bushes": [["bush", 1, 2, 24, false], ["shrub", 0, 1, 20, false], ["tallgrass", 1, 3, 22, false]],
+	"rocks": [["mossrock", 1, 1, 10, false], ["pebbles", 1, 3, 22, false], ["flatstone", 0, 1, 20, false], ["fern", 0, 2, 18, false], ["tuft", 1, 2, 22, false]],
+	"stones": [["pebbles", 2, 4, 24, false], ["rock", 1, 2, 20, false], ["tuft", 1, 2, 18, false]],
+	"deadwood": [["log", 1, 1, 6, false], ["mushrooms", 1, 3, 16, false], ["twigs", 1, 1, 18, false], ["fern", 0, 2, 20, false], ["moss", 0, 1, 14, false]],
+	"stump": [["stump", 1, 1, 4, false], ["mushrooms", 1, 2, 12, false], ["leaves", 0, 1, 14, false], ["tuft", 1, 2, 18, false]],
+	"grove": [["sapling", 1, 2, 26, false], ["shrub", 0, 2, 22, false], ["fern", 1, 2, 20, false], ["tallgrass", 1, 2, 22, false]],
+	"fairy": [["fairyring", 1, 1, 4, false], ["mushrooms", 0, 2, 20, false], ["clover", 1, 1, 16, false]],
+	"autumn": [["shrub_autumn", 1, 2, 22, false], ["leaves", 1, 2, 22, false], ["sapling_autumn", 0, 1, 24, false], ["tuft", 1, 2, 20, false]],
+	"camp": [["campfire", 1, 1, 2, false], ["log", 1, 1, 34, false], ["twigs", 1, 1, 26, false], ["pebbles", 1, 2, 30, false]],
+	"cairn": [["cairn", 1, 1, 2, false], ["pebbles", 1, 2, 18, false], ["tuft", 1, 2, 20, false]],
+	# Forest edge: undergrowth spilling out of the trees.
+	"edge_ferns": [["fern", 2, 4, 20, false], ["moss", 0, 1, 14, false], ["mushrooms", 0, 2, 16, false], ["tuft", 0, 2, 20, false]],
+	"edge_young": [["sapling_pine", 1, 2, 22, false], ["fern", 1, 3, 20, false], ["tallgrass", 0, 2, 20, false]],
+	"edge_brush": [["bramble", 1, 1, 10, false], ["fern", 1, 2, 22, false], ["shrub", 0, 1, 22, false]],
+	"edge_log": [["log", 1, 1, 6, false], ["fern", 1, 2, 22, false], ["mushrooms", 1, 2, 14, false], ["twigs", 0, 1, 20, false]],
+	"edge_stump": [["stump", 1, 1, 4, false], ["mushrooms", 1, 2, 12, false], ["moss", 0, 1, 14, false], ["fern", 0, 2, 18, false]],
+	"edge_moss": [["moss", 1, 2, 18, false], ["mossrock", 0, 1, 20, false], ["fern", 0, 1, 18, false], ["leaves", 0, 1, 18, false]],
+	# Water banks.
+	"bank_reeds": [["reeds", 2, 4, 14, false], ["rushes", 1, 3, 16, false]],
+	"bank_stones": [["bankrock", 1, 3, 16, false], ["rushes", 0, 2, 14, false], ["pebbles", 0, 1, 14, false]],
+	"bank_wood": [["driftwood", 1, 1, 4, false], ["rushes", 1, 2, 16, false]],
+}
 
 
-func _near_bridge(p: Vector2, dist: float) -> bool:
-	for b in layout.bridges:
-		if p.distance_to(b.pos) < dist:
+## Spawns recipe `name` around `c`. Every member is checked against the ground (`ok_mats`).
+func _cluster(name: String, c: Vector2, ok_mats: Array, scale: float = 1.0) -> void:
+	for e: Array in RECIPES[name]:
+		var cat: String = e[0]
+		if cat == "flowers" or cat == "poppies":
+			if rng.randf() > _flower_rate():
+				continue
+		var count := rng.randi_range(int(e[1]), int(e[2]))
+		var same: Texture2D = _pick(cat) if e[4] else null
+		for i in count:
+			var sp := float(e[3]) * scale
+			var p := c + Vector2(rng.randfn(0.0, sp * 0.6), rng.randfn(0.0, sp * 0.4))
+			if not (mat_at(p) in ok_mats) or _road_dist(p) < 3.0:
+				continue
+			if cat == "mossrock":
+				_put(cat, p, _pick_max("mossrock", 44.0))
+			else:
+				_put(cat, p, same)
+
+
+func _flower_rate() -> float:
+	match layout.theme:
+		"winter":
+			return 0.0
+		"autumn":
+			return 0.45
+		"summer":
+			return 0.8
+	return 1.0
+
+
+const MEADOW := [Mat.GRASS, Mat.FLOWERS]
+const GROUND := [Mat.GRASS, Mat.FLOWERS, Mat.WORN_LIGHT, Mat.WORN_HEAVY, Mat.MUD, Mat.DIRT]
+
+
+## One pass over the map on a jittered grid: every sampled spot is classified by what is
+## around it (forest edge, water bank, shallow water, forest interior edge) and gets that
+## biome's dressing, gated by the clumping noise.
+func _place_biomes() -> void:
+	var step := 15.0
+	var y := rect.position.y + step
+	while y < rect.end.y - 4.0:
+		var x := rect.position.x + step
+		while x < rect.end.x - 4.0:
+			var p := Vector2(x + rng.randf_range(-6, 6), y + rng.randf_range(-5, 5))
+			x += step
+			var gate := rng.randf()
+			if gate > 0.16:
+				continue
+			var m := mat_at(p)
+			var lush := _lush(p)
+			if m == Mat.WATER:
+				# Lily pads in calm water close to the bank, never by bridges.
+				if gate < 0.012 + lush * 0.02 and not _near_bridge(p, 110.0) and _water_edge(p, 26.0):
+					_decal(_pick("lily"), p, rng.randf() < 0.5)
+				continue
+			if m == Mat.FOREST:
+				# Ferns and moss peeking out under the outer trees.
+				if gate < 0.03 and _near_mat(p, 26.0, MEADOW):
+					_decal(_pick("fern" if rng.randf() < 0.7 else "moss"), p, rng.randf() < 0.5)
+				continue
+			if _near_den(p, 150.0) or ((p - layout.town) / (_town_clear() * 0.9)).length() < 1.0:
+				continue
+			if (m == Mat.MUD or m in MEADOW) and _near_mat(p, 20.0, [Mat.WATER]):
+				if _near_bridge(p, 60.0) or gate > 0.05 + lush * 0.07:
+					continue
+				var r := rng.randf()
+				_cluster("bank_reeds" if r < 0.55 else ("bank_stones" if r < 0.92 else "bank_wood"), p, [Mat.MUD, Mat.GRASS, Mat.FLOWERS, Mat.WATER], 0.8)
+				continue
+			if m in MEADOW and _near_mat(p, 34.0, [Mat.FOREST]):
+				if gate > 0.035 + lush * 0.06:
+					continue
+				var name := _choose([[5, "edge_ferns"], [3, "edge_young"], [2, "edge_brush"], [1, "edge_log"],
+						[1.2, "edge_stump"], [2, "edge_moss"], [0.8 if layout.theme == "autumn" else 0.3, "autumn"]])
+				_cluster(name, p, MEADOW)
+		y += step
+
+
+## True if one of the 8 points `d` px around `p` has a material in `mats`.
+func _near_mat(p: Vector2, d: float, mats: Array) -> bool:
+	for i in 8:
+		var a := i * TAU / 8.0
+		if mat_at(p + Vector2(cos(a) * d, sin(a) * d * 0.7)) in mats:
 			return true
 	return false
 
 
+func _water_edge(p: Vector2, d: float) -> bool:
+	for i in 8:
+		var a := i * TAU / 8.0
+		if mat_at(p + Vector2(cos(a) * d, sin(a) * d * 0.7)) != Mat.WATER:
+			return true
+	return false
+
+
+## Roads: grass and stones along the edges, puddles in the ruts, a signpost where each road
+## leaves town and a milestone further out.
+func _place_roadside() -> void:
+	for road in layout.roads:
+		var pts: PackedVector2Array = road.points
+		var half := float(road.width) * 0.5
+		var walked := 0.0
+		var sign_done := false
+		var stone_at := rng.randf_range(380.0, 620.0)
+		for k in range(pts.size() - 1):
+			var a := pts[k]
+			var b := pts[k + 1]
+			var dir := (b - a).normalized()
+			var n := dir.orthogonal()
+			var steps := int(a.distance_to(b) / 16.0)
+			for i in steps:
+				var c := a.lerp(b, (i + 0.5) / steps)
+				walked += 16.0
+				var in_town := ((c - layout.town) / _town_clear()).length() < 1.0
+				if not sign_done and not in_town and walked > 40.0:
+					sign_done = true
+					var side := 1.0 if rng.randf() < 0.5 else -1.0
+					var sp := c + n * side * (half + 12.0)
+					if mat_at(sp) in MEADOW:
+						_put("signpost", sp, null, true)
+						_dress_base(sp, 10.0, 3)
+				if sign_done and walked >= stone_at and stone_at > 0.0:
+					var sp2 := c + n * (half + 9.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+					if mat_at(sp2) in MEADOW and not _near_den(sp2, 400.0):
+						_put("milestone", sp2, null, true)
+						stone_at = -1.0
+				if _near_bridge(c, 120.0):
+					continue
+				# Puddles lie in the ruts now and then.
+				if not in_town and rng.randf() < 0.035:
+					var pp := c + n * float(road.width) * 0.2 * (1.0 if rng.randf() < 0.5 else -1.0)
+					_decal(_pick_max("puddle", 34.0), pp, rng.randf() < 0.5)
+				if rng.randf() < 0.12:
+					_decal(_pick("pebbles" if rng.randf() < 0.6 else "rock"), c + n * rng.randf_range(-half * 0.7, half * 0.7), rng.randf() < 0.5)
+				for side in [-1.0, 1.0]:
+					if rng.randf() > 0.32:
+						continue
+					var p: Vector2 = c + n * side * (half + rng.randf_range(0.0, 12.0)) + dir * rng.randf_range(-6, 6)
+					if not (mat_at(p) in GROUND) or mat_at(p) == Mat.MUD:
+						continue
+					var r := rng.randf()
+					var cat := "tuft"
+					if r < 0.3:
+						cat = "tallgrass"
+					elif r < 0.45:
+						cat = "pebbles"
+					elif r < 0.55:
+						cat = "clover"
+					elif r < 0.62 and rng.randf() < _flower_rate():
+						cat = "flowers"
+					elif r < 0.7:
+						cat = "tallgrass_dry"
+					_decal(_pick(cat), p, rng.randf() < 0.5)
+
+
+## Den clearings: trampled mud with bones, a hide, gnawed branches; camps (goblins, bandits,
+## trolls) also have a cold fire pit. Only flat decals (no tall props near dens), and the
+## clearing rim gets ferns and tall grass.
 func _place_dens() -> void:
 	for den in layout.dens:
 		var c: Vector2 = den.pos
-		for i in 9:
-			var p := c + Vector2(rng.randf_range(-115, 115), rng.randf_range(-70, 70))
-			if mat_at(p) != Mat.MUD or p.distance_to(c) < 55.0:
+		var kind := String(den.get("kind", "wolf"))
+		var camp := kind in ["goblin", "goblin_shaman", "bandit", "troll"]
+		if camp:
+			var fp := c + Vector2(rng.randf_range(-70, 70), rng.randf_range(38, 60))
+			if mat_at(fp) == Mat.MUD:
+				_decal(_pick("campfire"), fp, rng.randf() < 0.5)
+				for i in 3:
+					var a := rng.randf() * TAU
+					_decal(_pick("twigs" if i < 2 else "pebbles"), fp + Vector2(cos(a) * 22, sin(a) * 12), rng.randf() < 0.5)
+		var placed := 0
+		for i in 40:
+			if placed >= 18:
+				break
+			var p := c + Vector2(rng.randf_range(-118, 118), rng.randf_range(-74, 74))
+			if mat_at(p) != Mat.MUD or p.distance_to(c) < 58.0:
 				continue
-			var cat := "bones" if i < 4 else ("skull" if i < 7 else "rock")
-			_sprite(_decals, _pick(cat), p, rng.randf() < 0.5)
+			var r := rng.randf()
+			var cat := "bones"
+			if r < 0.2:
+				cat = "bones"
+			elif r < 0.32:
+				cat = "skull"
+			elif r < 0.45:
+				cat = "bone"
+			elif r < 0.53:
+				cat = "hide"
+			elif r < 0.66:
+				cat = "twigs"
+			elif r < 0.8:
+				cat = "pebbles"
+			elif r < 0.88:
+				cat = "puddle"
+			else:
+				cat = "mushrooms"
+			var tex := _pick_max(cat, 34.0) if cat == "puddle" else _pick(cat)
+			_decal(tex, p, rng.randf() < 0.5)
+			placed += 1
+		# Rim of the clearing: tall grass, ferns and stones where mud meets grass.
+		for i in 26:
+			var a := rng.randf() * TAU
+			var p := c + Vector2(cos(a) * DEN_CLEAR.x, sin(a) * DEN_CLEAR.y) * rng.randf_range(0.55, 0.95)
+			var m := mat_at(p)
+			if not (m in MEADOW):
+				continue
+			var cats := ["tallgrass", "fern", "tuft", "pebbles", "tallgrass_dry", "weeds"]
+			_decal(_pick(cats[rng.randi() % cats.size()]), p, rng.randf() < 0.5)
 
 
-func _free_meadow(p: Vector2, margin: float) -> bool:
-	if mat_at(p) != Mat.GRASS:
-		return false
-	for d in [Vector2(margin, 0), Vector2(-margin, 0), Vector2(0, margin * 0.6), Vector2(0, -margin * 0.6)]:
-		if mat_at(p + d) != Mat.GRASS:
-			return false
-	return true
+## Town outskirts scenes (planned in _plan_vignettes): fences, hay, carts, a well, woodpiles.
+func _place_vignettes() -> void:
+	for v in _vignettes:
+		var c: Vector2 = v.pos
+		match String(v.kind):
+			"farm":
+				_fence_run(c + Vector2(-40, 18), rng.randi_range(3, 4), rng.randf() < 0.5)
+				_put("haystack", c + Vector2(rng.randf_range(-10, 20), -14))
+				_put("haybale", c + Vector2(36, -2))
+				_put("wheelbarrow", c + Vector2(-34, -20))
+				_put("sacks", c + Vector2(12, 14))
+			"woodcutter":
+				_put("woodpile", c + Vector2(-14, -8))
+				_put("chopblock", c + Vector2(22, 8))
+				_put("stump", c + Vector2(44, -14))
+				_decal(_pick("twigs"), c + Vector2(4, 18))
+				_put("log", c + Vector2(-46, 16))
+				_put("barrels", c + Vector2(-50, -20))
+			"cart":
+				_put("cart", c)
+				_put("sacks", c + Vector2(34, 10))
+				_put("crates", c + Vector2(-36, -6))
+				_put("barrels", c + Vector2(-20, 16))
+				_decal(_pick("wheel"), c + Vector2(30, -18))
+			"well":
+				_put("well", c)
+				_put("trough", c + Vector2(40, 12))
+				_put("barrels", c + Vector2(-30, 10))
+				_decal(_pick("puddle"), c + Vector2(22, 24))
+			"yard":
+				_fence_run(c + Vector2(-50, -10), rng.randi_range(2, 3), rng.randf() < 0.5)
+				_put("crates", c + Vector2(20, 6))
+				_put("barrels", c + Vector2(40, -8))
+				_decal(_pick("campfire"), c + Vector2(-10, 26))
+		_dress_base(c, 64.0, 8)
 
 
-## Meadow dressing in small groups (like the concept), not a uniform scatter.
-const CLUSTERS := [
-	["tuft", "tuft", "tuft", "flowers", "flowers"],
-	["flowers", "flowers", "tuft", "mushrooms"],
-	["rock", "rock", "flatstone", "tuft"],
-	["bush", "tuft", "tuft", "flowers"],
-	["bush", "bush", "rock", "tuft"],
-	["stump", "mushrooms", "tuft", "branch"],
-	["log", "mushrooms", "tuft"],
-	["boulder", "rock", "rock", "tuft"],
-]
-const TALL := ["bush", "stump", "boulder"]
+## A run of fence segments along one iso diagonal (rising or falling to the right), with a
+## broken piece now and then.
+func _fence_run(start: Vector2, n: int, rising: bool) -> void:
+	var cat := "fence_up" if rising else "fence_down"
+	var tex := _pick(cat)
+	if tex == null:
+		return
+	var w := float(tex.get_width())
+	var step := Vector2(w - 6.0, -(w - 6.0) * 0.5 if rising else (w - 6.0) * 0.5)
+	var p := start
+	for i in n:
+		if i == n - 1 and rng.randf() < 0.4:
+			_put("fence_broken", p + Vector2(-w * 0.25, 0))
+		else:
+			_put(cat, p, tex)
+		p += step
 
 
-func _place_meadow(root: Node2D) -> void:
+func _place_meadow() -> void:
 	# Map-provided decor first (visual only).
 	for d in layout.data.get("decor", []):
 		var k := String(d.get("kind", "bush"))
@@ -565,31 +1041,63 @@ func _place_meadow(root: Node2D) -> void:
 			cat = "flowers"
 		elif catalog.has(k):
 			cat = k
-		var tex := _pick(cat)
-		if tex and (not (cat in TALL) or _is_clear(d.pos)):
-			_sprite(root if cat in TALL else _decals, tex, d.pos, rng.randf() < 0.5, cat in TALL)
-	var area := rect.size.x * rect.size.y
-	# Sparse single tufts/flowers everywhere...
-	for i in int(area / 30000.0):
-		var p := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
-		if _free_meadow(p, 10.0):
-			_sprite(_decals, _pick("tuft" if rng.randf() < 0.6 else "flowers"), p, rng.randf() < 0.5)
-	# ...and groups.
-	for i in int(area / 55000.0):
-		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
-		if not _free_meadow(c, 30.0):
+		if (cat == "flowers" and rng.randf() > _flower_rate()) or _near_path(d.pos, 30.0):
 			continue
-		var group: Array = CLUSTERS[rng.randi() % CLUSTERS.size()]
-		for cat: String in group:
-			var p := c + Vector2(rng.randf_range(-34, 34), rng.randf_range(-20, 20))
-			if not _free_meadow(p, 8.0):
-				continue
-			var tall := cat in TALL
-			if tall and not _is_clear(p):
-				continue
-			var tex := _pick_width("boulder", 30.0) if cat == "boulder" else _pick(cat)
-			if tex:
-				_sprite(root if tall else _decals, tex, p, rng.randf() < 0.5, tall)
+		_put(cat, d.pos)
+	var area := rect.size.x * rect.size.y
+	# Single tufts, flowers and pebbles, denser in lush zones...
+	for i in int(area / 9000.0):
+		var p := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
+		if rng.randf() > 0.25 + _lush(p) * 0.75 or not _free_meadow(p, 10.0):
+			continue
+		var r := rng.randf()
+		var cat := "tuft"
+		if r < 0.18 and rng.randf() < _flower_rate():
+			cat = "flowers"
+		elif r < 0.3:
+			cat = "tallgrass"
+		elif r < 0.4:
+			cat = "pebbles"
+		elif r < 0.48:
+			cat = "clover"
+		elif r < 0.53:
+			cat = "rock"
+		elif r < 0.58 and layout.theme == "autumn":
+			cat = "leaves"
+		_decal(_pick(cat), p, rng.randf() < 0.5)
+	# ...and hand-made looking groups.
+	var autumn := layout.theme == "autumn"
+	for i in int(area / 20000.0):
+		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
+		var lush := _lush(c)
+		if rng.randf() > 0.2 + lush * 0.8 or not _free_meadow(c, 26.0):
+			continue
+		if ((c - layout.town) / (_town_clear() * 0.85)).length() < 1.0:
+			continue
+		var name := _choose([
+			[4.0 * _flower_rate() + 0.2, "flowerbed"], [1.2 * _flower_rate(), "poppies"], [5, "grass"],
+			[2.5 if lush < 0.5 else 1.0, "dry"], [1.5, "weeds"], [3, "shrubs"], [1.5, "bushes"],
+			[2.5, "rocks"], [2, "stones"], [1.2, "deadwood"], [1.2, "stump"],
+			[2.0 if lush > 0.55 else 0.5, "grove"], [0.3, "fairy"], [1.6 if autumn else 0.4, "autumn"],
+			[0.25, "cairn"],
+		])
+		_cluster(name, c, MEADOW)
+	# A couple of old campfire spots in the wild (travellers), away from dens and town.
+	for i in int(area / 2500000.0) + 1:
+		for _try in 20:
+			var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
+			if _free_meadow(c, 40.0) and _is_clear(c, 60.0) and not _near_den(c, 450.0) and not _near_path(c, 50.0):
+				_cluster("camp", c, MEADOW)
+				break
+
+
+func _free_meadow(p: Vector2, margin: float) -> bool:
+	if not (mat_at(p) in MEADOW):
+		return false
+	for d in [Vector2(margin, 0), Vector2(-margin, 0), Vector2(0, margin * 0.6), Vector2(0, -margin * 0.6)]:
+		if not (mat_at(p + d) in MEADOW):
+			return false
+	return true
 
 
 # --- Navigation -------------------------------------------------------------------

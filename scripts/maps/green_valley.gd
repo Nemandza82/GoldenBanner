@@ -12,9 +12,9 @@ static func info() -> Dictionary:
 			+ "each den you find."),
 		"objective": "Find and destroy the wolf dens",
 		"victory_text": "The valley is safe. Word of your kingdom spreads...",
-		"size": Vector2(2400, 1344), # small and cozy tutorial
+		"size": Vector2(2752, 1536), # medium: room to explore from the first map
 		"starting_gold": 350,
-		"max_castle_level": 1,
+		"max_castle_level": 2,
 		# Wolf packs raiding the town (see Kingdom._update_raids).
 		"raids": {"first": 300.0, "interval": 195.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.4, "pack": ["wolf"], "size_cap": 7},
 		# A gentle first map: long peace, slow-growing dens, two warriors at the castle.
@@ -23,9 +23,10 @@ static func info() -> Dictionary:
 		"den_growth_cap": 1,
 		"starting_heroes": {"warrior": 2},
 		# Campaign unlocks: what can be built here, and what the intro card introduces.
-		"buildings": ["guild_warrior"],
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith"],
 		"new": [
-			{"icon": "res://assets/buildings/guild_warrior.png", "caption": "NEW BUILDING", "text": "Warriors' Guild: recruit Warriors"},
+			{"icon": "res://assets/buildings/guild_warrior.png", "caption": "BUILD", "text": "Warriors' Guild and Tavern: recruit Warriors and Rogues"},
+			{"icon": "res://assets/buildings/blacksmith.png", "caption": "BUILD", "text": "Guard Tower; Blacksmith at Castle Lv2"},
 			{"icon": "res://assets/ui/bounty_flag.png", "caption": "NEW", "text": "Explore flags find hidden dens; bounties send heroes in"},
 			{"icon": "res://assets/ui/portrait_wolf.png", "caption": "NEW ENEMY", "text": "Wolf"},
 		],

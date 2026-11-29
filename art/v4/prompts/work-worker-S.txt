@@ -1,0 +1,7 @@
+Image 1 is one row of a pixel-art walking sprite sheet of a town worker (tan cloth cap, beard, linen shirt, brown leather vest, tool pouch, hammer), facing SOUTH, facing the viewer.
+Image 2 shows the same worker HAMMERING (repair work) seen from the side, 4 frames: hammer cocked back, hammer raised high, strike forward-down, hammer bouncing back up.
+
+Create a NEW sprite sheet with ONE row of 4 frames, the same character size and spacing as image 1: the same hammering animation as image 2, but every frame seen from direction SOUTH, facing the viewer: he hammers toward the viewer, the hammer comes down in front of his chest, we see his face.
+All 4 frames face exactly the same direction as image 1. Feet stay planted (he does not walk); only his arm, shoulders and the hammer move. The motion must be clearly visible: frame 1 hammer cocked back at shoulder, frame 2 hammer raised high above his head, frame 3 hammer struck down at chest height in front of him, frame 4 hammer bouncing halfway back up.
+Do NOT draw the thing he hits. Same man, identical design and colors to image 1.
+Keep the exact pixel-art style, palette, outline and pixel size of image 1. Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines, sparks or dust. No text or labels. Only the 4 sprites on green.
