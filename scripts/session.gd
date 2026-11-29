@@ -52,6 +52,8 @@ func _ready() -> void:
 			random_settings["size"] = a.trim_prefix("--size=").to_upper()
 		elif a.begins_with("--difficulty="):
 			random_settings["difficulty"] = Difficulty.parse(a.trim_prefix("--difficulty="))
+		elif a.begins_with("--generator="):
+			random_settings["generator"] = a.trim_prefix("--generator=")
 	# Test hook: --ui-profile-dir=<folder> keeps campaign profiles out of user://.
 	if ui_args.has("ui-profile-dir"):
 		Campaign.use_profile_dir(str(ui_args["ui-profile-dir"]))

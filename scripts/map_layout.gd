@@ -36,6 +36,13 @@ var theme: String = "spring"
 ## Free per-map data: "decor" (visual-only bushes/flowers: {kind, pos, scale}),
 ## "paths" (open corridors castle -> den: {from, to, width}), plus anything a map stores.
 var data: Dictionary = {}
+## Zone maps (ZoneGen, docs/MAPGEN-PLAN.md); empty on classic maps.
+## {id, group, type, tier, biome, center, area, depth, level: [lo, hi], dens: [den indices], gates: [link indices]}
+var zones: Array[Dictionary] = []
+## Gates between zones: {a, b (zone indices), gate, width, road, pos, dir (unit, a -> b), rally}
+var links: Array[Dictionary] = []
+## Places that are not lairs (chests, shrines, ruins, ...): {kind, pos, zone, value, data}
+var sites: Array[Dictionary] = []
 
 
 func rect() -> Rect2:

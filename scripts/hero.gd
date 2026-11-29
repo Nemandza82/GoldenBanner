@@ -1394,7 +1394,9 @@ func _level_up() -> void:
 		var f: Dictionary = feats[level]
 		features[f["id"]] = f
 		news = f["name"]
-		if f["id"] == "extra_attack" or f["id"] == "double_shot":
+		if f["id"] == "extra_attack":
+			attack_cooldown /= Config.WARRIOR_EXTRA_ATTACK
+		elif f["id"] == "double_shot":
 			attack_cooldown /= Config.EXTRA_ATTACK_SPEED
 		# Generic one-time effects (see Config.HERO_FEATURES).
 		attack_cooldown /= float(f.get("attack_speed", 1.0))

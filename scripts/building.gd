@@ -390,7 +390,9 @@ func _process(delta: float) -> void:
 		if spawn_timer <= 0.0:
 			spawn_timer = stats["spawn_interval"]
 			if monsters().size() < int(stats["max_alive"]):
-				var lvl := randi_range(int(stats["min_level"]), int(stats["max_level"])) + Game.den_growth
+				# Dormant zones (zone maps) do not grow stronger with time.
+				var grow := Game.den_growth if Game.kingdom == null or Game.kingdom.den_awake(self) else 0
+				var lvl := randi_range(int(stats["min_level"]), int(stats["max_level"])) + grow
 				spawn_monster(lvl)
 
 

@@ -11,6 +11,9 @@ var _diff_buttons: Array[Button] = []
 var _diff_blurb: Label
 var _size_info: Label
 var _seed_edit: LineEdit
+## Land: "classic" (old generator) or a zone template ("" = any of this size).
+var _land_row: HBoxContainer
+var _land_info: Label
 
 
 func _ready() -> void:
@@ -18,6 +21,10 @@ func _ready() -> void:
 	UiScale.fit_control(self)
 	add_child(UiTheme.background(BG, 0.55))
 	_settings = Session.random_settings.duplicate()
+	# First visit: the zone generator ("Regions"); Classic stays one click away.
+	if not _settings.has("template"):
+		_settings["generator"] = "zones"
+		_settings["template"] = ""
 	if int(_settings.get("seed", -1)) < 0:
 		_settings["seed"] = Session.new_seed()
 
@@ -55,6 +62,17 @@ Goal: find and destroy every monster lair before they overrun your castle.", 16,
 	_size_info = UiTheme.label("", 15, UiTheme.MUTED)
 	_size_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_size_info)
+
+	# Land (generator / zone template; docs/MAPGEN-PLAN.md)
+	v.add_child(_caption("LAND"))
+	_land_row = HBoxContainer.new()
+	_land_row.add_theme_constant_override("separation", 8)
+	_land_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_land_row)
+	_land_info = UiTheme.label("", 15, UiTheme.MUTED)
+	_land_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_land_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_land_info)
 
 	# Difficulty
 	v.add_child(_caption("DIFFICULTY"))
@@ -167,6 +185,7 @@ func _refresh() -> void:
 		(_size_buttons[id] as Button).set_pressed_no_signal(id == size_id)
 	var dims: Vector2 = Session.SIZES[size_id]
 	_size_info.text = "%s map  ·  %d × %d" % [SIZE_LABELS[size_id], int(dims.x), int(dims.y)]
+	_refresh_land(size_id)
 	var level := int(_settings.get("difficulty", Difficulty.NORMAL))
 	for i in _diff_buttons.size():
 		_diff_buttons[i].set_pressed_no_signal(i == level)
@@ -174,6 +193,33 @@ func _refresh() -> void:
 	var seed_text := str(int(_settings.get("seed", 0)))
 	if _seed_edit.text != seed_text:
 		_seed_edit.text = seed_text
+
+
+## Land buttons for this size: "Regions" (any zone template), each template, "Classic".
+func _refresh_land(size_id: String) -> void:
+	for c in _land_row.get_children():
+		c.queue_free()
+	var ids := ZoneTemplate.for_size(size_id)
+	var gen := str(_settings.get("generator", "zones"))
+	var tid := str(_settings.get("template", ""))
+	if tid != "" and not ids.has(tid):
+		tid = ""
+		_settings["template"] = ""
+	var opts: Array = [["zones", "", "Regions", "Lands walled by forests and rivers, guarded passes, treasure. A different layout every seed."]]
+	for id in ids:
+		var tpl := ZoneTemplate.load_template(id)
+		opts.append(["zones", id, str(tpl.get("name", id)), str(tpl.get("description", ""))])
+	opts.append(["classic", "", "Classic", "The old open land: lairs around the castle, no regions."])
+	for o: Array in opts:
+		var b := _toggle(str(o[2]), Vector2(140, 40))
+		b.set_pressed_no_signal(gen == o[0] and (o[0] == "classic" or tid == o[1]))
+		if b.button_pressed:
+			_land_info.text = str(o[3])
+		b.pressed.connect(func() -> void:
+			_settings["generator"] = o[0]
+			_settings["template"] = o[1]
+			_refresh())
+		_land_row.add_child(b)
 
 
 func _on_start() -> void:

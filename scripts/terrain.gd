@@ -325,6 +325,11 @@ func _rasterize() -> void:
 	for den in layout.dens:
 		_paint_ellipse(den.pos, DEN_CLEAR, Mat.GRASS, 0.2, Mat.FOREST)
 	_paint_ellipse(layout.town, _town_clear(), Mat.GRASS, 0.1, Mat.FOREST)
+	# Zone maps (ZoneGen): the forest belts between zones go on after the clearings, so a
+	# clearing never opens a border (they are walls: open only at the gates).
+	for wl: Dictionary in layout.data.get("walls", []):
+		var wr: float = wl.radius
+		_paint_ellipse(wl.center, Vector2(wr, wr * 0.8), Mat.FOREST, 0.3)
 	_stage(0.37, 0.05)
 	for pt in layout.patches:
 		await _slice()
@@ -410,15 +415,18 @@ func _plan_biomes() -> void:
 		for b: int in count:
 			if int(count[b]) * 2 > layout.dens.size():
 				dominant = b
+	var zoned := not layout.zones.is_empty()
 	for den in layout.dens:
 		var b := _den_biome(den)
 		if b != Biome.NONE:
 			var r: float = BIOME_RADIUS[b] * (DOMINANT_SCALE if b == dominant else 1.0)
+			if zoned:
+				r *= 0.7  # zone maps: the zone carries the biome; the lair only marks its own ground
 			sites.append({"pos": den.pos, "radius": r, "biome": b, "power": 1.0})
 	for o in layout.obstacles:
 		if String(o.kind) == "cliff" or (String(o.kind) == "rock" and float(o.radius) >= 48.0):
 			sites.append({"pos": o.pos, "radius": float(o.radius) * 2.6 + 60.0, "biome": Biome.MOUNTAIN, "power": 0.8})
-	if dominant != Biome.NONE:
+	if dominant != Biome.NONE and not zoned:
 		var r := RandomNumberGenerator.new()
 		r.seed = layout.seed + 71
 		var want := int(rect.size.x * rect.size.y / 2200000.0) + 2
@@ -442,6 +450,8 @@ func _plan_biomes() -> void:
 	_bio_s.resize(_bio_w * _bio_h)
 	_bio_s.fill(0.0)
 	var tc := _town_clear()
+	if zoned:
+		_plan_zone_biomes(tc)
 	for s in sites:
 		var c: Vector2 = s.pos
 		var rad: float = s.radius
@@ -462,6 +472,47 @@ func _plan_biomes() -> void:
 				if v > _bio_s[i]:
 					_bio_s[i] = v
 					_bio_b[i] = s.biome
+
+
+## Zone maps: every zone of a biome (layout.zones[*].biome mountain / graveyard / swamp) is
+## that biome; the strength grows from the zone border inwards (soft dithered rim under the
+## border forest), as layout.data.zone_grid gives it.
+const ZONE_BIOME := {"mountain": Biome.MOUNTAIN, "graveyard": Biome.GRAVEYARD, "swamp": Biome.SWAMP}
+
+
+func _plan_zone_biomes(tc: Vector2) -> void:
+	var grid: Dictionary = layout.data.get("zone_grid", {})
+	if grid.is_empty():
+		return
+	var gcell: float = grid["cell"]
+	var gw: int = grid["w"]
+	var zone_of: PackedInt32Array = grid["zone"]
+	var depth: PackedFloat32Array = grid["depth"]
+	if depth.size() != zone_of.size():
+		return
+	var zb := PackedInt32Array()
+	for z in layout.zones:
+		zb.append(ZONE_BIOME.get(str(z.get("biome", "")), Biome.NONE))
+	var k := int(gcell / BIO_CELL)
+	for gi in zone_of.size():
+		var b := zb[zone_of[gi]]
+		if b == Biome.NONE:
+			continue
+		var gx := gi % gw
+		var gy := gi / gw
+		for sy in k:
+			for sx in k:
+				var bx := gx * k + sx
+				var by := gy * k + sy
+				if bx >= _bio_w or by >= _bio_h:
+					continue
+				var p := rect.position + Vector2(bx + 0.5, by + 0.5) * BIO_CELL
+				var v := clampf((depth[gi] + 50.0 + noise.get_noise_2dv(p * 0.6) * 60.0) / 230.0, 0.0, 1.0)
+				v *= clampf((((p - layout.town) / tc).length() - 1.05) / 0.45, 0.0, 1.0)
+				var i := by * _bio_w + bx
+				if v > _bio_s[i]:
+					_bio_s[i] = v
+					_bio_b[i] = b
 
 
 ## Biome at a world point (Biome.NONE outside every region).
@@ -1056,6 +1107,7 @@ func _place_props(root: Node2D) -> void:
 	_place_roadside()
 	_place_dens()
 	_place_vignettes()
+	_place_sites()
 	_stage(0.76, 0.24)
 	await _place_meadow()
 	for b: DecalBatch in _batches.values():
@@ -1577,6 +1629,21 @@ func _place_vignettes() -> void:
 				_put("barrels", c + Vector2(40, -8))
 				_decal(_pick("campfire"), c + Vector2(-10, 26))
 		_dress_base(c, 64.0, 8)
+
+
+## Zone maps: the look of the places in layout.sites (logic lives in the game; this is only the
+## dressing). Guard camps: a fire with the camp's clutter around it.
+func _place_sites() -> void:
+	for st: Dictionary in layout.sites:
+		var c: Vector2 = st.pos
+		match String(st.kind):
+			"camp":
+				_decal(_pick("campfire"), c)
+				var bits: Array = ["totem", "skullpile", "hide", "crates", "bones"]
+				for k in 4:
+					var a := TAU * (k + rng.randf() * 0.5) / 4.0
+					_put(bits[(k + rng.randi_range(0, 4)) % bits.size()], c + Vector2(cos(a) * 70.0, sin(a) * 44.0))
+				_dress_base(c, 60.0, 6)
 
 
 ## A run of fence segments along one iso diagonal (rising or falling to the right), with a

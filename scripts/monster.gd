@@ -41,6 +41,9 @@ var _hidden_until: float = -1.0
 var in_lair: bool = false
 ## Summoned by a boss: guards the lair with a leash like the boss.
 var guardian: bool = false
+## Zone maps: a gate guard of camp `camp` (layout.sites index; -1 = none). Holds the pass like a
+## guardian (leash), never raids; the gate opens when the camp's last guard falls.
+var camp: int = -1
 ## Stealthy kinds (forest spirit): hidden and untargetable until a hero comes close (set by
 ## the kingdom's fog update).
 var stealthed: bool = false
@@ -301,7 +304,9 @@ func think(delta: float) -> void:
 				if m.is_alive() and m.hp < m.max_hp and m.global_position.distance_to(global_position) < float(mend["radius"]):
 					m.hp = minf(m.max_hp, m.hp + float(mend["amount"]))
 	# Bosses and their brood guard the lair: too far from home -> walk back healing.
-	var guard := (is_boss() or guardian) and not raider and home.x != INF
+	# Bosses, their brood and den monsters between waves guard the lair (leash, walk home
+	# healing); only raids (Kingdom waves) march on the town.
+	var guard := (is_boss() or guardian or den != null or camp >= 0) and not raider and home.x != INF
 	if guard and _leash(delta):
 		return
 	# Plan on a timer (with a random offset), or at once on an interrupt.

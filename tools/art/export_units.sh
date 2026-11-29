@@ -324,62 +324,65 @@ $S art/v6/tm/toad-walk-NE.png --grid 4,1 --isolate --out assets/units/toad --sca
 $S art/v6/tm/toad-walk-N.png  --grid 4,1 --isolate --out assets/units/toad --scale 19.0 --cell 104,72 --pick "walk_N:0-3"
 $S art/v6/tm/toad-walk-NW.png --grid 4,1 --isolate --out assets/units/toad --scale 14.5 --cell 104,72 --pick "walk_NW:0f,1f,2f,3f"
 # v6 creep attacks: one row per direction; scales from art/v6/fit.py (a neutral frame matched to the walk of that direction).
+# All creep/boss attack and cast rows use --register (2026-11-29; rows whose fire or tongue then reaches past the cell get a wider cell): frames were centred on their bounding box, so a fire
+# breath, tongue or swing that widened the box made the body jump; now every frame is aligned to the first frame's body
+# (x only for walkers, x and y for the flying wyvern).
 # Bandit archer bow shot (reuse projectiles/arrow.png). E is v6; S, SE, NE and N are v7 rows (see below).
 # v7: S is a real shot at the viewer (bow vertical in front of the chest); SE aims down-right; NE3 was drawn from a grey pose guide
 # (the ranger's NE shot) because every NE try turned him to face us; N is mixed from two tries (centered frames only).
-$S art/v7/bandit_archer-attack-S.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 22.0 --cell 88,72 --pick "attack_S:0-3"
-$S art/v7/bandit_archer-attack-SE.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 21.0 --cell 88,72 --pick "attack_SE:0-3"
-$S art/v6/bandit_archer-attack-E.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 19.5 --cell 88,72 --pick "attack_E:0-3"
-$S art/v7/bandit_archer-attack-NE3.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 17.3 --cell 88,72 --pick "attack_NE:0-3"
+$S art/v7/bandit_archer-attack-S.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 22.0 --cell 88,72 --register x --pick "attack_S:0-3"
+$S art/v7/bandit_archer-attack-SE.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 21.0 --cell 88,72 --register x --pick "attack_SE:0-3"
+$S art/v6/bandit_archer-attack-E.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 19.5 --cell 88,72 --register x --pick "attack_E:0-3"
+$S art/v7/bandit_archer-attack-NE3.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 17.3 --cell 88,72 --register x --pick "attack_NE:0-3"
 python tools/art/tone_match.py --green --strength 1.0 --ref art/v7/refs/bandit_archer-N-tone.png art/v7/bandit_archer-attack-N3.png art/v7/tm/bandit_archer-attack-N3.png >/dev/null
 python art/v7/mix.py art/v7/tm/bandit_archer-attack-N-mix.png art/v7/bandit_archer-attack-N2.png:0 art/v7/tm/bandit_archer-attack-N3.png:1:0.875 art/v7/bandit_archer-attack-N2.png:3 art/v7/bandit_archer-attack-N2.png:0 >/dev/null
-$S art/v7/tm/bandit_archer-attack-N-mix.png --grid 4,1 --isolate --despeckle 20 --out assets/units/bandit_archer --scale 17.0 --cell 88,72 --pick "attack_N:0-3"
+$S art/v7/tm/bandit_archer-attack-N-mix.png --grid 4,1 --isolate --despeckle 20 --out assets/units/bandit_archer --scale 17.0 --cell 88,72 --register x --pick "attack_N:0-3"
 $S art/v6/bandit_archer-death.png --grid 4,2 --out assets/units/bandit_archer --scale 11.5 --cell 88,72 --pick "death_S:0-3;death_E:4-7"
 # Bog hag curse cast (projectile: projectiles/curse_bolt.png).
-$S art/v6/bog_hag-attack-S.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 19.5 --cell 64,64 --pick "attack_S:0-3"
-$S art/v6/bog_hag-attack-SE.png --grid 4,1 --isolate --out assets/units/bog_hag --scale 16.4 --cell 64,64 --pick "attack_SE:0-3"
-$S art/v6/bog_hag-attack-E.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 15.9 --cell 64,64 --pick "attack_E:0-3"
-$S art/v6/bog_hag-attack-NE.png --grid 4,1 --isolate --out assets/units/bog_hag --scale 18.5 --cell 64,64 --pick "attack_NE:0-3"
-$S art/v6/bog_hag-attack-N.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 18.3 --cell 64,64 --pick "attack_N:0-3"
+$S art/v6/bog_hag-attack-S.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 19.5 --cell 64,64 --register x --pick "attack_S:0-3"
+$S art/v6/bog_hag-attack-SE.png --grid 4,1 --isolate --out assets/units/bog_hag --scale 16.4 --cell 64,64 --register x --pick "attack_SE:0-3"
+$S art/v6/bog_hag-attack-E.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 15.9 --cell 64,64 --register x --pick "attack_E:0-3"
+$S art/v6/bog_hag-attack-NE.png --grid 4,1 --isolate --out assets/units/bog_hag --scale 18.5 --cell 64,64 --register x --pick "attack_NE:0-3"
+$S art/v6/bog_hag-attack-N.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 18.3 --cell 64,64 --register x --pick "attack_N:0-3"
 $S art/v6/bog_hag-death.png --grid 4,2 --out assets/units/bog_hag --scale 11.2 --cell 64,64 --pick "death_S:0-3;death_E:4-7"
 # Forest spirit green bolt cast (projectile: projectiles/spirit_bolt.png).
-$S art/v6/forest_spirit-attack-S.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 19.3 --cell 80,76 --despeckle 4 --pick "attack_S:0-3"
-$S art/v6/forest_spirit-attack-SE.png --grid 4,1 --isolate --out assets/units/forest_spirit --scale 16.6 --cell 80,76 --despeckle 4 --pick "attack_SE:0-3"
-$S art/v6/forest_spirit-attack-E.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 16.4 --cell 80,76 --despeckle 4 --pick "attack_E:0-3"
-$S art/v6/forest_spirit-attack-NE.png --grid 4,1 --isolate --out assets/units/forest_spirit --scale 17.5 --cell 80,76 --despeckle 4 --pick "attack_NE:0-3"
-$S art/v6/forest_spirit-attack-N.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 18.3 --cell 80,76 --despeckle 4 --pick "attack_N:0-3"
+$S art/v6/forest_spirit-attack-S.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 19.3 --cell 80,76 --despeckle 4 --register x --pick "attack_S:0-3"
+$S art/v6/forest_spirit-attack-SE.png --grid 4,1 --isolate --out assets/units/forest_spirit --scale 16.6 --cell 80,76 --despeckle 4 --register x --pick "attack_SE:0-3"
+$S art/v6/forest_spirit-attack-E.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 16.4 --cell 80,76 --despeckle 4 --register x --pick "attack_E:0-3"
+$S art/v6/forest_spirit-attack-NE.png --grid 4,1 --isolate --out assets/units/forest_spirit --scale 17.5 --cell 80,76 --despeckle 4 --register x --pick "attack_NE:0-3"
+$S art/v6/forest_spirit-attack-N.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 18.3 --cell 80,76 --despeckle 4 --register x --pick "attack_N:0-3"
 $S art/v6/forest_spirit-death.png --grid 4,2 --out assets/units/forest_spirit --scale 11.0 --cell 80,76 --pick "death_S:0-3;death_E:4-7"
 # Drowner claw attack. E frame 2 has drawn motion lines (despeckled); the N sheet has two faded ghosts above (blobs 1, 2: skipped).
 # S, NE, N (v7): the v6 rows lunged sideways (E profile). The new S sheet has faded ghost heads above frames 1-2 (blobs 0, 1, 3: skipped).
-$S art/v7/drowner-attack-S.png  --min-h 120 --isolate --out assets/units/drowner --scale 16.7 --cell 72,80 --despeckle 8 --pick "attack_S:2,4,5,6"
-$S art/v6/drowner-attack-SE.png --grid 4,1 --isolate --out assets/units/drowner --scale 17.2 --cell 72,80 --despeckle 8 --pick "attack_SE:0-3"
-$S art/v6/drowner-attack-E.png  --grid 4,1 --isolate --out assets/units/drowner --scale 16.8 --cell 72,80 --despeckle 8 --pick "attack_E:0-3"
-$S art/v7/drowner-attack-NE.png --grid 4,1 --isolate --out assets/units/drowner --scale 16.6 --cell 72,80 --despeckle 8 --pick "attack_NE:0-3"
-$S art/v7/drowner-attack-N.png  --grid 4,1 --isolate --out assets/units/drowner --scale 16.7 --cell 72,80 --despeckle 8 --pick "attack_N:0-3"
+$S art/v7/drowner-attack-S.png  --min-h 120 --isolate --out assets/units/drowner --scale 16.7 --cell 72,80 --despeckle 8 --register x --pick "attack_S:2,4,5,6"
+$S art/v6/drowner-attack-SE.png --grid 4,1 --isolate --out assets/units/drowner --scale 17.2 --cell 72,80 --despeckle 8 --register x --pick "attack_SE:0-3"
+$S art/v6/drowner-attack-E.png  --grid 4,1 --isolate --out assets/units/drowner --scale 16.8 --cell 96,80 --despeckle 8 --register x --pick "attack_E:0-3"
+$S art/v7/drowner-attack-NE.png --grid 4,1 --isolate --out assets/units/drowner --scale 16.6 --cell 72,80 --despeckle 8 --register x --pick "attack_NE:0-3"
+$S art/v7/drowner-attack-N.png  --grid 4,1 --isolate --out assets/units/drowner --scale 16.7 --cell 72,80 --despeckle 8 --register x --pick "attack_N:0-3"
 $S art/v6/drowner-death.png --grid 4,2 --out assets/units/drowner --scale 12.9 --cell 72,80 --pick "death_S:0-3;death_E:4-7"
 # Wyvern fire breath (short flame drawn on the sprite; projectile/cone: projectiles/fire_breath.png). Death: falls and lies on the ground.
 # S and NE (v7): the v6 S row turned the head to the right (fire sideways), its NE row ended facing NW.
 # Its frame 0 (wings thrown wide) is drawn much bigger than the rest: the cycle is 3, 1, 2, 3.
-$S art/v7/wyvern-attack-S.png  --min-h 120 --isolate --out assets/units/wyvern --scale 8.0 --cell 176,152 --despeckle 6 --pick "attack_S:3,1,2,3"
-$S art/v6/wyvern-attack-SE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 7.7 --cell 176,152 --despeckle 6 --pick "attack_SE:0-3"
-$S art/v6/wyvern-attack-E.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 6.8 --cell 176,152 --despeckle 6 --pick "attack_E:0-3"
-$S art/v7/wyvern-attack-NE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 9.5 --cell 176,152 --despeckle 6 --pick "attack_NE:0-3"
-$S art/v6/wyvern-attack-N.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 9.1 --cell 176,152 --despeckle 6 --pick "attack_N:0-3"
+$S art/v7/wyvern-attack-S.png  --min-h 120 --isolate --out assets/units/wyvern --scale 8.0 --cell 176,152 --despeckle 6 --register xy --pick "attack_S:3,1,2,3"
+$S art/v6/wyvern-attack-SE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 7.7 --cell 176,152 --despeckle 6 --register xy --pick "attack_SE:0-3"
+$S art/v6/wyvern-attack-E.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 6.8 --cell 176,152 --despeckle 6 --register xy --pick "attack_E:0-3"
+$S art/v7/wyvern-attack-NE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 9.5 --cell 176,152 --despeckle 6 --register xy --pick "attack_NE:0-3"
+$S art/v6/wyvern-attack-N.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 9.1 --cell 176,152 --despeckle 6 --register xy --pick "attack_N:0-3"
 $S art/v6/wyvern-death.png --grid 4,2 --out assets/units/wyvern --scale 5.6 --cell 176,152 --pick "death_S:0-3;death_E:4-7"
 # Giant leech bite. The E sheet came with two rows plus faded ghosts; its first frame merged both rows, so E is 1, 4, 5, 6.
-$S art/v6/giant_leech-attack-S.png  --grid 4,1 --isolate --out assets/units/giant_leech --scale 20.7 --cell 88,68 --pick "attack_S:0-3"
-$S art/v6/giant_leech-attack-SE.png --grid 4,1 --isolate --out assets/units/giant_leech --scale 11.3 --cell 88,68 --pick "attack_SE:0-3"
-$S art/v6/giant_leech-attack-E.png  --min-h 120 --isolate --out assets/units/giant_leech --scale 10.6 --cell 88,68 --pick "attack_E:1,4,5,6"
-$S art/v6/giant_leech-attack-NE.png --grid 4,1 --isolate --out assets/units/giant_leech --scale 14.9 --cell 88,68 --pick "attack_NE:0-3"
-$S art/v6/giant_leech-attack-N.png  --grid 4,1 --isolate --out assets/units/giant_leech --scale 20.6 --cell 88,68 --pick "attack_N:0-3"
+$S art/v6/giant_leech-attack-S.png  --grid 4,1 --isolate --out assets/units/giant_leech --scale 20.7 --cell 88,68 --register x --pick "attack_S:0-3"
+$S art/v6/giant_leech-attack-SE.png --grid 4,1 --isolate --out assets/units/giant_leech --scale 11.3 --cell 112,68 --register x --pick "attack_SE:0-3"
+$S art/v6/giant_leech-attack-E.png  --min-h 120 --isolate --out assets/units/giant_leech --scale 10.6 --cell 88,68 --register x --pick "attack_E:1,4,5,6"
+$S art/v6/giant_leech-attack-NE.png --grid 4,1 --isolate --out assets/units/giant_leech --scale 14.9 --cell 88,68 --register x --pick "attack_NE:0-3"
+$S art/v6/giant_leech-attack-N.png  --grid 4,1 --isolate --out assets/units/giant_leech --scale 20.6 --cell 88,68 --register x --pick "attack_N:0-3"
 $S art/v6/giant_leech-death.png --grid 4,2 --out assets/units/giant_leech --scale 12.0 --cell 88,68 --pick "death_S:0-3;death_E:4-7"
 # Toad tongue lash (tone-matched like the walk). S, SE and E sheets came with extra rows, NE with ghosts above: picked blobs.
 for f in attack-S attack-SE attack-E attack-NE attack-N death; do python tools/art/tone_match.py --green --strength 0.8 --ref art/v6/refs/toad-anim.png art/v6/toad-$f.png art/v6/tm/toad-$f.png; done
-$S art/v6/tm/toad-attack-S.png  --min-h 120 --isolate --out assets/units/toad --scale 16.5 --cell 104,72 --pick "attack_S:0-3"
-$S art/v6/tm/toad-attack-SE.png --min-h 120 --isolate --out assets/units/toad --scale 12.9 --cell 104,72 --pick "attack_SE:0,1,2,6"
-$S art/v6/tm/toad-attack-E.png  --min-h 120 --isolate --out assets/units/toad --scale 13.2 --cell 104,72 --pick "attack_E:4-7"
-$S art/v6/tm/toad-attack-NE.png --min-h 120 --isolate --out assets/units/toad --scale 16.7 --cell 104,72 --pick "attack_NE:2-5"
-$S art/v6/tm/toad-attack-N.png  --grid 4,1 --isolate --out assets/units/toad --scale 19.4 --cell 104,72 --pick "attack_N:0-3"
+$S art/v6/tm/toad-attack-S.png  --min-h 120 --isolate --out assets/units/toad --scale 16.5 --cell 104,72 --register feet --pick "attack_S:0-3"
+$S art/v6/tm/toad-attack-SE.png --min-h 120 --isolate --out assets/units/toad --scale 12.9 --cell 136,72 --register x --pick "attack_SE:0,1,2,6"
+$S art/v6/tm/toad-attack-E.png  --min-h 120 --isolate --out assets/units/toad --scale 13.2 --cell 104,72 --register x --pick "attack_E:4-7"
+$S art/v6/tm/toad-attack-NE.png --min-h 120 --isolate --out assets/units/toad --scale 16.7 --cell 104,72 --register x --pick "attack_NE:2-5"
+$S art/v6/tm/toad-attack-N.png  --grid 4,1 --isolate --out assets/units/toad --scale 19.4 --cell 104,72 --register x --pick "attack_N:0-3"
 $S art/v6/tm/toad-death.png --grid 4,2 --out assets/units/toad --scale 13.5 --cell 104,72 --pick "death_S:0-3;death_E:4-7"
 # v6 projectiles (hand-placed pixels): spirit_bolt (forest spirit), curse_bolt (bog hag), fire_breath (wyvern/dragon cone).
 python art/v6/make_bolts.py assets/units/projectiles
@@ -420,34 +423,34 @@ $S art/v6/three_headed_dragon-walk-N.png   --grid 4,1 --isolate --out assets/uni
 $S art/v6/tm/three_headed_dragon-walk-NE.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.4 --cell 256,224 --pick "walk_NW:1,2,3,2"
 # Boss attacks/casts/deaths: one row per direction (cast: S and E rows), scales from art/v6/fit.py.
 # Bone Abbot: staff strike; cast = raise dead (pale green ring at his feet, glowing staff head); death leaves robes and bones.
-$S art/v6/bone_abbot-attack-S.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 8.7  --cell 136,140 --pick "attack_S:0-3"
-$S art/v6/bone_abbot-attack-SE.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 10.3 --cell 136,140 --pick "attack_SE:0-3"
-$S art/v6/bone_abbot-attack-E.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.1  --cell 136,140 --pick "attack_E:0-3"
-$S art/v6/bone_abbot-attack-NE.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.75 --cell 136,140 --pick "attack_NE:0-3"
+$S art/v6/bone_abbot-attack-S.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 8.7  --cell 136,140 --register x --pick "attack_S:0-3"
+$S art/v6/bone_abbot-attack-SE.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 10.3 --cell 136,140 --register x --pick "attack_SE:0-3"
+$S art/v6/bone_abbot-attack-E.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.1  --cell 136,140 --register x --pick "attack_E:0-3"
+$S art/v6/bone_abbot-attack-NE.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.75 --cell 136,140 --register x --pick "attack_NE:0-3"
 # attack_N (v7): the v6 row turned to the right in frames 2-3.
-$S art/v7/bone_abbot-attack-N.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.2 --cell 136,140 --pick "attack_N:0-3"
+$S art/v7/bone_abbot-attack-N.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.2 --cell 136,140 --register x --pick "attack_N:0-3"
 # attack_NW (v7): two tries both struck toward the upper right again; the first is flipped (own frames, not a mirror of attack_NE).
-$S art/v7/bone_abbot-attack-NW.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.8 --cell 136,140 --despeckle 8 --pick "attack_NW:0f,1f,2f,3f"
-$S art/v6/bone_abbot-cast-S.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.3 --cell 136,140 --pick "cast_S:0-3"
-$S art/v6/bone_abbot-cast-E.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.9 --cell 136,140 --pick "cast_E:0-3"
+$S art/v7/bone_abbot-attack-NW.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.8 --cell 136,140 --despeckle 8 --register x --pick "attack_NW:0f,1f,2f,3f"
+$S art/v6/bone_abbot-cast-S.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.3 --cell 136,140 --register x --pick "cast_S:0-3"
+$S art/v6/bone_abbot-cast-E.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.9 --cell 136,140 --register x --pick "cast_E:0-3"
 $S art/v6/bone_abbot-death.png --grid 4,2 --out assets/units/bone_abbot --scale 5.7 --cell 136,140 --pick "death_S:0-3;death_E:4-7"
 # Bog Mother: claw swipe; cast = birthing/summon (arms spread, slime pool at her feet).
-$S art/v6/bog_mother-attack-S.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.5 --cell 136,140 --pick "attack_S:0-3"
-$S art/v6/bog_mother-attack-SE.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.0 --cell 136,140 --pick "attack_SE:0-3"
-$S art/v6/bog_mother-attack-E.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.4  --cell 136,140 --pick "attack_E:0-3"
-$S art/v6/bog_mother-attack-NE.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.0  --cell 136,140 --pick "attack_NE:0-3"
+$S art/v6/bog_mother-attack-S.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.5 --cell 136,140 --register x --pick "attack_S:0-3"
+$S art/v6/bog_mother-attack-SE.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.0 --cell 136,140 --register x --pick "attack_SE:0-3"
+$S art/v6/bog_mother-attack-E.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.4  --cell 136,140 --register x --pick "attack_E:0-3"
+$S art/v6/bog_mother-attack-NE.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.0  --cell 136,140 --register x --pick "attack_NE:0-3"
 # attack_N (v7): the v6 row turned to the left in frames 2-3.
-$S art/v7/bog_mother-attack-N.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.2  --cell 136,140 --pick "attack_N:0-3"
-$S art/v6/bog_mother-cast-S.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.1 --cell 136,140 --pick "cast_S:0-3"
-$S art/v6/bog_mother-cast-E.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.3  --cell 136,140 --pick "cast_E:0-3"
+$S art/v7/bog_mother-attack-N.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.2  --cell 136,140 --register x --pick "attack_N:0-3"
+$S art/v6/bog_mother-cast-S.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.1 --cell 136,140 --register x --pick "cast_S:0-3"
+$S art/v6/bog_mother-cast-E.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.3  --cell 136,140 --register x --pick "cast_E:0-3"
 $S art/v6/bog_mother-death.png --grid 4,2 --out assets/units/bog_mother --scale 6.0 --cell 136,140 --pick "death_S:0-3;death_E:4-7"
 # Dragon fire breath (middle head breathes; flame drawn on the sprite, projectiles/fire_breath.png for the cone). SE and E
 # sheets came with two rows: SE row 1 (row 2 idle; its flame touched the next wing: split_cols.py paints a gap), E row 2.
-$S art/v6/three_headed_dragon-attack-S.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.7 --cell 256,224 --despeckle 8 --pick "attack_S:0-3"
+$S art/v6/three_headed_dragon-attack-S.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.7 --cell 256,224 --despeckle 8 --register x --pick "attack_S:0-3"
 python art/v5/split_cols.py art/v6/three_headed_dragon-attack-SE.png art/v6/tm/three_headed_dragon-attack-SE.png 2418,372,2438,450 2492,200,2502,430
-$S art/v6/tm/three_headed_dragon-attack-SE.png --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.7 --cell 256,224 --despeckle 8 --pick "attack_SE:0-3"
-$S art/v6/three_headed_dragon-attack-E.png  --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.5 --cell 256,224 --despeckle 8 --pick "attack_E:3-6"
+$S art/v6/tm/three_headed_dragon-attack-SE.png --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.7 --cell 320,224 --despeckle 8 --register x --pick "attack_SE:0-3"
+$S art/v6/three_headed_dragon-attack-E.png  --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.5 --cell 320,224 --despeckle 8 --register x --pick "attack_E:3-6"
 # attack_NE (v7): back three-quarter view like the new walk_NE (the old row matched the near-side view); NW mirrors it.
-$S art/v7/three_headed_dragon-attack-NE.png --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.35 --cell 256,224 --despeckle 8 --pick "attack_NE:0-3"
-$S art/v6/three_headed_dragon-attack-N.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.8 --cell 256,224 --despeckle 8 --pick "attack_N:0-3"
+$S art/v7/three_headed_dragon-attack-NE.png --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.35 --cell 256,224 --despeckle 8 --register x --pick "attack_NE:0-3"
+$S art/v6/three_headed_dragon-attack-N.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.8 --cell 256,224 --despeckle 8 --register x --pick "attack_N:0-3"
 $S art/v6/three_headed_dragon-death.png --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.3 --cell 256,224 --pick "death_S:0-3;death_E:4-7"

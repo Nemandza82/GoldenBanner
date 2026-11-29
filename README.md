@@ -25,7 +25,7 @@ Opcije idu posle `--`:
 godot --path . -- --map=green_valley        # direktno na mapu, bez menija
 godot --path . -- --map=wolfvale --seed=7   # isti raspored svaki put
 godot --path . -- --skirmish                # random mapa, sve otključano
-godot --path . -- --monster-ai=classic      # stara logika kripova (default je natural)
+godot --path . -- --template=m_crossroads   # mapa po zonama iz šablona (scripts/mapgen/templates/)
 godot --path . --resolution 1280x720        # manji prozor
 godot --path . -e                           # editor (F5 pokreće igru)
 ```

@@ -111,6 +111,8 @@ const XP_BOSS_PER_LEVEL := 100
 ## Random maps: boss level by difficulty (Easy..Extra Hard); the Extra Hard dragon uses
 ## BOSS_LEVEL_EXTRA_HARD. Campaign maps set their own ("boss_dens": {lair: {"boss_level": n}}).
 const BOSS_LEVEL_BY_DIFFICULTY := [2, 3, 5, 7, 9]
+## Random maps by size (docs/MAPGEN-PLAN.md 4.5): bigger maps, stronger bosses (heroes grow more).
+const BOSS_LEVEL_BY_SIZE := {"S": [2, 3, 5, 7, 9], "M": [4, 6, 8, 10, 12], "L": [10, 14, 17, 20, 23], "XL": [18, 22, 25, 28, 30]}
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag.
 const XP_FLAG := 10
@@ -130,7 +132,7 @@ const STAT_BOOST := 0.15
 const HERO_FEATURES := {
 	"warrior": {
 		3: {"id": "second_wind", "name": "Second Wind", "description": "Once per fight, heals 30% when below 35% HP."},
-		5: {"id": "extra_attack", "name": "Extra Attack", "description": "Attacks much faster (x1.65)."},
+		5: {"id": "extra_attack", "name": "Extra Attack", "description": "Attacks much faster (x1.5)."},
 		7: {"id": "tough", "name": "Tough as Iron", "description": "Takes 15% less damage."},
 		9: {"id": "unbreakable", "name": "Unbreakable", "description": "20% chance to shrug off a hit."},
 		11: {"id": "extra_attack_2", "name": "Extra Attack (2)", "description": "Attacks even faster (x1.45).", "attack_speed": 1.45},
@@ -228,6 +230,9 @@ const SECOND_WIND_HEAL := 0.3
 ## Seconds without taking damage before Second Wind is ready again (a new fight).
 const SECOND_WIND_RESET := 10.0
 const EXTRA_ATTACK_SPEED := 1.65
+## The Warrior's Extra Attack at level 5 (was EXTRA_ATTACK_SPEED: the warrior outclassed every
+## other class at levels 5-9).
+const WARRIOR_EXTRA_ATTACK := 1.5
 const TOUGH_DAMAGE_TAKEN := 0.85
 const UNBREAKABLE_CHANCE := 0.2
 const QUICK_ESCAPE_SPEED := 1.6
@@ -328,6 +333,11 @@ const SKIRMISH_DEN_GROWTH_CAP := 20
 const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
 	"epic_health": 1.2, "epic_damage": 1.17, "armor": 0.6}
 
+## Raid waves (Kingdom._send_wave): each lair sends this share of the monsters mustered at it
+## (rounded up; the rest keep guarding the lair), and the map's extra raiders ("raids" "size",
+## "growth", "size_cap") are scaled by WAVE_EXTRA_MULT.
+const WAVE_DEN_SHARE := 0.5
+const WAVE_EXTRA_MULT := 0.5
 ## Raid pack members only turn on heroes this close (they keep marching on the town).
 const RAIDER_AGGRO := 45.0
 
@@ -374,8 +384,8 @@ const ENEMIES := {
 		"name": "Wolf",
 		"plural": "Wolves",
 		"description": "Fast hunters that roam in packs.",
-		"max_hp": 28.0,
-		"damage": 5.0,
+		"max_hp": 45.0,
+		"damage": 7.0,
 		"attack_range": 6.0,
 		"attack_cooldown": 0.9,
 		"attack_windup": 0.25,
@@ -383,7 +393,7 @@ const ENEMIES := {
 		"aggro": 160.0,
 		"radius": 12.0,
 		"bar_height": 40.0,
-		"gold_reward": 8,
+		"gold_reward": 11,
 		# Natural AI tastes: score multipliers (1 + value x how much it applies).
 		"ai": {"wounded": 2.0},
 	},
@@ -392,8 +402,8 @@ const ENEMIES := {
 		"name": "Bandit",
 		"plural": "Bandits",
 		"description": "Hunts your heroes and steals their gold. Kill it to get the loot back.",
-		"max_hp": 50.0, "damage": 6.0, "attack_range": 6.0, "attack_cooldown": 1.1, "attack_windup": 0.25,
-		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
+		"max_hp": 80.0, "damage": 8.0, "attack_range": 6.0, "attack_cooldown": 1.1, "attack_windup": 0.25,
+		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 18,
 		"steal_gold": 8, "prefers_heroes": true,
 		"ai": {"gold": 2.0, "workers": 2.0},
 		"placeholder": {"art": "rogue", "tint": Color(0.85, 0.7, 0.55)},
@@ -402,9 +412,9 @@ const ENEMIES := {
 		"name": "Cave Troll",
 		"plural": "Cave Trolls",
 		"description": "Huge and slow, and its wounds close by themselves.",
-		"max_hp": 160.0, "damage": 12.0, "attack_range": 10.0, "attack_cooldown": 1.5, "attack_windup": 0.35,
-		"speed": 40.0, "aggro": 140.0, "radius": 18.0, "bar_height": 70.0, "gold_reward": 30,
-		"regen": 3.0,
+		"max_hp": 300.0, "damage": 18.0, "attack_range": 10.0, "attack_cooldown": 1.5, "attack_windup": 0.35,
+		"speed": 40.0, "aggro": 140.0, "radius": 18.0, "bar_height": 70.0, "gold_reward": 55,
+		"regen": 5.0, "armor": 3.0,
 		"ai": {"buildings": 1.5, "towers": 1.0},
 		"placeholder": {"art": "warrior", "tint": Color(0.6, 0.75, 0.55), "scale": 1.3},
 	},
@@ -413,8 +423,8 @@ const ENEMIES := {
 		"name": "Skeleton",
 		"plural": "Skeletons",
 		"description": "Relentless undead warriors risen from old graves.",
-		"max_hp": 55.0, "damage": 8.0, "attack_range": 6.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
-		"speed": 40.0, "aggro": 140.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
+		"max_hp": 85.0, "damage": 11.0, "attack_range": 6.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"speed": 40.0, "aggro": 140.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 18,
 		"undead": true, "armor": 1.0,
 		"placeholder": {"art": "warrior", "tint": Color(0.85, 0.85, 0.8)},
 	},
@@ -422,8 +432,8 @@ const ENEMIES := {
 		"name": "Wraith",
 		"plural": "Wraiths",
 		"description": "A floating ghost that hurls teal bolts; its magic ignores armor and shields.",
-		"max_hp": 70.0, "damage": 9.0, "attack_range": 90.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
-		"speed": 60.0, "aggro": 175.0, "radius": 11.0, "bar_height": 56.0, "gold_reward": 22,
+		"max_hp": 100.0, "damage": 12.0, "attack_range": 90.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
+		"speed": 60.0, "aggro": 175.0, "radius": 11.0, "bar_height": 56.0, "gold_reward": 30,
 		"undead": true, "ignores_armor": true, "prefers_heroes": true, "resist": {"physical": 0.25},
 		"ranged": true, "projectile": "bolt", "projectile_speed": 260.0,
 		"ai": {"no_magic": 1.0},
@@ -434,8 +444,8 @@ const ENEMIES := {
 		"name": "Dire Wolf",
 		"plural": "Dire Wolves",
 		"description": "A huge pack leader: wolves near it bite harder.",
-		"max_hp": 90.0, "damage": 8.0, "attack_range": 7.0, "attack_cooldown": 1.0, "attack_windup": 0.25,
-		"speed": 72.0, "aggro": 180.0, "radius": 14.0, "bar_height": 46.0, "gold_reward": 25,
+		"max_hp": 140.0, "damage": 12.0, "attack_range": 7.0, "attack_cooldown": 1.0, "attack_windup": 0.25,
+		"speed": 72.0, "aggro": 180.0, "radius": 14.0, "bar_height": 46.0, "gold_reward": 35,
 		"pack_leader": {"kinds": ["wolf"], "radius": 120.0, "bonus": 0.2},
 		"ai": {"wounded": 2.0},
 		"shadow_scale": 1.3,
@@ -444,8 +454,8 @@ const ENEMIES := {
 		"name": "Wild Boar",
 		"plural": "Wild Boars",
 		"description": "Tough and stubborn: charges from a distance, and its first blow hits twice as hard.",
-		"max_hp": 110.0, "damage": 12.0, "attack_range": 7.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
-		"speed": 55.0, "aggro": 140.0, "radius": 14.0, "bar_height": 44.0, "gold_reward": 22,
+		"max_hp": 180.0, "damage": 15.0, "attack_range": 7.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"speed": 55.0, "aggro": 140.0, "radius": 14.0, "bar_height": 44.0, "gold_reward": 32,
 		"charge": {"min_dist": 70.0, "speed": 1.8, "damage": 2.0}, "armor": 1.0,
 		"shadow_scale": 1.2,
 	},
@@ -454,8 +464,8 @@ const ENEMIES := {
 		"name": "Ghoul",
 		"plural": "Ghouls",
 		"description": "Fast, hungry undead that heal from every bite.",
-		"max_hp": 45.0, "damage": 7.0, "attack_range": 6.0, "attack_cooldown": 0.8, "attack_windup": 0.2,
-		"speed": 75.0, "aggro": 170.0, "radius": 11.0, "bar_height": 50.0, "gold_reward": 12,
+		"max_hp": 70.0, "damage": 9.0, "attack_range": 6.0, "attack_cooldown": 0.8, "attack_windup": 0.2,
+		"speed": 75.0, "aggro": 170.0, "radius": 11.0, "bar_height": 50.0, "gold_reward": 16,
 		"undead": true, "lifesteal": 0.3,
 		"ai": {"wounded": 1.0},
 	},
@@ -492,24 +502,24 @@ const ENEMIES := {
 	"bandit_archer": {
 		"name": "Bandit Archer", "plural": "Bandit Archers",
 		"description": "Shoots your heroes from behind the bandits.",
-		"max_hp": 40.0, "damage": 4.0, "attack_range": 100.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
-		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
+		"max_hp": 60.0, "damage": 7.0, "attack_range": 100.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 18,
 		"ranged": true, "projectile": "arrow", "projectile_speed": 350.0, "prefers_heroes": true,
 		"ai": {"gold": 1.0},
 	},
 	"forest_spirit": {
 		"name": "Forest Spirit", "plural": "Forest Spirits",
 		"description": "Hidden among the trees until you are close; its spirit bolts ignore armor.",
-		"max_hp": 70.0, "damage": 7.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
-		"speed": 50.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 20,
+		"max_hp": 100.0, "damage": 10.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
+		"speed": 50.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 28,
 		"ranged": true, "projectile": "spirit_bolt", "projectile_speed": 240.0, "ignores_armor": true,
 		"stealth": 90.0,
 	},
 	"wyvern": {
 		"name": "Wyvern", "plural": "Wyverns",
 		"description": "Flies over walls and rivers to burn your buildings. Arrows, magic and towers bring it down.",
-		"max_hp": 130.0, "damage": 12.0, "attack_range": 10.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
-		"speed": 85.0, "aggro": 220.0, "radius": 16.0, "bar_height": 118.0, "gold_reward": 35,
+		"max_hp": 220.0, "damage": 16.0, "attack_range": 10.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"speed": 85.0, "aggro": 220.0, "radius": 16.0, "bar_height": 118.0, "gold_reward": 60,
 		"flying": true, "flying_melee_taken": 0.6, "land_time": 0.8,
 		# Drawn airborne: the sprite is raised this much (shadow and ring stay on the ground);
 		# its bite shows a short fire-breath cone (assets/units/projectiles/<breath_fx>.png).
@@ -520,31 +530,31 @@ const ENEMIES := {
 	"drowner": {
 		"name": "Drowner", "plural": "Drowners",
 		"description": "Crawls out of the water and drags heroes in, slowing them.",
-		"max_hp": 80.0, "damage": 9.0, "attack_range": 7.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
-		"speed": 45.0, "aggro": 150.0, "radius": 12.0, "bar_height": 52.0, "gold_reward": 18,
+		"max_hp": 125.0, "damage": 12.0, "attack_range": 7.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"speed": 45.0, "aggro": 150.0, "radius": 12.0, "bar_height": 52.0, "gold_reward": 24,
 		"pull": 40.0, "slow": {"mult": 0.6, "time": 2.0},
 	},
 	"bog_hag": {
 		"name": "Bog Hag", "plural": "Bog Hags",
 		"description": "Curses heroes (less armor) and mends the swamp's creatures.",
-		"max_hp": 65.0, "damage": 8.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.35,
-		"speed": 45.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 22,
+		"max_hp": 95.0, "damage": 10.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.35,
+		"speed": 45.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 30,
 		"ranged": true, "projectile": "curse_bolt", "projectile_speed": 220.0,
 		"curse": {"vuln": 0.2, "time": 6.0}, "heals_allies": {"amount": 10.0, "every": 3.0, "radius": 120.0},
 	},
 	"giant_leech": {
 		"name": "Giant Leech", "plural": "Giant Leeches",
 		"description": "Latches on and drains blood for a while after every bite.",
-		"max_hp": 50.0, "damage": 4.0, "attack_range": 6.0, "attack_cooldown": 0.8, "attack_windup": 0.2,
-		"speed": 50.0, "aggro": 140.0, "radius": 10.0, "bar_height": 36.0, "gold_reward": 10,
+		"max_hp": 75.0, "damage": 6.0, "attack_range": 6.0, "attack_cooldown": 0.8, "attack_windup": 0.2,
+		"speed": 50.0, "aggro": 140.0, "radius": 10.0, "bar_height": 36.0, "gold_reward": 14,
 		"dot": {"dps": 3.0, "time": 5.0},
 		"shadow_scale": 1.3,
 	},
 	"toad": {
 		"name": "Giant Toad", "plural": "Giant Toads",
 		"description": "Its tongue pulls heroes out of their group, and its slime poisons.",
-		"max_hp": 90.0, "damage": 7.0, "attack_range": 80.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
-		"speed": 45.0, "aggro": 150.0, "radius": 13.0, "bar_height": 44.0, "gold_reward": 18,
+		"max_hp": 135.0, "damage": 9.0, "attack_range": 80.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"speed": 45.0, "aggro": 150.0, "radius": 13.0, "bar_height": 44.0, "gold_reward": 24,
 		"ranged": true, "projectile": "spit", "projectile_speed": 260.0,
 		"pull": 50.0, "dot": {"dps": 2.0, "time": 4.0},
 		"shadow_scale": 1.2,

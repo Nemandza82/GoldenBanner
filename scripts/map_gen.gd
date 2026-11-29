@@ -82,6 +82,12 @@ func _init(seed_value: int, map_size: Vector2, themes: Array = []) -> void:
 ## Builds the layout of map `map_id` with `seed_value`. size: override (skirmish), or the
 ## map's own info "size", or BASE_SIZE.
 static func generate_map(map_id: String, seed_value: int, size: Vector2 = Vector2.ZERO) -> MapLayout:
+	# Zone maps (Phase 3): "zone:<template id>" (scripts/mapgen/templates/).
+	if map_id.begins_with("zone:"):
+		var tpl := ZoneTemplate.load_template(map_id.trim_prefix("zone:"))
+		if size == Vector2.ZERO:
+			size = ZoneGen.default_size(tpl)
+		return ZoneGen.generate(tpl, seed_value, size, {"map_id": map_id})
 	var script := map_script(map_id)
 	var info: Dictionary = script.call("info")
 	if size == Vector2.ZERO:
@@ -98,6 +104,8 @@ static func map_script(map_id: String) -> GDScript:
 
 ## Map info (name, description, objective, starting gold, ...) of a map script.
 static func map_info(map_id: String) -> Dictionary:
+	if map_id.begins_with("zone:"):
+		return ZoneGen.random_info(ZoneTemplate.load_template(map_id.trim_prefix("zone:")))
 	return map_script(map_id).call("info")
 
 

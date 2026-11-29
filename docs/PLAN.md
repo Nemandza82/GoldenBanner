@@ -61,6 +61,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   `docs/ART-STANDARD.md`.
 - Agent za mehaniku: ostatak `scripts/` (main, hud, hero, unit, building, kingdom, config, map_gen,
   map_layout, maps/...).
+- Agent za generator (Faza 3, od 2026-11-29): `scripts/mapgen/`, `tools/mapgen_batch.gd`,
+  `scripts/zone_state.gd`, `scripts/treasure.gd`, `scripts/layout_preview.gd`, a u
+  `scripts/maps/*.gd` SAMO raspored: `generate()`, `template()`, `layout_*` ključevi i imenovane
+  tačke (markeri). Ciljevi, događaji i okidači u `info()` su agenta za mehaniku. Zajednički fajlovi
+  (main, kingdom, monster, save_game, terrain): samo male izmene uz odmah parse proveru, i ne dok
+  agent za mehaniku vrti batch.
 - QA agent: zaustavljen; ponovo ga pokrenuti kad teren i mehanika završe (samo prijavljuje, ne menja).
 - Glavna sesija: koordinacija, `CLAUDE.md`, `docs/PLAN.md`.
 
@@ -134,6 +140,31 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Bossovi (koncept „Fearbane Creeps - Bone Abbot and Bog Mother.png“ postoji) čekaju svoj red u
   dogovoru oko predloga.
 - Balans čeka.
+- Družine (2026-11-29): nema formalne družine. Svaki bounty je zajednički: dele ga svi koji su
+  učestvovali. Heroji na istom bountiju su družina i svako radi svoju ulogu (healer leči,
+  tenk drži, strelci iz pozadine). Predlog pravila sprema agent za Fazu 3, pre ugradnje ide korisniku.
+- Questovi na mapama (odobreno 2026-11-29, obavezno za kampanju, za random mape kasnije):
+  - Događaji i okidači tokom mape (sistem okidač → uslov → akcija): drže tenziju i menjaju tok
+    mape (npr. budi se zmaj, karavan stiže, most se ruši, iznenadni napad).
+  - Raznovrsni glavni ciljevi mape pored „očisti sve“: ubij bossa, preživi N minuta, skupi zlato,
+    isprati karavan. NE „odbrani selo“, NE „spasi zarobljenika“ kao glavni cilj (najslabiji,
+    korisnik 2026-11-29); kao sporedni događaj (oslobođen heroj) sme samo uz dogovor.
+  - Sporedni zadaci, lični questovi heroja i izbori: predloženi, čekaju dogovor.
+  - Bounty „čuvaj“ postoji SAMO za karavan (korisnik 2026-11-29): heroji prate karavan i biju
+    napadače dok ne izađe sa mape, nagrada se deli čuvarima. Nema čuvanja zgrada, workera ni
+    heroja. Karavan: više prolaza (npr. 3, svakih 10-15 min), svaki put ga treba odbraniti.
+- Mape kampanje (odluka 2026-11-29): mape 1-2 fiksne (izabrani seed + ručne dorade), mape 3-8
+  polu-random šabloni sa zonama koje menjaju mesto; srednje -> M, teške -> L. Ako generator nije
+  stabilan: svaka mapa kampanje se dizajnira RUČNO (fiksno), ne ostaje na starim mapama.
+- Dizajn kampanje: docs/CAMPAIGN-DESIGN.md, odgovori korisnika 2026-11-29:
+  1. spašavanje kao opcioni sporedni događaj, oslobođeni heroj je besplatan: da;
+  2. karavani: 3 ture / 12 min, poraz ako padnu 2, ruta od 2-3 varijante; karavan je SAMO na
+     jednoj mapi (Troll Bridge) i ta mapa se temeljno testira;
+  3. Wolf King NE napada grad za pun mesec (bossovi čuvaju stanište);
+  4. priču nose kratke kartice i poruke, pripovedač Reeve Aldwin;
+  5. Spider Woods -> Thornwood.
+- Družine: zajednička isplata bountija je odobrena; detalji (učesnik 20 s / 600 px, podela pola
+  jednako pola po doprinosu) i saradnja uloga (MAPGEN-PLAN odeljak 13) čekaju potvrdu korisnika.
 
 ## Velike random mape i nivoi (odobren plan, 2026-11-29)
 - Cilj: random L/XL mape za 15-20 h igre (po uzoru na HoMM3). Redosled faza: 1 -> 2 -> 3 -> 4.
@@ -189,7 +220,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   kameru. U toku: ekran za učitavanje sa trakom napretka.
 - Faza 3 (generator sadržaja po zonama) je SLEDEĆA VELIKA FAZA i okosnica random mapa; i mape
   kampanje postaju nasumične po šablonima sa ograničenjima „šta mora“. Kampanja prelazi na
-  M (srednje) i L (teške) tek uz generator. Istraživanje i plan: docs/MAPGEN-PLAN.md (u izradi).
+  M (srednje) i L (teške) tek uz generator. Istraživanje i plan: docs/MAPGEN-PLAN.md.
+- Faza 3 stanje (2026-11-29): M0 i M1 gotovi, M2/M3/M4/M6 delom (detalji na vrhu MAPGEN-PLAN.md).
+  Random mapa iz menija podrazumevano koristi zone („Regions“); `--skirmish` iz komandne linije
+  i dalje klasičan generator, osim uz `--generator=zones` ili `--template=<id>`. XL šablon još ne
+  prolazi batch. Kampanja ostaje na starim skriptama dok korisnik ne odluči (CAMPAIGN-DESIGN.md).
+  Privremeni odgovori na 8 pitanja Faze 3 i predlog družina: MAPGEN-PLAN.md, odeljci 11 i 13.
 
 ## Logika kripova
 - Podrazumevano je vraćena STARA logika (Config.MONSTER_AI = "classic", 2026-11-29): sa novom

@@ -87,7 +87,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"avenge": ref.call(m._avenge), "avenge_age": now - m._avenge_at,
 			"charge_ready": m._charge_ready,
 			"phases_done": m._phases_done.duplicate(), "hidden_left": m._hidden_until - now if m._hidden_until >= 0.0 else -1.0,
-			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []), "guardian": m.guardian,
+			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []), "guardian": m.guardian, "camp": m.camp,
 		})
 	var w_data: Array = []
 	for n in workers:
@@ -98,8 +98,16 @@ static func capture(main: Node2D) -> Dictionary:
 	var l_data: Array = []
 	for n in tree.get_nodes_in_group("loot"):
 		var bag := n as LootBag
+		if bag is Treasure:
+			continue
 		l_data.append({"pos": bag.global_position, "gold": bag.gold, "potions": bag.potions,
 			"potion_heal": bag.potion_heal, "owner": bag.owner_name, "age": bag._age, "bounty": bag.bounty})
+	# Zone map places still standing (rebuilt from layout.sites on restore).
+	var t_data: Array = []
+	for n in tree.get_nodes_in_group("treasures"):
+		var tr := n as Treasure
+		if tr.is_alive():
+			t_data.append({"site": tr.site, "discovered": tr.discovered, "bounty": tr.bounty})
 	var g_data: Array = []
 	for n in main.get_children():
 		if n is GraveMarker:
@@ -119,11 +127,12 @@ static func capture(main: Node2D) -> Dictionary:
 			"ai_stats": Monster.ai_stats.duplicate()},
 		"kingdom": {"income": k._income, "growth_timer": k._growth_timer, "was_peaceful": k._was_peaceful,
 			"next_raid": k._next_raid, "raids_sent": k._raids_sent, "raid_warned": k._raid_warned,
-			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip")},
+			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip"),
+			"zones": k.zones.save() if k.zones != null else {}},
 		"fog": Game.fog.explored,
 		"camera": (main.get("camera") as Camera2D).position,
 		"buildings": b_data, "heroes": h_data, "monsters": m_data, "workers": w_data,
-		"flags": f_data, "loot": l_data, "graves": g_data,
+		"flags": f_data, "loot": l_data, "graves": g_data, "treasures": t_data,
 	}
 
 
@@ -251,6 +260,7 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		m._hidden_until = now + hidden if hidden >= 0.0 else -1.0
 		m.in_lair = bool(d.get("in_lair", false))
 		m.guardian = bool(d.get("guardian", false))
+		m.camp = int(d.get("camp", -1))
 		if not (d.get("return_with", []) as Array).is_empty():
 			m.set_meta("return_with", d["return_with"])
 	for d: Dictionary in data["flags"]:
@@ -268,6 +278,14 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		bag._age = float(d["age"])
 		bag.bounty = int(d["bounty"])
 		main.add_child(bag)
+	for d: Dictionary in data.get("treasures", []):
+		var si := int(d["site"])
+		if si < 0 or si >= Game.layout.sites.size():
+			continue
+		var tr := Treasure.new().setup_site(si, Game.layout.sites[si])
+		tr.discovered = bool(d["discovered"])
+		tr.bounty = int(d["bounty"])
+		main.add_child(tr)
 	for d: Dictionary in data["graves"]:
 		var g := GraveMarker.new()
 		g.position = d["pos"]
@@ -294,6 +312,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 	k._worker_ready_at = float(kd["worker_ready_at"])
 	if bool(kd["guild_tip"]):
 		k.set_meta("guild_tip", true)
+	if k.zones != null and kd.has("zones"):
+		k.zones.restore(kd["zones"])
 	var explored: PackedByteArray = data["fog"]
 	if explored.size() == Game.fog.explored.size():
 		Game.fog.explored = explored

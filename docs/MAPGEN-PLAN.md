@@ -1,7 +1,38 @@
 # Generator mapa po zonama (Faza 3): istraživanje i plan
 
-Status: predlog za dogovor (2026-11-29). Ništa iz ovog dokumenta nije implementirano. Brojke su
-polazne vrednosti za merenje, ne konačne. Odluke koje važe vode se u [PLAN.md](PLAN.md).
+Status: u izradi (2026-11-29). Brojke su polazne vrednosti za merenje, ne konačne. Odluke koje
+važe vode se u [PLAN.md](PLAN.md).
+
+## Stanje implementacije (2026-11-29)
+- **M0 gotovo:** `tools/mapgen_batch.gd` (batch po šablonu/veličini, validatori, provera curenja
+  između zona, determinizam, CSV, slike), `LayoutPreview` crta zone, zidove, kapije, mesta, logore.
+  `--zone-check` u igri proverava pravu nav masku (curenje + dostupnost) i izlazi.
+- **M1 gotovo:** `scripts/mapgen/` (`zone_template.gd`, `zone_gen.gd`, `zone_check.gd`,
+  `templates/`). Raspored: radijalno stablo + sile + zamene (bez ukrštanja veza), oblici po
+  „skeletu“ zone (centar + polovine veza, pa se povezane zone uvek dodiruju), šumski pojasevi na
+  granicama, kapije, reke kao granica za `bridge`/`ford` (most sam nastaje), rute kroz kapije,
+  jazbine po biomu i tieru, dekor po biomu, biomi terena iz zona. Mapa je `zone:<šablon>`
+  (`--template=<id>`, ili `--generator=zones`), radi i nastavak igre.
+- **M2 delom:** logori čuvara na `guard` kapijama (stalni, leash), uspavane zone (`zone_state.gd`:
+  budi ih pad logora, heroj duboko u zoni bez čuvara, tajmer po tieru), talasi i rast samo iz
+  budnih zona. Nema još: `sealed` (ključ/nivo zamka).
+- **M3 delom:** škrinje, velika škrinja, svetilište (XP + lečenje), ruševine (zlato + XP + čuvari)
+  kao `Treasure` (placeholder crtež, art kasnije u `assets/sites/<kind>.png`), heroji ih uzimaju
+  po ličnosti kad ih vide.
+- **M4 delom:** nivoi po tieru i veličini mape, boss po veličini x težini (4.5), zmaj Extra Hard
+  samo na XL, XP jazbine raste sa nivoom (od nivoa 3), L/XL pobeda: bossovi + 80% jazbina.
+  Budžeti pritiska po zoni još nisu.
+- **M6 delom:** ekran random mape ima red LAND (Regions / šabloni / Classic). Šabloni: `s_star`,
+  `m_crossroads`, `m_valley`, `l_regions`, `xl_realms`. Markeri za događaje kampanje
+  (`layout.data.markers`: `zone:<id>`, `gate:<a>-<b>`, `rally:<a>-<b>` i zonski `sites: [{marker}]`).
+- **Batch (20 seed-ova, provera curenja):** S 20/20, M crossroads 20/20, M valley 19/20 (jedan
+  lažni alarm grube provere; prava nav maska OK), L 20/20. Vreme: S ~20 ms, M ~150 ms, L ~330 ms.
+  **XL (`xl_realms`) još ne prolazi** (zone se ne dodiruju u 3-4 veze); u radu.
+- **Autoplay:** S/M zonske mape bot gubi kao i na klasičnim random mapama (random mape nisu
+  balansirane; isti ishod na klasičnom S). Balans random mapa ide uz budžete (M4).
+- **Kampanja se NE prebacuje** dok korisnik ne odluči kako se prave mape kampanje. Format već
+  podržava: fiksne pozicije zona (`at`), pozicije-vodilje (`hint`), ogledalo (`mirror`),
+  odabrane seed-ove (`seeds`) i zonske markere za događaje.
 
 ---
 
@@ -700,6 +731,19 @@ Zona `bank` (Troll Bridge, M, Normal, tier 2, mountain, površina ~1,5 M px²):
 
 ## 11. Otvorena pitanja za korisnika
 
+**Privremeni odgovori (privremeno, čeka potvrdu korisnika), po njima se radi dok korisnik ne odluči:**
+1. L/XL pobeda: svi bossovi + 80% jazbina.
+2. Uspavane zone: da.
+3. Zlato iz škrinje ide heroju, oporezovano (kao nagrada).
+4. Ispostava se osvaja čišćenjem njene zone; sme kulu, kovačnicu, pijacu i krčmu, bez gildi.
+5. Zmaj Lv30 samo na XL.
+6. Nov art: ne pravi se i ne zaključava; placeholder od postojećih asset-a iza čiste veze
+   (`site` kind → izgled), pa se art menja bez diranja logike.
+7. XP jazbine raste sa nivoom čudovišta: da.
+8. Šabloni: 2-3 po veličini.
+
+Originalna pitanja:
+
 1. **Uslov pobede na L/XL:** sve jazbine + bossovi (kao danas) ili bossovi + 80% jazbina?
 2. **Uspavane zone:** da li u classic AI-ju jazbine van otključanih zona sme da čuvaju teritoriju
    i da ne napadaju grad? Bez toga zone ne rade.
@@ -711,6 +755,66 @@ Zona `bank` (Troll Bridge, M, Normal, tier 2, mountain, površina ~1,5 M px²):
    (redosled: škrinja, svetilište, ispostava).
 7. **XP jazbine po nivou čudovišta** (4.2): uključiti u sledeći krug balansa?
 8. **Broj šablona:** za početak 1-2 po veličini, posle merenja više?
+
+---
+
+## 13. Družine na velikim mapama: predlog (čeka odobrenje korisnika)
+
+Smer korisnika (2026-11-29): na L/XL se i dalje može podići ispostava, ali je srž velikih mapa da
+se heroji okupe i zajedno izvrše daleki zadatak (jak boss, region za čišćenje). Igrač utiče samo
+preko nagrada. **Nema formalne družine** (ni entiteta, ni UI-ja, ni posebne „pohod“ nagrade):
+družinu čine heroji koji idu na istu nagradu, a svako sam igra svoju ulogu.
+
+### 13.1 Šta već postoji u kodu
+- **Isplata** (`kingdom.gd::on_killed`): `gold_reward + bounty` dobija samo heroj koji je zadao
+  poslednji udarac. Healer (`support`) koji ga je lečio u poslednjih 20 s u krugu 450 px uzme
+  `share` 25% iz njegovog novca (`_share_with_healers`). XP jazbine i bossa ide svima u krugu
+  450 px, a XP običnog čudovišta samo ubici (healer pola).
+- **Raspoređivanje:** `MAX_PURSUERS` (čudovište 2, zastava 2, jazbina 6), skor nagrade se deli
+  sa `1 + others`, pa se heroji raspršuju umesto da se skupe.
+- **Uloge danas:** healer stanje `SUPPORT` prati najbližeg heroja koji se bori (`follow_range`
+  700 px), bilo koga, ne nužno onog na istoj nagradi; Ranger kituje (`_kite`, `kite_distance`) i
+  bira najslabije čudovište; Warrior ima `shield_wall`; čudovišta biraju najbližeg heroja u aggro
+  krugu (nema „privlačenja pažnje“).
+- Nema okupljanja ni zajedničkog dolaska: heroji stižu jedan po jedan, brzinom svoje klase.
+
+### 13.2 Deljenje nagrade (pravilo; ugrađuje ga agent za mehaniku)
+Isplatu deljenih nagrada pravi agent za mehaniku (zajedno sa sistemom okidača/ciljeva). Ovde je
+samo predlog pravila, da se ne radi dvaput:
+1. **Učesnik:** u poslednjih **20 s** naneo štetu cilju (kod jazbine sa bossom važi i šteta bossu
+   i pratnji) ili lečio heroja koji je naneo štetu; živ i u krugu **600 px** kad cilj padne.
+2. **Podela:** preporuka **pola jednako, pola po doprinosu** (šteta; healer-u se računa izlečeno
+   × 0,5). Alternativa: sve jednako. Monk i dalje daje svoj deo riznici; `_share_with_healers`
+   tada otpada.
+3. **XP** običnog čudovišta po istom pravilu (svako bar 50%); jazbina i boss kao danas.
+4. **Bounty za čuvanje postoji samo za karavan** (odluka korisnika), nema opšteg pravila čuvanja.
+
+### 13.3 Uloge na istoj nagradi (AI, bez novih entiteta)
+„Saborci“ = heroji čiji je `goal` isti cilj (ili ista jazbina/boss).
+- **Healer** (Priestess, Monk): kad ima saborce, prati i leči njih (prednost onima na istoj
+  nagradi umesto najbližeg bilo kog), drži se iza borca, ne napada prvi.
+- **Tenk** (Warrior, Knight, Berserker): ide prvi i staje između cilja i ranjivih saboraca.
+  Čudovišta u izboru mete daju prednost heroju koji ih je poslednji udario (`last_attacker`,
+  već postoji „hit back“) i tenku blizu sebe; Warrior `shield_wall` ostaje bonus.
+- **Daljinski** (Ranger, Mage): drže `kite_distance` od cilja i ne ulaze prvi dok tenk nije u
+  borbi, biraju metu koju tenk drži.
+- **Rogue:** kao danas, gleda zlato; beži kad je 2+ čudovišta blizu, ali ne ako je tenk saborac
+  na 150 px (oseća se sigurno).
+- **Labavo zajedno:** heroj koji ide na daleku nagradu (više od ~1.500 px ili zona višeg tiera od
+  njegovog nivoa) uspori ili sačeka na poslednjoj kapiji pred zonom cilja dok saborci ne
+  stignu (najviše ~45 s), pa ulaze zajedno. Ličnost menja čekanje: Knight i Berserker kraće,
+  Rogue i Mage duže, healer ne ulazi bez bar jednog borca.
+- **Zajedničko povlačenje (opciono):** kad zbir HP-a saboraca padne ispod 40%, povlače se svi,
+  ne jedan po jedan.
+
+### 13.4 Šta generator obezbeđuje (radi se odmah)
+- Daleki ciljevi visoke vrednosti: boss zone i regioni T3+ čija je snaga 3-4 heroja ulaznog
+  nivoa (`zones[*].power`).
+- Mesto okupljanja na sigurnoj strani svake kapije ka dubljem tieru (`links[*].rally`), koje
+  koristi „labavo zajedno“.
+
+Podela posla: deljenu isplatu (13.2) i okidače radi agent za mehaniku; uloge iz 13.3 (AI saradnje
+na istom cilju) su predlog ovog plana, rade se tek posle odobrenja i posle deljene isplate.
 
 ---
 

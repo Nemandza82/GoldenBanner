@@ -25,12 +25,21 @@ const ALERT_INTERVAL := 15.0
 var _next_raid: float = -1.0
 var _raids_sent: int = 0
 var _raid_warned: bool = false
+## Zone maps (Phase 3): which zones are awake (raid and grow). Null on classic maps.
+var zones: ZoneState = null
 
 
 func setup(world_node: Node2D, castle_building: Building) -> Kingdom:
 	world = world_node
 	castle = castle_building
+	if Game.layout != null and not Game.layout.zones.is_empty():
+		zones = ZoneState.new().setup(Game.layout)
 	return self
+
+
+## A lair takes part in raids and growth (always, except in a dormant zone).
+func den_awake(den: Building) -> bool:
+	return zones == null or zones.den_awake(den)
 
 
 func start() -> void:
@@ -74,6 +83,8 @@ func _process(delta: float) -> void:
 			Game.den_growth += 1
 			Game.say("The monster lairs grow stronger!")
 
+	if zones != null:
+		zones.update(delta, get_tree())
 	_update_raids()
 	_update_workers()
 	_update_towers(delta)
@@ -83,14 +94,19 @@ func _process(delta: float) -> void:
 		_fog_timer = Config.FOG_UPDATE
 		update_fog()
 
-	if dens_left() == 0:
+	if dens_left() == 0 or _share_victory():
 		finish(true)
 
 
-## Raid waves from map info "raids": {"first": s, "interval": s, "size": n, "growth": n per raid,
-## "level": monster level, "level_growth": levels per raid}. A pack spawns at a random den (extra to its normal monsters) and
-## marches on the town; it is announced RAID_WARNING seconds ahead with its direction.
-const RAID_WARNING := 10.0
+## Raid waves (map info "raids": {"first": s, "interval": s, "size": n, "growth": n per wave,
+## "size_cap": n, "level": monster level, "level_growth": levels per wave, "pack": [kinds]}).
+## Between waves the lairs' monsters muster at home (they only fight heroes who come close).
+## When a wave starts, EVERY lair sends its gathered monsters at once, plus "size" extra raiders
+## shared between the lairs, so the attack comes from all sides together; each lair's group
+## marches at its slowest member's speed so it arrives as one. Announced RAID_WARNING s ahead.
+const RAID_WARNING := 12.0
+## Wave log for the wave probe: [{"t", "den", "n"}] per lair group sent.
+var wave_log: Array = []
 
 
 func _update_raids() -> void:
@@ -99,26 +115,78 @@ func _update_raids() -> void:
 		return
 	if _next_raid < 0.0:
 		_next_raid = float(raids["first"])
-	var den := _raid_den()
-	if den == null:
-		return
-	# Size grows per raid up to "size_cap"; past the cap only the level keeps growing.
-	var size := mini(int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent, int(raids.get("size_cap", 999)))
-	var pack := _raid_pack(den, size)
 	if not _raid_warned and Game.elapsed >= _next_raid - RAID_WARNING:
 		_raid_warned = true
-		Game.say("A pack of %d %s is gathering in the %s!" % [size, _pack_names(pack), _direction(den.global_position)])
+		Game.say("The monsters are gathering at their lairs! An attack comes from %s." % _sides_text())
 	if Game.elapsed >= _next_raid:
-		# Raids escalate until the dens are gone: level_growth levels per raid sent.
-		var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
-		for kind: String in pack:
-			var m := den.spawn_monster(lvl, kind)
-			m.den = null  # not counted against the den's own monsters
-			m.raider = true
+		_send_wave(raids)
 		_raids_sent += 1
 		_raid_warned = false
 		_next_raid = Game.elapsed + float(raids["interval"])
-		Game.say("Monsters are raiding the town!")
+
+
+## Every lair sends its mustered monsters plus its share of the wave's extra raiders.
+func _send_wave(raids: Dictionary) -> void:
+	var dens: Array[Building] = []
+	for n in get_tree().get_nodes_in_group("lairs"):
+		if (n as Building).is_alive() and den_awake(n as Building):
+			dens.append(n as Building)
+	if dens.is_empty():
+		return
+	# Extra raiders grow per wave up to "size_cap"; past the cap only their level keeps growing.
+	var extra := mini(int(raids["size"]) + int(raids.get("growth", 0)) * _raids_sent, int(raids.get("size_cap", 999)))
+	extra = int(ceilf(extra * Config.WAVE_EXTRA_MULT))
+	var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
+	var total := 0
+	for di in dens.size():
+		var den := dens[di]
+		var group: Array[Monster] = []
+		var mustered: Array[Monster] = []
+		for m in den.monsters():
+			if m.is_alive() and not m.raider and not m.is_boss() and not m.guardian:
+				mustered.append(m)
+		# Part of the muster joins the wave; the rest keeps guarding the lair.
+		for k in ceili(mustered.size() * Config.WAVE_DEN_SHARE):
+			group.append(mustered[k])
+		var share := extra / dens.size() + (1 if di < extra % dens.size() else 0)
+		var pack := _raid_pack(den, share)
+		# A deep lair's raiders are at least its own level (zone maps).
+		var den_lvl := maxi(lvl, int(den.stats.get("min_level", 1)) + Game.den_growth)
+		for kind: String in pack:
+			var m := den.spawn_monster(den_lvl, kind)
+			m.den = null  # not counted against the den's own monsters
+			group.append(m)
+		if group.is_empty():
+			continue
+		# March together: the group moves at its slowest member's speed.
+		var slowest := INF
+		for m in group:
+			slowest = minf(slowest, m.speed)
+		for m in group:
+			m.raider = true
+			m.speed = slowest
+			m.set_meta("wave", _raids_sent)
+			m.set_meta("wave_sent", Game.elapsed)
+		total += group.size()
+		wave_log.append({"t": Game.elapsed, "den": den.display_name(), "n": group.size(), "pos": den.global_position})
+	Game.stats["waves"] = int(Game.stats.get("waves", 0)) + 1
+	Game.say("RAID! %d monsters attack from %s!" % [total, _sides_text()])
+
+
+## "the north, the east and the south-west": where the lairs are, as seen from the castle.
+func _sides_text() -> String:
+	var sides: Array[String] = []
+	for n in get_tree().get_nodes_in_group("lairs"):
+		if not den_awake(n as Building):
+			continue
+		var d := _direction((n as Node2D).global_position)
+		if not sides.has(d):
+			sides.append(d)
+	if sides.size() >= 4:
+		return "all sides"
+	if sides.size() == 1:
+		return "the " + sides[0]
+	return "the " + ", the ".join(sides.slice(0, sides.size() - 1)) + " and the " + sides[-1]
 
 
 ## Guard towers shoot the nearest visible monster in range on their cooldown.
@@ -235,6 +303,19 @@ func dens_left() -> int:
 	return get_tree().get_nodes_in_group("lairs").size()
 
 
+## Big zone maps (map info "victory_lair_share" < 1, docs/MAPGEN-PLAN.md 5.5): won when every
+## boss lair is gone and that share of all lairs is destroyed.
+func _share_victory() -> bool:
+	var share := float(Game.map_value("victory_lair_share", 1.0))
+	if share >= 1.0 or Game.layout == null:
+		return false
+	for n in get_tree().get_nodes_in_group("lairs"):
+		if str((n as Building).stats.get("boss", "")) != "":
+			return false
+	var total := Game.layout.dens.size()
+	return total > 0 and float(total - dens_left()) / total >= share
+
+
 func dens_found() -> int:
 	var n := 0
 	for d in get_tree().get_nodes_in_group("lairs"):
@@ -280,6 +361,10 @@ func update_fog() -> void:
 					break
 			if m.stealthed:
 				m.visible = false
+	for n in get_tree().get_nodes_in_group("treasures"):
+		var tr := n as Treasure
+		if not tr.discovered and Game.fog.is_visible(tr.global_position):
+			tr.discover()
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var d := n as Building
 		if not d.discovered and Game.fog.is_visible(d.global_position):
@@ -702,7 +787,7 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			for n in get_tree().get_nodes_in_group("heroes"):
 				var h := n as Hero
 				if h.is_alive() and h.global_position.distance_to(target.global_position) < Config.XP_SHARE_RADIUS:
-					h.gain_xp(Config.XP_DEN * int((target as Building).stats.get("lair_level", 1)))
+					h.gain_xp(_den_xp(target as Building))
 			if target.bounty > 0:
 				Game.say("%s claimed a %dg bounty!" % [hero.hero_name, target.bounty])
 		# A slain boss: every hero close by learns from it (its lair can now be destroyed).
@@ -745,6 +830,13 @@ func on_killed(target: Entity, killer: Entity) -> void:
 	if target is Building:
 		eject_heroes(target as Building)
 		rehome_heroes(target as Building)
+
+
+## XP for a destroyed lair: XP_DEN per lair level, more for lairs of high-level monsters (deep
+## zones of big maps; lairs of level 1-2 monsters, all campaign lairs today, are unchanged).
+func _den_xp(den: Building) -> float:
+	var lv := int(den.stats.get("max_level", 1)) + (Game.den_growth if den_awake(den) else 0)
+	return Config.XP_DEN * int(den.stats.get("lair_level", 1)) * (1.0 + maxi(0, lv - 2) / 5.0)
 
 
 ## Support heroes (priestess) who healed `hero` in the last 20 s close by take their "share"
@@ -899,6 +991,15 @@ func loot(bag: LootBag, h: Hero) -> void:
 	if not is_instance_valid(bag) or not bag.is_alive():
 		return
 	var got := bag.value()
+	if bag is Treasure:
+		var tr := bag as Treasure
+		got = tr.gold + tr.bounty
+		if tr.xp > 0.0:
+			h.gain_xp(tr.xp)
+		if Treasure.KINDS.get(tr.kind, {}).has("heal"):
+			h.hp = h.max_hp
+		Game.stats["treasures"] = int(Game.stats.get("treasures", 0)) + 1
+		Game.stats["treasure_gold"] = int(Game.stats.get("treasure_gold", 0)) + tr.gold
 	# Some heroes (priestess) hand the gold to the treasury instead of keeping it.
 	if h.def.get("loot_mode", "") == "return":
 		Game.add_gold(got)

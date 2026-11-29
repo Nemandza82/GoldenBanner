@@ -58,6 +58,7 @@ var _time_limit: float = AUTOPLAY_TIME_LIMIT
 ## the bot survives; prints a level table every 300 s.
 var _soak: bool = false
 var _probe_react: bool = false
+var _probe_waves: bool = false
 var _soak_next: float = 300.0
 const SOAK_GROWTH := 150.0
 const SOAK_GOLD := 12
@@ -112,6 +113,8 @@ func _ready() -> void:
 			_time_limit = float(a.trim_prefix("--time-limit="))
 		elif a == "--no-cadence":
 			Unit.cadence_off = true
+		elif a == "--probe-waves":
+			_probe_waves = true
 		elif a == "--probe-react":
 			_probe_react = true
 		elif a == "--terrain-sync":
@@ -148,6 +151,8 @@ func _ready() -> void:
 			_select = a.trim_prefix("--select=")
 		elif a.begins_with("--daylight="):
 			Lighting.set_daylight(float(a.trim_prefix("--daylight=")))
+		elif a == "--zone-check":
+			_zone_check = true
 		elif a.begins_with("--layout-png="):
 			_layout_png = a.trim_prefix("--layout-png=")
 		elif _first_start and a.begins_with("--seed="):
@@ -155,6 +160,10 @@ func _ready() -> void:
 		elif _first_start and a.begins_with("--map="):
 			map_arg = a.trim_prefix("--map=")
 		elif _first_start and a == "--skirmish":
+			Game.skirmish = true
+		elif _first_start and a.begins_with("--template="):
+			# A zone map from this template (scripts/mapgen/templates/), as a random map.
+			_template_arg = a.trim_prefix("--template=")
 			Game.skirmish = true
 	# [Session] Started from the menus (scripts/session.gd): mode, map and seed come from the
 	# Session; the command-line args above only drive direct (test) starts.
@@ -199,6 +208,18 @@ func _ready() -> void:
 	if not _resume.is_empty():
 		map_id = str(_resume["meta"]["map_id"])
 	var size := resume_size if not _resume.is_empty() else Session.map_size(seed_value, Game.skirmish)
+	# Zone maps (Phase 3): random maps from a zone template when the generator is "zones"
+	# (Session.random_settings / --generator=zones) or a template is named (--template=<id>).
+	if _resume.is_empty() and Game.skirmish and not MapGen.CAMPAIGN.has(map_arg):
+		var tid := _template_arg
+		if tid != "" and not Session.active() and not " ".join(OS.get_cmdline_user_args()).contains("--size="):
+			size = ZoneGen.default_size(ZoneTemplate.load_template(tid))
+		if tid == "" and str(Session.random_settings.get("generator", "classic")) == "zones":
+			tid = str(Session.random_settings.get("template", ""))
+			if not ZoneTemplate.for_size(ZoneGen.size_name(size)).has(tid):
+				tid = ZoneGen.pick_template(size, seed_value)
+		if tid != "":
+			map_id = "zone:" + tid
 	# Loading screen: the map is built in steps, yielding a frame between them so the bar moves.
 	var title: String = MapGen.map_info(map_id).get("name", map_id)
 	var sub := "Continuing the battle" if not _resume.is_empty() else ""
@@ -222,6 +243,16 @@ func _ready() -> void:
 	var layout := MapGen.generate_map(map_id, seed_value, size)
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
+	# Big zone maps: every boss and 80% of the lairs (provisional user decision, MAPGEN-PLAN 11).
+	if map_id.begins_with("zone:") and ZoneGen.size_name(layout.size) in ["L", "XL"]:
+		Game.map_info["victory_lair_share"] = 0.8
+		Game.map_info["objective"] = "Slay every boss and destroy most of the lairs (80%)"
+	# Zone maps: raids made of the monsters that live near the castle.
+	var zinfo: Dictionary = layout.data.get("info", {})
+	if zinfo.has("raid_pack") and Game.map_info.has("raids"):
+		var raids: Dictionary = (Game.map_info["raids"] as Dictionary).duplicate()
+		raids["pack"] = zinfo["raid_pack"]
+		Game.map_info["raids"] = raids
 	if Game.skirmish:
 		# Everything unlocked, nothing to introduce.
 		Game.map_info["name"] = "Skirmish: %s" % Game.map_info["name"]
@@ -249,6 +280,18 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	await _build_terrain_staged(layout)
+	if _zone_check:
+		# Zone maps: check the real navigation mask (no leaks between zones except at the
+		# gates; every lair and zone reachable from the castle), print and quit.
+		var nav: Image = _terrain.nav_mask()
+		var bad: Array[String] = []
+		for e in ZoneCheck.closed_nav(layout, nav, Terrain.NAV_CELL):
+			bad.append("leak " + e)
+		for e in ZoneCheck.unreachable_nav(layout, nav, Terrain.NAV_CELL):
+			bad.append("unreachable " + e)
+		print("ZONECHECK %s seed=%d %s" % ["OK" if bad.is_empty() else "FAIL", seed_value, "; ".join(bad)])
+		get_tree().quit()
+		return
 	await _load_step("Building the kingdom...", 0.86)
 	var restored: Array[Building] = []
 	if _resume.is_empty():
@@ -267,6 +310,9 @@ func _ready() -> void:
 
 	kingdom = Kingdom.new().setup(self, castle)
 	add_child(kingdom)
+	if _resume.is_empty():
+		_spawn_camps(layout)
+		_spawn_treasures(layout)
 	kingdom.terrain = _terrain
 	Game.kingdom = kingdom
 	kingdom.finished.connect(_on_finished)
@@ -360,6 +406,10 @@ func _ready() -> void:
 ## Loading screen step: status + bar, then one frame so it is drawn (main.gd _ready yields).
 ## Also prints how long the previous step took (load timing in the console).
 var _loading: LoadingScreen = null
+## --zone-check: check the built terrain's navigation against the zones, then quit.
+var _zone_check: bool = false
+## --template=<id>: play a zone map of this template (direct test start).
+var _template_arg: String = ""
 var _load_shot: String = ""
 var _terrain_sync: bool = false
 var _load_t0: int = 0
@@ -725,6 +775,9 @@ func _test_hooks(delta: float) -> void:
 	if _probe_names and kingdom.started:
 		_probe_names = false
 		_run_names_probe()
+	if _probe_waves and kingdom.started:
+		_probe_waves = false
+		_run_waves_probe()
 	if _probe_react and kingdom.started:
 		_probe_react = false
 		_run_react_probe()
@@ -1218,6 +1271,8 @@ func _autoplay_tick() -> void:
 		for d in get_tree().get_nodes_in_group("lairs"):
 			bounties.append("%d%s" % [(d as Building).bounty, "" if (d as Building).discovered else "?"])
 		print("    heroes: %s  den bounties: %s" % [states, ", ".join(bounties)])
+		if kingdom.zones != null:
+			print("    zones: " + kingdom.zones.summary())
 
 
 ## An unexplored, walkable spot to send explorers to: the nearest unexplored map corner area
@@ -1354,7 +1409,8 @@ func _result_stats() -> String:
 			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
-		Game.stats["income"], Game.stats["taxes"], Game.gold]
+		Game.stats["income"], Game.stats["taxes"], Game.gold] + (" zones_woken=%d zones_cleared=%d" % [
+		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if kingdom.zones != null else "")
 
 
 func _bosses() -> Array[Monster]:
@@ -1403,6 +1459,63 @@ func _run_boss_save_probe(phase: String) -> void:
 	var after := _bosses()
 	var ok := start == 1 and after.size() <= 1 and spawned and (after.is_empty() or after[0]._phases_done == [0])
 	print("PROBE boss after 20 s: %s lair_boss_spawned=%s -> %s" % [_boss_line(), spawned, "PASS" if ok else "FAIL"])
+	get_tree().quit()
+
+
+## --probe-waves: raids come as synchronized waves from every lair. Shortens the peace (first
+## wave 30 s after the start, then every 70 s), sends no heroes, and logs per lair group when it
+## left and when its first and last member reached the town (build zone).
+func _run_waves_probe() -> void:
+	var raids: Dictionary = (Game.map_info.get("raids", {}) as Dictionary).duplicate()
+	raids["first"] = Game.elapsed + 30.0
+	raids["interval"] = 70.0
+	Game.map_info["raids"] = raids
+	kingdom._next_raid = -1.0
+	# Nobody defends: keep the town standing so the clock keeps running.
+	for n in get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var arrived := {}  # instance id -> arrival time
+	var info := {}  # instance id -> [wave, sent time, den name]
+	var t0 := Game.elapsed
+	var seen := 0
+	while Game.elapsed - t0 < 175.0 and not Game.over:
+		for n in get_tree().get_nodes_in_group("monsters"):
+			var m := n as Monster
+			if not m.raider or not m.has_meta("wave"):
+				continue
+			var id := m.get_instance_id()
+			if not info.has(id):
+				var den_name := "?"
+				for e: Dictionary in kingdom.wave_log:
+					if absf(float(e["t"]) - float(m.get_meta("wave_sent"))) < 0.01 and (e["pos"] as Vector2).distance_to(m.global_position) < 260.0:
+						den_name = e["den"]
+				info[id] = [int(m.get_meta("wave")), float(m.get_meta("wave_sent")), den_name]
+			if not arrived.has(id) and kingdom.in_build_radius(m.global_position):
+				arrived[id] = Game.elapsed
+		await get_tree().process_frame
+	# Summary per wave and lair group.
+	var groups := {}
+	for id: int in info:
+		var k := "wave %d  %s" % [info[id][0] + 1, info[id][2]]
+		if not groups.has(k):
+			groups[k] = {"sent": info[id][1], "n": 0, "arr": []}
+		groups[k]["n"] += 1
+		if arrived.has(id):
+			(groups[k]["arr"] as Array).append(arrived[id])
+	var keys := groups.keys()
+	keys.sort()
+	for k: String in keys:
+		var g: Dictionary = groups[k]
+		var arr: Array = g["arr"]
+		arr.sort()
+		print("WAVE %-36s sent t=%5.1f  n=%d  reached town: %d, first t=%s last t=%s" % [k, float(g["sent"]) - t0, int(g["n"]), arr.size(),
+			"%.1f" % (float(arr[0]) - t0) if not arr.is_empty() else "-", "%.1f" % (float(arr[-1]) - t0) if not arr.is_empty() else "-"])
+	var sends := {}
+	for e: Dictionary in kingdom.wave_log:
+		var key := "%.1f" % (float(e["t"]) - t0)
+		sends[key] = int(sends.get(key, 0)) + 1
+	print("PROBE waves: wave start times and lair groups per wave: %s -> %s" % [sends, "PASS" if sends.size() >= 2 and sends.values().max() >= 2 else "CHECK"])
 	get_tree().quit()
 
 
@@ -1833,33 +1946,44 @@ func _run_roster_probe() -> void:
 ## Skirmish on Hard and up gets "auto". A boss lair counts as a lair (victory still means
 ## all lairs destroyed).
 func _place_boss_lair(layout: MapLayout) -> void:
-	var boss: Variant = Game.map_info.get("boss", "")
-	if str(boss) == "" and Game.skirmish and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.HARD:
-		boss = "auto"
-	var kinds: Array = boss if boss is Array else ([] if str(boss) == "" else [str(boss)])
-	# Random maps on Extra Hard: the dragon too.
-	if Game.skirmish and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.EXTRA_HARD and not kinds.has("dragon_lair"):
-		kinds = kinds.duplicate()
-		kinds.append("dragon_lair")
-	var used: Array[Dictionary] = []
-	for k: Variant in kinds:
-		var far: Dictionary = {}
-		for d: Dictionary in layout.dens:
-			if used.has(d):
-				continue
-			if far.is_empty() or (d["pos"] as Vector2).distance_to(layout.town) > (far["pos"] as Vector2).distance_to(layout.town):
-				far = d
-		if far.is_empty():
-			return
-		var kind := str(k)
+	var diff := int(Game.map_info.get("difficulty", Difficulty.NORMAL))
+	# [den, boss lair kind] pairs: zone maps mark their boss lairs ("boss_slot": a kind or
+	# "auto"); other maps replace the farthest dens by the map info's "boss" list.
+	var picks: Array = []
+	for d: Dictionary in layout.dens:
+		if d.has("boss_slot"):
+			picks.append([d, str(d["boss_slot"])])
+	if picks.is_empty():
+		var boss: Variant = Game.map_info.get("boss", "")
+		if str(boss) == "" and Game.skirmish and diff >= Difficulty.HARD:
+			boss = "auto"
+		var kinds: Array = boss if boss is Array else ([] if str(boss) == "" else [str(boss)])
+		# Random maps on Extra Hard: the dragon too, on XL only (user decision, provisional).
+		if Game.skirmish and diff >= Difficulty.EXTRA_HARD and not kinds.has("dragon_lair") and ZoneGen.size_name(layout.size) == "XL":
+			kinds = kinds.duplicate()
+			kinds.append("dragon_lair")
+		var used: Array[Dictionary] = []
+		for k: Variant in kinds:
+			var far: Dictionary = {}
+			for d: Dictionary in layout.dens:
+				if used.has(d):
+					continue
+				if far.is_empty() or (d["pos"] as Vector2).distance_to(layout.town) > (far["pos"] as Vector2).distance_to(layout.town):
+					far = d
+			if far.is_empty():
+				break
+			used.append(far)
+			picks.append([far, str(k)])
+	for p: Array in picks:
+		var far: Dictionary = p[0]
+		var kind := str(p[1])
 		if kind == "auto":
 			# By the family of that den (Extra Hard adds the dragon above).
 			kind = Config.BOSS_LAIR_FOR.get(far.get("lair", "lair"), "wolf_king_den")
-		if kind == "dragon_lair" and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.EXTRA_HARD:
+		if kind == "dragon_lair" and diff >= Difficulty.EXTRA_HARD and ZoneGen.size_name(layout.size) == "XL":
 			far["boss_level"] = Config.BOSS_LEVEL_EXTRA_HARD
 		if not Config.LAIRS.has(kind):
 			continue
-		used.append(far)
 		far["lair"] = kind
 		far.erase("kind")
 		far.erase("enemies")
@@ -1869,9 +1993,35 @@ func _place_boss_lair(layout: MapLayout) -> void:
 		far["name"] = Config.LAIRS[kind]["name"]
 		# Random maps: the boss level follows the difficulty (campaign maps set "boss_level").
 		if Game.skirmish and not far.has("boss_level"):
-			var diff := int(Game.map_info.get("difficulty", Difficulty.NORMAL))
-			far["boss_level"] = int(Config.BOSS_LEVEL_BY_DIFFICULTY[clampi(diff, 0, Config.BOSS_LEVEL_BY_DIFFICULTY.size() - 1)])
+			# By map size and difficulty (docs/MAPGEN-PLAN.md 4.5); S keeps the old values.
+			var by_size: Array = Config.BOSS_LEVEL_BY_SIZE.get(ZoneGen.size_name(layout.size), Config.BOSS_LEVEL_BY_DIFFICULTY)
+			far["boss_level"] = int(by_size[clampi(diff, 0, by_size.size() - 1)])
 		print("boss lair: %s at %s" % [kind, far["pos"]])
+
+
+## Zone maps: chests, shrines and ruins (layout.sites; their guards are camps too).
+func _spawn_treasures(layout: MapLayout) -> void:
+	for si in layout.sites.size():
+		var s: Dictionary = layout.sites[si]
+		if Treasure.KINDS.has(str(s["kind"])):
+			add_child(Treasure.new().setup_site(si, s))
+
+
+## Zone maps: the guard camps at the "guard" gates (layout.sites kind "camp").
+func _spawn_camps(layout: MapLayout) -> void:
+	for si in layout.sites.size():
+		var s: Dictionary = layout.sites[si]
+		if str(s["kind"]) != "camp":
+			continue
+		var group: Array = s["monsters"]
+		for k in group.size():
+			var m := Monster.new().setup(str(group[k]), int(s["level"]), null)
+			var ang := TAU * k / maxf(1.0, group.size())
+			m.position = (s["pos"] as Vector2) + Vector2(cos(ang) * 46.0, sin(ang) * 28.0)
+			m.home = m.position
+			m.camp = si
+			m.visible = false
+			add_child(m)
 
 
 ## First free building spot on rings around the castle (autoplay).

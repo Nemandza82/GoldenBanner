@@ -15,6 +15,11 @@ Options: --scale N   downscale factor (box filter) from sheet pixels to game pix
                      (keeps dropped weapons, coins and other detached bits with their frame)
          --isolate   blank pixels inside a sprite's box that belong to another sprite
                      (a neighbour's raised staff or swung weapon reaching over this frame)
+         --register x|xy|feet  keep the body still across the frames of each anim: every frame after the
+                     first is shifted (x only; x and y for flyers; or "feet": x, and y from the lowest body
+                     pixel, for a tongue or claw reaching below the feet) so its body core overlaps the
+                     first frame's. Without it frames are centred on their bounding box, so a breath
+                     of fire, a tongue or a swung weapon that widens the box makes the body jump.
 """
 import argparse
 import os
@@ -96,6 +101,46 @@ def grid_sprites(rgba: np.ndarray, cols: int, rows: int) -> list[tuple[int, int,
     return [tuple(cells[k]) for k in sorted(cells)]
 
 
+def body_mask(a: np.ndarray, tongue: bool = False) -> np.ndarray:
+    """Opaque pixels minus drawn fire (and pink tongue pixels with tongue=True)."""
+    r, g, b = (a[..., i].astype(int) for i in range(3))
+    m = (a[..., 3] > 0) & ~((r > 190) & (g > 90) & (b < 110) & (r - b > 110))
+    if tongue:
+        m &= ~((r > 130) & (r - g > 55) & (abs(g - b) < 15))
+    return m
+
+
+def body_core(a: np.ndarray) -> np.ndarray:
+    """body_mask eroded so thin parts (tongues, arrows, staffs, claws) drop out."""
+    m = body_mask(a).astype(np.uint8)
+    core = cv2.erode(m, np.ones((5, 5), np.uint8))
+    return (core if core.sum() > 0.25 * m.sum() else m).astype(bool)
+
+
+def register(ref: np.ndarray, ref_pos: tuple, m: np.ndarray, pos: tuple, xy: bool, rad: int) -> tuple:
+    """Position near `pos` where mask m overlaps ref (placed at ref_pos) best (IoU); ties keep the smaller move."""
+    H = max(ref_pos[1] + ref.shape[0], pos[1] + m.shape[0]) + 2 * rad
+    W = max(ref_pos[0] + ref.shape[1], pos[0] + m.shape[1]) + 2 * rad
+    a = np.zeros((H + rad, W + rad), np.float32)
+    a[ref_pos[1] + rad:ref_pos[1] + rad + ref.shape[0], ref_pos[0] + rad:ref_pos[0] + rad + ref.shape[1]] = ref
+    inter = cv2.matchTemplate(a, m.astype(np.float32), cv2.TM_CCORR)  # inter[y, x]: m's top-left at (x - rad, y - rad)
+    na, nm = float(ref.sum()), float(m.sum())
+    best = (-1.0, 0, pos)
+    for dy in (range(-rad, rad + 1) if xy else [0]):
+        y = pos[1] + dy + rad
+        if not 0 <= y < inter.shape[0]:
+            continue
+        for dx in range(-rad, rad + 1):
+            x = pos[0] + dx + rad
+            if not 0 <= x < inter.shape[1]:
+                continue
+            v = float(inter[y, x]); iou = v / (na + nm - v)
+            d = abs(dx) + abs(dy)
+            if iou > best[0] + 1e-6 or (abs(iou - best[0]) < 1e-6 and d < best[1]):
+                best = (iou, d, (pos[0] + dx, pos[1] + dy))
+    return best[2]
+
+
 def parse_pick(spec: str) -> list[tuple[str, list[tuple[int, bool]]]]:
     anims = []
     for part in filter(None, (p.strip() for p in spec.split(";"))):
@@ -126,6 +171,7 @@ def main() -> None:
     ap.add_argument("--despeckle", type=int, default=0, help="drop alpha islands smaller than N px")
     ap.add_argument("--isolate", action="store_true", help="blank other sprites' pixels inside each box")
     ap.add_argument("--tight", action="store_true", help="save each pick cropped tightly, named <anim>.png")
+    ap.add_argument("--register", choices=["x", "xy", "feet"], help="align each frame's body core to the anim's first frame")
     args = ap.parse_args()
 
     rgba = key_green(Image.open(args.sheet))
@@ -181,7 +227,19 @@ def main() -> None:
                 spr.save(os.path.join(args.out, f"{name}.png" if len(frames) == 1 else f"{name}_{k}.png"))
                 continue
             cell = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
-            cell.paste(spr, ((cw - w) // 2, ch - 2 - h), spr)
+            pos = ((cw - w) // 2, ch - 2 - h)
+            if args.register:
+                if args.register == "feet":
+                    m = cv2.erode(body_mask(np.asarray(spr), True).astype(np.uint8), np.ones((3, 3), np.uint8))
+                    rows = np.nonzero(m.any(1))[0]
+                    if len(rows):
+                        pos = (pos[0], ch - 2 - (rows.max() + 2))
+                core = body_core(np.asarray(spr))
+                if k == 0:
+                    ref_core, ref_pos = core, pos
+                else:
+                    pos = register(ref_core, ref_pos, core, pos, args.register == "xy", max(cw, ch) // 4)
+            cell.paste(spr, pos, spr)
             cell.save(os.path.join(args.out, f"{name}_{k}.png"))
     print(f"cell {cw}x{ch}, wrote {sum(len(f) for _, f in anims)} frames to {args.out}")
 
