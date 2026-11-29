@@ -14,8 +14,28 @@ extends RefCounted
 
 ## Material ids = tile order in assets/terrain/tiles/atlas.png (tools/art/export_tiles.py).
 ## MOSS and GRASS_DRY are drawn by the shader only (meadow zones, forest/water edges); RUT =
-## wheel ruts painted along roads.
-enum Mat { GRASS, FLOWERS, FOREST, DIRT, COBBLE, MUD, WATER, COBBLE_RIM, COBBLE_WORN, WORN_LIGHT, WORN_HEAVY, MOSS, GRASS_DRY, RUT }
+## wheel ruts painted along roads. DEAD_GRASS .. BOG_WATER are the biome grounds (graveyard,
+## mountain, swamp; see _paint_biomes). BOG_WATER blocks navigation, SHALLOWS is walkable.
+enum Mat { GRASS, FLOWERS, FOREST, DIRT, COBBLE, MUD, WATER, COBBLE_RIM, COBBLE_WORN, WORN_LIGHT, WORN_HEAVY, MOSS, GRASS_DRY, RUT,
+	DEAD_GRASS, GRAVE_SOIL, ROCK, GRAVEL, BOG, SHALLOWS, BOG_WATER }
+## Terrain biomes: regions around lairs of a family (and around cliffs), plus an optional
+## dominant biome per map (docs/ART-STANDARD.md, "Biomi").
+enum Biome { NONE, GRAVEYARD, MOUNTAIN, SWAMP }
+const BIOME_NAMES := {"none": Biome.NONE, "graveyard": Biome.GRAVEYARD, "mountain": Biome.MOUNTAIN, "swamp": Biome.SWAMP}
+## Lair kind (den "lair") -> biome; dens without a lair kind use BIOME_OF_KIND (den "kind").
+const BIOME_OF_LAIR := {
+	"graveyard": Biome.GRAVEYARD, "bone_abbot_abbey": Biome.GRAVEYARD,
+	"cave": Biome.MOUNTAIN, "bandit_lord_hold": Biome.MOUNTAIN, "wyvern_roost": Biome.MOUNTAIN, "dragon_lair": Biome.MOUNTAIN,
+	"swamp_lair": Biome.SWAMP, "bog_mother_lair": Biome.SWAMP,
+}
+const BIOME_OF_KIND := {"graveyard": Biome.GRAVEYARD, "troll": Biome.MOUNTAIN, "swamp": Biome.SWAMP}
+## Region radius around a lair (world px along x; y radius is * BIOME_Y) and its growth on a
+## map whose dominant biome it is.
+const BIOME_RADIUS := {Biome.GRAVEYARD: 430.0, Biome.MOUNTAIN: 420.0, Biome.SWAMP: 460.0}
+const BIOME_Y := 0.72
+const DOMINANT_SCALE := 1.3
+## Biome strength grid: BIO_CELL px per cell (ground cells look it up, dithered at the rim).
+const BIO_CELL := 16
 
 const CELL := 4
 ## Ground chunk size in cells (64 cells = 256 world px) and the id border each chunk keeps
@@ -61,8 +81,21 @@ var clump := FastNoiseLite.new()
 var _vignettes: Array[Dictionary] = []
 ## Counters for tools/benchmarks: decals, tall props (y-sorted sprites).
 var stats := {"decals": 0, "tall": 0}
+## Big maps (width >= STREAM_MIN_W): tall props under the world root are streamed around the
+## camera by this node instead of all existing at once (scripts/terrain_streamer.gd).
+const STREAM_MIN_W := 6000.0
+const Streamer := preload("res://scripts/terrain_streamer.gd")
+var streamer: Streamer = null
 ## Connectivity passes that had to drop terrain-dressing solids (nav_mask).
 var dropped_solids := 0
+## Biome regions {pos, radius, biome, power} and the map's dominant biome (Biome).
+var sites: Array[Dictionary] = []
+var dominant: int = Biome.NONE
+## Coarse biome grid: biome id and strength (0..1) per BIO_CELL square.
+var _bio_w := 0
+var _bio_h := 0
+var _bio_b := PackedByteArray()
+var _bio_s := PackedFloat32Array()
 
 
 func _init(l: MapLayout) -> void:
@@ -88,6 +121,11 @@ func build(root: Node2D) -> void:
 	_decals.z_index = Z_DECAL
 	root.add_child(_decals)
 	CastShadow.set_root(root)
+	if rect.size.x >= STREAM_MIN_W:
+		streamer = Streamer.new()
+		streamer.name = "TerrainStreamer"
+		streamer.root = root
+		root.add_child(streamer)
 	_place_props(root)
 
 
@@ -173,7 +211,7 @@ func _paint_trampled(center: Vector2, radii: Vector2) -> void:
 ## Wear order for _paint_trampled; -1 = never overwritten.
 func _wear_rank(m: int) -> int:
 	match m:
-		Mat.GRASS, Mat.FLOWERS, Mat.MOSS, Mat.GRASS_DRY:
+		Mat.GRASS, Mat.FLOWERS, Mat.MOSS, Mat.GRASS_DRY, Mat.DEAD_GRASS:
 			return 0
 		Mat.WORN_LIGHT:
 			return 1
@@ -204,10 +242,19 @@ func _town_clear() -> Vector2:
 func _rasterize() -> void:
 	ids.resize(w * h)
 	ids.fill(Mat.GRASS)
+	_plan_biomes()
 	if layout.forest_border:
 		var reach := BORDER_DEPTH + BORDER_VAR
+		# Only the edge bands can be within `reach` (big maps: a full scan took seconds).
+		var band := int(ceilf(reach / CELL)) + 1
+		var all_cols := PackedInt32Array()
+		var edge_cols := PackedInt32Array()
+		for x in w:
+			all_cols.append(x)
+			if x < band or x >= w - band:
+				edge_cols.append(x)
 		for y in h:
-			for x in w:
+			for x in (all_cols if y < band or y >= h - band else edge_cols):
 				var p := _cell_center(x, y)
 				var d := minf(minf(p.x - rect.position.x, rect.end.x - p.x), minf(p.y - rect.position.y, rect.end.y - p.y))
 				if d > reach:
@@ -270,7 +317,231 @@ func _rasterize() -> void:
 		else:
 			var wr: float = wt.radius
 			_paint_ellipse(wt.center, Vector2(wr, wr * 0.7), Mat.WATER, 0.18)
+	_paint_biomes()
 	_plan_vignettes()
+
+
+# --- Biomes -----------------------------------------------------------------------
+
+## Biome of a den: by its lair kind, else by its enemy kind.
+func _den_biome(den: Dictionary) -> int:
+	var lair := str(den.get("lair", ""))
+	if BIOME_OF_LAIR.has(lair):
+		return BIOME_OF_LAIR[lair]
+	return BIOME_OF_KIND.get(str(den.get("kind", "")), Biome.NONE)
+
+
+## Biome regions: one around every lair of a biome family, smaller mountain ones around cliffs
+## and big rocks, and for the map's dominant biome bigger lair regions plus a few patches in the
+## wild. The dominant biome is layout.data["biome"] ("graveyard" | "mountain" | "swamp" | "none")
+## or, without that key, the family of more than half of the lairs. The town never gets one.
+func _plan_biomes() -> void:
+	var count := {}
+	for den in layout.dens:
+		var b := _den_biome(den)
+		if b != Biome.NONE:
+			count[b] = int(count.get(b, 0)) + 1
+	if layout.data.has("biome"):
+		dominant = BIOME_NAMES.get(str(layout.data["biome"]), Biome.NONE)
+	else:
+		for b: int in count:
+			if int(count[b]) * 2 > layout.dens.size():
+				dominant = b
+	for den in layout.dens:
+		var b := _den_biome(den)
+		if b != Biome.NONE:
+			var r: float = BIOME_RADIUS[b] * (DOMINANT_SCALE if b == dominant else 1.0)
+			sites.append({"pos": den.pos, "radius": r, "biome": b, "power": 1.0})
+	for o in layout.obstacles:
+		if String(o.kind) == "cliff" or (String(o.kind) == "rock" and float(o.radius) >= 48.0):
+			sites.append({"pos": o.pos, "radius": float(o.radius) * 2.6 + 60.0, "biome": Biome.MOUNTAIN, "power": 0.8})
+	if dominant != Biome.NONE:
+		var r := RandomNumberGenerator.new()
+		r.seed = layout.seed + 71
+		var want := int(rect.size.x * rect.size.y / 2200000.0) + 2
+		for i in 80:
+			if want <= 0:
+				break
+			var c := Vector2(r.randf_range(rect.position.x + 200.0, rect.end.x - 200.0), r.randf_range(rect.position.y + 150.0, rect.end.y - 150.0))
+			if ((c - layout.town) / (_town_clear() * 1.7)).length() < 1.0 or _near_den(c, 380.0):
+				continue
+			var free := true
+			for s in sites:
+				if c.distance_to(s.pos) < float(s.radius) * 0.9:
+					free = false
+			if free:
+				sites.append({"pos": c, "radius": r.randf_range(240.0, 340.0), "biome": dominant, "power": 0.75})
+				want -= 1
+	_bio_w = int(ceilf(rect.size.x / BIO_CELL))
+	_bio_h = int(ceilf(rect.size.y / BIO_CELL))
+	_bio_b.resize(_bio_w * _bio_h)
+	_bio_b.fill(Biome.NONE)
+	_bio_s.resize(_bio_w * _bio_h)
+	_bio_s.fill(0.0)
+	var tc := _town_clear()
+	for s in sites:
+		var c: Vector2 = s.pos
+		var rad: float = s.radius
+		var ext := Vector2(rad, rad * BIOME_Y) * 1.45
+		var lo := Vector2i(((c - ext - rect.position) / BIO_CELL).floor()).clamp(Vector2i.ZERO, Vector2i(_bio_w, _bio_h))
+		var hi := Vector2i(((c + ext - rect.position) / BIO_CELL).ceil()).clamp(Vector2i.ZERO, Vector2i(_bio_w, _bio_h))
+		for gy in range(lo.y, hi.y):
+			for gx in range(lo.x, hi.x):
+				var p := rect.position + Vector2(gx + 0.5, gy + 0.5) * BIO_CELL
+				# Organic outline: the distance is warped by low-frequency noise.
+				var d := Vector2(p.x - c.x, (p.y - c.y) / BIOME_Y).length() / rad
+				d *= 1.0 + noise.get_noise_2dv(p * 0.45) * 0.4
+				var v := clampf((1.0 - d) * 1.7, 0.0, 1.0) * float(s.power)
+				if v <= 0.0:
+					continue
+				v *= clampf((((p - layout.town) / tc).length() - 1.05) / 0.45, 0.0, 1.0)
+				var i := gy * _bio_w + gx
+				if v > _bio_s[i]:
+					_bio_s[i] = v
+					_bio_b[i] = s.biome
+
+
+## Biome at a world point (Biome.NONE outside every region).
+func biome_at(p: Vector2) -> int:
+	var g := Vector2i(((p - rect.position) / BIO_CELL).floor())
+	if g.x < 0 or g.y < 0 or g.x >= _bio_w or g.y >= _bio_h:
+		return Biome.NONE
+	return _bio_b[g.y * _bio_w + g.x]
+
+
+## Biome strength at a world point: 0 outside, rising to 1 toward a region's core (bilinear).
+func biome_power(p: Vector2) -> float:
+	if _bio_w == 0:
+		return 0.0
+	var q := (p - rect.position) / BIO_CELL - Vector2(0.5, 0.5)
+	var x0 := clampi(int(floorf(q.x)), 0, _bio_w - 1)
+	var y0 := clampi(int(floorf(q.y)), 0, _bio_h - 1)
+	var x1 := mini(x0 + 1, _bio_w - 1)
+	var y1 := mini(y0 + 1, _bio_h - 1)
+	var fx := clampf(q.x - x0, 0.0, 1.0)
+	var fy := clampf(q.y - y0, 0.0, 1.0)
+	var a := lerpf(_bio_s[y0 * _bio_w + x0], _bio_s[y0 * _bio_w + x1], fx)
+	var b := lerpf(_bio_s[y1 * _bio_w + x0], _bio_s[y1 * _bio_w + x1], fx)
+	return lerpf(a, b, fy)
+
+
+static func _hash(x: int, y: int) -> float:
+	return fposmod(sin(x * 12.9898 + y * 78.233) * 43758.5453, 1.0)
+
+
+## Turns the ground inside biome regions into the biome's materials. The rim (strength < 0.35)
+## is dithered per cell, so with the shader's jittered lookup the edge dissolves organically
+## into the base meadow. Roads, town, forests and rivers keep their ground; swamps get pools of
+## walkable shallows around deep bog water (deep water never near den clearings, den paths,
+## roads or bridges, so it never cuts anything off).
+func _paint_biomes() -> void:
+	if sites.is_empty():
+		return
+	var k := BIO_CELL / CELL
+	var pools := FastNoiseLite.new()
+	pools.seed = layout.seed + 23
+	pools.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	pools.frequency = 0.011
+	var swamp := false
+	var deep := PackedInt32Array()
+	# Walk bio blocks (k x k cells share one bio cell) and skip empty blocks whole. Each cell only
+	# reads and writes itself, so the visiting order does not change the result.
+	for gy in _bio_h:
+		var gy2 := mini(gy + 1, _bio_h - 1)
+		for gx in _bio_w:
+			var gx2 := mini(gx + 1, _bio_w - 1)
+			var gi := gy * _bio_w + gx
+			if _bio_s[gi] <= 0.0 and _bio_s[gy * _bio_w + gx2] <= 0.0 and _bio_s[gy2 * _bio_w + gx] <= 0.0 and _bio_s[gy2 * _bio_w + gx2] <= 0.0:
+				continue
+			for y in range(gy * k, mini(gy * k + k, h)):
+				for x in range(gx * k, mini(gx * k + k, w)):
+					var p := _cell_center(x, y)
+					var v := biome_power(p)
+					if v <= 0.0 or (v < 0.35 and _hash(x, y) * 0.35 > v):
+						continue
+					var b := _bio_b[gi]
+					if b == Biome.NONE:
+						b = maxi(maxi(_bio_b[gy * _bio_w + gx2], _bio_b[gy2 * _bio_w + gx]), _bio_b[gy2 * _bio_w + gx2])
+					var i := y * w + x
+					var m := ids[i]
+					var grassy := m == Mat.GRASS or m == Mat.FLOWERS or m == Mat.MOSS or m == Mat.GRASS_DRY
+					match b:
+						Biome.GRAVEYARD:
+							if grassy:
+								ids[i] = Mat.GRAVE_SOIL if v > 0.45 and noise.get_noise_2dv(p * 1.7) > 0.28 else Mat.DEAD_GRASS
+							elif m == Mat.MUD:
+								ids[i] = Mat.GRAVE_SOIL
+						Biome.MOUNTAIN:
+							if grassy:
+								var n := noise.get_noise_2dv(p * 1.3 + Vector2(310, 170))
+								if v < 0.45:
+									ids[i] = Mat.GRAVEL if n > -0.15 else Mat.GRASS_DRY
+								else:
+									ids[i] = Mat.ROCK if n > 0.14 else (Mat.GRAVEL if n > -0.3 else Mat.GRASS_DRY)
+							elif m == Mat.MUD:
+								ids[i] = Mat.GRAVEL
+						Biome.SWAMP:
+							swamp = true
+							if grassy or m == Mat.MUD:
+								var n := pools.get_noise_2dv(p)
+								if v > 0.3 and n > 0.2 and _pool_ok(p, 0.0):
+									ids[i] = Mat.BOG_WATER if n > 0.4 and _pool_ok(p, 1.0) else Mat.SHALLOWS
+									if ids[i] == Mat.BOG_WATER:
+										deep.append(i)
+								elif noise.get_noise_2dv(p * 1.6) < -0.38:
+									ids[i] = Mat.MOSS
+								else:
+									ids[i] = Mat.BOG
+							elif m == Mat.FOREST:
+								# Flooded swamp woods: pools between the trees (both block navigation).
+								if v > 0.45 and pools.get_noise_2dv(p) > 0.3 and _pool_ok(p, 1.0):
+									ids[i] = Mat.BOG_WATER
+									deep.append(i)
+							elif m == Mat.WATER and v > 0.12 and not _in_river(p):
+								ids[i] = Mat.BOG_WATER
+								deep.append(i)
+	if swamp:
+		_ring_shallows(deep)
+
+
+## Where a swamp pool may go: `deep` 0 = shallows (clear of den cores, roads and bridges),
+## 1 = deep bog water (also clear of whole den clearings and den paths).
+func _pool_ok(p: Vector2, deep: float) -> bool:
+	for den in layout.dens:
+		if ((p - (den.pos as Vector2)) / (DEN_CLEAR * (0.75 + deep * 0.45))).length() < 1.0:
+			return false
+	if _road_dist(p) < 10.0 + deep * 40.0 or _near_bridge(p, 140.0):
+		return false
+	return deep < 0.5 or not _near_path(p, 46.0)
+
+
+func _in_river(p: Vector2) -> bool:
+	for wt in layout.water:
+		if wt.kind != "river":
+			continue
+		var pts: PackedVector2Array = wt.points
+		for k in range(pts.size() - 1):
+			if p.distance_to(Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])) < float(wt.width) * 0.5 + 16.0:
+				return true
+	return false
+
+
+## A walkable rim of shallows (2 cells) around every patch of deep bog water (`deep`: indices
+## of all BOG_WATER cells, collected while painting).
+func _ring_shallows(deep: PackedInt32Array) -> void:
+	for i in deep:
+		var cx := i % w
+		var cy := i / w
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var x := cx + dx
+				var y := cy + dy
+				if x < 0 or y < 0 or x >= w or y >= h:
+					continue
+				var j := y * w + x
+				match ids[j]:
+					Mat.BOG, Mat.MOSS, Mat.MUD, Mat.GRASS, Mat.FLOWERS, Mat.GRASS_DRY:
+						ids[j] = Mat.SHALLOWS
 
 
 ## Two broken wheel ruts along every road (dark dented earth, only on the road's dirt).
@@ -379,6 +650,7 @@ func _ground() -> Node2D:
 			mat.set_shader_parameter("ids_origin", Vector2(box.position * CELL))
 			mat.set_shader_parameter("ids_px", Vector2(box.size * CELL))
 			mat.set_shader_parameter("n_mat", float(Mat.size()))
+			mat.set_shader_parameter("dominant", dominant)
 			var s := Sprite2D.new()
 			s.name = "Chunk_%d_%d" % [cx / CHUNK_CELLS, cy / CHUNK_CELLS]
 			s.texture = tex
@@ -430,6 +702,10 @@ const TALL := [
 	"stump", "log", "boulder", "mossrock", "cart", "well", "haystack", "haybale", "barrels",
 	"crates", "woodpile", "sacks", "signpost", "fence_up", "fence_down", "fence_broken", "trough",
 	"wheelbarrow", "milestone", "cairn", "chopblock", "mooring",
+	# biomes
+	"tomb", "crypt", "cryptwall", "gatepost", "ironfence_up", "ironfence_down", "ironfence_broken", "gravetree",
+	"stalagmite", "crag", "rockblock", "mtshrub", "cattails", "rotlog", "rotstump", "boglantern", "totem",
+	"swamptree", "bogstone",
 ]
 ## Solid props block navigation: footprint diamond half extents as a fraction of the sprite
 ## width (only sprites at least SOLID_MIN_W wide; smaller ones are walked around visually).
@@ -438,6 +714,10 @@ const SOLID := {
 	"cart": Vector2(0.42, 0.2), "well": Vector2(0.45, 0.24), "haystack": Vector2(0.45, 0.22),
 	"woodpile": Vector2(0.4, 0.2), "trough": Vector2(0.42, 0.18), "crates": Vector2(0.4, 0.2),
 	"fence_up": Vector2(0.5, 0.25), "fence_down": Vector2(0.5, 0.25), "bramble": Vector2(0.38, 0.18),
+	"crypt": Vector2(0.42, 0.2), "cryptwall": Vector2(0.4, 0.2), "ironfence_up": Vector2(0.5, 0.25),
+	"ironfence_down": Vector2(0.5, 0.25), "stalagmite": Vector2(0.36, 0.18), "crag": Vector2(0.45, 0.22),
+	"rockblock": Vector2(0.45, 0.22), "rotlog": Vector2(0.38, 0.16), "rotstump": Vector2(0.3, 0.15),
+	"gravetree": Vector2(0.12, 0.06), "swamptree": Vector2(0.12, 0.06),
 }
 const SOLID_MIN_W := 28
 var _fence_groups := 0
@@ -524,7 +804,12 @@ func _pick_max(cat: String, max_w: float) -> Texture2D:
 ## Sprite with its bottom-center at `pos` (y-sort anchor). Tall props get a CastShadow.
 ## `ground_y`: px from the sprite bottom up to the middle of its ground footprint (objects
 ## standing on a base plate: cliffs, ruins); the shadow is mirrored there and kept shorter.
+## With a streamer, props under the world root become streamed specs and this returns null.
 func _sprite(parent: Node, tex: Texture2D, pos: Vector2, flip: bool = false, shadow: bool = false, ground_y: float = 0.0) -> Sprite2D:
+	if streamer != null and parent == _root:
+		streamer.add(tex, pos, flip, shadow, ground_y)
+		stats.tall += 1
+		return null
 	var s := Sprite2D.new()
 	s.texture = tex
 	s.centered = false
@@ -589,7 +874,10 @@ func _put(cat: String, p: Vector2, tex: Texture2D = null, force: bool = false, g
 			return false
 	var spr := _sprite(_root, tex, p, flip, tex.get_height() >= SHADOW_MIN_H)
 	if not solid.is_empty():
-		solid["sprite"] = spr
+		if spr != null:
+			solid["sprite"] = spr
+		else:
+			solid["spec"] = streamer.last_id
 		solids.append(solid)
 	return true
 
@@ -603,7 +891,7 @@ func _solid_fits(s: Dictionary) -> bool:
 	for i in 8:
 		var a := i * TAU / 8.0
 		var q := c + Vector2(cos(a) * (half.x + SOLID_CLEARANCE), sin(a) * (half.y + SOLID_CLEARANCE * 0.7))
-		if mat_at(q) in [Mat.FOREST, Mat.WATER, Mat.MUD]:
+		if mat_at(q) in [Mat.FOREST, Mat.WATER, Mat.MUD, Mat.BOG_WATER, Mat.SHALLOWS]:
 			return false
 	for o in solids:
 		if int(s.group) != 0 and int(o.get("group", 0)) == int(s.group):
@@ -695,6 +983,7 @@ func _place_props(root: Node2D) -> void:
 	_place_obstacles(root)
 	_place_bridges()
 	_place_biomes()
+	_place_regions()
 	_place_roadside()
 	_place_dens()
 	_place_vignettes()
@@ -713,7 +1002,7 @@ func _place_forest(root: Node2D) -> void:
 		while x < rect.end.x + sx:
 			var p := Vector2(x + rng.randf_range(-11, 11), y + rng.randf_range(-7, 7))
 			if mat_at(p) == Mat.FOREST and rng.randf() < 0.93 and _is_clear(p):
-				var tex := _pick(_tree_category())
+				var tex := _pick(_tree_category_at(p))
 				# Thinner trees right at the forest edge so units read in front of them.
 				var edge := mat_at(p + Vector2(0, 26)) != Mat.FOREST
 				if not (edge and rng.randf() < 0.35):
@@ -773,7 +1062,7 @@ func _dress_base(c: Vector2, radius: float, n: int) -> void:
 	for i in n:
 		var a := rng.randf() * TAU
 		var p := c + Vector2(cos(a) * radius, sin(a) * radius * 0.5) * rng.randf_range(0.8, 1.15)
-		if mat_at(p) in [Mat.WATER, Mat.FOREST] or _road_dist(p) < 2.0:
+		if mat_at(p) in [Mat.WATER, Mat.FOREST, Mat.BOG_WATER, Mat.SHALLOWS] or _road_dist(p) < 2.0:
 			continue
 		_decal(_pick(BASE[rng.randi() % BASE.size()]), p, rng.randf() < 0.5)
 
@@ -854,7 +1143,51 @@ const RECIPES := {
 			["tuft", 2, 4, 32, false], ["clover", 1, 2, 26, false], ["pebbles", 0, 2, 28, false]],
 	"boulders": [["mossrock", 1, 2, 26, false], ["rock", 2, 3, 30, false], ["pebbles", 2, 3, 32, false],
 			["tallgrass", 1, 3, 28, false], ["fern", 0, 2, 24, false]],
+	# Biomes (_place_regions): graveyard.
+	"gy_graves": [["tomb", 1, 3, 26, false], ["deadgrass", 1, 2, 22, false], ["candles", 0, 1, 20, false], ["heather", 0, 1, 24, false]],
+	"gy_plot": [["tomb", 3, 5, 40, false], ["grave", 0, 1, 30, false], ["deadgrass", 1, 2, 30, false], ["skullpile", 0, 1, 30, false]],
+	"gy_crypt": [["crypt", 1, 1, 2, false], ["tomb", 1, 2, 48, false], ["candles", 1, 2, 34, false], ["cryptwall", 0, 1, 60, false],
+			["deadgrass", 1, 2, 40, false]],
+	"gy_tree": [["gravetree", 1, 1, 3, false], ["deadgrass", 1, 2, 24, false], ["deadleaves", 0, 1, 22, false], ["tomb", 0, 1, 34, false]],
+	"gy_heath": [["heather", 2, 4, 24, false], ["deadgrass", 1, 2, 24, false]],
+	"gy_bones": [["skullpile", 0, 1, 14, false], ["bones", 1, 1, 18, false], ["candles", 1, 2, 20, false], ["grave", 0, 1, 24, false]],
+	"gy_ruin": [["cryptwall", 1, 1, 3, false], ["tomb", 0, 2, 36, false], ["pebbles", 1, 2, 30, false], ["gatepost", 0, 1, 40, false]],
+	# Mountain / cave.
+	"mt_spires": [["stalagmite", 1, 2, 28, false], ["stalagmite_s", 1, 3, 24, false], ["scree", 1, 2, 26, false], ["crystals", 0, 1, 22, false]],
+	"mt_blocks": [["rockblock", 1, 2, 32, false], ["rubble", 1, 2, 30, false], ["scree", 1, 1, 30, false], ["mtshrub", 0, 1, 28, false]],
+	"mt_crystals": [["crystals", 2, 3, 18, false], ["cavemush", 1, 2, 20, false], ["scree", 0, 1, 20, false]],
+	"mt_crag": [["crag", 1, 1, 3, false], ["rubble", 1, 2, 44, false], ["scree", 1, 2, 40, false], ["stalagmite_s", 0, 2, 36, false]],
+	"mt_scree": [["scree", 2, 3, 28, false], ["rubble", 0, 1, 26, false], ["pebbles", 1, 2, 24, false], ["deadbranch", 0, 1, 26, false],
+			["rockslab", 0, 1, 30, false]],
+	"mt_mush": [["cavemush", 2, 3, 16, false], ["rock", 0, 1, 18, false], ["mtshrub", 0, 1, 20, false]],
+	# Swamp.
+	"sw_reeds": [["cattails", 1, 3, 18, false], ["marshgrass", 1, 3, 20, false]],
+	"sw_tree": [["swamptree", 1, 1, 3, false], ["roots", 0, 1, 20, false], ["swampmush", 1, 2, 22, false], ["marshgrass", 1, 2, 24, false]],
+	"sw_log": [["rotlog", 1, 1, 4, false], ["swampmush", 1, 2, 18, false], ["marshgrass", 0, 1, 20, false]],
+	"sw_stump": [["rotstump", 1, 1, 3, false], ["swampmush", 0, 2, 16, false], ["marshgrass", 0, 1, 18, false]],
+	"sw_lantern": [["boglantern", 1, 1, 2, false], ["marshgrass", 1, 2, 16, false]],
+	"sw_totem": [["totem", 1, 1, 2, false], ["bogskull", 0, 1, 18, false], ["swampmush", 0, 1, 18, false]],
+	"sw_mush": [["swampmush", 2, 3, 18, false], ["bogstone", 0, 1, 22, false], ["marshgrass", 0, 1, 20, false]],
 }
+## Biome groups per biome ([weight, recipe]; "gy_fence" = an iron fence run) and single flat bits.
+const REGION_RECIPES := {
+	Biome.GRAVEYARD: [[5, "gy_graves"], [2.5, "gy_plot"], [0.7, "gy_crypt"], [2, "gy_tree"], [3, "gy_heath"], [1.5, "gy_bones"],
+			[0.9, "gy_fence"], [1.0, "gy_ruin"]],
+	Biome.MOUNTAIN: [[3, "mt_spires"], [3, "mt_blocks"], [1.5, "mt_crystals"], [1, "mt_crag"], [4, "mt_scree"], [1.5, "mt_mush"]],
+	Biome.SWAMP: [[5, "sw_reeds"], [2, "sw_tree"], [1.5, "sw_log"], [1.2, "sw_stump"], [0.8, "sw_lantern"], [0.5, "sw_totem"], [2.5, "sw_mush"]],
+}
+const BIOME_BITS := {
+	Biome.GRAVEYARD: [[3, "deadgrass"], [1.5, "heather"], [1, "deadleaves"], [1, "pebbles"], [0.6, "candles"], [0.5, "bone"]],
+	Biome.MOUNTAIN: [[4, "scree"], [2, "pebbles"], [1, "rock"], [0.8, "crystals"], [0.8, "cavemush"], [1, "rubble"]],
+	Biome.SWAMP: [[4, "marshgrass"], [2, "swampmush"], [1, "twigs"], [1, "roots"], [0.5, "bogskull"], [1, "moss"]],
+}
+## Ground each biome's dressing may stand on.
+const BIOME_GROUND := {
+	Biome.GRAVEYARD: [Mat.DEAD_GRASS, Mat.GRAVE_SOIL], Biome.MOUNTAIN: [Mat.ROCK, Mat.GRAVEL, Mat.GRASS_DRY],
+	Biome.SWAMP: [Mat.BOG, Mat.MOSS],
+}
+## Den clearing ground (mud, or its biome version).
+const DEN_GROUND := [Mat.MUD, Mat.GRAVE_SOIL, Mat.GRAVEL, Mat.BOG]
 
 
 ## Spawns recipe `name` around `c`. Every member is checked against the ground (`ok_mats`).
@@ -889,7 +1222,7 @@ func _flower_rate() -> float:
 
 
 const MEADOW := [Mat.GRASS, Mat.FLOWERS]
-const GROUND := [Mat.GRASS, Mat.FLOWERS, Mat.WORN_LIGHT, Mat.WORN_HEAVY, Mat.MUD, Mat.DIRT]
+const GROUND := [Mat.GRASS, Mat.FLOWERS, Mat.WORN_LIGHT, Mat.WORN_HEAVY, Mat.MUD, Mat.DIRT, Mat.DEAD_GRASS, Mat.GRAVEL, Mat.BOG]
 
 
 ## One pass over the map on a jittered grid: every sampled spot is classified by what is
@@ -933,6 +1266,67 @@ func _place_biomes() -> void:
 						[1.2, "edge_stump"], [2, "edge_moss"], [0.8 if layout.theme == "autumn" else 0.3, "autumn"]])
 				_cluster(name, p, MEADOW)
 		y += step
+
+
+## Biome dressing: one pass on a jittered grid over the biome regions. Density follows the
+## biome strength (sparse at the soft rim, dense in the core); single flat bits everywhere,
+## groups (graves, crypts, stalagmites, reeds, rotten logs, ...) away from den clearings,
+## lily pads, duckweed, reeds and boardwalk planks in swamp water.
+func _place_regions() -> void:
+	if sites.is_empty():
+		return
+	var step := 22.0
+	var tc := _town_clear()
+	var y := rect.position.y + step
+	while y < rect.end.y - 4.0:
+		var x := rect.position.x + step
+		while x < rect.end.x - 4.0:
+			var p := Vector2(x + rng.randf_range(-8, 8), y + rng.randf_range(-6, 6))
+			x += step
+			var v := biome_power(p)
+			if v < 0.12:
+				continue
+			var b := biome_at(p)
+			if b == Biome.NONE:
+				continue
+			var m := mat_at(p)
+			var gate := rng.randf()
+			if m == Mat.BOG_WATER or m == Mat.SHALLOWS:
+				if gate > 0.07 * v or _near_bridge(p, 90.0):
+					continue
+				var r := rng.randf()
+				if m == Mat.BOG_WATER:
+					_decal(_pick("boglily" if r < 0.6 else "duckweed"), p, rng.randf() < 0.5)
+				elif r < 0.35 and not _near_den(p, 170.0):
+					_put("cattails", p)
+				elif r < 0.55:
+					_decal(_pick("planks"), p, rng.randf() < 0.5)
+				else:
+					_decal(_pick("duckweed" if r < 0.8 else "marshgrass"), p, rng.randf() < 0.5)
+				continue
+			if not (m in BIOME_GROUND[b]) or _road_dist(p) < 6.0 or ((p - layout.town) / (tc * 1.1)).length() < 1.0:
+				continue
+			if gate < 0.16 * v:
+				_decal(_pick(_choose(BIOME_BITS[b])), p, rng.randf() < 0.5)
+				continue
+			if gate > 0.22 * v or _near_den(p, 170.0):
+				continue
+			var name := _choose(REGION_RECIPES[b])
+			if name == "gy_fence":
+				_fence_run(p, rng.randi_range(2, 4), rng.randf() < 0.5, "ironfence")
+				_cluster("gy_heath", p + Vector2(0, 20), BIOME_GROUND[b])
+			else:
+				_cluster(name, p, BIOME_GROUND[b])
+		y += step
+
+
+## Forest tree kind at `p`: dead twisted trees in graveyard regions, moss-hung trees in swamps.
+func _tree_category_at(p: Vector2) -> String:
+	var b := biome_at(p)
+	if b == Biome.GRAVEYARD or b == Biome.SWAMP:
+		if rng.randf() < biome_power(p) * 1.6:
+			return "gravetree" if b == Biome.GRAVEYARD else "swamptree"
+	return _tree_category()
 
 
 ## True if one of the 8 points `d` px around `p` has a material in `mats`.
@@ -1020,9 +1414,10 @@ func _place_dens() -> void:
 		var c: Vector2 = den.pos
 		var kind := String(den.get("kind", "wolf"))
 		var camp := kind in ["goblin", "goblin_shaman", "bandit", "troll"]
+		var bio := _den_biome(den)
 		if camp:
 			var fp := c + Vector2(rng.randf_range(-70, 70), rng.randf_range(38, 60))
-			if mat_at(fp) == Mat.MUD:
+			if mat_at(fp) in DEN_GROUND:
 				_decal(_pick("campfire"), fp, rng.randf() < 0.5)
 				for i in 3:
 					var a := rng.randf() * TAU
@@ -1032,7 +1427,12 @@ func _place_dens() -> void:
 			if placed >= 18:
 				break
 			var p := c + Vector2(rng.randf_range(-118, 118), rng.randf_range(-74, 74))
-			if mat_at(p) != Mat.MUD or p.distance_to(c) < 58.0:
+			if not (mat_at(p) in DEN_GROUND) or p.distance_to(c) < 58.0:
+				continue
+			# Biome lairs: a third of the clutter is the biome's (candles, crystals, swamp mushrooms).
+			if bio != Biome.NONE and rng.randf() < 0.35:
+				_decal(_pick(_choose(BIOME_BITS[bio])), p, rng.randf() < 0.5)
+				placed += 1
 				continue
 			var r := rng.randf()
 			var cat := "bones"
@@ -1060,6 +1460,9 @@ func _place_dens() -> void:
 			var a := rng.randf() * TAU
 			var p := c + Vector2(cos(a) * DEN_CLEAR.x, sin(a) * DEN_CLEAR.y) * rng.randf_range(0.55, 0.95)
 			var m := mat_at(p)
+			if bio != Biome.NONE and m in BIOME_GROUND[bio]:
+				_decal(_pick(_choose(BIOME_BITS[bio])), p, rng.randf() < 0.5)
+				continue
 			if not (m in MEADOW):
 				continue
 			var cats := ["tallgrass", "fern", "tuft", "pebbles", "tallgrass_dry", "weeds"]
@@ -1105,8 +1508,8 @@ func _place_vignettes() -> void:
 
 ## A run of fence segments along one iso diagonal (rising or falling to the right), with a
 ## broken piece now and then.
-func _fence_run(start: Vector2, n: int, rising: bool) -> void:
-	var cat := "fence_up" if rising else "fence_down"
+func _fence_run(start: Vector2, n: int, rising: bool, kind: String = "fence") -> void:
+	var cat := kind + ("_up" if rising else "_down")
 	var tex := _pick(cat)
 	if tex == null:
 		return
@@ -1126,7 +1529,7 @@ func _fence_run(start: Vector2, n: int, rising: bool) -> void:
 	var p := start
 	for i in n:
 		if i == n - 1 and rng.randf() < 0.4:
-			_put("fence_broken", p + Vector2(-w * 0.25, 0), null, false, _fence_groups)
+			_put(kind + "_broken", p + Vector2(-w * 0.25, 0), null, false, _fence_groups)
 		else:
 			_put(cat, p, tex, false, _fence_groups)
 		p += step
@@ -1210,20 +1613,28 @@ func nav_mask() -> Image:
 	var k := NAV_CELL / CELL
 	var blocked := PackedByteArray()
 	blocked.resize(nw * nh)
+	# Blocked when at least half of its k x k ground cells are forest / water (cells past the
+	# map edge count as blocked). Summed row by row: one pass over the id map.
+	var bad := PackedInt32Array()
+	bad.resize(nw)
 	for ny in nh:
+		bad.fill(0)
+		for sy in k:
+			var y := ny * k + sy
+			if y >= h:
+				for nx in nw:
+					bad[nx] += k
+				continue
+			var row := y * w
+			for x in w:
+				var m := ids[row + x]
+				if m == Mat.FOREST or m == Mat.WATER or m == Mat.BOG_WATER:
+					bad[x / k] += 1
+			# Columns past the right edge (last nav column only).
+			for x in range(w, nw * k):
+				bad[x / k] += 1
 		for nx in nw:
-			var bad := 0
-			for sy in k:
-				for sx in k:
-					var x := nx * k + sx
-					var y := ny * k + sy
-					if x >= w or y >= h:
-						bad += 1
-						continue
-					var m := ids[y * w + x]
-					if m == Mat.FOREST or m == Mat.WATER:
-						bad += 1
-			blocked[ny * nw + nx] = 1 if bad * 2 >= k * k else 0
+			blocked[ny * nw + nx] = 1 if bad[nx] * 2 >= k * k else 0
 	var origin := rect.position
 	for s in solids:
 		if not s.get("decor", false):
@@ -1251,11 +1662,11 @@ func nav_mask() -> Image:
 		open_line.call(path.from, path.to, float(path.get("width", 60.0)) * 0.35)
 	_add_decor_solids(blocked, nw, nh)
 	_keep_reachable(blocked, nw, nh)
-	var img := Image.create(nw, nh, false, Image.FORMAT_L8)
-	for ny in nh:
-		for nx in nw:
-			img.set_pixel(nx, ny, Color.BLACK if blocked[ny * nw + nx] else Color.WHITE)
-	return img
+	var px := PackedByteArray()
+	px.resize(nw * nh)
+	for i in nw * nh:
+		px[i] = 0 if blocked[i] else 255
+	return Image.create_from_data(nw, nh, false, Image.FORMAT_L8, px)
 
 
 ## Blocks the nav cells of a solid's footprint diamond. `grow` > 0 also blocks every cell the
@@ -1317,6 +1728,8 @@ func _add_decor_solids(blocked: PackedByteArray, nw: int, nh: int) -> void:
 				var spr: Variant = s.get("sprite")
 				if is_instance_valid(spr):
 					(spr as Node).queue_free()
+				if s.has("spec") and streamer != null:
+					streamer.remove(int(s["spec"]))
 			else:
 				keep.append(s)
 		solids = keep
@@ -1328,40 +1741,44 @@ func _reach(blocked: PackedByteArray, nw: int, nh: int) -> PackedByteArray:
 	var start := Vector2i(((layout.town - rect.position) / NAV_CELL).floor())
 	var seen := PackedByteArray()
 	seen.resize(nw * nh)
-	var stack: Array[Vector2i] = [start]
-	while not stack.is_empty():
-		var c: Vector2i = stack.pop_back()
-		if c.x < 0 or c.y < 0 or c.x >= nw or c.y >= nh:
-			continue
-		var i := c.y * nw + c.x
-		if seen[i] or blocked[i]:
-			continue
-		seen[i] = 1
-		stack.append(c + Vector2i(1, 0))
-		stack.append(c + Vector2i(-1, 0))
-		stack.append(c + Vector2i(0, 1))
-		stack.append(c + Vector2i(0, -1))
+	if start.x < 0 or start.y < 0 or start.x >= nw or start.y >= nh:
+		return seen
+	# Flood fill over cell indices (marked when pushed, so each cell is pushed at most once).
+	var stack := PackedInt32Array()
+	var s0 := start.y * nw + start.x
+	if blocked[s0]:
+		return seen
+	seen[s0] = 1
+	stack.append(s0)
+	var top := 1
+	while top > 0:
+		top -= 1
+		var i := stack[top]
+		var x := i % nw
+		var n := -1
+		for d in 4:
+			match d:
+				0:
+					n = i + 1 if x < nw - 1 else -1
+				1:
+					n = i - 1 if x > 0 else -1
+				2:
+					n = i + nw if i + nw < nw * nh else -1
+				3:
+					n = i - nw if i >= nw else -1
+			if n >= 0 and not seen[n] and not blocked[n]:
+				seen[n] = 1
+				if top < stack.size():
+					stack[top] = n
+				else:
+					stack.append(n)
+				top += 1
 	return seen
 
 
 ## Blocks every walkable cell that cannot be reached from the town.
 func _keep_reachable(blocked: PackedByteArray, nw: int, nh: int) -> void:
-	var start := Vector2i(((layout.town - rect.position) / NAV_CELL).floor())
-	var seen := PackedByteArray()
-	seen.resize(nw * nh)
-	var stack: Array[Vector2i] = [start]
-	while not stack.is_empty():
-		var c: Vector2i = stack.pop_back()
-		if c.x < 0 or c.y < 0 or c.x >= nw or c.y >= nh:
-			continue
-		var i := c.y * nw + c.x
-		if seen[i] or blocked[i]:
-			continue
-		seen[i] = 1
-		stack.append(c + Vector2i(1, 0))
-		stack.append(c + Vector2i(-1, 0))
-		stack.append(c + Vector2i(0, 1))
-		stack.append(c + Vector2i(0, -1))
+	var seen := _reach(blocked, nw, nh)
 	for i in nw * nh:
 		if not seen[i]:
 			blocked[i] = 1

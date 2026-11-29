@@ -19,8 +19,8 @@ static func info() -> Dictionary:
 		"guild_lv4": false,
 		# Medium: mixed raids of bandits and wolves that grow slowly; trolls and wyverns join later.
 		"raids": {"first": 300.0, "interval": 165.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
-			"pack": ["bandit", "wolf", "bandit_archer", "cave_troll", "wolf", "bandit", "wyvern"], "size_cap": 9},
-		"grace_period": 110.0,
+			"pack": ["bandit", "wolf", "bandit_archer", "wolf", "bandit", "cave_troll", "wyvern"], "size_cap": 9},
+		"grace_period": 150.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-3 + Berserker Lodge (castle Lv3).
@@ -41,13 +41,13 @@ static func generate(kit: MapGen) -> void:
 	# Secondary: a wyvern roost, a bandit cave and a wolf den.
 	kit.place_dens([
 		{"kind": "troll", "name": "Under the Bridge", "lair": "cave", "lair_level": 2, "enemies": ["bandit", "cave_troll", "bandit"],
-			"spawn_interval": 28.0, "max_alive": 2, "max_hp": 500.0, "min_level": 1, "max_level": 1},
-		{"kind": "troll", "name": "Troll Cave", "lair": "cave", "enemies": ["cave_troll", "bandit", "bandit"], "spawn_interval": 26.0,
-			"max_alive": 2, "max_hp": 500.0, "min_level": 1, "max_level": 1},
-		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "bandit"], "spawn_interval": 22.0,
-			"max_alive": 2, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "spawn_interval": 18.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wyvern", "lair": "wyvern_roost", "spawn_interval": 40.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+			"spawn_interval": 34.0, "max_alive": 1, "max_hp": 500.0, "min_level": 1, "max_level": 1},
+		{"kind": "troll", "name": "Troll Cave", "lair": "cave", "enemies": ["cave_troll", "bandit", "bandit"], "spawn_interval": 31.0,
+			"max_alive": 1, "max_hp": 500.0, "min_level": 1, "max_level": 1},
+		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "bandit"], "spawn_interval": 26.0,
+			"max_alive": 1, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "spawn_interval": 22.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wyvern", "lair": "wyvern_roost", "spawn_interval": 70.0, "max_alive": 1, "min_level": 1, "max_level": 1},
 	], {"min_from_castle": kit.u(120), "min_from_dens": kit.u(85), "first_spawn": 10.0, "path_width": kit.u(22)})
 	kit.farthest_to_first(1)
 	_cliffs_around(kit, "wyvern_roost")

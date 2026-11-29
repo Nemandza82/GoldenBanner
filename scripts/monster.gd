@@ -85,6 +85,9 @@ func setup(kind: String, lvl: int, from_den: Building) -> Monster:
 	damage = float(def["damage"]) * (1.0 + ml["damage"] * bonus) * pow(float(ml["epic_damage"]), epic)
 	armor = float(ml["armor"]) * epic + float(def.get("armor", 0.0))
 	gold_reward = int(floorf(int(def["gold_reward"]) * (1.0 + ml["reward"] * (level - 1))))
+	# A boss's gold is its own (not multiplied by its level).
+	if def.get("boss", false):
+		gold_reward = int(def["gold_reward"])
 	speed = def["speed"]
 	attack_range = def["attack_range"]
 	attack_cooldown = def["attack_cooldown"]
@@ -220,14 +223,17 @@ func on_hit(t: Entity) -> void:
 		u.apply_dot(float(dot["dps"]), float(dot["time"]), self)
 	var curse: Dictionary = def.get("curse", {})
 	if not curse.is_empty():
-		u.apply_curse(float(curse["armor"]), float(curse["time"]))
+		if curse.has("vuln"):
+			u.apply_vuln(float(curse["vuln"]), float(curse["time"]))
+		if curse.has("armor"):
+			u.apply_curse(float(curse["armor"]), float(curse["time"]))
 
 
 func take_damage(amount: float, attacker: Entity) -> void:
 	if not is_targetable():
 		return
 	# Flyers: melee blows mostly miss unless it has just come down to bite.
-	if is_flying() and attacker is Unit and not (attacker as Unit).ranged and Game.elapsed - _bit_at > 1.5:
+	if is_flying() and attacker is Unit and not (attacker as Unit).ranged and Game.elapsed - _bit_at > float(def.get("land_time", 0.4)):
 		amount *= float(def.get("flying_melee_taken", 0.35))
 	# Resistances by damage type ("physical" unless the attacker deals magic or holy damage).
 	var resist: Dictionary = def.get("resist", {})
@@ -236,6 +242,9 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		if attacker is Hero:
 			kind = (attacker as Hero).def.get("damage_type", "physical")
 		amount *= 1.0 - float(resist.get(kind, 0.0))
+	# Holy damage burns the undead.
+	if def.get("undead", false) and attacker is Hero and (attacker as Hero).def.get("damage_type", "") == "holy":
+		amount *= Config.HOLY_VS_UNDEAD
 	if armor > 0.0:
 		amount = Unit.after_armor(amount, armor)
 	if is_instance_valid(attacker) and attacker is Unit and not (attacker is Monster):

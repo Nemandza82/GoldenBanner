@@ -14,15 +14,15 @@ static func info() -> Dictionary:
 		"objective": "Storm the Bandit Lord's hold and clear every lair",
 		"victory_text": "The bridges are free and the Bandit Lord's band is broken.",
 		"size": Vector2(3840, 2160), # L: 9600x5400 after the big-map work (Phase 2)
-		"starting_gold": 700,
+		"starting_gold": 800,
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		"boss": "bandit_lord_hold",
-		"boss_den": {"lair_level": 2, "spawn_interval": 18.0, "max_alive": 2}, # HP and levels: the replaced den x lair level
+		"boss_den": {"lair_level": 2, "spawn_interval": 18.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den x lair level
 		# Hard: bandit gangs with archers, trolls and wyverns from both banks.
 		"raids": {"first": 330.0, "interval": 160.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.6,
 			"pack": ["bandit", "bandit_archer", "bandit", "wolf", "cave_troll", "bandit", "wyvern"], "size_cap": 11},
-		"grace_period": 130.0,
+		"grace_period": 170.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 2,
 		"buildings": Config.BUILD_ORDER.duplicate(), # everything
@@ -39,15 +39,15 @@ static func generate(kit: MapGen) -> void:
 	# The first entry takes the farthest spot and becomes the Bandit Lord's hold; the second (an
 	# elite troll cave) the next farthest.
 	kit.place_dens([
-		{"kind": "bandit", "lair": "cave", "spawn_interval": 24.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+		{"kind": "bandit", "lair": "cave", "spawn_interval": 33.0, "max_alive": 1, "min_level": 1, "max_level": 2},
 		{"kind": "troll", "name": "Troll Cave", "lair": "cave", "lair_level": 2, "enemies": ["cave_troll", "bandit", "bandit"],
-			"spawn_interval": 30.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+			"spawn_interval": 53.0, "max_alive": 1, "min_level": 1, "max_level": 1},
 		{"kind": "bandit", "name": "Archers' Cave", "lair": "cave", "enemies": ["bandit_archer", "bandit", "bandit_archer"],
-			"spawn_interval": 24.0, "max_alive": 2, "min_level": 1, "max_level": 2},
-		{"kind": "bandit", "name": "Toll Cave", "lair": "cave", "enemies": ["bandit", "bandit", "cave_troll"], "spawn_interval": 24.0,
-			"max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wyvern", "lair": "wyvern_roost", "spawn_interval": 40.0, "max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "spawn_interval": 18.0, "max_alive": 2, "min_level": 1, "max_level": 1},
+			"spawn_interval": 33.0, "max_alive": 1, "min_level": 1, "max_level": 2},
+		{"kind": "bandit", "name": "Toll Cave", "lair": "cave", "enemies": ["bandit", "bandit", "cave_troll"], "spawn_interval": 45.0,
+			"max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wyvern", "lair": "wyvern_roost", "spawn_interval": 80.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "spawn_interval": 25.0, "max_alive": 1, "min_level": 1, "max_level": 1},
 	], {"min_from_castle": kit.u(115), "min_from_dens": kit.u(90), "first_spawn": 10.0, "path_width": kit.u(22)})
 	kit.farthest_to_first(2)
 	# Wyvern roosts sit on crags: cliffs and rocks around them (the clearing and path stay open).

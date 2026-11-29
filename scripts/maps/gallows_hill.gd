@@ -19,10 +19,10 @@ static func info() -> Dictionary:
 		"guild_lv4": false,
 		# Mini-boss: the farthest den becomes the Bone Abbot's abbey.
 		"boss": "bone_abbot_abbey",
-		"boss_den": {"spawn_interval": 24.0, "max_alive": 2}, # HP and levels: the replaced den's
+		"boss_den": {"spawn_interval": 24.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den's
 		"raids": {"first": 280.0, "interval": 160.0, "size": 4, "growth": 1, "level": 1, "level_growth": 0.6,
 			"pack": ["skeleton", "wolf", "ghoul", "wolf", "bog_hag", "wraith"], "size_cap": 10},
-		"grace_period": 110.0,
+		"grace_period": 140.0,
 		"den_growth_interval": 190.0,
 		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-4 + Wizard Tower and Knights' Hall (castle Lv3).
@@ -42,14 +42,14 @@ static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(84))
 	# The first entry takes the farthest spot and becomes the Bone Abbot's abbey.
 	var dens := kit.place_dens([
-		{"kind": "graveyard", "lair": "graveyard", "spawn_interval": 24.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+		{"kind": "graveyard", "lair": "graveyard", "spawn_interval": 29.0, "max_alive": 1, "min_level": 1, "max_level": 2},
 		{"kind": "graveyard", "name": "Old Graveyard", "lair": "graveyard", "enemies": ["skeleton", "skeleton", "ghoul"],
-			"spawn_interval": 22.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+			"spawn_interval": 26.0, "max_alive": 1, "min_level": 1, "max_level": 2},
 		{"kind": "graveyard", "name": "Crypt of Whispers", "lair": "graveyard", "enemies": ["ghoul", "wraith", "skeleton"],
-			"spawn_interval": 22.0, "max_alive": 2, "min_level": 1, "max_level": 2},
+			"spawn_interval": 26.0, "max_alive": 1, "min_level": 1, "max_level": 2},
 		{"kind": "swamp", "name": "Hag's Marsh", "lair": "swamp_lair", "enemies": ["bog_hag", "ghoul", "bog_hag"],
-			"spawn_interval": 26.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "spawn_interval": 16.0, "max_alive": 3, "min_level": 1, "max_level": 2},
+			"spawn_interval": 31.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "spawn_interval": 19.0, "max_alive": 2, "min_level": 1, "max_level": 2},
 	], {"min_from_castle": kit.u(120), "min_from_dens": kit.u(85), "first_spawn": 10.0, "path_width": kit.u(22)})
 	kit.farthest_to_first(1)
 

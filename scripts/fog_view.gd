@@ -2,9 +2,14 @@ class_name FogView
 extends Sprite2D
 ## Draws the FogOfWar grid as a soft dark overlay: unexplored land is nearly black,
 ## explored land out of sight is dimmed, visible land is clear.
+## FogOfWar keeps one alpha byte per cell (`shade`); it is uploaded as an R8 texture in one copy
+## and a tiny shader turns red into overlay alpha (no per-pixel script loops, fine on XL maps).
 
-const UNEXPLORED := 0.9
-const REMEMBERED := 0.45
+const SHADER := "shader_type canvas_item;
+void fragment() {
+	COLOR = vec4(0.02, 0.02, 0.03, texture(TEXTURE, UV).r);
+}
+"
 
 var fog: FogOfWar
 var _image: Image
@@ -14,8 +19,13 @@ var _version: int = -1
 
 func setup(f: FogOfWar) -> void:
 	fog = f
-	_image = Image.create(fog.width, fog.height, false, Image.FORMAT_RGBA8)
+	_image = Image.create_from_data(fog.width, fog.height, false, Image.FORMAT_R8, fog.shade)
 	_texture = ImageTexture.create_from_image(_image)
+	var sh := Shader.new()
+	sh.code = SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	material = mat
 	texture = _texture
 	centered = false
 	position = fog.rect.position
@@ -55,11 +65,5 @@ func refresh() -> void:
 	if fog == null or fog.version == _version:
 		return
 	_version = fog.version
-	for y in fog.height:
-		for x in fog.width:
-			var i := y * fog.width + x
-			var a := 0.0
-			if fog.seen[i] == 0:
-				a = REMEMBERED if fog.explored[i] == 1 else UNEXPLORED
-			_image.set_pixel(x, y, Color(0.02, 0.02, 0.03, a))
+	_image.set_data(fog.width, fog.height, false, Image.FORMAT_R8, fog.shade)
 	_texture.update(_image)

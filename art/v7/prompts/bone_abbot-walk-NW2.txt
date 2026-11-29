@@ -1,0 +1,8 @@
+Image 1 shows two frames of our BONE ABBOT walking toward the NORTH-WEST, away from the viewer toward the upper LEFT (three-quarter back view: we see his back, the dark red mantle and his left side; his face is hidden; the bell staff is in his left hand on the LEFT side of the picture). Copy this exact facing, camera angle, design, colors, size and pixel style.
+Images 2 and 3 are his concept art.
+
+Draw ONE row of 4 frames: the bone abbot walking toward the upper LEFT exactly like image 1, in EVERY frame (never turn him toward the upper right, never show his face):
+the BONE ABBOT, an undead skeletal abbot (a boss, tall and imposing): a skull face deep in a tattered grey-brown hood, long ragged grey-brown robes with a torn hem, a DARK RED mantle over the shoulders, a belt with pouches, bony hands and bare bony feet, and a tall dark BRONZE STAFF topped with a spiked ring (a sun-wheel) with small bronze BELLS hanging from it, the staff held upright in his left hand on the LEFT side of the picture, in every frame.
+Slow solemn walk: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the feet and the tattered robe hem clearly alternate, the staff moves with him. No two frames identical.
+Same bone abbot, same size and colors in all 4 frames.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

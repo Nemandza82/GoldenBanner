@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our mage walking, facing SOUTH, toward the viewer (front view) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the mage, including his casting frames.
+
+Draw ONE row of 4 frames: the mage's FIRE BOLT CAST, facing SOUTH, toward the viewer (front view) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: feet planted wide, facing us, staff upright in his left hand, his free right hand pulled back to his chest;
+frame 2: a small orange flame gathers in his right palm in front of his chest;
+frame 3: he thrusts the hand straight forward TOWARD THE VIEWER: the arm is foreshortened, the open palm with the small fireball is in front of his body, in the middle of the picture, just below his beard;
+frame 4: follow-through: the palm still pushed toward the viewer, empty (the bolt is gone), a tiny wisp of flame at his fingers.
+He casts AT THE CAMERA: the casting hand and the flame stay in front of his body, centered, never held out to the left or right side. Square front view like image 1. Flames stay small and touching his hand (no flying bolts, no big glow).
+Same mage, same size, design and colors as image 1 (old hooded wizard in a deep purple robe with gold trim, long grey beard, wooden staff with a gold claw head and a small violet orb). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

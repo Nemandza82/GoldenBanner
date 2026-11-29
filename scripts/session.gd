@@ -19,10 +19,10 @@ const GAME := "res://scenes/main.tscn"
 
 ## Random map sizes (world px, 16:9-ish, multiples of 32).
 const SIZES := {
-	"S": Vector2(2400, 1344),
-	"M": Vector2(2752, 1536),
-	"L": Vector2(3488, 1952),
-	"XL": Vector2(4416, 2464),
+	"S": Vector2(2752, 1536),
+	"M": Vector2(4800, 2688),
+	"L": Vector2(9600, 5376),
+	"XL": Vector2(14400, 8096),
 }
 const SIZE_ORDER: Array[String] = ["S", "M", "L", "XL"]
 

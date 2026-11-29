@@ -392,6 +392,9 @@ func build_blocked(kind: String) -> String:
 		return "Locked on this map"
 	if need > castle_level():
 		return "Requires Castle Lv%d" % need
+	var limit := int(Config.BUILDINGS[kind].get("limit", 0))
+	if limit > 0 and count_of(kind) >= limit:
+		return "Only one per town" if limit == 1 else "At most %d per town" % limit
 	if not is_guild(kind):
 		return ""
 	var n := count_of(kind)
@@ -407,6 +410,10 @@ func building_cost(kind: String) -> int:
 	var base := int(Config.BUILDINGS[kind]["cost"])
 	if is_guild(kind) and count_of(kind) >= 1:
 		return int(base * Config.SECOND_GUILD_COST_MULT)
+	# Some buildings (guard towers) cost more for every one already standing.
+	var growth := float(Config.BUILDINGS[kind].get("cost_growth", 0.0))
+	if growth > 0.0:
+		return int(roundf(base * (1.0 + growth * count_of(kind)) / 10.0) * 10.0)
 	return base
 
 
@@ -452,15 +459,17 @@ func castle_requirement(next_level: int) -> String:
 	var at_two := 0
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
-		if b == castle or not b.is_ready():
+		# Towers don't count, and the upgraded building must be a guild: a castle tier is a real
+		# investment, not a row of cheap towers.
+		if b == castle or not b.is_ready() or b.stats.get("tower", false):
 			continue
 		count += 1
-		if b.level >= 2:
+		if b.level >= 2 and is_guild(b.kind):
 			at_two += 1
 	if count < int(req[0]):
-		return "Needs %d buildings" % int(req[0])
+		return "Needs %d buildings (towers not counted)" % int(req[0])
 	if at_two < int(req[1]):
-		return "Needs a building at Lv2"
+		return "Needs a guild at Lv2"
 	return ""
 
 
@@ -628,6 +637,9 @@ func rest_at_tavern(hero: Hero, tavern: Building, delta: float) -> void:
 
 ## The hero buys every gear upgrade it can afford; the kingdom keeps SHOP_TAX %.
 func buy_from(hero: Hero, smith: Building) -> void:
+	_buy_services(hero, smith)
+	if smith.stats.get("shop", "") == "":
+		return  # a service-only building (temple, tavern, the hero's guild)
 	var spent := 0
 	if smith.stats.get("shop", "") == "potion":
 		var p := hero.next_potion(int(smith.stats["potion_tier"]))
@@ -679,7 +691,7 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		var hero := killer as Hero
 		if hero != null and is_instance_valid(hero) and hero.is_alive():
 			hero.reward(target.gold_reward + target.bounty, true)
-			if target is Monster:
+			if target is Monster and not (target as Monster).is_boss():
 				hero.gain_xp(hero.xp_for_kill((target as Monster).level))
 			_share_with_healers(hero, target.gold_reward + target.bounty, target)
 			var heal := hero.bonus_sum("kill_heal")
@@ -690,10 +702,18 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			for n in get_tree().get_nodes_in_group("heroes"):
 				var h := n as Hero
 				if h.is_alive() and h.global_position.distance_to(target.global_position) < Config.XP_SHARE_RADIUS:
-					h.gain_xp(Config.XP_DEN)
+					h.gain_xp(Config.XP_DEN * int((target as Building).stats.get("lair_level", 1)))
 			if target.bounty > 0:
 				Game.say("%s claimed a %dg bounty!" % [hero.hero_name, target.bounty])
-		elif target.bounty > 0:
+		# A slain boss: every hero close by learns from it (its lair can now be destroyed).
+		if target is Monster and (target as Monster).is_boss():
+			var boss := target as Monster
+			for n in get_tree().get_nodes_in_group("heroes"):
+				var h := n as Hero
+				if h.is_alive() and h.global_position.distance_to(boss.global_position) < Config.XP_SHARE_RADIUS:
+					h.gain_xp(Config.XP_BOSS_PER_LEVEL * boss.level)
+			Game.say("The %s is slain! Its lair can be destroyed now." % boss.def["name"])
+		if not (target is Building) and target.bounty > 0 and not (hero != null and is_instance_valid(hero) and hero.is_alive()):
 			# Nobody claimed it: the unclaimed bounty goes back to the treasury.
 			Game.add_gold(target.bounty)
 		# Gold a bandit stole goes to its killer, else back to the treasury.
@@ -743,6 +763,20 @@ func _share_with_healers(hero: Hero, amount: int, target: Entity) -> void:
 		p.gold += cut
 		if target is Monster:
 			p.gain_xp(p.xp_for_kill((target as Monster).level) * 0.5)
+
+
+## Services and consumables this building offers that the hero wants (Config.SERVICES).
+func _buy_services(hero: Hero, b: Building) -> void:
+	for id: String in Config.SERVICES:
+		var s: Dictionary = Config.SERVICES[id]
+		var here: bool = (s["where"] == "home" and b == hero.home) or s["where"] == b.kind
+		if not here or b.level < int(s.get("min_level", 1)) or not hero.wants_service(id):
+			continue
+		var cost := hero.service_cost(id)
+		hero.gold -= cost
+		Game.collect_tax(cost, float(b.stats.get("tax", Config.SHOP_TAX)))
+		Game.stats["services"] = int(Game.stats.get("services", 0)) + 1
+		hero.use_service(id)
 
 
 ## Heroes inside a destroyed building stumble out of the door, a little hurt.

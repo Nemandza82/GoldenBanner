@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 S="python tools/art/slice_sheet.py"
-rm -rf assets/units && mkdir -p assets/units
+rm -rf assets/units && mkdir -p assets/units art/v7/tm
 ALL8="S:0-3;SE:4-7;E:8-11;NE:12-15;N:16-19;NW:20-23;W:24-27;SW:28-31"
 pick() { echo "$ALL8" | sed "s/\([A-Z]*\):/$1_\1:/g"; }
 
@@ -23,19 +23,33 @@ $S art/v4/rogue-attack-s.png --grid 4,1 --out assets/units/rogue --scale 17.9 --
 $S art/v4/rogue-death-clean.png --grid 4,2 --out assets/units/rogue --scale 10.8 --cell 80,64 --pick "death_S:0-3;death_SE:4-7"
 
 # Ranger (v4)
-# Cells are 72 high because the drawn bow reaches above the head. attack_S comes from a second sheet
-# (the model cannot foreshorten a shot at the viewer: she faces us and shoots sideways).
+# Cells are 72 high because the drawn bow reaches above the head.
+# v7 (2026-11-29): S, SE, N and NW shots are one-row sheets (art/v7). S is a real shot at the viewer (bow vertical in front
+# of the chest, arrow head-on); the old S/N/NW rows shot sideways. N is mixed from two tries (art/v7/mix.py): the
+# model keeps turning the full draw to the left or right, only the centered frames are used.
 $S art/v4/ranger-walk.png    --out assets/units/ranger --scale 4.9 --cell 64,72 --pick "$(pick walk)"
-$S art/v4/ranger-attack.png  --out assets/units/ranger --scale 4.9 --cell 72,72 --pick "attack_SE:4-7;attack_E:8-11;attack_NE:12-15;attack_N:16-19;attack_NW:20-23"
-$S art/v4/ranger-attack-s.png --out assets/units/ranger --scale 10.6 --cell 72,72 --pick "attack_S:0-3"
+$S art/v4/ranger-attack.png  --out assets/units/ranger --scale 4.9 --cell 72,72 --pick "attack_E:8-11;attack_NE:12-15"
+$S art/v7/ranger-attack-S.png  --grid 4,1 --isolate --out assets/units/ranger --scale 20.0 --cell 72,72 --pick "attack_S:0-3"
+$S art/v7/ranger-attack-SE.png --grid 4,1 --isolate --out assets/units/ranger --scale 19.0 --cell 72,72 --pick "attack_SE:0-3"
+python art/v7/mix.py art/v7/tm/ranger-attack-N-mix.png art/v7/ranger-attack-N2.png:0 art/v7/ranger-attack-N.png:1:0.825 art/v7/ranger-attack-N2.png:1 art/v7/ranger-attack-N.png:1:0.825 >/dev/null
+$S art/v7/tm/ranger-attack-N-mix.png --grid 4,1 --isolate --out assets/units/ranger --scale 17.0 --cell 72,72 --pick "attack_N:0-3"
+$S art/v7/ranger-attack-NW.png --grid 4,1 --isolate --out assets/units/ranger --scale 18.0 --cell 72,72 --pick "attack_NW:0-3"
 $S art/v4/ranger-death.png --grid 4,2 --out assets/units/ranger --scale 10.6 --cell 80,72 --pick "death_S:0-3;death_SE:4-7"
 
 # Wolf
-$S art/v3/wolf-walk.png      --out assets/units/wolf --scale 4.0  --cell 100,64 --pick "$(pick walk)"
-$S art/v3/wolf-attack.png    --out assets/units/wolf --scale 4.2  --cell 100,64 --pick "attack_E:24,25,29,28;attack_N:16,17,19,17"
+# Front/back walk rows are drawn much taller than the side view (58-62 px at the side-view scale): they get their own
+# scale so they are ~44-46 px tall, like the dire wolf's per-row scaling (2026-11-29).
+$S art/v3/wolf-walk.png      --out assets/units/wolf --scale 4.0  --cell 100,64 --pick "walk_SE:4-7;walk_E:8-11;walk_NE:12-15;walk_NW:20-23;walk_W:24-27;walk_SW:28-31"
+$S art/v3/wolf-walk.png      --out assets/units/wolf --scale 5.25 --cell 100,64 --pick "walk_S:0-3"
+$S art/v3/wolf-walk.png      --out assets/units/wolf --scale 5.4  --cell 100,64 --pick "walk_N:16-19"
+# attack_N (v7): the old N row was a static back view; the new one-row bite stays a back view (rears up in frame 3).
+$S art/v3/wolf-attack.png    --out assets/units/wolf --scale 4.2  --cell 100,64 --pick "attack_E:24,25,29,28"
+$S art/v7/wolf-attack-N.png  --grid 4,1 --isolate --out assets/units/wolf --scale 19.2 --cell 100,64 --pick "attack_N:0-3"
 # S/NE and SE attacks (2026-11-29): one 3-row sheet (S, SE, NE; its SE row faced sideways) + one SE row.
 # Row 3 frame 11 turns to NW, so NE ends on its first crouch again. NW/SW/W mirror in game.
-$S art/v4/wolf-attack-s-ne.png --out assets/units/wolf --scale 9.0  --cell 100,64 --pick "attack_S:0-3;attack_NE:8,9,10,8"
+$S art/v4/wolf-attack-s-ne.png --out assets/units/wolf --scale 9.0  --cell 100,64 --pick "attack_NE:8,9,10,8"
+# attack_S scaled down with the walk S row (v7 rescale, 2026-11-29).
+$S art/v4/wolf-attack-s-ne.png --out assets/units/wolf --scale 10.6 --cell 100,64 --pick "attack_S:0-3"
 $S art/v4/wolf-attack-se.png   --out assets/units/wolf --scale 20.0 --cell 100,64 --despeckle 30 --pick "attack_SE:0-3"
 $S art/v3/wolf-death.png     --out assets/units/wolf --scale 9.8 --cell 100,64 --pick "death_S:0-3;death_E:4-7"
 
@@ -113,7 +127,9 @@ $S art/v5/priestess-death.png --grid 4,2 --out assets/units/priestess --scale 12
 # Mage (Hero Units II, purple robe): attack = fire bolt from the free hand. NE frame 12 has a doubled staff: starts on 13.
 python art/v5/make_firebolt.py assets/units/projectiles/firebolt.png
 $S art/v5/mage-walk.png   --out assets/units/mage --scale 4.9 --cell 64,72 --pick "$(pick walk)"
-$S art/v5/mage-attack.png --isolate --out assets/units/mage --scale 5.77 --cell 80,72 --pick "attack_S:0-3;attack_SE:4-7;attack_E:8-11;attack_NE:13,13,14,15;attack_N:16-19"
+$S art/v5/mage-attack.png --isolate --out assets/units/mage --scale 5.77 --cell 80,72 --pick "attack_SE:4-7;attack_E:8-11;attack_NE:13,13,14,15;attack_N:16-19"
+# attack_S (v7): the 5-row sheet cast to the right hand; the one-row sheet pushes the fireball straight at the viewer.
+$S art/v7/mage-attack-S.png --grid 4,1 --isolate --out assets/units/mage --scale 21.0 --cell 80,72 --pick "attack_S:0-3"
 $S art/v5/mage-death.png --grid 4,2 --out assets/units/mage --scale 11.7 --cell 80,72 --pick "death_S:0-3;death_E:4-7"
 # Dire wolf (Forest Creature Concept, alpha): ~1.3x the wolf (side view ~92x54). The 8-row sheet only got E right
 # (its S/N rows were static and far too tall, its SE/NE rows were side views, W/SW broken), so S, SE, NE, N
@@ -138,7 +154,8 @@ $S art/v5/dire_wolf-attack-S.png     --grid 4,1 --isolate --out assets/units/dir
 $S art/v5/tm/dire_wolf-attack-SE.png --isolate --out assets/units/dire_wolf --scale 10.5 --cell 120,72 --pick "attack_SE:0-3"
 $S art/v5/dire_wolf-attack-E.png     --isolate --out assets/units/dire_wolf --scale 8.0  --cell 120,72 --pick "attack_E:0-3"
 $S art/v5/dire_wolf-attack-NE2.png   --grid 4,1 --isolate --out assets/units/dire_wolf --scale 16.0 --cell 120,72 --pick "attack_NE:0-3"
-$S art/v5/dire_wolf-attack-N2.png    --grid 4,1 --isolate --out assets/units/dire_wolf --scale 16.5 --cell 120,72 --pick "attack_N:0-3"
+# attack_N (v7): N2 reared up into a side view. The new row stays a back view except frame 1 (turns left): skipped.
+$S art/v7/dire_wolf-attack-N.png     --grid 4,1 --isolate --out assets/units/dire_wolf --scale 16.4 --cell 120,72 --pick "attack_N:0,2,2,3"
 $S art/v5/dire_wolf-death.png --grid 4,2 --out assets/units/dire_wolf --scale 12.0 --cell 120,72 --pick "death_S:0-3;death_E:4-7"
 # Wild boar (Forest Creature Concept): stocky charger, side view ~76x44 (wolf 71x40). Its W/SW walk rows came out
 # two-headed (tusks at both ends): W/SW mirror E/SE. The S row is scaled a bit smaller (drawn too tall).
@@ -147,10 +164,13 @@ $S art/v5/wild_boar-walk.png --isolate --out assets/units/wild_boar --scale 5.5 
 # Boar gore: one-row sheets. SE has two faded ghost copies above (blobs 0, 1: skipped); NE came back with two rows
 # of near-side views, row 2 (blobs 3-6) reads best as NE.
 $S art/v5/wild_boar-attack-S.png  --grid 4,1 --isolate --out assets/units/wild_boar --scale 19.7 --cell 100,64 --despeckle 6 --pick "attack_S:0-3"
-$S art/v5/wild_boar-attack-SE.png --isolate --out assets/units/wild_boar --scale 14.0 --cell 100,64 --despeckle 6 --pick "attack_SE:2-5"
+# SE, NE, N (v7): the old rows were near-side views. The new SE sheet has a faded ghost row above (painted out by clean_top.py);
+# NE2 is a back three-quarter view; N frame 1 turns to NE (skipped).
+python art/v7/clean_top.py art/v7/wild_boar-attack-SE.png art/v7/tm/wild_boar-attack-SE.png 433
+$S art/v7/tm/wild_boar-attack-SE.png --min-h 120 --isolate --out assets/units/wild_boar --scale 13.1 --cell 100,64 --despeckle 6 --pick "attack_SE:0-3"
 $S art/v5/wild_boar-attack-E.png  --grid 4,1 --isolate --out assets/units/wild_boar --scale 9.6 --cell 100,64 --despeckle 6 --pick "attack_E:0-3"
-$S art/v5/wild_boar-attack-NE.png --isolate --out assets/units/wild_boar --scale 11.6 --cell 100,64 --despeckle 6 --pick "attack_NE:3-6"
-$S art/v5/wild_boar-attack-N.png  --grid 4,1 --isolate --out assets/units/wild_boar --scale 18.6 --cell 100,64 --despeckle 6 --pick "attack_N:0-3"
+$S art/v7/wild_boar-attack-NE2.png --grid 4,1 --isolate --out assets/units/wild_boar --scale 14.85 --cell 100,64 --despeckle 6 --pick "attack_NE:0-3"
+$S art/v7/wild_boar-attack-N.png  --grid 4,1 --isolate --out assets/units/wild_boar --scale 19.0 --cell 100,64 --despeckle 6 --pick "attack_N:0,2,2,3"
 $S art/v5/wild_boar-death.png --grid 4,2 --out assets/units/wild_boar --scale 11.5 --cell 100,64 --pick "death_S:0-3;death_E:4-7"
 # Ghoul (Graveyard Creature Compendium): fast hunched flesh-eater, ~46-48 px. The 8-row sheet drew almost every
 # row as an E profile (3 frames per row): only E is used (frames 4, 5, 6, 5). S, SE, NE, N are one-row sheets;
@@ -187,8 +207,11 @@ python tools/art/tone_match.py --green --strength 1.0 --ref art/v5/refs/wolf_kin
 $S art/v5/wolf_king-attack-S.png  --grid 4,1 --isolate --out assets/units/wolf_king --scale 14.5 --cell 168,124 --despeckle 8 --pick "attack_S:0-3"
 $S art/v5/wolf_king-attack-SE.png --grid 4,1 --isolate --out assets/units/wolf_king --scale 12.4 --cell 168,124 --despeckle 8 --pick "attack_SE:0-3"
 $S art/v5/wolf_king-attack-E.png  --grid 4,1 --isolate --out assets/units/wolf_king --scale 9.6  --cell 168,124 --despeckle 8 --pick "attack_E:0-3"
-$S art/v5/wolf_king-attack-NE.png --grid 4,1 --isolate --out assets/units/wolf_king --scale 12.2 --cell 168,124 --despeckle 8 --pick "attack_NE:0-3"
-$S art/v5/wolf_king-attack-N.png  --grid 4,1 --isolate --out assets/units/wolf_king --scale 11.8 --cell 168,124 --despeckle 8 --pick "attack_N:0-3"
+# NE and N (v7): the old rows reared up into side views. New NE stays a back three-quarter view (a floating crown copy above
+# frame 2 is dropped by blob mode); N2 is lighter grey: tone-matched like the walk.
+$S art/v7/wolf_king-attack-NE.png --min-h 150 --isolate --out assets/units/wolf_king --scale 8.85 --cell 168,124 --despeckle 8 --pick "attack_NE:0-3"
+mkdir -p art/v7/tm && python tools/art/tone_match.py --green --strength 1.0 --ref art/v5/refs/wolf_king-tone.png art/v7/wolf_king-attack-N2.png art/v7/tm/wolf_king-attack-N2.png >/dev/null
+$S art/v7/tm/wolf_king-attack-N2.png --grid 4,1 --isolate --out assets/units/wolf_king --scale 11.36 --cell 168,124 --despeckle 8 --pick "attack_N:0-3"
 $S art/v5/tm/wolf_king-howl.png --grid 4,2 --out assets/units/wolf_king --scale 6.0 --cell 168,124 --despeckle 8 --pick "howl_S:0-3;howl_E:4-7"
 $S art/v5/wolf_king-death.png --grid 4,2 --out assets/units/wolf_king --scale 5.8 --cell 168,124 --pick "death_S:0-3;death_E:4-7"
 # Bandit Lord (Boss Concept Art): big armored outlaw leader with fur mantle, red cape and sword, ~72 px (1.25x hero).
@@ -218,7 +241,8 @@ $S art/v6/knight-attack-S.png  --grid 4,1 --isolate --out assets/units/knight --
 $S art/v6/knight-attack-SE.png --grid 4,1 --isolate --out assets/units/knight --scale 12.0 --cell 120,112 --despeckle 6 --pick "attack_SE:0-3"
 $S art/v6/knight-attack-E.png  --grid 4,1 --isolate --out assets/units/knight --scale 9.0  --cell 120,112 --despeckle 6 --pick "attack_E:0-3"
 $S art/v6/knight-attack-NE.png --grid 4,1 --isolate --out assets/units/knight --scale 11.4 --cell 120,112 --despeckle 6 --pick "attack_NE:0-3"
-$S art/v6/knight-attack-N2.png --grid 4,1 --isolate --out assets/units/knight --scale 12.3 --cell 120,112 --despeckle 6 --pick "attack_N:0,1,3,3"
+# attack_N (v7): N2 frame 2 turned the horse sideways; the v7 row keeps the straight back view in all 4 frames.
+$S art/v7/knight-attack-N.png --grid 4,1 --isolate --out assets/units/knight --scale 12.6 --cell 120,112 --despeckle 6 --pick "attack_N:0-3"
 # Death: both rows of the sheet are side views (row 1 = death_S, row 2 = death_E).
 $S art/v6/knight-death.png --grid 4,2 --out assets/units/knight --scale 7.2 --cell 120,112 --pick "death_S:0-3;death_E:4-7"
 # Berserker (Hero Units II): big axe fighter with a white fur mantle, ~60 px. The 8-row walk sheet drew S larger (own
@@ -240,7 +264,8 @@ $S art/v6/monk-attack-S.png  --grid 4,1 --isolate --out assets/units/monk --scal
 $S art/v6/monk-attack-SE.png --grid 4,1 --isolate --out assets/units/monk --scale 14.5 --cell 80,84 --pick "attack_SE:0-3"
 $S art/v6/monk-attack-E.png  --grid 4,1 --isolate --out assets/units/monk --scale 15.5 --cell 80,84 --pick "attack_E:0-3"
 $S art/v6/monk-attack-NE.png --grid 4,1 --isolate --out assets/units/monk --scale 16.1 --cell 80,84 --pick "attack_NE:0-3"
-$S art/v6/monk-attack-N.png  --grid 4,1 --isolate --out assets/units/monk --scale 15.8 --cell 80,84 --pick "attack_N:0-3"
+# attack_N (v7): the v6 row turned to the right in frames 3-4.
+$S art/v7/monk-attack-N.png  --grid 4,1 --isolate --out assets/units/monk --scale 14.1 --cell 80,84 --pick "attack_N:0-3"
 # Monk cast = kneeling prayer with a small golden aura ring and a cross of light (5-row sheet).
 $S art/v6/monk-cast.png --isolate --out assets/units/monk --scale 5.8 --cell 80,84 --pick "cast_S:0-3;cast_SE:4-7;cast_E:8-11;cast_NE:12-15"
 $S art/v6/monk-cast.png --isolate --out assets/units/monk --scale 5.5 --cell 80,84 --pick "cast_N:16-19"
@@ -299,13 +324,16 @@ $S art/v6/tm/toad-walk-NE.png --grid 4,1 --isolate --out assets/units/toad --sca
 $S art/v6/tm/toad-walk-N.png  --grid 4,1 --isolate --out assets/units/toad --scale 19.0 --cell 104,72 --pick "walk_N:0-3"
 $S art/v6/tm/toad-walk-NW.png --grid 4,1 --isolate --out assets/units/toad --scale 14.5 --cell 104,72 --pick "walk_NW:0f,1f,2f,3f"
 # v6 creep attacks: one row per direction; scales from art/v6/fit.py (a neutral frame matched to the walk of that direction).
-# Bandit archer bow shot (reuse projectiles/arrow.png). S shoots sideways while facing us (the model cannot foreshorten a
-# shot at the viewer, same as the ranger); NE frames 2-3 turn toward E.
-$S art/v6/bandit_archer-attack-S.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 18.6 --cell 88,72 --pick "attack_S:0-3"
-$S art/v6/bandit_archer-attack-SE.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 18.5 --cell 88,72 --pick "attack_SE:0-3"
+# Bandit archer bow shot (reuse projectiles/arrow.png). E is v6; S, SE, NE and N are v7 rows (see below).
+# v7: S is a real shot at the viewer (bow vertical in front of the chest); SE aims down-right; NE3 was drawn from a grey pose guide
+# (the ranger's NE shot) because every NE try turned him to face us; N is mixed from two tries (centered frames only).
+$S art/v7/bandit_archer-attack-S.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 22.0 --cell 88,72 --pick "attack_S:0-3"
+$S art/v7/bandit_archer-attack-SE.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 21.0 --cell 88,72 --pick "attack_SE:0-3"
 $S art/v6/bandit_archer-attack-E.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 19.5 --cell 88,72 --pick "attack_E:0-3"
-$S art/v6/bandit_archer-attack-NE.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 18.1 --cell 88,72 --pick "attack_NE:0-3"
-$S art/v6/bandit_archer-attack-N.png  --grid 4,1 --isolate --out assets/units/bandit_archer --scale 19.8 --cell 88,72 --pick "attack_N:0-3"
+$S art/v7/bandit_archer-attack-NE3.png --grid 4,1 --isolate --out assets/units/bandit_archer --scale 17.3 --cell 88,72 --pick "attack_NE:0-3"
+python tools/art/tone_match.py --green --strength 1.0 --ref art/v7/refs/bandit_archer-N-tone.png art/v7/bandit_archer-attack-N3.png art/v7/tm/bandit_archer-attack-N3.png >/dev/null
+python art/v7/mix.py art/v7/tm/bandit_archer-attack-N-mix.png art/v7/bandit_archer-attack-N2.png:0 art/v7/tm/bandit_archer-attack-N3.png:1:0.875 art/v7/bandit_archer-attack-N2.png:3 art/v7/bandit_archer-attack-N2.png:0 >/dev/null
+$S art/v7/tm/bandit_archer-attack-N-mix.png --grid 4,1 --isolate --despeckle 20 --out assets/units/bandit_archer --scale 17.0 --cell 88,72 --pick "attack_N:0-3"
 $S art/v6/bandit_archer-death.png --grid 4,2 --out assets/units/bandit_archer --scale 11.5 --cell 88,72 --pick "death_S:0-3;death_E:4-7"
 # Bog hag curse cast (projectile: projectiles/curse_bolt.png).
 $S art/v6/bog_hag-attack-S.png  --grid 4,1 --isolate --out assets/units/bog_hag --scale 19.5 --cell 64,64 --pick "attack_S:0-3"
@@ -322,17 +350,20 @@ $S art/v6/forest_spirit-attack-NE.png --grid 4,1 --isolate --out assets/units/fo
 $S art/v6/forest_spirit-attack-N.png  --grid 4,1 --isolate --out assets/units/forest_spirit --scale 18.3 --cell 80,76 --despeckle 4 --pick "attack_N:0-3"
 $S art/v6/forest_spirit-death.png --grid 4,2 --out assets/units/forest_spirit --scale 11.0 --cell 80,76 --pick "death_S:0-3;death_E:4-7"
 # Drowner claw attack. E frame 2 has drawn motion lines (despeckled); the N sheet has two faded ghosts above (blobs 1, 2: skipped).
-$S art/v6/drowner-attack-S.png  --grid 4,1 --isolate --out assets/units/drowner --scale 18.1 --cell 72,80 --despeckle 8 --pick "attack_S:0-3"
+# S, NE, N (v7): the v6 rows lunged sideways (E profile). The new S sheet has faded ghost heads above frames 1-2 (blobs 0, 1, 3: skipped).
+$S art/v7/drowner-attack-S.png  --min-h 120 --isolate --out assets/units/drowner --scale 16.7 --cell 72,80 --despeckle 8 --pick "attack_S:2,4,5,6"
 $S art/v6/drowner-attack-SE.png --grid 4,1 --isolate --out assets/units/drowner --scale 17.2 --cell 72,80 --despeckle 8 --pick "attack_SE:0-3"
 $S art/v6/drowner-attack-E.png  --grid 4,1 --isolate --out assets/units/drowner --scale 16.8 --cell 72,80 --despeckle 8 --pick "attack_E:0-3"
-$S art/v6/drowner-attack-NE.png --grid 4,1 --isolate --out assets/units/drowner --scale 17.0 --cell 72,80 --despeckle 8 --pick "attack_NE:0-3"
-$S art/v6/drowner-attack-N.png  --min-h 120 --isolate --out assets/units/drowner --scale 15.8 --cell 72,80 --despeckle 8 --pick "attack_N:0,3,4,5"
+$S art/v7/drowner-attack-NE.png --grid 4,1 --isolate --out assets/units/drowner --scale 16.6 --cell 72,80 --despeckle 8 --pick "attack_NE:0-3"
+$S art/v7/drowner-attack-N.png  --grid 4,1 --isolate --out assets/units/drowner --scale 16.7 --cell 72,80 --despeckle 8 --pick "attack_N:0-3"
 $S art/v6/drowner-death.png --grid 4,2 --out assets/units/drowner --scale 12.9 --cell 72,80 --pick "death_S:0-3;death_E:4-7"
 # Wyvern fire breath (short flame drawn on the sprite; projectile/cone: projectiles/fire_breath.png). Death: falls and lies on the ground.
-$S art/v6/wyvern-attack-S.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 7.4 --cell 176,152 --despeckle 6 --pick "attack_S:0-3"
+# S and NE (v7): the v6 S row turned the head to the right (fire sideways), its NE row ended facing NW.
+# Its frame 0 (wings thrown wide) is drawn much bigger than the rest: the cycle is 3, 1, 2, 3.
+$S art/v7/wyvern-attack-S.png  --min-h 120 --isolate --out assets/units/wyvern --scale 8.0 --cell 176,152 --despeckle 6 --pick "attack_S:3,1,2,3"
 $S art/v6/wyvern-attack-SE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 7.7 --cell 176,152 --despeckle 6 --pick "attack_SE:0-3"
 $S art/v6/wyvern-attack-E.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 6.8 --cell 176,152 --despeckle 6 --pick "attack_E:0-3"
-$S art/v6/wyvern-attack-NE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 9.0 --cell 176,152 --despeckle 6 --pick "attack_NE:0-3"
+$S art/v7/wyvern-attack-NE.png --grid 4,1 --isolate --out assets/units/wyvern --scale 9.5 --cell 176,152 --despeckle 6 --pick "attack_NE:0-3"
 $S art/v6/wyvern-attack-N.png  --grid 4,1 --isolate --out assets/units/wyvern --scale 9.1 --cell 176,152 --despeckle 6 --pick "attack_N:0-3"
 $S art/v6/wyvern-death.png --grid 4,2 --out assets/units/wyvern --scale 5.6 --cell 176,152 --pick "death_S:0-3;death_E:4-7"
 # Giant leech bite. The E sheet came with two rows plus faded ghosts; its first frame merged both rows, so E is 1, 4, 5, 6.
@@ -356,12 +387,15 @@ python art/v6/make_bolts.py assets/units/projectiles
 # Bone Abbot (Creeps - Bone Abbot and Bog Mother): undead cleric with a bell staff, ~112 px with the staff (2x hero).
 # One row per direction; the model kept turning his robe to the front: the SE row is a slight turn, E is a three-quarter
 # view, and three NE/NW retries (E2/NE2/NW2 with a warrior template, E3/NE3/NW3 with a priestess template) gave only one usable
-# back three-quarter row (NE3, frames 0 and 2; frame 1 lost the staff). NW mirrors NE.
+# back three-quarter row (NE3). v7 replaced NE and NW (see below).
 mkdir -p assets/units/bone_abbot
 $S art/v6/bone_abbot-walk-S.png   --grid 4,1 --isolate --out assets/units/bone_abbot --scale 11.25 --cell 136,140 --pick "walk_S:0-3"
 $S art/v6/bone_abbot-walk-SE.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 11.25 --cell 136,140 --pick "walk_SE:0-3;walk_SW:0f,1f,2f,3f"
 $S art/v6/bone_abbot-walk-E.png   --grid 4,1 --isolate --out assets/units/bone_abbot --scale 11.3  --cell 136,140 --pick "walk_E:0-3;walk_W:0f,1f,2f,3f"
-$S art/v6/bone_abbot-walk-NE3.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 10.9  --cell 136,140 --pick "walk_NE:0,2,0,2;walk_NW:0f,2f,0f,2f"
+# NE/NW (v7): the first v7 tries mixed NE and NW frames; the two good frames of each facing (refs/abbot-NE-pair.png,
+# refs/abbot-NW-pair.png) were the reference for NE2/NW2: 4-frame cycles, NW is a real back three-quarter view to the upper left.
+$S art/v7/bone_abbot-walk-NE2.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 11.1 --cell 136,140 --despeckle 8 --pick "walk_NE:0-3"
+$S art/v7/bone_abbot-walk-NW2.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 11.1 --cell 136,140 --despeckle 8 --pick "walk_NW:0-3"
 $S art/v6/bone_abbot-walk-N.png   --grid 4,1 --isolate --out assets/units/bone_abbot --scale 11.2  --cell 136,140 --pick "walk_N:0-3"
 # Bog Mother (same sheet): huge mossy swamp matriarch, ~108 px. N and NW redone (N2 straight back view; NW2 faced NE: flipped).
 mkdir -p assets/units/bog_mother
@@ -373,14 +407,15 @@ $S art/v6/bog_mother-walk-N2.png  --grid 4,1 --isolate --out assets/units/bog_mo
 $S art/v6/bog_mother-walk-NW2.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 11.1 --cell 136,140 --pick "walk_NW:0f,1f,2f,3f"
 # Three-headed dragon (Boss Concept Art): huge four-legged dragon, side view ~230 px long, front view ~178 px tall. Cell 256x208.
 # SE and E2 sheets came with two rows (row 1 used). The NE sheet drew frame 0 as NE and frames 1-3 as NW (used for NW);
-# the NW sheet drew the near-side view heading up-right (used as NE).
+# NE is a v7 row (art/v7) drawn from those NW frames flipped as the facing template.
 mkdir -p assets/units/three_headed_dragon
 # SE and NE sheets came out lighter/greyer: tone-matched to the E walk (keyed copy in refs/dragon-tone.png).
 for f in walk-SE walk-NE; do python tools/art/tone_match.py --green --strength 1.0 --ref art/v6/refs/dragon-tone.png art/v6/three_headed_dragon-$f.png art/v6/tm/three_headed_dragon-$f.png; done
 $S art/v6/three_headed_dragon-walk-S.png   --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.6 --cell 256,224 --pick "walk_S:0-3"
 $S art/v6/tm/three_headed_dragon-walk-SE.png  --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.9 --cell 256,224 --pick "walk_SE:0-3;walk_SW:0f,1f,2f,3f"
 $S art/v6/three_headed_dragon-walk-E2.png  --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.4 --cell 256,224 --pick "walk_E:0-3;walk_W:0f,1f,2f,3f"
-$S art/v6/three_headed_dragon-walk-NW.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.0 --cell 256,224 --pick "walk_NE:0-3"
+# walk_NE (v7): the old NE came from the NW sheet (a near-side view); the v7 row is a real back three-quarter view up-right.
+$S art/v7/three_headed_dragon-walk-NE.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.3 --cell 256,224 --pick "walk_NE:0-3"
 $S art/v6/three_headed_dragon-walk-N.png   --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.6 --cell 256,224 --pick "walk_N:0-3"
 $S art/v6/tm/three_headed_dragon-walk-NE.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.4 --cell 256,224 --pick "walk_NW:1,2,3,2"
 # Boss attacks/casts/deaths: one row per direction (cast: S and E rows), scales from art/v6/fit.py.
@@ -389,7 +424,10 @@ $S art/v6/bone_abbot-attack-S.png  --grid 4,1 --isolate --out assets/units/bone_
 $S art/v6/bone_abbot-attack-SE.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 10.3 --cell 136,140 --pick "attack_SE:0-3"
 $S art/v6/bone_abbot-attack-E.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.1  --cell 136,140 --pick "attack_E:0-3"
 $S art/v6/bone_abbot-attack-NE.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.75 --cell 136,140 --pick "attack_NE:0-3"
-$S art/v6/bone_abbot-attack-N.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 10.2 --cell 136,140 --pick "attack_N:0-3"
+# attack_N (v7): the v6 row turned to the right in frames 2-3.
+$S art/v7/bone_abbot-attack-N.png  --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.2 --cell 136,140 --pick "attack_N:0-3"
+# attack_NW (v7): two tries both struck toward the upper right again; the first is flipped (own frames, not a mirror of attack_NE).
+$S art/v7/bone_abbot-attack-NW.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.8 --cell 136,140 --despeckle 8 --pick "attack_NW:0f,1f,2f,3f"
 $S art/v6/bone_abbot-cast-S.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.3 --cell 136,140 --pick "cast_S:0-3"
 $S art/v6/bone_abbot-cast-E.png --grid 4,1 --isolate --out assets/units/bone_abbot --scale 9.9 --cell 136,140 --pick "cast_E:0-3"
 $S art/v6/bone_abbot-death.png --grid 4,2 --out assets/units/bone_abbot --scale 5.7 --cell 136,140 --pick "death_S:0-3;death_E:4-7"
@@ -398,7 +436,8 @@ $S art/v6/bog_mother-attack-S.png  --grid 4,1 --isolate --out assets/units/bog_m
 $S art/v6/bog_mother-attack-SE.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.0 --cell 136,140 --pick "attack_SE:0-3"
 $S art/v6/bog_mother-attack-E.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.4  --cell 136,140 --pick "attack_E:0-3"
 $S art/v6/bog_mother-attack-NE.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.0  --cell 136,140 --pick "attack_NE:0-3"
-$S art/v6/bog_mother-attack-N.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 8.2  --cell 136,140 --pick "attack_N:0-3"
+# attack_N (v7): the v6 row turned to the left in frames 2-3.
+$S art/v7/bog_mother-attack-N.png  --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.2  --cell 136,140 --pick "attack_N:0-3"
 $S art/v6/bog_mother-cast-S.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 10.1 --cell 136,140 --pick "cast_S:0-3"
 $S art/v6/bog_mother-cast-E.png --grid 4,1 --isolate --out assets/units/bog_mother --scale 9.3  --cell 136,140 --pick "cast_E:0-3"
 $S art/v6/bog_mother-death.png --grid 4,2 --out assets/units/bog_mother --scale 6.0 --cell 136,140 --pick "death_S:0-3;death_E:4-7"
@@ -408,6 +447,7 @@ $S art/v6/three_headed_dragon-attack-S.png  --grid 4,1 --isolate --out assets/un
 python art/v5/split_cols.py art/v6/three_headed_dragon-attack-SE.png art/v6/tm/three_headed_dragon-attack-SE.png 2418,372,2438,450 2492,200,2502,430
 $S art/v6/tm/three_headed_dragon-attack-SE.png --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.7 --cell 256,224 --despeckle 8 --pick "attack_SE:0-3"
 $S art/v6/three_headed_dragon-attack-E.png  --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.5 --cell 256,224 --despeckle 8 --pick "attack_E:3-6"
-$S art/v6/three_headed_dragon-attack-NE.png --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.4 --cell 256,224 --despeckle 8 --pick "attack_NE:0-3"
+# attack_NE (v7): back three-quarter view like the new walk_NE (the old row matched the near-side view); NW mirrors it.
+$S art/v7/three_headed_dragon-attack-NE.png --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.35 --cell 256,224 --despeckle 8 --pick "attack_NE:0-3"
 $S art/v6/three_headed_dragon-attack-N.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.8 --cell 256,224 --despeckle 8 --pick "attack_N:0-3"
 $S art/v6/three_headed_dragon-death.png --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.3 --cell 256,224 --pick "death_S:0-3;death_E:4-7"

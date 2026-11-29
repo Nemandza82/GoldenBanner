@@ -34,7 +34,8 @@ const BUILD_ELLIPSE_Y := 0.6
 ## ground anchors, never sprites). Unexplored or blocked land and lair surroundings stay off.
 const BUILD_AREA_OF_VISION := 0.88
 ## No building closer than this to a living monster lair.
-const BUILD_DEN_CLEARANCE := 260.0
+## (Kept above the guard tower's longest range, so a tower never shoots into a lair's door.)
+const BUILD_DEN_CLEARANCE := 320.0
 ## Ground gap between two building footprints (px, measured on the isometric diamonds).
 const BUILD_GAP := 50.0
 ## Terrain dressing on meadows (scripts/terrain.gd): multipliers for the number of single small
@@ -103,8 +104,13 @@ const XP_DIFF_RANGE := [0.1, 2.0]
 ## VETERAN_BOUNTY_PER_LEVEL gold per level above VETERAN_FROM_LEVEL - 1.
 const VETERAN_FROM_LEVEL := 4
 const VETERAN_BOUNTY_PER_LEVEL := 25
-## A destroyed den gives this much XP to every hero within XP_SHARE_RADIUS of it.
+## A destroyed den gives XP_DEN x its lair level to every hero within XP_SHARE_RADIUS of it.
 const XP_DEN := 150
+## A slain boss gives XP_BOSS_PER_LEVEL x its level to every hero within XP_SHARE_RADIUS.
+const XP_BOSS_PER_LEVEL := 100
+## Random maps: boss level by difficulty (Easy..Extra Hard); the Extra Hard dragon uses
+## BOSS_LEVEL_EXTRA_HARD. Campaign maps set their own ("boss_dens": {lair: {"boss_level": n}}).
+const BOSS_LEVEL_BY_DIFFICULTY := [2, 3, 5, 7, 9]
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag.
 const XP_FLAG := 10
@@ -172,7 +178,7 @@ const HERO_FEATURES := {
 		5: {"id": "arcane_reach", "name": "Arcane Reach", "description": "+20 range, +25% damage.", "range_bonus": 20.0, "damage_mult": 1.25},
 		7: {"id": "mana_shield", "name": "Mana Shield", "description": "+3 armor.", "armor": 3.0},
 		9: {"id": "meteor", "name": "Meteor", "description": "Every 5th cast hits 3x as hard in a double area.", "meteor_every": 5},
-		11: {"id": "fireball", "name": "Fireball", "description": "+30 px area, +40% damage.", "aoe_bonus": 30.0, "damage_mult": 1.4},
+		11: {"id": "fireball", "name": "Fireball", "description": "+30 px area, +25% damage.", "aoe_bonus": 30.0, "damage_mult": 1.25},
 		13: {"id": "arcane_armor", "name": "Arcane Armor", "description": "+4 armor, +15% health.", "armor": 4.0, "hp_mult": 1.15},
 		15: {"id": "chain_fire", "name": "Chain Fire", "description": "One more bolt at another foe.", "targets": 1},
 		17: {"id": "inferno", "name": "Inferno", "description": "+30% damage, +20 px area.", "damage_mult": 1.3, "aoe_bonus": 20.0},
@@ -184,10 +190,10 @@ const HERO_FEATURES := {
 	# "rage_bonus", "aura_heal" (HP/s to heroes within the class's aura radius).
 	"knight": {
 		3: {"id": "rally", "name": "Rally", "description": "Heroes within 100 px hit 10% harder.", "rally": {"radius": 100.0, "bonus": 0.1}},
-		5: {"id": "ride_down", "name": "Ride Down", "description": "Charges hit 50% harder.", "charge_bonus": 0.5},
+		5: {"id": "knight_extra_attack", "name": "Extra Attack", "description": "Attacks faster (x1.4).", "attack_speed": 1.4},
 		7: {"id": "bulwark", "name": "Bulwark", "description": "+3 armor.", "armor": 3.0},
 		9: {"id": "vanguard", "name": "Vanguard", "description": "+20% damage.", "damage_mult": 1.2},
-		11: {"id": "knight_extra_attack", "name": "Extra Attack", "description": "Attacks faster (x1.4).", "attack_speed": 1.4},
+		11: {"id": "ride_down", "name": "Ride Down", "description": "Charges hit 50% harder; attacks faster (x1.2).", "charge_bonus": 0.5, "attack_speed": 1.2},
 		13: {"id": "shield_of_faith", "name": "Shield of Faith", "description": "+2 armor, +15% health.", "armor": 2.0, "hp_mult": 1.15},
 		15: {"id": "lance_master", "name": "Lance Master", "description": "Charges hit 50% harder again, +15% damage.", "charge_bonus": 0.5, "damage_mult": 1.15},
 		17: {"id": "paladin_oath", "name": "Paladin's Oath", "description": "+20% health, +25% damage.", "hp_mult": 1.2, "damage_mult": 1.25},
@@ -207,14 +213,14 @@ const HERO_FEATURES := {
 	},
 	"monk": {
 		3: {"id": "calm", "name": "Calm", "description": "+10% dodge.", "dodge": 0.1},
-		5: {"id": "palm_strike", "name": "Palm Strike", "description": "+30% damage.", "damage_mult": 1.3},
+		5: {"id": "palm_strike", "name": "Palm Strike", "description": "+20% damage.", "damage_mult": 1.2},
 		7: {"id": "inner_fire", "name": "Inner Fire", "description": "Its aura heals 1 HP/s more.", "aura_heal": 1.0},
-		9: {"id": "ascetic", "name": "Ascetic", "description": "+2 armor, +5% dodge.", "armor": 2.0, "dodge": 0.05},
-		11: {"id": "flurry", "name": "Flurry of Blows", "description": "Attacks much faster (x1.5).", "attack_speed": 1.5},
-		13: {"id": "diamond_body", "name": "Diamond Body", "description": "+3 armor, +15% health.", "armor": 3.0, "hp_mult": 1.15},
-		15: {"id": "quivering_palm", "name": "Quivering Palm", "description": "+40% damage.", "damage_mult": 1.4},
+		9: {"id": "ascetic", "name": "Ascetic", "description": "+1 armor, +5% dodge.", "armor": 1.0, "dodge": 0.05},
+		11: {"id": "flurry", "name": "Flurry of Blows", "description": "Attacks faster (x1.25).", "attack_speed": 1.25},
+		13: {"id": "diamond_body", "name": "Diamond Body", "description": "+1 armor, +15% health.", "armor": 1.0, "hp_mult": 1.15},
+		15: {"id": "quivering_palm", "name": "Quivering Palm", "description": "+15% damage.", "damage_mult": 1.15},
 		17: {"id": "perfect_self", "name": "Perfect Self", "description": "+20% health; aura heals 2 HP/s more.", "hp_mult": 1.2, "aura_heal": 2.0},
-		20: {"id": "enlightened", "name": "Enlightened", "description": "Attacks faster (x1.3), +10% dodge.", "attack_speed": 1.3, "dodge": 0.1},
+		20: {"id": "enlightened", "name": "Enlightened", "description": "Attacks faster (x1.15).", "attack_speed": 1.15},
 	},
 }
 const SECOND_WIND_BELOW := 0.35
@@ -309,6 +315,8 @@ const DEN_DEFENSE_SPAWN_DELAY := 3.0
 ## Every this many seconds all dens spawn one level higher (up to DEN_GROWTH_CAP).
 const DEN_GROWTH_INTERVAL := 100.0
 const DEN_GROWTH_CAP := 2
+## Holy damage (Priestess, Monk) against undead monsters (skeleton, ghoul, wraith, Bone Abbot).
+const HOLY_VS_UNDEAD := 1.5
 ## Monster levels 1-30. Up to level 10 each level adds these fractions of the base stats
 ## (the campaign range); above 10 ("epic") health and damage grow by "epic_health" /
 ## "epic_damage" per level (compounding, so a level-M monster keeps pace with a level-M hero),
@@ -394,7 +402,7 @@ const ENEMIES := {
 		"name": "Cave Troll",
 		"plural": "Cave Trolls",
 		"description": "Huge and slow, and its wounds close by themselves.",
-		"max_hp": 160.0, "damage": 14.0, "attack_range": 10.0, "attack_cooldown": 1.5, "attack_windup": 0.35,
+		"max_hp": 160.0, "damage": 12.0, "attack_range": 10.0, "attack_cooldown": 1.5, "attack_windup": 0.35,
 		"speed": 40.0, "aggro": 140.0, "radius": 18.0, "bar_height": 70.0, "gold_reward": 30,
 		"regen": 3.0,
 		"ai": {"buildings": 1.5, "towers": 1.0},
@@ -407,16 +415,16 @@ const ENEMIES := {
 		"description": "Relentless undead warriors risen from old graves.",
 		"max_hp": 55.0, "damage": 8.0, "attack_range": 6.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
 		"speed": 40.0, "aggro": 140.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
-		"undead": true,
+		"undead": true, "armor": 1.0,
 		"placeholder": {"art": "warrior", "tint": Color(0.85, 0.85, 0.8)},
 	},
 	"wraith": {
 		"name": "Wraith",
 		"plural": "Wraiths",
 		"description": "A floating ghost that hurls teal bolts; its magic ignores armor and shields.",
-		"max_hp": 70.0, "damage": 11.0, "attack_range": 90.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
+		"max_hp": 70.0, "damage": 9.0, "attack_range": 90.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
 		"speed": 60.0, "aggro": 175.0, "radius": 11.0, "bar_height": 56.0, "gold_reward": 22,
-		"undead": true, "ignores_armor": true, "prefers_heroes": true,
+		"undead": true, "ignores_armor": true, "prefers_heroes": true, "resist": {"physical": 0.25},
 		"ranged": true, "projectile": "bolt", "projectile_speed": 260.0,
 		"ai": {"no_magic": 1.0},
 		"placeholder": {"art": "rogue", "tint": Color(0.55, 0.9, 0.85, 0.85)},
@@ -426,7 +434,7 @@ const ENEMIES := {
 		"name": "Dire Wolf",
 		"plural": "Dire Wolves",
 		"description": "A huge pack leader: wolves near it bite harder.",
-		"max_hp": 90.0, "damage": 10.0, "attack_range": 7.0, "attack_cooldown": 1.0, "attack_windup": 0.25,
+		"max_hp": 90.0, "damage": 8.0, "attack_range": 7.0, "attack_cooldown": 1.0, "attack_windup": 0.25,
 		"speed": 72.0, "aggro": 180.0, "radius": 14.0, "bar_height": 46.0, "gold_reward": 25,
 		"pack_leader": {"kinds": ["wolf"], "radius": 120.0, "bonus": 0.2},
 		"ai": {"wounded": 2.0},
@@ -438,7 +446,7 @@ const ENEMIES := {
 		"description": "Tough and stubborn: charges from a distance, and its first blow hits twice as hard.",
 		"max_hp": 110.0, "damage": 12.0, "attack_range": 7.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
 		"speed": 55.0, "aggro": 140.0, "radius": 14.0, "bar_height": 44.0, "gold_reward": 22,
-		"charge": {"min_dist": 70.0, "speed": 1.8, "damage": 2.0},
+		"charge": {"min_dist": 70.0, "speed": 1.8, "damage": 2.0}, "armor": 1.0,
 		"shadow_scale": 1.2,
 	},
 	# Graveyard: ghouls are fast and heal from the flesh they tear.
@@ -484,7 +492,7 @@ const ENEMIES := {
 	"bandit_archer": {
 		"name": "Bandit Archer", "plural": "Bandit Archers",
 		"description": "Shoots your heroes from behind the bandits.",
-		"max_hp": 40.0, "damage": 6.0, "attack_range": 120.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"max_hp": 40.0, "damage": 4.0, "attack_range": 100.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
 		"speed": 55.0, "aggro": 200.0, "radius": 11.0, "bar_height": 52.0, "gold_reward": 14,
 		"ranged": true, "projectile": "arrow", "projectile_speed": 350.0, "prefers_heroes": true,
 		"ai": {"gold": 1.0},
@@ -492,7 +500,7 @@ const ENEMIES := {
 	"forest_spirit": {
 		"name": "Forest Spirit", "plural": "Forest Spirits",
 		"description": "Hidden among the trees until you are close; its spirit bolts ignore armor.",
-		"max_hp": 70.0, "damage": 9.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
+		"max_hp": 70.0, "damage": 7.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.3,
 		"speed": 50.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 20,
 		"ranged": true, "projectile": "spirit_bolt", "projectile_speed": 240.0, "ignores_armor": true,
 		"stealth": 90.0,
@@ -500,9 +508,9 @@ const ENEMIES := {
 	"wyvern": {
 		"name": "Wyvern", "plural": "Wyverns",
 		"description": "Flies over walls and rivers to burn your buildings. Arrows, magic and towers bring it down.",
-		"max_hp": 160.0, "damage": 15.0, "attack_range": 10.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"max_hp": 130.0, "damage": 12.0, "attack_range": 10.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
 		"speed": 85.0, "aggro": 220.0, "radius": 16.0, "bar_height": 118.0, "gold_reward": 35,
-		"flying": true, "flying_melee_taken": 0.35,
+		"flying": true, "flying_melee_taken": 0.6, "land_time": 0.8,
 		# Drawn airborne: the sprite is raised this much (shadow and ring stay on the ground);
 		# its bite shows a short fire-breath cone (assets/units/projectiles/<breath_fx>.png).
 		"fly_height": 45.0, "breath_fx": "fire_breath",
@@ -522,7 +530,7 @@ const ENEMIES := {
 		"max_hp": 65.0, "damage": 8.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.35,
 		"speed": 45.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 22,
 		"ranged": true, "projectile": "curse_bolt", "projectile_speed": 220.0,
-		"curse": {"armor": 4.0, "time": 6.0}, "heals_allies": {"amount": 10.0, "every": 3.0, "radius": 120.0},
+		"curse": {"vuln": 0.2, "time": 6.0}, "heals_allies": {"amount": 10.0, "every": 3.0, "radius": 120.0},
 	},
 	"giant_leech": {
 		"name": "Giant Leech", "plural": "Giant Leeches",
@@ -575,7 +583,7 @@ const ENEMIES := {
 		"description": "Three heads, three fires. Each head that falls weakens its breath.",
 		"max_hp": 150.0, "damage": 6.0, "attack_range": 40.0, "attack_cooldown": 1.8, "attack_windup": 0.5,
 		"speed": 70.0, "aggro": 260.0, "radius": 30.0, "bar_height": 186.0, "gold_reward": 2000,
-		"boss": true, "flying": true, "flying_melee_taken": 0.5,
+		"boss": true, "flying": true, "flying_melee_taken": 0.5, "land_time": 0.6,
 		"breath": {"range": 120.0, "cos": 0.5},
 		"phases": [{"at": 0.66, "damage_mult": 0.75, "line": "loses a head"},
 			{"at": 0.33, "damage_mult": 0.67, "line": "loses another head"}],
@@ -665,7 +673,7 @@ const BUILDINGS := {
 			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 600.0, "ability": "shield_wall"},
 			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 850.0, "ability": "cleave"},
 			# Level 4: one more hero slot (slots grow slowly); needs a level-3 castle.
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 1100.0},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 1100.0, "ability": "warlord"},
 		],
 	},
 	"tavern": {
@@ -682,7 +690,7 @@ const BUILDINGS := {
 			{"max_hp": 350.0, "heal_rate": 6, "tax": 60},
 			{"upgrade_cost": 220, "upgrade_time": 60.0, "max_hp": 500.0, "heal_rate": 9, "tax": 75, "ability": "backstab"},
 			{"upgrade_cost": 400, "upgrade_time": 120.0, "max_hp": 700.0, "heal_rate": 12, "tax": 90, "ability": "vanish"},
-			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 900.0, "heal_rate": 14, "tax": 90},
+			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 900.0, "heal_rate": 14, "tax": 90, "ability": "shadow_guild"},
 		],
 	},
 	"blacksmith": {
@@ -716,7 +724,7 @@ const BUILDINGS := {
 			{"max_hp": 350.0},
 			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 500.0, "ability": "eagle_eye"},
 			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 700.0, "ability": "volley"},
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "ability": "hawkeye"},
 		],
 	},
 	"temple": {
@@ -732,9 +740,9 @@ const BUILDINGS := {
 		"exclusive_with": ["monastery"],
 		"levels": [
 			{"max_hp": 400.0},
-			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 550.0},
+			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 550.0, "ability": "blessed_hands"},
 			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 750.0},
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 950.0},
+			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 950.0, "ability": "sainthood"},
 		],
 	},
 	"wizard_tower": {
@@ -750,8 +758,8 @@ const BUILDINGS := {
 		"levels": [
 			{"max_hp": 350.0},
 			{"upgrade_cost": 300, "upgrade_time": 60.0, "max_hp": 500.0},
-			{"upgrade_cost": 500, "upgrade_time": 120.0, "max_hp": 700.0},
-			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 900.0},
+			{"upgrade_cost": 500, "upgrade_time": 120.0, "max_hp": 700.0, "ability": "fire_mastery"},
+			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 900.0, "ability": "archmagi"},
 		],
 	},
 	"monastery": {
@@ -768,7 +776,7 @@ const BUILDINGS := {
 			{"max_hp": 400.0},
 			{"upgrade_cost": 225, "upgrade_time": 60.0, "max_hp": 550.0, "ability": "meditation"},
 			{"upgrade_cost": 425, "upgrade_time": 120.0, "max_hp": 750.0, "ability": "iron_fist"},
-			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 950.0},
+			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 950.0, "ability": "grandmaster"},
 		],
 	},
 	"guild_knight": {
@@ -784,7 +792,7 @@ const BUILDINGS := {
 			{"max_hp": 500.0},
 			{"upgrade_cost": 350, "upgrade_time": 60.0, "max_hp": 700.0, "ability": "lance"},
 			{"upgrade_cost": 550, "upgrade_time": 120.0, "max_hp": 950.0, "ability": "plate"},
-			{"upgrade_cost": 800, "upgrade_time": 180.0, "max_hp": 1200.0},
+			{"upgrade_cost": 800, "upgrade_time": 180.0, "max_hp": 1200.0, "ability": "order_of_the_banner"},
 		],
 	},
 	"guild_berserker": {
@@ -800,7 +808,7 @@ const BUILDINGS := {
 			{"max_hp": 450.0},
 			{"upgrade_cost": 300, "upgrade_time": 60.0, "max_hp": 650.0, "ability": "war_cry"},
 			{"upgrade_cost": 500, "upgrade_time": 120.0, "max_hp": 900.0, "ability": "blood_rage"},
-			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 1150.0},
+			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 1150.0, "ability": "blood_oath"},
 		],
 	},
 	"guard_tower": {
@@ -813,6 +821,8 @@ const BUILDINGS := {
 		"radius": 30.0,
 		"actions": ["upgrade"],
 		"tower": true,
+		# Every further tower costs this much more (+50%, +100%, ...).
+		"cost_growth": 0.5,
 		"placeholder": {"art": "blacksmith", "tint": Color(0.75, 0.75, 0.8)},
 		"levels": [
 			{"max_hp": 300.0, "damage": 8.0, "range": 240.0, "sight": 300.0, "cooldown": 1.5},
@@ -829,6 +839,8 @@ const BUILDINGS := {
 		"build_time": 8.0,
 		"radius": 54.0,
 		"shop": "potion",
+		# Only one per town (its upgrades add income and goods).
+		"limit": 1,
 		"actions": ["upgrade"],
 		"placeholder": {"art": "tavern", "tint": Color(0.95, 0.85, 0.6)},
 		"levels": [
@@ -1050,7 +1062,7 @@ const HEROES := {
 		"name": "Monk",
 		"description": "Cheap town defender: takes no gold, hunts no rewards, soothes heroes around it.",
 		"cost": 130, "train_time": 14.0,
-		"max_hp": 100.0, "damage": 9.0, "attack_range": 6.0, "attack_cooldown": 0.7, "attack_windup": 0.15,
+		"max_hp": 100.0, "damage": 11.0, "attack_range": 6.0, "attack_cooldown": 0.7, "attack_windup": 0.15,
 		"speed": 66.0, "aggro": 220.0, "greed": 0.0, "explore": 0.0, "retreat": 0.35, "hp_per_level": 9.0,
 		"damage_type": "holy", "town_guard": true, "no_gold": true,
 		"aura_heal": 1.0, "aura_radius": 70.0,
@@ -1078,6 +1090,19 @@ const ABILITIES := {
 	"blood_rage": {"name": "Blood Rage", "description": "Berserker rage grows 50% more.", "rage_bonus": 0.5},
 	"meditation": {"name": "Meditation", "description": "Monks' aura heals 1 HP/s more.", "aura_heal": 1.0},
 	"iron_fist": {"name": "Iron Fist", "description": "Monks deal 20% more damage.", "dmg_bonus": 0.2},
+	# Temple Lv2 and Wizard Tower Lv3 (were empty upgrades).
+	"blessed_hands": {"name": "Blessed Hands", "description": "Priestesses heal 25% more.", "heal_mult": 1.25},
+	"fire_mastery": {"name": "Fire Mastery", "description": "Mage fire bolts burn a 15 px wider area and hit 10% harder.",
+		"aoe_bonus": 15.0, "dmg_bonus": 0.1},
+	# Guild level 4 (with the extra slot): a strong boost for every hero of that guild.
+	"warlord": {"name": "Warlord's Drill", "description": "Warriors deal 20% more damage and gain +2 armor.", "dmg_bonus": 0.2, "armor": 2.0},
+	"shadow_guild": {"name": "Shadow Guild", "description": "Rogues deal 25% more damage and dodge 10% more.", "dmg_bonus": 0.25, "dodge": 0.1},
+	"hawkeye": {"name": "Hawkeye", "description": "Rangers deal 20% more damage and shoot one more arrow.", "dmg_bonus": 0.2, "extra_arrows": 1},
+	"sainthood": {"name": "Sainthood", "description": "Priestesses heal 40% more and gain +2 armor.", "heal_mult": 1.4, "armor": 2.0},
+	"grandmaster": {"name": "Grandmaster", "description": "Monks deal 20% more damage; their aura heals 2 HP/s more.", "dmg_bonus": 0.2, "aura_heal": 2.0},
+	"archmagi": {"name": "Circle of Archmagi", "description": "Mages deal 25% more damage; every 4th bolt is a meteor.", "dmg_bonus": 0.25, "meteor_every": 4},
+	"order_of_the_banner": {"name": "Order of the Banner", "description": "Knights deal 20% more damage and gain +3 armor.", "dmg_bonus": 0.2, "armor": 3.0},
+	"blood_oath": {"name": "Blood Oath", "description": "Berserkers deal 15% more damage and heal 10% of max HP per kill.", "dmg_bonus": 0.15, "kill_heal": 0.1},
 }
 
 ## Gear every hero starts with (shown in the panel as "(base)"); bought tiers replace it.
@@ -1093,17 +1118,45 @@ const BASE_GEAR := {
 }
 ## Blacksmith gear: a hero buys tier N (weapon and armor separately) once the smithy reaches
 ## level N. Bonuses replace the previous tier's.
+## Tiers follow hero levels 1-20 with nonlinear prices (a late-game gold sink): tier N needs the
+## Blacksmith at "smith" level and the hero at "hero_level". Bonuses replace the previous tier's.
 const GEAR := {
 	"weapon": [
-		{"name": "Iron Sword", "cost": 40, "damage": 3.0},
-		{"name": "Steel Sword", "cost": 80, "damage": 6.0},
-		{"name": "Runed Blade", "cost": 140, "damage": 10.0},
+		{"name": "Iron Sword", "cost": 40, "damage": 3.0, "smith": 1, "hero_level": 1},
+		{"name": "Steel Sword", "cost": 100, "damage": 6.0, "smith": 1, "hero_level": 3},
+		{"name": "Runed Blade", "cost": 250, "damage": 10.0, "smith": 2, "hero_level": 5},
+		{"name": "Masterwork Blade", "cost": 600, "damage": 16.0, "smith": 2, "hero_level": 8},
+		{"name": "Dragonsteel Blade", "cost": 1500, "damage": 26.0, "smith": 3, "hero_level": 12},
+		{"name": "Kingsbane", "cost": 3500, "damage": 40.0, "smith": 3, "hero_level": 16},
 	],
 	"armor": [
-		{"name": "Leather Armor", "cost": 40, "health": 15.0},
-		{"name": "Chain Mail", "cost": 80, "health": 35.0},
-		{"name": "Plate Armor", "cost": 140, "health": 60.0},
+		{"name": "Leather Armor", "cost": 40, "health": 15.0, "smith": 1, "hero_level": 1},
+		{"name": "Chain Mail", "cost": 100, "health": 35.0, "smith": 1, "hero_level": 3},
+		{"name": "Plate Armor", "cost": 250, "health": 60.0, "smith": 2, "hero_level": 5},
+		{"name": "Masterwork Plate", "cost": 600, "health": 110.0, "smith": 2, "hero_level": 8},
+		{"name": "Dragonscale Mail", "cost": 1500, "health": 200.0, "smith": 3, "hero_level": 12},
+		{"name": "Aegis of Kings", "cost": 3500, "health": 350.0, "smith": 3, "hero_level": 16},
 	],
+}
+## Consumables and services heroes buy again and again (a gold sink; the kingdom taxes them at
+## the building's "tax", else SHOP_TAX). "where": building kind (and its level "min_level");
+## cost = cost + cost_per_level x hero level; a hero buys when its gold is at least
+## "reserve" x the cost and the effect is not active. Effects: "buff" {dmg, armor, taken, time}
+## (damage bonus, armor, damage taken multiplier, seconds), "xp" (amount per hero level),
+## "heal" (fraction of max HP). "who": "greedy" = only heroes with greed >= LOOT_GREEDY.
+const SERVICES := {
+	"strength_elixir": {"name": "Elixir of Strength", "where": "marketplace", "min_level": 2, "cost": 30, "cost_per_level": 6,
+		"reserve": 3.0, "buff": {"dmg": 0.25, "time": 120.0}},
+	"warding_draught": {"name": "Warding Draught", "where": "marketplace", "min_level": 3, "cost": 30, "cost_per_level": 6,
+		"reserve": 3.0, "buff": {"armor": 3.0, "time": 120.0}},
+	"luxuries": {"name": "Fine Luxuries", "where": "marketplace", "min_level": 1, "cost": 60, "cost_per_level": 15,
+		"reserve": 4.0, "who": "greedy", "buff": {"dmg": 0.05, "time": 300.0}},
+	"blessing": {"name": "Temple Blessing", "where": "temple", "min_level": 1, "cost": 25, "cost_per_level": 8,
+		"reserve": 3.0, "buff": {"taken": 0.85, "time": 180.0}},
+	"training": {"name": "Guild Training", "where": "home", "min_level": 1, "cost": 40, "cost_per_level": 20,
+		"reserve": 2.5, "xp": 25.0, "cooldown": 240.0},
+	"feast": {"name": "Tavern Feast", "where": "tavern", "min_level": 1, "cost": 20, "cost_per_level": 5,
+		"reserve": 3.0, "heal": 1.0, "buff": {"dmg": 0.1, "time": 120.0}},
 }
 
 # --- Selection-panel actions ----------------------------------------------------------
@@ -1120,7 +1173,7 @@ const ACTIONS := {
 ## classes get fewer slots, and guild upgrades open more.
 const HERO_TIER_CAPACITY := {
 	"basic": [4, 4, 4, 5],
-	"medium": [3, 3, 4, 4],
+	"medium": [3, 3, 4, 5],
 	"strong": [1, 2, 2, 3],
 }
 
@@ -1219,7 +1272,7 @@ static func describe_upgrade(kind: String, level: int) -> String:
 		text += "\nUnlocks: %s  ·  buildings up to Lv%d" % [", ".join(unl) if not unl.is_empty() else "second guilds", level + 1]
 		var req: Array = levels[level].get("requires_buildings", [0, 0])
 		if int(req[0]) > 0:
-			text += "\nNeeds %d buildings%s" % [int(req[0]), (" (%d at Lv2+)" % int(req[1])) if int(req[1]) > 0 else ""]
+			text += "\nNeeds %d buildings, towers not counted%s" % [int(req[0]), (" (%d guild at Lv2+)" % int(req[1])) if int(req[1]) > 0 else ""]
 	return text
 
 
@@ -1252,10 +1305,10 @@ static func shop_list(kind: String, tier: int) -> String:
 		for t in GEAR["weapon"].size():
 			var w: Dictionary = GEAR["weapon"][t]
 			var a: Dictionary = GEAR["armor"][t]
-			var row := "Tier %d: %s %dg (+%d dmg), %s %dg (+%d HP)" % [
-				t + 1, w["name"], int(w["cost"]), int(w["damage"]), a["name"], int(a["cost"]), int(a["health"])]
-			if t + 1 > tier:
-				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, t + 1]
+			var row := "T%d: %s %dg (+%d dmg), %s %dg (+%d HP), hero Lv%d+" % [
+				t + 1, w["name"], int(w["cost"]), int(w["damage"]), a["name"], int(a["cost"]), int(a["health"]), int(w.get("hero_level", 1))]
+			if int(w.get("smith", t + 1)) > tier:
+				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, int(w.get("smith", t + 1))]
 			lines.append(row)
 	elif kind == "marketplace":
 		for t in POTIONS.size():
@@ -1263,6 +1316,14 @@ static func shop_list(kind: String, tier: int) -> String:
 			var row := "%s %dg (heals %d)" % [p["name"], int(p["cost"]), int(p["heal"])]
 			if t + 1 > tier:
 				row = "[color=#77736b]%s  (Marketplace Lv%d)[/color]" % [row, t + 1]
+			lines.append(row)
+	# Services and consumables sold here (Config.SERVICES).
+	for id: String in SERVICES:
+		var sv: Dictionary = SERVICES[id]
+		if sv["where"] == kind:
+			var row := "%s %d+%dg/hero lvl" % [sv["name"], int(sv["cost"]), int(sv.get("cost_per_level", 0))]
+			if int(sv.get("min_level", 1)) > tier:
+				row = "[color=#77736b]%s  (Lv%d)[/color]" % [row, int(sv.get("min_level", 1))]
 			lines.append(row)
 	return "\n".join(lines)
 

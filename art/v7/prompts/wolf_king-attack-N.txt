@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our Wolf King walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the Wolf King.
+
+Draw ONE row of 4 frames: the Wolf King's MAULING BITE, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: crouches low on bent legs, head down, mane bristling;
+frame 2: lunges forward AWAY from the viewer: the hind legs push off, the front paws lift a little, the head and crown stretch forward beyond the shoulders (up the screen);
+frame 3: full stretch: front paws slam down far ahead, the head reaches forward and down biting (only the back of the head and the crown show above the mane);
+frame 4: pulls back into the crouch.
+Symmetric BACK view in all 4 frames like image 1: we see the rump, tail, back and mane, centered; never the face, never a side profile, the body is never turned left or right and never rears up on the hind legs.
+Same Wolf King, same size, design and colors as image 1 (dark charcoal-grey wolf with a purple-grey sheen, huge spiky mane, pale chest, amber eyes, jagged golden crown). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

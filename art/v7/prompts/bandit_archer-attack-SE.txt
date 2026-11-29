@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bandit archer walking, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the bandit archer, including his shooting frames.
+
+Draw ONE row of 4 frames: the bandit archer's BOW SHOT, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: feet planted, nocking an arrow, the bow held low in front;
+frame 2: raises the bow and starts drawing, the bow arm reaching toward the LOWER RIGHT (toward the viewer and to the right);
+frame 3: FULL DRAW aimed toward the LOWER RIGHT (toward the viewer and to the right): the bow arm extended toward the LOWER RIGHT (toward the viewer and to the right), the arrow points toward the LOWER RIGHT (toward the viewer and to the right), the drawing hand at the cheek;
+frame 4: release: the arrow is gone, the string straight, the bow arm still extended toward the LOWER RIGHT (toward the viewer and to the right).
+Three-quarter FRONT view like image 1: we see his face and chest turned to the lower right; the bow arm points down-right toward the viewer's right, slightly foreshortened. Not a side profile.
+Same bandit archer, same size, design and colors as image 1 (bandit archer with an olive-green hood, dark red tunic, brown leather jerkin, quiver on his back, wooden longbow). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

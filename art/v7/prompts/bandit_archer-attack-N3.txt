@@ -1,0 +1,11 @@
+Image 1 is a grey POSE GUIDE: one row of 4 frames of an archer doing the BOW SHOT, facing NORTH, away from the viewer (back view: we see only the back, no face). Copy its pose, facing, camera angle and the position of the bow and arms in each frame EXACTLY; ignore its grey colors and design.
+Image 2 is our bandit archer walking in the same facing direction: copy his exact design, colors, size and pixel style from it. Image 3 is his concept art.
+
+Draw ONE row of 4 frames: the bandit archer in the 4 poses of image 1, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame:
+frame 1: feet planted, back to the viewer, the bow raised in front of the body (hidden), nocking an arrow;
+frame 2: drawing: both elbows rise, the bow (only its upper and lower tips show above the head and below the hip) points straight AWAY from the viewer;
+frame 3: FULL DRAW aimed straight away from the viewer, up the screen: we see the back, the bow stands vertical in the CENTER in front of the body (its tips stick out above the head and below), the drawing elbow sticks out to the side at shoulder height;
+frame 4: release: the drawing hand flicks back beside the head, the bow still centered in front of the body.
+This is a shot straight AWAY from the camera: the bow is never held out to the left or right side and the arrow never points left or right. Symmetric back view like image 1: hood, cloak and quiver centered, no face.
+Same bandit archer in all 4 frames (bandit archer with an olive-green hood, dark red tunic, brown leather jerkin, quiver on his back, wooden longbow). Every sprite fully opaque and drawn once.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

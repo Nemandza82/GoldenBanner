@@ -378,7 +378,14 @@ func _process(delta: float) -> void:
 	if is_den() and not constructing and Game.grace_remaining() <= 0.0:
 		if str(stats.get("boss", "")) != "" and not boss_spawned:
 			boss_spawned = true
-			spawn_monster(int(stats.get("boss_level", 1)), stats["boss"])
+			var boss := spawn_monster(int(stats.get("boss_level", 1)), stats["boss"])
+			# Campaign maps may give the boss its own numbers ("boss_stats": {max_hp, damage}).
+			var bs: Dictionary = stats.get("boss_stats", {})
+			if bs.has("max_hp"):
+				boss.max_hp = float(bs["max_hp"])
+				boss.hp = boss.max_hp
+			if bs.has("damage"):
+				boss.damage = float(bs["damage"])
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = stats["spawn_interval"]
@@ -453,7 +460,30 @@ func activity_text() -> String:
 	return ""
 
 
+## Boss lairs can't be harmed while their boss lives (or has not come out yet): the boss must
+## fall for the map to be won.
+func guarded() -> bool:
+	if str(stats.get("boss", "")) == "":
+		return false
+	return not boss_spawned or living_boss() != null
+
+
+## The living boss of this lair (also while it hides inside), or null.
+func living_boss() -> Monster:
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if m.is_boss() and m.den == self and m.is_alive():
+			return m
+	return null
+
+
+func is_targetable() -> bool:
+	return is_alive() and not guarded()
+
+
 func take_damage(amount: float, attacker: Entity) -> void:
+	if is_den() and guarded():
+		return
 	if is_den() and bool(Game.map_value("soak", false)):
 		spawn_timer = minf(spawn_timer, Config.DEN_DEFENSE_SPAWN_DELAY)
 		return  # endurance test (main.gd --soak): lairs stand forever

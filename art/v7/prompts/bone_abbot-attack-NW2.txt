@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bone abbot walking, facing NORTH-WEST, away from the viewer toward the upper left (three-quarter back view: we see the back and the left side, the face is hidden) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is our bone abbot doing this strike toward the upper RIGHT; draw the same strike turned the other way, toward the upper LEFT.
+
+Draw ONE row of 4 frames: the bone abbot's STAFF STRIKE, facing NORTH-WEST, away from the viewer toward the upper left (three-quarter back view: we see the back and the left side, the face is hidden) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: he lifts the bell staff high above his head with both bony hands, the bells swinging;
+frame 2: he swings the staff forward and down toward the UPPER LEFT (halfway down, the staff head to the LEFT of his hood);
+frame 3: STRIKE: the spiked ring of the staff smashes down on the ground at the LEFT, in front of him, at full reach, his body leaning to the left into the blow;
+frame 4: he pulls the staff back upright on the left side of his body, like image 1.
+Three-quarter BACK view toward the UPPER LEFT in all 4 frames exactly like image 1: we see his back, dark red mantle and his LEFT side; his hood points to the upper LEFT; the staff head and the blow go to the LEFT side of the picture, never to the right. No glow, no motion lines.
+Same bone abbot, same size, design and colors as image 1 (skeletal undead abbot, grinning skull in a tattered grey-brown hood, long ragged grey-brown robes, dark red stole and dark red mantle over the shoulders, bone rosary, tall dark bronze staff topped with a spiked sun-wheel ring hung with small bronze bells). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

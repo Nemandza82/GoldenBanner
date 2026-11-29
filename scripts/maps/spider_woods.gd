@@ -20,7 +20,7 @@ static func info() -> Dictionary:
 		# Medium: mixed packs (wolves, boars, bandits), small and late.
 		"raids": {"first": 330.0, "interval": 170.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
 			"pack": ["wolf", "bandit", "wild_boar", "bandit_archer", "dire_wolf", "forest_spirit"], "size_cap": 8},
-		"grace_period": 120.0,
+		"grace_period": 170.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-2 + Temple (the Temple and the Monastery exclude each other).
@@ -39,13 +39,13 @@ static func generate(kit: MapGen) -> void:
 	# Main family: the sacred groves (the first, elite one guards the farthest corner).
 	# Secondary: a bandit cave and a dire wolf den.
 	var dens := kit.place_dens([
-		{"kind": "wolf", "name": "Elder Grove", "lair": "sacred_grove", "lair_level": 2, "spawn_interval": 30.0,
+		{"kind": "wolf", "name": "Elder Grove", "lair": "sacred_grove", "lair_level": 2, "spawn_interval": 44.0,
 			"max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "lair": "sacred_grove", "spawn_interval": 28.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "lair": "sacred_grove", "spawn_interval": 28.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "bandit"], "spawn_interval": 22.0,
-			"max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 18.0, "max_alive": 2,
+		{"kind": "wolf", "lair": "sacred_grove", "spawn_interval": 40.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "lair": "sacred_grove", "spawn_interval": 40.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "bandit"], "spawn_interval": 32.0,
+			"max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 25.0, "max_alive": 1,
 			"min_level": 1, "max_level": 2},
 	], {"min_from_castle": kit.u(130), "min_from_dens": kit.u(85), "first_spawn": 10.0, "path_width": kit.u(20)})
 	kit.farthest_to_first(1)

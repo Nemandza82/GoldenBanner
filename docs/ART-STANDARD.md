@@ -319,6 +319,62 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   Troll Bridge 3840×2160 (preview, 1920×1080): ranije ~7,0 ms/frame (~140 fps), sada ~8,2–8,5 ms
   (~120 fps); posle povećane gustine livada (2026-11-29, recepti `thicket`, `meadow_mix`, `boulders`, grupe 1,25× šire i 1,5× brojnije, jače zone svetline u shaderu) ~8,2–9,1 ms (~110–120 fps), izgradnja ~0,9 s.
 
+### Biomi (2026-11-29: groblje, planina/pećina, močvara)
+- **Ideja:** biomi su regioni na mapi, ne cele mape. Oko svake jazbine iz porodice biome nastaje region
+  (organska ivica: rastojanje izobličeno šumom, elipsa `BIOME_Y` = 0,72), sa mekim prelazom u osnovnu
+  šumu/livadu. Grad nikad nije u biomu.
+  - groblje: `graveyard`, `bone_abbot_abbey` (i den `kind` „graveyard“), poluprečnik 430 px;
+  - planina: `cave`, `bandit_lord_hold`, `wyvern_roost`, `dragon_lair` (i `kind` „troll“), 420 px, plus manji
+    regioni oko svake litice i velike stene (`r * 2,6 + 60`, jačina 0,8);
+  - močvara: `swamp_lair`, `bog_mother_lair` (i `kind` „swamp“), 460 px.
+  - Tabele `BIOME_OF_LAIR`, `BIOME_OF_KIND`, `BIOME_RADIUS` u `scripts/terrain.gd`.
+- **Dominantni biom mape:** `layout.data["biome"]` = `"graveyard" | "mountain" | "swamp" | "none"` (ključ
+  postavlja skripta mape preko `kit.data["biome"]`); bez ključa: porodica više od pola jazbina (Gallows Hill →
+  groblje, Stonebridge → planina; Wolfvale i King's Rest su mešoviti). Dominantni biom ima regione 1,3× veće,
+  2+ dodatna parčeta u divljini (daleko od grada i jazbina), a u shaderu (`dominant`) suve zone livade postaju
+  mrtva trava (groblje) ili šljunak (planina), a vlažne blato (močvara).
+- **Id mapa:** `_plan_biomes` računa grubu mrežu jačine (ćelija 16 px, `_bio_s`/`_bio_b`; `biome_at(p)`,
+  `biome_power(p)` bilinearno), `_paint_biomes` posle vode menja tlo: rub (jačina < 0,35) je ditherovan po
+  ćeliji, pa uz pomereni lookup shadera ivica organski ispada iz livade. Putevi, grad, šuma i reke ostaju.
+  - groblje: trava → `DEAD_GRASS`, u jezgru mrlje `GRAVE_SOIL`; blato jazbine → `GRAVE_SOIL`;
+  - planina: trava → `ROCK` / `GRAVEL` / `GRASS_DRY` (šum), rub šljunak; blato → `GRAVEL`;
+  - močvara: trava i blato → `BOG` (mahovina na mestima), bare: `SHALLOWS` (plitko, prohodno) oko
+    `BOG_WATER` (duboko, neprohodno, obod od 2 ćelije plićaka `_ring_shallows`); jezerca u regionu postaju
+    `BOG_WATER`, u šumi jezgra močvare ima bara između stabala (šuma i duboka voda su ionako blokirani).
+    Duboka voda nikad u čistini jazbine, na koridoru do jazbine, kraj puta ili mosta (`_pool_ok`), pa ništa
+    ne odseca.
+- **Tile-ovi (shader):** `dead_grass`, `grave_soil`, `rock_ground`, `gravel`, `bog`, `shallows`, `bog_water`
+  (`art/terrain/src/tile-*.png`, promptovi u `art/terrain/prompts/`, reference isečci koncepata
+  `art/terrain/ref/{gy,mt,sw,bog}_*.png` iz `tools/art/biome_refs.py`). `export_tiles.py`: `TONE`
+  (tone match ka terenu: kamen je na konceptu svetao i plav), `DESAT` (mrtva trava je obezbojena trava),
+  `CUT` (kamen i šljunak su bešavni tvrdim, grupisanim rezom umesto mekog stapanja, jer veliko kamenje
+  pravi „duhove“). Atlas ima 21 materijal (`n_mat`).
+  - Shader: na groblju hladniji ljubičasti ton tla i niska izmaglica (3 stepena, sporo plovi), na močvari
+    zelenkasta; kamen razbijen šljunkom; u blatu jastuci mahovine; močvarna voda teče sporo, na obali retka
+    maslinasta pena; plićak ima mutni film i retke talasiće (pikselne grupe od 2 px). Trava oko močvare
+    dobija vlažnu mahovinu, oko šljunka/grobne zemlje izgaženu travu.
+- **Prop-ovi:** sheet-ovi `art/terrain/src/sheet-{graveyard,mountain,swamp,biome_trees}.png` (prompt
+  „lit from the front-right“, ljubičasta izmaglica i svetao kamen skinuti tone match-om, `TONE`/`GAIN` u
+  `export_props.py`). Kategorije: `tomb`, `crypt`, `cryptwall`, `coffin`, `grave`, `ironfence_up/down/broken`,
+  `gatepost`, `candles`, `skullpile`, `heather`, `deadgrass`, `deadleaves`, `gravetree`; `crag`,
+  `stalagmite(_s)`, `rockblock`, `rockslab`, `crystals`, `cavemush`, `rubble`, `scree`, `mtshrub`,
+  `deadbranch`; `cattails`, `marshgrass`, `boglily`, `duckweed`, `rotlog`, `rotstump`, `roots`, `planks`,
+  `boglantern`, `totem`, `swampmush`, `bogstone`, `bogskull`, `swamptree`.
+- **Raspoređivanje:** `_place_regions` (mreža 22 px, gustina prati jačinu bioma): sitni ravni dekali
+  (`BIOME_BITS`) svuda, grupe (`REGION_RECIPES` → `RECIPES` `gy_*`, `mt_*`, `sw_*`) van čistina jazbina,
+  gvozdene ograde preko `_fence_run(..., "ironfence")`; u vodi lokvanji i sočivica, u plićaku rogoz i daske
+  (staza preko bare, ravan dekal). Stabla šume u regionu groblja/močvare postaju suva uvrnuta / močvarna sa
+  mahovinom (`_tree_category_at`). Jazbine bioma dobijaju i svoj sitni dekor (sveće, kristali, pečurke).
+- **No-snag pravila važe i ovde:** visoki solidi (`crypt`, `cryptwall`, `ironfence_*`, `stalagmite`, `crag`,
+  `rockblock`, `rotlog`, `rotstump`, stabla) idu kroz `_put`/`SOLID` (cele nav ćelije, `SOLID_CLEARANCE` i do
+  `BOG_WATER`/`SHALLOWS`, provera povezanosti); nadgrobni spomenici, sveće, fenjeri, totemi, rogoz su
+  nesolidni; daske, šljunak, kosti su ravni dekali. Nav: `BOG_WATER` blokira, `SHALLOWS` ne.
+- **Performanse:** dekali bioma idu kroz `DecalBatch`, visoki prop-ovi zamenjuju livadski dekor (ne dodaju se
+  preko njega). Izmereno 2026-11-29 na zauzetoj mašini (paralelno 5+ drugih Godot procesa, pa su apsolutni
+  brojevi niži od gornjih): Troll Bridge stari teren 47-56 fps, novi 61-64 fps; King's Rest stari 45-49, novi
+  47-81; Stonebridge novi 80-90 fps. Izgradnja terena ~1,3-1,6 s (bilo ~1,0-1,3 s; +gruba mreža bioma i
+  `_paint_biomes`). Ponoviti merenje na mirnoj mašini.
+
 ## Pipeline
 1. **Tile-ovi:** `node tools/art/nb.mjs art/terrain/prompts/<m>.txt art/terrain/src/tile-<m>.png
    <ref> art/terrain/ref/diorama.png` (1K), zatim `python tools/art/export_tiles.py`

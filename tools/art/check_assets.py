@@ -45,6 +45,11 @@ PROP_SPEC = {  # category -> (axis, min, max)
     'mossrock': ('w', 14, 60), 'log': ('w', 18, 60), 'cart': ('w', 40, 56), 'fence_up': ('w', 30, 52),
     'fence_down': ('w', 30, 52), 'puddle': ('w', 16, 60), 'sapling': ('h', 40, 56), 'sapling_autumn': ('h', 40, 56),
     'well': ('h', 40, 56),
+    # biomes 2026-11-29 (graveyard, mountain, swamp)
+    'gravetree': ('h', 70, 110), 'swamptree': ('h', 80, 125), 'crypt': ('w', 70, 95), 'cryptwall': ('w', 45, 70),
+    'grave': ('w', 30, 52), 'ironfence_up': ('w', 30, 56), 'ironfence_down': ('w', 30, 56), 'planks': ('w', 30, 60),
+    'crag': ('w', 50, 80), 'rockblock': ('w', 20, 64), 'rockslab': ('w', 30, 52), 'rotlog': ('w', 30, 62),
+    'stalagmite': ('h', 40, 64),
 }
 SMALL = ('w', 8, 45)  # every other prop category
 MAX_PX, MIN_SHARP, MAX_SEMI = 1.6, 0.18, 0.02

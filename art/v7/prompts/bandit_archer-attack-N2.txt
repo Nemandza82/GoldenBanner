@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bandit archer walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the bandit archer, including his shooting frames. Image 3 shows our bandit archer doing this exact shot seen from the FRONT (aimed at the camera): draw the SAME shot seen from BEHIND, aimed straight away from the camera.
+
+Draw ONE row of 4 frames: the bandit archer's BOW SHOT, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: feet planted, back to the viewer, the bow raised in front of the body (hidden), nocking an arrow;
+frame 2: drawing: both elbows rise, the bow (only its upper and lower tips show above the head and below the hip) points straight AWAY from the viewer;
+frame 3: FULL DRAW aimed straight away from the viewer, up the screen: we see the back, the bow stands vertical in the CENTER in front of the body (its tips stick out above the head and below), the drawing elbow sticks out to the side at shoulder height;
+frame 4: release: the drawing hand flicks back beside the head, the bow still centered in front of the body.
+This is a shot straight AWAY from the camera: the bow is never held out to the left or right side and the arrow never points left or right. Symmetric back view like image 1: hood, cloak and quiver centered, no face. In frames 2-4 the bow is a vertical line in the MIDDLE, hidden behind the head and back except its two tips; nothing sticks out sideways except the drawing elbow.
+Same bandit archer, same size, design and colors as image 1 (bandit archer with an olive-green hood, dark red tunic, brown leather jerkin, quiver on his back, wooden longbow). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

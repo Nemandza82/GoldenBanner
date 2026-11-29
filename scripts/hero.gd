@@ -434,7 +434,7 @@ func _most_wounded(max_dist: float) -> Hero:
 
 
 func _heal(h: Hero) -> void:
-	var amount := (float(def["heal"]) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * feat_prod("heal_mult")
+	var amount := (float(def["heal"]) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * bonus_prod("heal_mult")
 	h.hp = minf(h.max_hp, h.hp + amount)
 	# Prayer of Healing: everyone near the patient; Mend: herself too.
 	var mass := _mass_radius()
@@ -771,6 +771,23 @@ func refresh_combat_stats() -> void:
 	armor = bonus_sum("armor") + Config.ARMOR_PER_EPIC_LEVEL * maxi(0, level - Config.EPIC_FROM_LEVEL + 1)
 
 
+## Product of a multiplier over features and guild abilities (heal_mult).
+func bonus_prod(key: String) -> float:
+	var p := feat_prod(key)
+	for a: Dictionary in abilities.values():
+		p *= float(a.get(key, 1.0))
+	return p
+
+
+## Smallest positive value over features and guild abilities (meteor_every), 0 if none.
+func bonus_min(key: String) -> float:
+	var m := feat_min(key)
+	for a: Dictionary in abilities.values():
+		if a.has(key) and (m == 0.0 or float(a[key]) < m):
+			m = float(a[key])
+	return m
+
+
 ## A dynamic effect summed over the hero's features AND its guild's abilities (new-style keys
 ## only: armor, dmg_bonus, charge_bonus, rage_bonus, aura_heal, kill_heal).
 func bonus_sum(key: String) -> float:
@@ -856,6 +873,15 @@ func _find_bounty() -> Entity:
 			var e := n as Entity
 			if e == null or not e.is_alive() or e.bounty <= 0:
 				continue
+			# A lair guarded by its boss: the reward pulls heroes to the boss instead.
+			if e is Building and (e as Building).guarded():
+				var boss := (e as Building).living_boss()
+				if boss == null or not boss.is_targetable():
+					continue
+				var bounty := e.bounty
+				e = boss
+				if e.bounty < bounty:
+					e.set_meta("lair_bounty", bounty)
 			var others := _pursuers(e)
 			if others >= int(Config.MAX_PURSUERS[group]) and goal != e:
 				continue
@@ -866,7 +892,8 @@ func _find_bounty() -> Entity:
 			var factor := hurt
 			if e is Monster and e.hp < hp * 0.5:
 				factor = maxf(factor, 0.8)  # a weak target is fine even when hurt
-			var score := e.bounty * bias / (dist + Config.BOUNTY_DISTANCE_BIAS) * factor / (1.0 + others)
+			var reward := maxi(e.bounty, int(e.get_meta("lair_bounty", 0)))
+			var score := reward * bias / (dist + Config.BOUNTY_DISTANCE_BIAS) * factor / (1.0 + others)
 			if score > best_score:
 				best_score = score
 				best = e
@@ -898,7 +925,7 @@ func _nearest_known_den(max_dist: float) -> Entity:
 	var best_d := max_dist
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var b := n as Building
-		if b.is_alive() and b.discovered:
+		if b.is_targetable() and b.discovered:
 			var d := global_position.distance_to(b.global_position) - b.radius
 			if d < best_d:
 				best_d = d
@@ -919,11 +946,11 @@ func _find_shopping() -> Building:
 		if b.kind == "blacksmith" and b.is_ready() and (smith == null or _closer(b, smith)):
 			smith = b
 	if smith == null:
-		return null
+		return _service_place()
 	for slot: String in ["weapon", "armor"]:
 		if not next_gear(slot, int(smith.stats["gear_tier"])).is_empty():
 			return smith
-	return null
+	return _service_place()
 
 
 func _nearest_ready(kind: String) -> Building:
@@ -997,11 +1024,85 @@ func next_potion(tier: int) -> Dictionary:
 func next_gear(slot: String, tier: int) -> Dictionary:
 	var next_tier: int = gear[slot] + 1
 	var items: Array = Config.GEAR[slot]
-	if next_tier <= tier and next_tier <= items.size():
+	if next_tier <= items.size():
 		var item: Dictionary = items[next_tier - 1]
-		if gold >= int(item["cost"]):
+		if int(item.get("smith", next_tier)) <= tier and level >= int(item.get("hero_level", 1)) and gold >= int(item["cost"]):
 			return item
 	return {}
+
+
+# --- Buffs and services (gold sinks) ------------------------------------------------------
+
+## Active buffs: id -> {"until": t, "dmg", "armor", "taken"}; also when a service was last used.
+var buffs: Dictionary = {}
+var service_used: Dictionary = {}
+
+
+func buff_sum(key: String) -> float:
+	var s := 0.0
+	for b: Dictionary in buffs.values():
+		if Game.elapsed < float(b["until"]):
+			s += float(b.get(key, 0.0))
+	return s
+
+
+func buff_prod(key: String) -> float:
+	var p := 1.0
+	for b: Dictionary in buffs.values():
+		if Game.elapsed < float(b["until"]):
+			p *= float(b.get(key, 1.0))
+	return p
+
+
+## Price of a service (Config.SERVICES) for this hero.
+func service_cost(id: String) -> int:
+	var s: Dictionary = Config.SERVICES[id]
+	return int(s["cost"]) + int(s.get("cost_per_level", 0)) * level
+
+
+## Would this hero buy service `id` now (affordable with reserve, not active, its kind of hero)?
+func wants_service(id: String) -> bool:
+	var s: Dictionary = Config.SERVICES[id]
+	if s.get("who", "") == "greedy" and greed < Config.LOOT_GREEDY:
+		return false
+	if def.get("no_gold", false):
+		return false
+	if gold < service_cost(id) * float(s.get("reserve", 2.0)):
+		return false
+	if buffs.has(id) and Game.elapsed < float(buffs[id]["until"]):
+		return false
+	if Game.elapsed - float(service_used.get(id, -1000.0)) < float(s.get("cooldown", 0.0)):
+		return false
+	if float(s.get("heal", 0.0)) > 0.0 and not s.has("buff") and hp >= max_hp * 0.9:
+		return false
+	return true
+
+
+## Applies a bought service's effect.
+func use_service(id: String) -> void:
+	var s: Dictionary = Config.SERVICES[id]
+	service_used[id] = Game.elapsed
+	if s.has("buff"):
+		var b: Dictionary = (s["buff"] as Dictionary).duplicate()
+		b["until"] = Game.elapsed + float(b.get("time", 60.0))
+		buffs[id] = b
+	if s.has("xp"):
+		gain_xp(float(s["xp"]) * level)
+	if s.has("heal"):
+		hp = minf(max_hp, hp + max_hp * float(s["heal"]))
+	Game.float_text(global_position + Vector2(0, -64), s["name"], Color(0.85, 0.8, 1.0))
+
+
+## A building offering a service this hero wants now, or null.
+func _service_place() -> Building:
+	for id: String in Config.SERVICES:
+		if not wants_service(id):
+			continue
+		var s: Dictionary = Config.SERVICES[id]
+		var b: Building = home if s["where"] == "home" else _nearest_ready(s["where"])
+		if is_instance_valid(b) and b.is_ready() and b.level >= int(s.get("min_level", 1)):
+			return b
+	return null
 
 
 func quip(text: String) -> void:
@@ -1014,7 +1115,7 @@ func quip(text: String) -> void:
 # --- Combat -----------------------------------------------------------------------------
 
 func attack_damage(t: Entity) -> float:
-	var d := damage * (1.0 + float(_expertise()[1]) + bonus_sum("dmg_bonus"))
+	var d := damage * (1.0 + float(_expertise()[1]) + bonus_sum("dmg_bonus") + buff_sum("dmg"))
 	# Berserker rage: more damage the more wounded (+rage x missing HP fraction).
 	var rage: float = def.get("rage", 0.0)
 	if rage > 0.0:
@@ -1069,16 +1170,16 @@ func hit(t: Entity) -> void:
 			d *= 2.0
 		var splash := float(def.get("aoe", 0.0))
 		if splash > 0.0:
-			splash += feat_sum("aoe_bonus")
+			splash += bonus_sum("aoe_bonus")
 		_casts += 1
-		var every := int(feat_min("meteor_every"))
+		var every := int(bonus_min("meteor_every"))
 		if every > 0 and _casts % every == 0:
 			d *= 3.0
 			splash *= 2.0
 		var p := shoot(t, d)
 		p.splash = splash
 		# Multishot / Spark / Chain Fire: more missiles at other foes in range.
-		var more := int(feat_sum("targets"))
+		var more := int(feat_sum("targets") + bonus_sum("extra_arrows"))
 		for n in get_tree().get_nodes_in_group("monsters"):
 			if more <= 0:
 				break
@@ -1129,14 +1230,18 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		dodge += Config.UNBREAKABLE_CHANCE
 	if features.has("camouflage") and attacker is Unit and not (attacker as Unit).ranged:
 		dodge += 0.15
-	dodge += feat_sum("dodge")
+	dodge += bonus_sum("dodge")
 	if randf() < dodge:
 		Game.float_text(global_position + Vector2(0, -58), "Dodge", Color(0.8, 0.9, 1.0))
 		return
 	if features.has("tough") and not pierce:
 		amount *= Config.TOUGH_DAMAGE_TAKEN
-	if not pierce and current_armor() > 0.0:
-		amount = Unit.after_armor(amount, current_armor())
+	if Game.elapsed < vuln_until:
+		amount *= 1.0 + vuln_mult
+	amount *= buff_prod("taken")
+	var arm := current_armor() + buff_sum("armor")
+	if not pierce and arm > 0.0:
+		amount = Unit.after_armor(amount, arm)
 	# Berserker's Undying: once per fight a killing blow leaves it at 1 HP.
 	if hp - amount <= 0.0 and bonus_sum("undying") > 0.0 and not _undying_used:
 		_undying_used = true

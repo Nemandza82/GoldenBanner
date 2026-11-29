@@ -1,0 +1,8 @@
+Image 1 shows our concept objects. Images after the first are our concept art: they define the exact style (dark medieval pixel art, moody muted desaturated colors, crisp pixel clusters, dark outlines like the concept objects), lit from the front-right (light comes from the lower right, shaded sides face up-left), high three-quarter isometric camera like a strategy game (same camera as the buildings in our concept).
+Layout: draw every object separately on a flat pure bright green (#00FF00) background, with wide green gaps between objects, nothing touching, nothing cut by the image edge. No cast shadows on the green, no ground patches under the objects (except where stated), no text, no labels, no grid lines, no frame. No green-screen colored pixels inside the objects (use olive and dark muted greens for plants, never bright pure green). No purple haze, no glow on the background.
+Draw a sprite sheet of separate mountain cave props, arranged in rows:
+row 1: three clusters of grey limestone stalagmites rising from the ground (one big cluster, one medium, one tall single spire with small ones), two small stalagmite stubs,
+row 2: four square-cut blocky grey cliff rock chunks with flat tops and a little olive moss (sizes from big to small, like the concept rocks), one flat rock slab,
+row 3: three clusters of pale blue-grey crystals growing from rock (small), three clusters of orange cave mushrooms (small),
+row 4: three piles of cave mouth rubble and broken rocks (low, wide, lying on the ground), three scatters of small gravel and pebbles (flat on the ground),
+row 5: one skull and bones pile on rock (flat), one small dry mountain shrub, one dead dry branch lying flat, one small mountain fern.

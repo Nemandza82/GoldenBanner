@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our Bog Mother walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the Bog Mother.
+
+Draw ONE row of 4 frames: the Bog Mother's CLAW SWIPE, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: she rises up, both long clawed arms lifted to the sides;
+frame 2: she lunges forward away from the viewer, arms swinging forward;
+frame 3: she rakes both claws down in front of her at full reach (arms partly hidden by her body);
+frame 4: she pulls back, hunched, arms low.
+Symmetric BACK view in all 4 frames like image 1: mossy mantle with mushrooms and antlers centered; never turned left or right, no face, no side profile.
+Same Bog Mother, same size, design and colors as image 1 (huge mossy swamp matriarch, hunched, mossy mantle with orange mushrooms, antler branches, grey hair, long clawed arms, rags). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

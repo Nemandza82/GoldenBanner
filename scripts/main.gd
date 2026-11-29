@@ -68,6 +68,10 @@ var _probe_boss: String = ""
 ## --resume-file=<path>: resume it directly).
 var _resume: Dictionary = {}
 var _suspend_file: String = ""
+## True once this match was written by suspend() (Save & Quit / window close); Autosave keeps it.
+var suspended := false
+const SimLodScript := preload("res://scripts/sim_lod.gd")
+const AutosaveScript := preload("res://scripts/autosave.gd")
 var _suspend_at: float = -1.0
 ## Test hook --roster: open the hero roster (for screenshots).
 var _open_roster: bool = false
@@ -245,6 +249,14 @@ func _ready() -> void:
 	var fog_view := FogView.new()
 	add_child(fog_view)
 	fog_view.setup(Game.fog)
+	# Big maps: far monsters sleep (scripts/sim_lod.gd). Every match: periodic autosave.
+	if SimLodScript.wanted(Game.world_rect):
+		var lod: Node = SimLodScript.new()
+		lod.name = "SimLod"
+		add_child(lod)
+	var autosave: Node = AutosaveScript.new().setup(self)
+	autosave.name = "Autosave"
+	add_child(autosave)
 
 	ring = BuildRing.new()
 	ring.center = castle.global_position
@@ -531,6 +543,7 @@ func suspend() -> bool:
 		return false
 	var path := _suspend_file if _suspend_file != "" else Session.suspend_path()
 	var ok := SaveGame.save(self, path)
+	suspended = ok
 	print("SUSPENDED %s -> %s" % [_snapshot(), path])
 	return ok
 
@@ -1062,6 +1075,8 @@ func _autoplay_tick() -> void:
 		var spot := _unexplored_spot()
 		if spot.x == INF:
 			spot = _follow_wolf_spot()
+		if spot.x == INF:
+			spot = _any_unexplored_spot()
 		if spot.x != INF:
 			kingdom.try_place_flag(spot)
 			var flags := get_tree().get_nodes_in_group("flags")
@@ -1125,6 +1140,32 @@ func _unexplored_spot() -> Vector2:
 		if d < best_d:
 			best_d = d
 			best = p
+	return best
+
+
+## Last resort for the bot's exploring: the walkable unexplored spot nearest to the castle
+## (scanned on a coarse grid), so a den hidden in a forgotten corner is found eventually.
+func _any_unexplored_spot() -> Vector2:
+	var best := Vector2(INF, INF)
+	var best_d := INF
+	var r := Game.world_rect.grow(-60.0)
+	var step := 96.0
+	var y := r.position.y
+	while y < r.end.y:
+		var x := r.position.x
+		while x < r.end.x:
+			var p := Vector2(x, y)
+			if not Game.fog.is_explored(p) and Game.is_open(Game.cell_of(p)):
+				var d := p.distance_to(castle.global_position)
+				var taken := false
+				for f in get_tree().get_nodes_in_group("flags"):
+					if (f as Node2D).global_position.distance_to(p) < 300.0:
+						taken = true
+				if not taken and d < best_d:
+					best_d = d
+					best = p
+			x += step
+		y += step
 	return best
 
 
@@ -1195,7 +1236,7 @@ func _result_stats() -> String:
 		float(st.get("switches", 0)) / mm, float(st.get("hero_switches", 0)) / hm,
 		float(st.get("retargets", 0)) / mm, float(st.get("hero_retargets", 0)) / hm,
 		" (no cadence)" if Unit.cadence_off else ""]
-	return rate + Monster.stats_text() + " killers=%s " % str(Game.stats.get("hero_killers", {})) + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
+	return rate + Monster.stats_text() + " killers=%s hero_spent=%d " % [str(Game.stats.get("hero_killers", {})), int(Game.stats.get("hero_spent", 0.0))] + _hero_levels() + " castle_lv=%d looted=%d bags=%d" % [kingdom.castle_level(), int(Game.stats.get("looted", 0)),
 			get_tree().get_nodes_in_group("loot").size()] + " castle=%d%% dens_left=%d heroes=%d recruited=%d hero_deaths=%d kills=%d income=%d taxes=%d gold=%d" % [
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
@@ -1450,7 +1491,7 @@ func _run_roster2_probe() -> void:
 ## simultaneous-damage simulation on their expected numbers (focus fire, extra targets spill
 ## over, armor and dodge applied), so it shows the Lanchester balance, not AI behaviour.
 func _run_power_probe() -> void:
-	var classes: Array[String] = ["warrior", "rogue", "ranger", "priestess", "mage"]
+	var classes: Array[String] = ["warrior", "rogue", "ranger", "priestess", "mage", "monk", "knight", "berserker"]
 	var dummy := Monster.new().setup("wolf", 1, null)
 	dummy.position = Vector2(-90000, -90000)
 	dummy.process_mode = Node.PROCESS_MODE_DISABLED
@@ -1712,6 +1753,10 @@ func _place_boss_lair(layout: MapLayout) -> void:
 		# Per boss lair overrides (map info "boss_dens": {kind: {...}}, e.g. a campaign boss_level).
 		far.merge((Game.map_info.get("boss_dens", {}) as Dictionary).get(kind, {}), true)
 		far["name"] = Config.LAIRS[kind]["name"]
+		# Random maps: the boss level follows the difficulty (campaign maps set "boss_level").
+		if Game.skirmish and not far.has("boss_level"):
+			var diff := int(Game.map_info.get("difficulty", Difficulty.NORMAL))
+			far["boss_level"] = int(Config.BOSS_LEVEL_BY_DIFFICULTY[clampi(diff, 0, Config.BOSS_LEVEL_BY_DIFFICULTY.size() - 1)])
 		print("boss lair: %s at %s" % [kind, far["pos"]])
 
 

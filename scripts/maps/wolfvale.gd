@@ -18,11 +18,11 @@ static func info() -> Dictionary:
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		"boss": "wolf_king_den",
-		"boss_den": {"lair_level": 2, "spawn_interval": 16.0, "max_alive": 2}, # HP and levels: the replaced den x lair level
+		"boss_den": {"lair_level": 2, "spawn_interval": 16.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den x lair level
 		# Hard: more lairs and mixed packs from several sides (a fresh kingdom must still survive).
 		"raids": {"first": 330.0, "interval": 160.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.6,
 			"pack": ["wolf", "dire_wolf", "wolf", "wild_boar", "giant_leech", "wolf"], "size_cap": 11},
-		"grace_period": 130.0,
+		"grace_period": 180.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 2,
 		"buildings": Config.BUILD_ORDER.duplicate(), # everything
@@ -40,16 +40,16 @@ static func generate(kit: MapGen) -> void:
 	# The first entry takes the farthest spot and becomes the Wolf King's den; the second (an
 	# elite dire den) the next farthest.
 	var dens := kit.place_dens([
-		{"kind": "wolf", "spawn_interval": 20.0, "max_alive": 2, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Dire Den", "lair_level": 2, "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 24.0,
+		{"kind": "wolf", "spawn_interval": 28.0, "max_alive": 1, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "name": "Dire Den", "lair_level": 2, "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 33.0,
 			"max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "name": "Howling Den", "enemies": ["wolf", "dire_wolf"], "spawn_interval": 22.0,
-			"max_alive": 2, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Sacred Grove", "lair": "sacred_grove", "spawn_interval": 26.0,
-			"max_alive": 2, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "name": "Howling Den", "enemies": ["wolf", "dire_wolf"], "spawn_interval": 30.0,
+			"max_alive": 1, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "name": "Sacred Grove", "lair": "sacred_grove", "spawn_interval": 36.0,
+			"max_alive": 1, "min_level": 1, "max_level": 2},
 		{"kind": "swamp", "name": "Drowned Fen", "lair": "swamp_lair", "enemies": ["drowner", "giant_leech", "toad", "giant_leech"],
-			"spawn_interval": 26.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "spawn_interval": 22.0, "max_alive": 2, "min_level": 1, "max_level": 1},
+			"spawn_interval": 36.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "spawn_interval": 30.0, "max_alive": 1, "min_level": 1, "max_level": 1},
 	], {"min_from_castle": kit.u(115), "min_from_dens": kit.u(85), "first_spawn": 10.0, "path_width": kit.u(22)})
 	kit.farthest_to_first(2)
 

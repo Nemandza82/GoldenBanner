@@ -1,0 +1,5 @@
+Image 1 is our meadow grass texture (match its pixel scale, crispness and value range), image 2 shows terrain tiles from our concept art, image 3 is a concept scene: together they define the art style (dark medieval pixel art, moody dusk light, muted desaturated colors, crisp pixel clusters, no outlines on ground texture).
+Paint ONE seamless, tileable ground texture filling the whole square image edge to edge, seen from a high three-quarter top-down game camera, evenly lit (no vignette, no light spot, no cast shadows), flat ground only (no raised blocks, no objects taller than ground level), no text, no frame, no border.
+
+STRICT PIXEL ART SCALE: this texture is 256x256 game pixels drawn enlarged exactly 4x, so every art pixel is a crisp hard-edged 4x4 block of image pixels (no blur, no soft gradients, no anti-aliasing). A standing human is about 58 game pixels tall, so details must be tiny.
+Texture: mountain scree and gravel ground: dense small angular grey and grey-brown stones (2-6 art pixels each) on dark brown earth, a few slightly bigger flat stones, very few tiny dry grass blades. Like the gravel tile of image 2 but darker.

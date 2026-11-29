@@ -85,7 +85,8 @@
  "bones": [
   "bones_0",
   "bones_1",
-  "bones_2"
+  "bones_2",
+  "cavebones_0"
  ],
  "skull": [
   "skull_0",
@@ -296,5 +297,164 @@
  ],
  "mooring": [
   "mooring_0"
+ ],
+ "tomb": [
+  "tomb_0",
+  "tomb_1",
+  "tomb_2",
+  "tomb_3",
+  "tomb_4"
+ ],
+ "crypt": [
+  "crypt_0"
+ ],
+ "cryptwall": [
+  "cryptwall_0"
+ ],
+ "coffin": [
+  "coffin_0"
+ ],
+ "grave": [
+  "grave_0"
+ ],
+ "ironfence_down": [
+  "ironfence_0"
+ ],
+ "ironfence_up": [
+  "ironfence_1"
+ ],
+ "ironfence_broken": [
+  "ironfence_2"
+ ],
+ "gatepost": [
+  "gatepost_0"
+ ],
+ "candles": [
+  "candles_0",
+  "candles_1",
+  "candles_2"
+ ],
+ "skullpile": [
+  "skullpile_0",
+  "skullpile_1"
+ ],
+ "heather": [
+  "heather_1",
+  "heather_2"
+ ],
+ "deadgrass": [
+  "deadgrass_0",
+  "deadgrass_1"
+ ],
+ "deadleaves": [
+  "deadleaves_0"
+ ],
+ "crag": [
+  "crag_0"
+ ],
+ "stalagmite": [
+  "stalagmite_0",
+  "stalagmite_1"
+ ],
+ "stalagmite_s": [
+  "stalagmite_2"
+ ],
+ "rockblock": [
+  "rockblock_0",
+  "rockblock_1",
+  "rockblock_2",
+  "rockblock_3"
+ ],
+ "rockslab": [
+  "rockslab_0"
+ ],
+ "crystals": [
+  "crystals_0",
+  "crystals_1",
+  "crystals_2"
+ ],
+ "cavemush": [
+  "cavemush_0",
+  "cavemush_1",
+  "cavemush_2"
+ ],
+ "rubble": [
+  "rubble_0",
+  "rubble_1",
+  "rubble_2"
+ ],
+ "scree": [
+  "scree_0",
+  "scree_1"
+ ],
+ "mtshrub": [
+  "mtshrub_0"
+ ],
+ "deadbranch": [
+  "deadbranch_0"
+ ],
+ "cattails": [
+  "cattails_0",
+  "cattails_1",
+  "cattails_2"
+ ],
+ "marshgrass": [
+  "marshgrass_0",
+  "marshgrass_1"
+ ],
+ "boglily": [
+  "boglily_0",
+  "boglily_1",
+  "boglily_2",
+  "boglily_3"
+ ],
+ "duckweed": [
+  "duckweed_0",
+  "duckweed_1"
+ ],
+ "rotlog": [
+  "rotlog_0",
+  "rotlog_1"
+ ],
+ "rotstump": [
+  "rotstump_0"
+ ],
+ "roots": [
+  "roots_0"
+ ],
+ "planks": [
+  "planks_0",
+  "planks_1",
+  "planks_2"
+ ],
+ "boglantern": [
+  "boglantern_0",
+  "boglantern_1"
+ ],
+ "totem": [
+  "totem_0"
+ ],
+ "swampmush": [
+  "swampmush_0",
+  "swampmush_1",
+  "swampmush_2"
+ ],
+ "bogstone": [
+  "bogstone_0"
+ ],
+ "bogskull": [
+  "bogskull_0"
+ ],
+ "gravetree": [
+  "gravetree_0",
+  "gravetree_1",
+  "gravetree_2",
+  "gravetree_3"
+ ],
+ "swamptree": [
+  "swamptree_0",
+  "swamptree_1",
+  "swamptree_2",
+  "swamptree_3"
  ]
 }

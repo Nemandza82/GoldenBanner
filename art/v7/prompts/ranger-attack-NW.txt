@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our ranger walking, facing NORTH-WEST, away from the viewer toward the upper left (three-quarter back view: we see the back and the left side, the face is hidden) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the ranger, including her bow-shooting frames.
+
+Draw ONE row of 4 frames: the ranger's BOW SHOT, facing NORTH-WEST, away from the viewer toward the upper left (three-quarter back view: we see the back and the left side, the face is hidden) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: feet planted, nocking an arrow, the bow held low in front;
+frame 2: raises the bow and starts drawing, the bow arm reaching toward the UPPER LEFT (away from the viewer and to the left);
+frame 3: FULL DRAW aimed toward the UPPER LEFT (away from the viewer and to the left): the bow arm extended toward the UPPER LEFT (away from the viewer and to the left), the arrow points toward the UPPER LEFT (away from the viewer and to the left), the drawing hand at the cheek;
+frame 4: release: the arrow is gone, the string straight, the bow arm still extended toward the UPPER LEFT (away from the viewer and to the left).
+Three-quarter BACK view like image 1: we see her back, cloak and quiver and her left side, no face; the bow arm reaches up-left and away from us, partly hidden, the bow foreshortened. Not a side profile.
+Same ranger, same size, design and colors as image 1 (hooded woman ranger: moss-green hooded cloak, dark brown leather armor, quiver of arrows on her back, wooden longbow). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

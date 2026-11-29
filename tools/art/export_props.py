@@ -119,6 +119,54 @@ PROPS = {
         'puddle_2': ('puddle', [27, 24, 31], 'w', 44), 'puddle_3': ('puddle', [28, 23, 32], 'w', 56),
         'driftwood_0': ('driftwood', [33], 'w', 40), 'mooring_0': ('mooring', [34], 'h', 26),
     },
+    # 2026-11-29 biomes (graveyard, mountain cave, swamp; docs/ART-STANDARD.md "Biomi")
+    'graveyard': {
+        'tomb_0': ('tomb', [0], 'h', 30), 'tomb_1': ('tomb', [1], 'h', 34), 'tomb_2': ('tomb', [2], 'h', 34),
+        'tomb_3': ('tomb', [3], 'h', 30), 'tomb_4': ('tomb', [4], 'h', 22),
+        'crypt_0': ('crypt', [5], 'w', 84), 'cryptwall_0': ('cryptwall', [6], 'w', 62),
+        'coffin_0': ('coffin', [7], 'w', 38), 'grave_0': ('grave', [8, 9, 10], 'w', 46),
+        'ironfence_0': ('ironfence_down', [11], 'w', 52), 'ironfence_1': ('ironfence_up', [12], 'w', 52),
+        'ironfence_2': ('ironfence_broken', [13], 'w', 42), 'gatepost_0': ('gatepost', [14], 'h', 40),
+        'candles_0': ('candles', [18], 'w', 11), 'candles_1': ('candles', [19], 'w', 13), 'candles_2': ('candles', [24], 'w', 11),
+        'skullpile_0': ('skullpile', [20], 'w', 22), 'skullpile_1': ('skullpile', [25], 'w', 22),
+        'heather_1': ('heather', [34], 'w', 24), 'heather_2': ('heather', [35], 'w', 26),
+        'deadgrass_0': ('deadgrass', [36], 'w', 20), 'deadgrass_1': ('deadgrass', [37], 'w', 22),
+        'deadleaves_0': ('deadleaves', [38], 'w', 30),
+    },
+    'mountain': {
+        'crag_0': ('crag', [0], 'w', 70),
+        'stalagmite_0': ('stalagmite', [1], 'h', 54), 'stalagmite_1': ('stalagmite', [2], 'h', 58),
+        'stalagmite_2': ('stalagmite_s', [3], 'h', 16),
+        'rockblock_0': ('rockblock', [6], 'w', 60), 'rockblock_1': ('rockblock', [7], 'w', 56),
+        'rockblock_2': ('rockblock', [8], 'w', 40), 'rockblock_3': ('rockblock', [9], 'w', 24),
+        'rockslab_0': ('rockslab', [10], 'w', 48),
+        'crystals_0': ('crystals', [11], 'w', 18), 'crystals_1': ('crystals', [12], 'w', 18), 'crystals_2': ('crystals', [13], 'w', 15),
+        'cavemush_0': ('cavemush', [14], 'w', 14), 'cavemush_1': ('cavemush', [15], 'w', 14), 'cavemush_2': ('cavemush', [16], 'w', 12),
+        'rubble_0': ('rubble', [20], 'w', 40), 'rubble_1': ('rubble', [21], 'w', 32), 'rubble_2': ('rubble', [23], 'w', 24),
+        'scree_0': ('scree', [24, 29], 'w', 30), 'scree_1': ('scree', [25, 30, 27], 'w', 24),
+        'cavebones_0': ('bones', [32, 33], 'w', 34),
+        'mtshrub_0': ('mtshrub', [34], 'w', 22), 'deadbranch_0': ('deadbranch', [35], 'w', 40),
+    },
+    'swamp': {
+        'cattails_0': ('cattails', [0], 'h', 36), 'cattails_1': ('cattails', [1], 'h', 33), 'cattails_2': ('cattails', [2], 'h', 30),
+        'marshgrass_0': ('marshgrass', [4], 'h', 15), 'marshgrass_1': ('marshgrass', [5], 'h', 14),
+        'boglily_0': ('boglily', [8], 'w', 34), 'boglily_1': ('boglily', [9], 'w', 30),
+        'boglily_2': ('boglily', [6], 'w', 26), 'boglily_3': ('boglily', [10], 'w', 16),
+        'duckweed_0': ('duckweed', [7], 'w', 30), 'duckweed_1': ('duckweed', [11], 'w', 24),
+        'rotlog_0': ('rotlog', [12], 'w', 58), 'rotlog_1': ('rotlog', [13], 'w', 52),
+        'rotstump_0': ('rotstump', [14], 'w', 40), 'roots_0': ('roots', [15], 'w', 42),
+        'planks_0': ('planks', [16], 'w', 56), 'planks_1': ('planks', [17], 'w', 56), 'planks_2': ('planks', [18], 'w', 42),
+        'boglantern_0': ('boglantern', [19], 'h', 44), 'boglantern_1': ('boglantern', [20], 'h', 42),
+        'totem_0': ('totem', [21], 'h', 40),
+        'swampmush_0': ('swampmush', [22], 'w', 18), 'swampmush_1': ('swampmush', [23], 'w', 14), 'swampmush_2': ('swampmush', [24], 'w', 12),
+        'bogstone_0': ('bogstone', [25], 'w', 26), 'bogskull_0': ('bogskull', [28, 29, 30], 'w', 26),
+    },
+    'biome_trees': {
+        'gravetree_0': ('gravetree', [0], 'h', 106), 'gravetree_1': ('gravetree', [1], 'h', 96),
+        'gravetree_2': ('gravetree', [2], 'h', 100), 'gravetree_3': ('gravetree', [3], 'h', 74),
+        'swamptree_0': ('swamptree', [4], 'h', 120), 'swamptree_1': ('swamptree', [5], 'h', 110),
+        'swamptree_2': ('swamptree', [6], 'h', 118), 'swamptree_3': ('swamptree', [7], 'h', 92),
+    },
 }
 
 # Sheets drawn brighter than the game: one tone_match over the whole sheet (all props of a
@@ -128,10 +176,16 @@ TONE = {
     'nature': dict(strength=0.65, ref='terrain', sat=0.85),
     'village': dict(strength=0.45, ref='terrain', sat=0.9),
     'water': dict(strength=0.5, ref='terrain', sat=0.85),
+    # Biome sheets: the concepts have a purple haze (graveyard) and light stone (cave).
+    'graveyard': dict(strength=0.6, ref='terrain', sat=0.8),
+    'mountain': dict(strength=0.7, ref='terrain', sat=0.7),
+    'swamp': dict(strength=0.55, ref='terrain', sat=0.85),
+    'biome_trees': dict(strength=0.55, ref='terrain', sat=0.85),
 }
 # RGB gain after the tone match: plants sit near the value of the old bushes and pines
 # (Lab L ~15-20), stones a little brighter.
-GAIN = {'veg': 0.92, 'nature': 0.85, 'village': 0.88, 'water': 0.85}
+GAIN = {'veg': 0.92, 'nature': 0.85, 'village': 0.88, 'water': 0.85,
+        'graveyard': 0.85, 'mountain': 0.8, 'swamp': 0.85, 'biome_trees': 0.85}
 
 
 # The AI drew the conifers teal (hue ~75, sat ~140 in OpenCV HSV); the concept pines are

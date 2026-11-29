@@ -19,7 +19,7 @@ static func info() -> Dictionary:
 		# Easy, but the packs now raid the town (see Kingdom._update_raids).
 		"raids": {"first": 210.0, "interval": 140.0, "size": 4, "growth": 2, "level": 1, "level_growth": 0.7,
 			"pack": ["wolf", "wolf", "dire_wolf", "wolf", "wild_boar"], "size_cap": 10},
-		"grace_period": 80.0,
+		"grace_period": 100.0,
 		"den_growth_interval": 160.0,
 		"den_growth_cap": 1,
 		# Cumulative unlocks: map 1 + Rangers' Guild, Monastery, Marketplace.
@@ -37,10 +37,10 @@ static func info() -> Dictionary:
 static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(80))
 	kit.place_dens([
-		{"kind": "wolf", "spawn_interval": 13.0, "max_alive": 4, "max_hp": 500.0, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 14.0, "max_alive": 3,
+		{"kind": "wolf", "spawn_interval": 18.0, "max_alive": 3, "max_hp": 500.0, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 19.0, "max_alive": 2,
 			"max_hp": 450.0, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Boar Thicket", "lair": "sacred_grove", "enemies": ["wild_boar", "wolf"], "spawn_interval": 18.0, "max_alive": 2,
+		{"kind": "wolf", "name": "Boar Thicket", "lair": "sacred_grove", "enemies": ["wild_boar", "wolf"], "spawn_interval": 24.0, "max_alive": 1,
 			"max_hp": 450.0, "min_level": 1, "max_level": 1},
 	], {"min_from_castle": kit.u(140), "first_spawn": 10.0, "path_width": kit.u(22)})
 

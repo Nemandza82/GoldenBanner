@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our monk walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the monk's concept art.
+
+Draw ONE row of 4 frames: the monk's STAFF STRIKE, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: feet planted, he grips the cross staff with both hands and raises it high over his head;
+frame 2: he brings the staff down in a hard overhead blow, away from the viewer (halfway down);
+frame 3: STRIKE: the staff end hits down in front of him at full reach, away from the viewer (mostly hidden by his body, the cross head above his hood);
+frame 4: he pulls the staff back upright beside him, guarding.
+Symmetric BACK view in all 4 frames like image 1: hood and bedroll pack centered; the staff moves straight up and down in front of him, never swung out to the left or right; never a side profile, no face.
+Same monk, same size, design and colors as image 1 (old monk in a cream-white hooded robe with small red crosses, rope belt, big bedroll pack on his back, wooden cross staff). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

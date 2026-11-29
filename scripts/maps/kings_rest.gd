@@ -22,7 +22,9 @@ static func info() -> Dictionary:
 		"boss_den": {"spawn_interval": 32.0, "max_alive": 1}, # HP and levels: the replaced den's
 		# The dragon's level (Config dragon_lair "boss_level" is 28): lower in the campaign finale so
 		# heroes of a fresh kingdom can reach it. A tuning value; raise it with hero carry-over.
-		"boss_dens": {"dragon_lair": {"boss_level": 8}},
+		# Boss levels follow the map's difficulty; the finale dragon gets its own numbers ("boss_stats").
+		"boss_dens": {"bog_mother_lair": {"boss_level": 3},
+			"dragon_lair": {"boss_level": 8, "boss_stats": {"max_hp": 2400.0, "damage": 28.0}}},
 		# Finale: mixed raids from every family.
 		"raids": {"first": 400.0, "interval": 170.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.4,
 			"pack": ["wolf", "bandit", "skeleton", "wolf", "ghoul", "giant_leech", "bandit_archer", "wolf"], "size_cap": 8},
@@ -42,14 +44,14 @@ static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(88))
 	# The first two entries take the farthest spots and become the bosses' lairs.
 	var dens := kit.place_dens([
-		{"kind": "wyvern", "lair": "wyvern_roost", "spawn_interval": 46.0, "max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "swamp", "lair": "swamp_lair", "spawn_interval": 32.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 32.0,
-			"max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "cave_troll"], "spawn_interval": 36.0, "max_alive": 2, "min_level": 1, "max_level": 1},
+		{"kind": "wyvern", "lair": "wyvern_roost", "spawn_interval": 97.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "swamp", "lair": "swamp_lair", "spawn_interval": 44.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 44.0,
+			"max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "cave_troll"], "spawn_interval": 49.0, "max_alive": 1, "min_level": 1, "max_level": 1},
 		{"kind": "graveyard", "name": "King's Barrow", "lair": "graveyard", "enemies": ["skeleton", "ghoul", "wraith"],
-			"spawn_interval": 36.0, "max_alive": 2, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "name": "Sacred Grove", "lair": "sacred_grove", "spawn_interval": 36.0, "max_alive": 2, "min_level": 1, "max_level": 1},
+			"spawn_interval": 49.0, "max_alive": 1, "min_level": 1, "max_level": 1},
+		{"kind": "wolf", "name": "Sacred Grove", "lair": "sacred_grove", "spawn_interval": 49.0, "max_alive": 1, "min_level": 1, "max_level": 1},
 	], {"min_from_castle": kit.u(110), "min_from_dens": kit.u(80), "first_spawn": 10.0, "path_width": kit.u(22)})
 	kit.farthest_to_first(2)
 

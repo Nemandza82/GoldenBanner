@@ -3,6 +3,9 @@ extends SceneTree
 ## screenshots. Usage:
 ##   godot --path . -s res://scripts/terrain_preview.gd -- --out=<file.png> [--cam=x,y,zoom]
 ##     [--size=1280x720] [--nav] [--units] [--map=<id> --seed=N]  (default: demo layout)
+##     [--dens] (lists the lairs and draws their sprites, like the game, without fog)
+##     [--world=S|M|L|XL] (random-map size for --map) [--every=N] (frames per shot, default 6;
+##     big maps stream their props in over a few frames)
 ## Several --cam/--out pairs may be given as --shots=x,y,zoom,file;x,y,zoom,file
 
 var _shots: Array = []
@@ -37,16 +40,27 @@ func _build() -> void:
 	root.add_child(world)
 	var layout: MapLayout = null
 	if args.has("map"):
-		layout = MapGen.generate_map(String(args["map"]), int(args.get("seed", "1")))
+		if args.has("world"):
+			var sizes: Dictionary = root.get_node("Session").get("SIZES")
+			var dims: Vector2 = sizes.get(String(args["world"]).to_upper(), sizes["M"])
+			layout = MapGen.generate_map(String(args["map"]), int(args.get("seed", "1")), dims)
+		else:
+			layout = MapGen.generate_map(String(args["map"]), int(args.get("seed", "1")))
 	var rect: Rect2 = layout.rect() if layout else WorldMap.RECT
 	game.reset(rect, world)
 	var t0 := Time.get_ticks_msec()
 	var terrain := WorldMap.build(world, layout)
 	print("terrain built in %d ms, %d nodes" % [Time.get_ticks_msec() - t0, world.get_child_count() + terrain._decals.get_child_count()])
+	var mats := {}
+	for m in terrain.ids:
+		mats[m] = int(mats.get(m, 0)) + 1
+	print("biomes: dominant=%d sites=%d stats=%s mats=%s" % [terrain.dominant, terrain.sites.size(), str(terrain.stats), str(mats)])
 	if args.has("nav"):
 		_draw_nav(world)
 	if args.has("units"):
 		_add_units(world)
+	if args.has("dens") and layout:
+		_add_dens(world, layout)
 	Lighting.set_daylight(float(args.get("day", str(Lighting.DEFAULT_DAYLIGHT))))
 	_cam = Camera2D.new()
 	world.add_child(_cam)
@@ -71,7 +85,7 @@ func _process(_delta: float) -> bool:
 		var ms := (Time.get_ticks_usec() - t0) / 120000.0
 		var lights := root.find_children("*", "PointLight2D", true, false).size()
 		print("frame %.2f ms (~%d fps), PointLight2D: %d" % [ms, int(1000.0 / ms), lights])
-	if _frames % 6 == 0:
+	if _frames % int(_args.get("every", "6")) == 0:
 		var shot: Array = _shots.pop_front()
 		root.get_texture().get_image().save_png(shot[2])
 		print("saved ", shot[2])
@@ -124,3 +138,43 @@ func _add_units(world: Node2D) -> void:
 		put.call("res://assets/units/warrior/walk_S_0.png", WorldMap.TOWN + Vector2(-120 + i * 70, 200))
 		put.call("res://assets/units/rogue/walk_SE_0.png", Vector2(470 + i * 30, -200 - i * 15))
 		put.call("res://assets/units/wolf/walk_E_0.png", WorldMap.DENS[1] + Vector2(-140 + i * 50, 90))
+
+
+## Lair sprites at the den spots (the farthest dens become the boss lairs, as in main.gd).
+## Reads assets/buildings directly: Building is not usable from a main-loop script.
+func _add_dens(world: Node2D, layout: MapLayout) -> void:
+	var boss: Variant = MapGen.map_info(layout.map_id).get("boss", "")
+	var bosses: Array = boss if boss is Array else ([] if str(boss) in ["", "auto"] else [str(boss)])
+	var order: Array = range(layout.dens.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return (layout.dens[a].pos as Vector2).distance_to(layout.town) > (layout.dens[b].pos as Vector2).distance_to(layout.town))
+	for j in order.size():
+		var d: Dictionary = layout.dens[order[j]]
+		var kind := str(d.get("lair", "lair"))
+		if j < bosses.size():
+			kind = str(bosses[j])
+		var lvl := int(d.get("lair_level", 1))
+		print("den %s (%s) at %s" % [kind, str(d.get("kind", "")), str(d.pos)])
+		var key := ""
+		for l in range(lvl, 0, -1):
+			if ResourceLoader.exists("res://assets/buildings/%s_l%d.png" % [kind, l]):
+				key = "%s_l%d" % [kind, l]
+				break
+		if key == "":
+			key = kind if ResourceLoader.exists("res://assets/buildings/%s.png" % kind) else "lair"
+		var tex: Texture2D = load("res://assets/buildings/%s.png" % key)
+		var m: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/buildings/%s_meta.json" % key))
+		var anchor := Vector2(tex.get_width() / 2.0, tex.get_height() - tex.get_width() * 0.25)
+		var foot := Vector2(tex.get_width() * 0.38, tex.get_width() * 0.19)
+		if m is Dictionary:
+			if (m as Dictionary).has("anchor"):
+				anchor = Vector2(m.anchor[0], m.anchor[1])
+			if (m as Dictionary).has("foot"):
+				foot = Vector2(m.foot[0], m.foot[1])
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.offset = tex.get_size() / 2.0 - anchor
+		s.position = d.pos
+		world.add_child(s)
+		CastShadow.attach(s, {"static": true, "foot": foot, "contact": true})
+		BuildingLights.attach(s, key)

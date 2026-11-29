@@ -175,6 +175,14 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Veličine kao random (S 2752×1536, M 4800×2700, L 9600×5400); L tek posle Faze 2, do tada najveća koja radi.
 - Kasnije: mapa sveta se širi ekspanzijama (novi regioni se otključavaju).
 
+## Balans (odluke po BALANCE-AUDIT-2, 2026-11-29)
+- Bossovi su OBAVEZNI za pobedu (sve jazbine + boss), nivo prema težini mape, razumna nagrada.
+- Pijaca: samo JEDNA po gradu (nadogradnja povećava prihod i robu); druga tek uz ispostavu.
+- Kule: rastuća cena za svaku sledeću (+50%); domet kule ne sme da dohvati jazbinu.
+- Gilda Lv4: +1 mesto I nešto jako (najjača sposobnost klase / bonus herojima gilde).
+- Odvod zlata za heroje: oprema u 5-6 nivoa sa nelinearnim cenama (prati nivoe 1-20), potrošna
+  roba (napici, svitci), usluge (blagoslov, trening, gozba); porez vraća deo kraljevstvu.
+
 ## Logika kripova
 - Podrazumevano je vraćena STARA logika (Config.MONSTER_AI = "classic", 2026-11-29): sa novom
   („natural“) kripovi čuvaju teritoriju i grad napadaju samo talasi, pa su lake mape bile previše

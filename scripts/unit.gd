@@ -55,6 +55,9 @@ var _dot_dps: float = 0.0
 var _dot_src: Entity = null
 var curse_armor: float = 0.0
 var curse_until: float = -1.0
+## Cursed: takes vuln_mult more damage until vuln_until (Bog Hag).
+var vuln_mult: float = 0.0
+var vuln_until: float = -1.0
 ## Test switch (--no-cadence): re-plan every frame with no commitment (the old behaviour), to
 ## measure what the decision cadence saves.
 static var cadence_off: bool = false
@@ -166,6 +169,11 @@ func apply_dot(dps: float, time: float, src: Entity) -> void:
 func apply_curse(arm: float, time: float) -> void:
 	curse_armor = arm
 	curse_until = Game.elapsed + time
+
+
+func apply_vuln(mult: float, time: float) -> void:
+	vuln_mult = mult
+	vuln_until = Game.elapsed + time
 
 
 ## Armor right now (a curse lowers it).

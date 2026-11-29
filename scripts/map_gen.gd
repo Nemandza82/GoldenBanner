@@ -58,6 +58,11 @@ var _clear_circles: Array[Dictionary] = []
 var _clear_lines: Array[Dictionary] = []
 ## Everything that blocks placement: {pos, radius} (obstacles and ponds).
 var _blockers: Array[Dictionary] = []
+## Spatial hash over _blockers (big maps place tens of thousands; a linear scan per placement
+## made layout generation quadratic): bucket -> Array of _blockers indices.
+const _BUCKET := 128.0
+var _bgrid: Dictionary = {}
+var _bmax_r: float = 0.0
 
 
 ## themes: allowed theme names (empty = any).
@@ -286,10 +291,34 @@ func is_clear(pos: Vector2, radius: float) -> bool:
 	for l in _clear_lines:
 		if _distance_to_segment(pos, l["from"], l["to"]) < float(l["half"]) + radius:
 			return false
-	for o in _blockers:
-		if pos.distance_to(o["pos"]) < float(o["radius"]) + radius + OBSTACLE_GAP:
-			return false
-	return true
+	return not _blocked_near(pos, radius + OBSTACLE_GAP)
+
+
+## Adds a placement blocker (and indexes it in the spatial hash).
+func _add_blocker(pos: Vector2, radius: float) -> void:
+	_blockers.append({"pos": pos, "radius": radius})
+	_bmax_r = maxf(_bmax_r, radius)
+	var key := Vector2i((pos / _BUCKET).floor())
+	if not _bgrid.has(key):
+		_bgrid[key] = []
+	(_bgrid[key] as Array).append(_blockers.size() - 1)
+
+
+## True if a blocker overlaps the circle `pos` with radius `extra` (+ the blocker's radius).
+func _blocked_near(pos: Vector2, extra: float) -> bool:
+	var reach := extra + _bmax_r
+	var c0 := Vector2i(((pos - Vector2(reach, reach)) / _BUCKET).floor())
+	var c1 := Vector2i(((pos + Vector2(reach, reach)) / _BUCKET).floor())
+	for by in range(c0.y, c1.y + 1):
+		for bx in range(c0.x, c1.x + 1):
+			var bucket: Variant = _bgrid.get(Vector2i(bx, by))
+			if bucket == null:
+				continue
+			for i: int in bucket:
+				var o: Dictionary = _blockers[i]
+				if pos.distance_to(o["pos"]) < float(o["radius"]) + extra:
+					return true
+	return false
 
 
 static func _distance_to_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
@@ -303,7 +332,7 @@ func add(kind: String, pos: Vector2) -> bool:
 	var r: float = OBSTACLE_RADIUS.get(kind, u(4))
 	if not is_clear(pos, r):
 		return false
-	_blockers.append({"pos": pos, "radius": r})
+	_add_blocker(pos, r)
 	if kind == "pond":
 		layout.water.append({"kind": "pond", "center": pos, "radius": r})
 	else:
@@ -377,7 +406,7 @@ func river(points: PackedVector2Array, width: float) -> void:
 		var b := points[i + 1]
 		var steps := int(a.distance_to(b) / (width * 0.5)) + 1
 		for s in steps + 1:
-			_blockers.append({"pos": a.lerp(b, float(s) / steps), "radius": width * 0.5})
+			_add_blocker(a.lerp(b, float(s) / steps), width * 0.5)
 
 
 # --- Decoration --------------------------------------------------------------------------------
@@ -423,12 +452,7 @@ func scatter(kind: String, count: int) -> void:
 		count = int(count * float(THEME_FLOWERS.get(layout.theme, 1.0)))
 	for _i in count:
 		var pos := random_point(u(6))
-		var blocked := false
-		for o in _blockers:
-			if pos.distance_to(o["pos"]) < float(o["radius"]) + u(1):
-				blocked = true
-				break
-		if not blocked:
+		if not _blocked_near(pos, u(1)):
 			decorate(kind, pos, rng.randf_range(0.7, 1.3))
 
 

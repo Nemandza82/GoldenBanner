@@ -137,6 +137,8 @@ func map_value(key: String, fallback: Variant) -> Variant:
 
 ## Puts `percent` % of an amount heroes spent (tavern, blacksmith) into the treasury.
 func collect_tax(spent: float, percent: float) -> void:
+	# Everything heroes spend passes here (shops, tavern, drinks): counted for balance runs.
+	stats["hero_spent"] = float(stats.get("hero_spent", 0.0)) + spent
 	_tax_buffer += spent * percent / 100.0
 	if _tax_buffer >= 1.0:
 		var whole := int(_tax_buffer)

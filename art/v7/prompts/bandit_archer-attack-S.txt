@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bandit archer walking, facing SOUTH, toward the viewer (front view) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the bandit archer, including his shooting frames.
+
+Draw ONE row of 4 frames: the bandit archer's BOW SHOT, facing SOUTH, toward the viewer (front view) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: feet planted, square to the viewer, the bow held upright in front of the belly, nocking an arrow;
+frame 2: the bow is raised and pushed straight TOWARD THE VIEWER at chest height while the string is drawn: the bow arm points at us, so it looks very short (foreshortened, the fist is in the middle of the chest);
+frame 3: FULL DRAW aimed straight AT THE VIEWER: the bow stands vertical in the CENTER of the body, in front of the chest and chin; the bow-hand fist is in the middle; the drawing hand is at the cheek with that ELBOW raised out to the side at shoulder height; the arrow is seen head-on as a small bright point between the fist and the face;
+frame 4: release: the arrow is gone, the string is straight, the bow still vertical in front of the body, the drawing hand flicks back past the ear.
+This is a shot AT THE CAMERA: the bow is never held out to the left or right side and the arrow never points left or right. Both shoulders and the whole face (behind the bow) stay visible, the body stays square to the viewer like image 1.
+Same bandit archer, same size, design and colors as image 1 (bandit archer with an olive-green hood, dark red tunic, brown leather jerkin, quiver on his back, wooden longbow). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

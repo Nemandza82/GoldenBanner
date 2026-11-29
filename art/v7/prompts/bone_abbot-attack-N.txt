@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bone abbot walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the Bone Abbot.
+
+Draw ONE row of 4 frames: the bone abbot's STAFF STRIKE, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it, never show a side profile):
+frame 1: he lifts the bell staff high above his head with both bony hands, the bells swinging;
+frame 2: he swings the staff down hard toward the facing direction (halfway down);
+frame 3: STRIKE: the spiked ring of the staff smashes down on the ground in front of him at full reach, his body leaning into the blow;
+frame 4: he pulls the staff back upright beside him.
+Symmetric BACK view like image 1 in all 4 frames: the staff is raised and brought down straight in front of him, AWAY from the viewer (up the screen), so in frame 3 the staff head is ABOVE his hood or hidden in front of him, never out to the left or right side. He never turns sideways, no face. No glow, no motion lines.
+Same bone abbot, same size, design and colors as image 1 (skeletal undead abbot, grinning skull in a tattered grey-brown hood, long ragged grey-brown robes, dark red stole and dark red mantle over the shoulders, bone rosary, tall dark bronze staff topped with a spiked sun-wheel ring hung with small bronze bells). Keep its exact pixel-art style, palette, outline and pixel size. Every sprite fully opaque and drawn once (no ghost copies, no motion trails).
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.
