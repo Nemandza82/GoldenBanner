@@ -1,0 +1,13 @@
+Image 1 is a pixel-art walking sprite sheet of our monk: 5 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is the monk's concept art, including his fighting frames.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row (SOUTH toward the viewer, SOUTH-EAST down-right, EAST right side profile, NORTH-EAST up-right back three-quarter, NORTH away from the viewer), 4 frames per row, same character size and spacing.
+Each row is now the monk's STAFF STRIKE toward that row's facing direction:
+frame 1: feet planted wide, he grips the cross staff with both hands and pulls it back over his shoulder;
+frame 2: he swings the staff around in a fast arc;
+frame 3: STRIKE: the staff thrusts / sweeps forward toward the facing direction at full reach, his body leaning into the blow;
+frame 4: he pulls the staff back upright in front of him, guarding.
+The monk keeps facing the row's direction in all 4 frames (never turn to another direction). For the NORTH rows we see the back; EAST is a side profile.
+Both hands on the staff. No glow, no motion lines.
+Same character in every frame (old monk in a cream-white hooded robe with small red crosses, rope belt, bedroll pack on his back, wooden cross staff). Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines. Remove all text and labels. Only the sprites on green.

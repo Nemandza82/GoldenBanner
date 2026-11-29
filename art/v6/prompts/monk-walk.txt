@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors and its daggers.
+Images 2, 3 and 4 show the MONK from our concept art (his portrait, his large sprite with fighting and prayer frames, and a turnaround row: front, three-quarter, side, back): copy his design and colors exactly.
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this monk, in full color:
+an older MONK / PILGRIM with a grey-brown beard, a CREAM-WHITE hooded robe (hood up) reaching to his ankles with small RED CROSSES embroidered on it, a red cross on the front panel, a brown rope belt with a wooden rosary, brown sandals, a big rolled bedroll and leather pack on his back, and a tall WOODEN STAFF topped with a wooden CROSS (with small brass studs) held upright in his right hand (the cross reaches a little above his hood)
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the sandals under the robe hem clearly alternate and the robe swings.
+Frames facing north show his back: hood, the bedroll and pack, the cross staff beside him; west and east are true side profiles with the staff in front. The white is a warm dusty cream, not pure white.
+Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

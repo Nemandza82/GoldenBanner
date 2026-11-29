@@ -261,7 +261,7 @@ func update_fog() -> void:
 	var sources: Array = []
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
-		sources.append([b.global_position, Config.CASTLE_SIGHT if b.kind == "castle" else Config.BUILDING_SIGHT])
+		sources.append([b.global_position, Config.building_sight(b)])
 	for n in get_tree().get_nodes_in_group("heroes"):
 		sources.append([(n as Node2D).global_position, (n as Hero).sight()])
 	# Explore flags reveal nothing by themselves: the land is seen when a hero gets there.
@@ -270,6 +270,16 @@ func update_fog() -> void:
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
 		m.visible = not m.in_lair and Game.fog.is_visible(m.global_position)
+		# Stealthy monsters (forest spirits) show themselves only to a hero right next to them.
+		var st := float(m.def.get("stealth", 0.0))
+		if st > 0.0:
+			m.stealthed = true
+			for h in get_tree().get_nodes_in_group("heroes"):
+				if (h as Hero).is_targetable() and (h as Node2D).global_position.distance_to(m.global_position) < st:
+					m.stealthed = false
+					break
+			if m.stealthed:
+				m.visible = false
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var d := n as Building
 		if not d.discovered and Game.fog.is_visible(d.global_position):
@@ -302,6 +312,10 @@ func placement_error(kind: String, pos: Vector2) -> String:
 		return "Outside your town: build next to your castle or other buildings"
 	if not Game.fog.is_explored(pos):
 		return "You can't build in unexplored land"
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var den := n as Building
+		if den.is_alive() and den.global_position.distance_to(pos) < Config.BUILD_DEN_CLEARANCE:
+			return "Too close to a monster lair"
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
 	# Keep buildings apart so their (tall) sprites don't cover each other.
@@ -396,23 +410,24 @@ func building_cost(kind: String) -> int:
 	return base
 
 
-## The build zone: [[center, radius], ...] around the castle and every finished building
-## (all measured from ground anchors).
+## The build zone: [[center, radius, y_scale], ...], the vision circles of the castle and every
+## finished building (as the fog of war reveals them) times Config.BUILD_AREA_OF_VISION.
 func build_areas() -> Array:
 	var out: Array = []
 	if not is_instance_valid(castle) or not castle.is_alive():
 		return out
-	out.append([castle.global_position, build_radius()])
+	var f := Config.BUILD_AREA_OF_VISION
+	out.append([castle.global_position, Config.CASTLE_SIGHT * f, 1.0])
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
 		if b != castle and b.is_ready():
-			out.append([b.global_position, Building.lot_half(b.kind) * Config.BUILD_AREA_FACTOR])
+			out.append([b.global_position, Config.building_sight(b) * f, 1.0])
 	return out
 
 
 func in_build_radius(pos: Vector2) -> bool:
 	for a: Array in build_areas():
-		if BuildRing.inside(pos, a[0], float(a[1])):
+		if BuildRing.inside(pos, a[0], float(a[1]), float(a[2])):
 			return true
 	return false
 
@@ -667,6 +682,9 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			if target is Monster:
 				hero.gain_xp(hero.xp_for_kill((target as Monster).level))
 			_share_with_healers(hero, target.gold_reward + target.bounty, target)
+			var heal := hero.bonus_sum("kill_heal")
+			if heal > 0.0:
+				hero.hp = minf(hero.max_hp, hero.hp + hero.max_hp * heal)
 		if target is Building:
 			# A den is a big deal: every hero close by learns from it.
 			for n in get_tree().get_nodes_in_group("heroes"):
@@ -829,6 +847,7 @@ func _hero_fell(h: Hero) -> void:
 	var entry := {
 		"name": h.hero_name, "class": h.class_label(), "level": h.level, "kills": h.kills,
 		"map": str(Game.map_value("name", "")), "time": int(Game.elapsed),
+		"hero_class": h.hero_class, "portrait": h.portrait_path() if h.portrait_path() != "" else "res://assets/ui/portrait_%s.png" % h.hero_class,
 	}
 	var fallen: Array = Game.stats.get("fallen", [])
 	fallen.append(entry)

@@ -1,0 +1,11 @@
+Image 1 is the finished in-game sprite of the Blacksmith (Level II) in an isometric dark-medieval pixel-art strategy game. Image 2 is another finished sprite from the same game (the castle), for camera angle and style only.
+
+Draw ONE game sprite of the SAME blacksmith at its earlier Level I: a simple open FORGE SHED, seen from the same diagonal isometric angle as image 1 (a corner points toward the viewer). A small open-sided shed on rough timber posts with a dark shingle roof like image 1 (no floor, no ground patch under it, posts stand on nothing), a small stone forge hearth with a short stone chimney and a glowing fire, ONE anvil on a wooden stump in front, a water barrel, a few tools on the wall, a small pile of coal. No stone house, no second roof. It must read as the humble beginning of the smithy in image 1: clearly smaller (about half the bulk), mostly wood.
+
+Keep EXACTLY the same camera as image 1 (classic 2:1 isometric, same height and tilt, same orientation, do not mirror or rotate): the same side faces the viewer and the entrance stays where it is in image 1. Same pixel-art rendering, dark outline, same materials and dark desaturated dusk palette as image 1 and image 2 (muted colours, not bright or saturated), same lighting as image 1 (soft light from the upper left, warm lit windows and flames).
+
+Important:
+- NO trees, NO bushes, NO grass, NO cobblestone, NO paved yard, NO stairs leading off, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

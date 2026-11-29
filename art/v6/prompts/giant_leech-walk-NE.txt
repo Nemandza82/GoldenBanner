@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of a grey creature crawling, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2 and 3 show the GIANT LEECH from our concept art (its portrait and its sprites): copy its design and colors.
+
+Draw ONE row of 4 frames: the giant leech crawling, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+a GIANT LEECH: a huge fat segmented worm, dark red-brown glistening ringed body with a wet sheen, a round sucker mouth ringed with small pale teeth at the front end, no legs and no eyes, as long as a wolf
+Crawling cycle: frame 1 body stretched long, frame 2 the front contracts and the middle humps up, frame 3 body bunched in a high hump, frame 4 the front stretches forward again; it moves like an inchworm.
+We see its back and right side, moving up and to the right; the face is turned away.
+
+Same giant leech, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

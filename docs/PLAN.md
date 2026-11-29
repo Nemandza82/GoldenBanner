@@ -20,6 +20,25 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Krug selekcije zgrade: ispod zgrade i oko podnožja (ne preko nje); kod jedinica ostaje ispod nogu.
 - Otključavanje: Green Valley (zamak + Warriors' Guild) -> Howling Hills (+ Tavern/Rogue) ->
   Spider Woods (+ Blacksmith, nadogradnje Lv2) -> Troll Bridge (sve, Lv3); Skirmish = sve otključano.
+- Klase u 3 nivoa (odluka korisnika, opcija A); kapacitet gilde po nivou gilde Lv1/2/3/4:
+  - osnovne: Warrior, Rogue: 4/4/4/5;
+  - srednje: Ranger, Monk, Priestess: 3/3/4/4;
+  - jake: Berserker, Knight, Mage: 1/2/2/3.
+  Nivo klase određuje i cenu i vreme regrutovanja (osnovne najjeftinije).
+- Nadogradnje gilde: Lv2 ~1x cene gilde, Lv3 ~2x, Lv4 ~4-5x (veoma skupo, ~240 s, traži zamak Lv3);
+  gilde jakih klasa ~1.5x skuplje po nivou.
+- Imena heroja po klasi (svako ime ima uvek isti portret; data/hero_portraits.json):
+  Warrior: Godric, Aldric, Edmund, Oswin, Wulfric, Harold, Leofric, Bertram, Cedric, Osric.
+  Rogue: Rowan, Wystan, Garrick, Fenwick, Silas, Jory, Corwin, Tobias, Ashby, Dunstan.
+  Ranger: Eadric Thorne, Brenna Hawke, Cyneric, Wren Ashwood, Aelwyn, Hereward, Elfled, Osbeorn.
+  Priestess: Eleanor, Aldith, Edith, Hilda, Mildred, Rowena, Wynfled, Aethelburg.
+  Monk (uvek muško): Brother Alcuin, Cuthbert, Aidan, Wilfrid, Oswald, Felix, Eadmer, Eanbald.
+  Berserker: Hrolf Ironhide, Thorkel the Red, Sweyn Wolfmane, Ulf the Unbroken, Grimbold,
+  Ketil Ashborn, Asgar Skullsplitter, Ragna Stormborn.
+  Knight: Sir Aldhelm, Sir Geoffrey, Sir Baldwin, Sir Osmund, Sir Hugh of Ravenmoor,
+  Sir Edwin the Steadfast, Dame Matilda, Sir Gerald Oakenshield.
+  Mage: Eadwig Starcaller, Wystan Emberhand, Osgar Rimefrost, Aelfric Spellwright,
+  Morcant Hollowmoon, Thurstan Cinderveil, Hildegard the Ashen, Ysolde of the Seven Lanterns.
 - Oblast za gradnju se širi: krug oko zamka + krug oko svake gotove zgrade (rastojanja se mere od
   podnožja zgrade, ne od slike).
 - Početni heroji: NEMA ih nigde (i Green Valley je bez njih od 2026-11-29). Na ostalim mapama ih nema, niti
@@ -136,6 +155,18 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 | 7 | Stonebridge | teško | L | boss koji beži i vraća se | Bandit Lord, trolovi, banditi | Lv3 |
 | 8 | King's Rest | teško | L | finale, sve otključano, gilde Lv4 | sve porodice + oba bossa | Lv3 |
 - Graf: 1 → 2 → [3 | 4] → 5 (traži 3 i 4) → [6 | 7] → 8 (traži 6 i 7). Kampanja nema XL.
+- Pravilo: sav sadržaj (svi heroji, neprijatelji, bossovi) mora se pojaviti kroz kampanju; lake mape
+  uvode heroje, na teškim su svi. Raspored (odobren):
+  | # | Mapa | Novi heroji | Neprijatelji | Boss |
+  |---|---|---|---|---|
+  | 1 | Green Valley | Warrior, Rogue | Wolf | - |
+  | 2 | Howling Hills | Ranger, Monk | Dire Wolf, Wild Boar | - |
+  | 3 | Spider Woods | Priestess (Temple ili Monastery) | Forest Spirit, Bandit, Bandit Archer | - |
+  | 4 | Troll Bridge | Berserker | Cave Troll, Wyvern | - |
+  | 5 | Gallows Hill | Mage, Knight | Skeleton, Ghoul, Wraith, Bog Hag | Bone Abbot (mini) |
+  | 6 | Wolfvale | svi | šuma + močvara (Drowner, Leech, Toad) | Wolf King |
+  | 7 | Stonebridge | svi | pećine + Wyvern | Bandit Lord |
+  | 8 | King's Rest | svi | sve porodice | Bog Mother + Three-Headed Dragon |
 - Veličine kao random (S 2752×1536, M 4800×2700, L 9600×5400); L tek posle Faze 2, do tada najveća koja radi.
 - Kasnije: mapa sveta se širi ekspanzijama (novi regioni se otključavaju).
 

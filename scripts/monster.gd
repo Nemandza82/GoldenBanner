@@ -39,6 +39,12 @@ var _phases_done: Array[int] = []
 var _hidden_until: float = -1.0
 ## A fled boss sitting inside its lair (hidden from the fog view too).
 var in_lair: bool = false
+## Stealthy kinds (forest spirit): hidden and untargetable until a hero comes close (set by
+## the kingdom's fog update).
+var stealthed: bool = false
+## Flying kinds: when it last bit (melee hits land in full only right after a bite).
+var _bit_at: float = -100.0
+var _support_left: float = 0.0
 
 
 static func note(key: String) -> void:
@@ -85,6 +91,7 @@ func setup(kind: String, lvl: int, from_den: Building) -> Monster:
 	bar_height = def["bar_height"]
 	ring_radii = Vector2(24, 10) * float(def.get("ring_scale", 1.0))
 	shadow_scale = float(def.get("shadow_scale", 1.0))
+	fly_height = float(def.get("fly_height", 0.0))
 	return self
 
 
@@ -100,7 +107,21 @@ func is_boss() -> bool:
 
 
 func is_targetable() -> bool:
-	return is_alive() and Game.elapsed >= _hidden_until
+	return is_alive() and Game.elapsed >= _hidden_until and not stealthed
+
+
+func is_flying() -> bool:
+	return def.get("flying", false)
+
+
+## Flyers go straight over buildings, rivers and rocks (no pathfinding).
+func move_to(point: Vector2, delta: float) -> bool:
+	if not is_flying():
+		return super(point, delta)
+	if global_position.distance_to(point) <= 4.0:
+		return true
+	_step_toward(point, delta)
+	return false
 
 
 func attack_damage(t: Entity) -> float:
@@ -124,7 +145,28 @@ func attack_damage(t: Entity) -> float:
 
 func hit(t: Entity) -> void:
 	var hp_before := t.hp
+	_bit_at = Game.elapsed
+	# Breath (dragon): everything in a cone in front takes the blow.
+	var breath: Dictionary = def.get("breath", {})
+	if not breath.is_empty():
+		var dir := (t.global_position - global_position).normalized()
+		var d := attack_damage(t)
+		for group in ["heroes", "workers", "buildings"]:
+			for n in get_tree().get_nodes_in_group(group):
+				var e := n as Entity
+				var to := e.global_position - global_position
+				if e.is_targetable() and to.length() - e.radius <= float(breath["range"]) + radius \
+						and (to.length() < 1.0 or to.normalized().dot(dir) >= float(breath["cos"])):
+					e.take_damage(d, self)
+		Game.float_text(global_position + dir * 40.0 + Vector2(0, -40), "Fire!", Color(1.0, 0.5, 0.2))
+		if def.has("breath_fx"):
+			_breath_fx(t.global_position)
+		return
 	super(t)
+	if not ranged and is_instance_valid(t):
+		on_hit(t)
+	if def.has("breath_fx") and is_instance_valid(t):
+		_breath_fx(t.global_position)
 	var steal := int(def.get("steal_gold", 0))
 	var h := t as Hero
 	if steal > 0 and h != null and h.is_alive() and h.gold >= 1.0:
@@ -138,9 +180,51 @@ func hit(t: Entity) -> void:
 		hp = minf(max_hp, hp + maxf(0.0, hp_before - t.hp) * steal_life)
 
 
+## A short fire cone from the mouth toward `at` (presentation only).
+func _breath_fx(at: Vector2) -> void:
+	var path := "res://assets/units/projectiles/%s.png" % def["breath_fx"]
+	if not ResourceLoader.exists(path):
+		return
+	var fx := Sprite2D.new()
+	fx.texture = load(path)
+	var mouth := global_position + Vector2(0, -fly_height - float(def.get("mouth_y", 20.0)))
+	var dir := (at + Vector2(0, -20.0) - mouth).normalized()
+	fx.global_position = mouth
+	fx.rotation = dir.angle()
+	fx.offset = Vector2(fx.texture.get_width() / 2.0, 0)
+	fx.scale = Vector2.ONE * float(def.get("fx_scale", 1.5))
+	fx.z_index = 46
+	(Game.world if is_instance_valid(Game.world) else get_parent()).add_child(fx)
+	var tw := fx.create_tween()
+	tw.tween_property(fx, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(fx.queue_free)
+
+
+## Effects of a landed blow or missile on `t` (Config.ENEMIES: pull, slow, dot, curse).
+func on_hit(t: Entity) -> void:
+	var u := t as Unit
+	if u == null or not u.is_alive():
+		return
+	var pull := float(def.get("pull", 0.0))
+	if pull > 0.0 and u is Hero:
+		u.pull_toward(global_position, pull)
+	var slow: Dictionary = def.get("slow", {})
+	if not slow.is_empty():
+		u.apply_slow(float(slow["mult"]), float(slow["time"]))
+	var dot: Dictionary = def.get("dot", {})
+	if not dot.is_empty():
+		u.apply_dot(float(dot["dps"]), float(dot["time"]), self)
+	var curse: Dictionary = def.get("curse", {})
+	if not curse.is_empty():
+		u.apply_curse(float(curse["armor"]), float(curse["time"]))
+
+
 func take_damage(amount: float, attacker: Entity) -> void:
 	if not is_targetable():
 		return
+	# Flyers: melee blows mostly miss unless it has just come down to bite.
+	if is_flying() and attacker is Unit and not (attacker as Unit).ranged and Game.elapsed - _bit_at > 1.5:
+		amount *= float(def.get("flying_melee_taken", 0.35))
 	# Resistances by damage type ("physical" unless the attacker deals magic or holy damage).
 	var resist: Dictionary = def.get("resist", {})
 	if not resist.is_empty():
@@ -192,6 +276,16 @@ func think(delta: float) -> void:
 	if _hidden_until >= 0.0:
 		_think_hidden()
 		return
+	# Supporters (bog hag): mend wounded monsters around every few seconds.
+	var mend: Dictionary = def.get("heals_allies", {})
+	if not mend.is_empty():
+		_support_left -= delta
+		if _support_left <= 0.0:
+			_support_left = float(mend["every"])
+			for n in get_tree().get_nodes_in_group("monsters"):
+				var m := n as Monster
+				if m.is_alive() and m.hp < m.max_hp and m.global_position.distance_to(global_position) < float(mend["radius"]):
+					m.hp = minf(m.max_hp, m.hp + float(mend["amount"]))
 	# Bosses always guard their lair (both modes): they are set pieces, not raiders.
 	var t: Entity = _pick_classic() if ai_mode == "classic" and not is_boss() else _pick_natural(delta)
 	if returning:
@@ -358,9 +452,14 @@ func _check_phases() -> void:
 		if _phases_done.has(i) or hp > max_hp * float(p["at"]):
 			continue
 		_phases_done.append(i)
+		if p.has("line"):
+			Game.say("The %s %s!" % [def["name"], p["line"]])
+		if p.has("damage_mult"):
+			damage *= float(p["damage_mult"])
 		if p.has("summon"):
-			Game.say("The %s calls its pack!" % def["name"])
-			special_anim = "howl"
+			if not p.has("line"):
+				Game.say("The %s calls its pack!" % def["name"])
+			special_anim = str(p.get("anim", "howl"))
 			special_left = 1.0
 			for k: String in p["summon"]:
 				_spawn_ally(k, global_position)

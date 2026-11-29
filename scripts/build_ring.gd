@@ -1,10 +1,11 @@
 class_name BuildRing
 extends Node2D
-## The golden build zone shown while placing a building: the union of the isometric ellipses
+## The golden build zone shown while placing a building: the union of the circles / ellipses
 ## around the castle and every finished building (Kingdom.build_areas). Only the outer outline is
-## drawn (arc pieces inside another ellipse are skipped), over a faint fill.
+## drawn (arc pieces inside another area are skipped), over a faint fill.
 
-## [[center: Vector2, radius: float], ...] (radius along x; y is squashed by BUILD_ELLIPSE_Y).
+## [[center: Vector2, radius: float, y_scale: float], ...] (radius along x; y_scale squashes y,
+## default Config.BUILD_ELLIPSE_Y).
 var areas: Array = []
 ## Old single-ellipse API (kept for callers that set them): used when `areas` is empty.
 var center: Vector2 = Vector2.ZERO
@@ -29,29 +30,34 @@ func _list() -> Array:
 	return areas if not areas.is_empty() else [[center, radius]]
 
 
-static func inside(p: Vector2, c: Vector2, r: float) -> bool:
+static func inside(p: Vector2, c: Vector2, r: float, ys: float = Config.BUILD_ELLIPSE_Y) -> bool:
 	var d := p - c
-	d.y /= Config.BUILD_ELLIPSE_Y
+	d.y /= ys
 	return d.length() <= r
+
+
+static func _ys(a: Array) -> float:
+	return float(a[2]) if a.size() > 2 else Config.BUILD_ELLIPSE_Y
 
 
 func _draw() -> void:
 	var list := _list()
 	for a: Array in list:
-		draw_set_transform(a[0], 0.0, Vector2(1.0, Config.BUILD_ELLIPSE_Y))
+		draw_set_transform(a[0], 0.0, Vector2(1.0, _ys(a)))
 		draw_circle(Vector2.ZERO, float(a[1]), FILL)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Outline of the union: each ellipse's arc, skipping the parts inside another ellipse.
 	for i in list.size():
 		var c: Vector2 = list[i][0]
 		var r: float = list[i][1]
+		var ys := _ys(list[i])
 		var prev := Vector2.INF
 		for s in SEGMENTS + 1:
 			var ang := TAU * s / SEGMENTS
-			var p := c + Vector2(cos(ang) * r, sin(ang) * r * Config.BUILD_ELLIPSE_Y)
+			var p := c + Vector2(cos(ang) * r, sin(ang) * r * ys)
 			var covered := false
 			for j in list.size():
-				if j != i and inside(p, list[j][0], float(list[j][1]) - 1.0):
+				if j != i and inside(p, list[j][0], float(list[j][1]) - 1.0, _ys(list[j])):
 					covered = true
 					break
 			if covered:

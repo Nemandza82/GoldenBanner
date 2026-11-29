@@ -51,6 +51,7 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		stats["enemies"] = enemies
 		# Boss lairs: one boss guards it (spawned when the peaceful time ends).
 		stats["boss"] = lair.get("boss", "")
+		stats["boss_level"] = int(spec.get("boss_level", lair.get("boss_level", 1)))
 		stats["enemy"] = enemies[0]
 		# Lair level I-III: more HP, stronger and more numerous spawns.
 		var ll := clampi(int(spec.get("lair_level", 1)), 1, 3) - 1
@@ -177,6 +178,13 @@ func _apply_look(key: String) -> void:
 	var sm := BuildingSmoke.attach(sprite, meta(key))
 	if sm != null and (constructing or not is_alive()):
 		sm.set_enabled(false)
+	# Waving pole flags (meta "flags"), still while the building is off.
+	var old_flags := BuildingFlags.of(sprite)
+	if old_flags != null:
+		old_flags.remove()
+	var fl := BuildingFlags.attach(sprite, meta(key))
+	if fl != null and (constructing or not is_alive()):
+		fl.set_enabled(false)
 	# The sprite origin is the ground center of the lot (meta "anchor", see sprite_offset), so the
 	# shadow's base line is y = 0. Not static: fog (dens), construction alpha and death change it.
 	# The art has no ground plinth, so (docs/ART-STANDARD.md, "Senke zgrada"):
@@ -370,7 +378,7 @@ func _process(delta: float) -> void:
 	if is_den() and not constructing and Game.grace_remaining() <= 0.0:
 		if str(stats.get("boss", "")) != "" and not boss_spawned:
 			boss_spawned = true
-			spawn_monster(1, stats["boss"])
+			spawn_monster(int(stats.get("boss_level", 1)), stats["boss"])
 		spawn_timer -= delta
 		if spawn_timer <= 0.0:
 			spawn_timer = stats["spawn_interval"]
@@ -470,6 +478,9 @@ func _set_lights(on: bool) -> void:
 	var sm := BuildingSmoke.of(sprite)
 	if sm != null:
 		sm.set_enabled(on)
+	var fl := BuildingFlags.of(sprite)
+	if fl != null:
+		fl.set_enabled(on)
 
 
 # --- Heroes, monsters ------------------------------------------------------------------
@@ -582,8 +593,8 @@ func _describe_plain() -> String:
 			return "Earns %d gold per second. Heroes buy healing potions here.\n" % int(stats["income"]) \
 					+ Config.shop_list(kind, int(stats["potion_tier"]))
 		"guard_tower":
-			return "Shoots nearby monsters.\nDamage %d  ·  Range %d  ·  every %.1f s" % [
-				int(stats["damage"]), int(stats["range"]), float(stats["cooldown"])]
+			return "Shoots nearby monsters.\nDamage %d  ·  Range %d  ·  Sight %d  ·  every %.1f s" % [
+				int(stats["damage"]), int(stats["range"]), int(Config.building_sight(self)), float(stats["cooldown"])]
 	var lines: Array[String] = []
 	var cls := recruits()
 	if cls != "":
@@ -592,7 +603,14 @@ func _describe_plain() -> String:
 			var homeless := Game.kingdom.orphans_of(cls).size()
 			if homeless > 0:
 				training += "  (+%d without a guild)" % homeless
-		lines.append("%ss: %d/%d%s" % [Config.HEROES[cls]["name"], hero_count(), hero_capacity(), training])
+		# "Mages: 1/1 (Lv2: 2)": the next level that opens another slot.
+		var more := ""
+		for l in range(level + 1, Config.max_level(kind) + 1):
+			var cap := int(Config.building_stats(kind, l).get("hero_capacity", 0))
+			if cap > hero_capacity():
+				more = "  (Lv%d: %d)" % [l, cap]
+				break
+		lines.append("%s: %d/%d%s%s" % [Config.hero_plural(cls), hero_count(), hero_capacity(), more, training])
 	if kind == "tavern":
 		lines.append("Wounded heroes with gold rest here.\nHealing %d/s  ·  Tax %d%%" % [
 			int(stats["heal_rate"]), int(stats["tax"])])

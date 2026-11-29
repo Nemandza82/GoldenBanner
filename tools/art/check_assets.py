@@ -20,12 +20,21 @@ from PIL import Image
 SPEC = [
     ('units/warrior/*', 'h', 50, 64), ('units/rogue/*', 'h', 44, 64), ('units/wolf/*', 'h', 24, 50),
     ('units/ranger/*', 'h', 44, 64), ('units/bandit/*', 'h', 44, 60), ('units/skeleton/*', 'h', 46, 62),
-    ('units/wraith/*', 'h', 46, 66), ('units/cave_troll/*', 'h', 60, 80), ('units/projectiles/*', 'w', 10, 20),
+    ('units/wraith/*', 'h', 46, 66), ('units/cave_troll/*', 'h', 60, 80), ('units/projectiles/fire_breath*', 'w', 40, 56), ('units/projectiles/*', 'w', 10, 20),
     ('units/worker/*', 'h', 44, 58), ('units/priestess/*', 'h', 50, 64), ('units/mage/*', 'h', 50, 64),
     ('units/dire_wolf/*', 'h', 46, 64), ('units/wild_boar/*', 'h', 36, 54), ('units/ghoul/*', 'h', 40, 56),
     ('units/wolf_king/*', 'h', 70, 96), ('units/bandit_lord/*', 'h', 62, 80),
+    # content 6
+    ('units/knight/*', 'h', 76, 94), ('units/berserker/*', 'h', 54, 68), ('units/monk/*', 'h', 54, 68),
+    ('units/bandit_archer/*', 'h', 46, 60), ('units/bog_hag/*', 'h', 44, 60), ('units/forest_spirit/*', 'h', 58, 72),
+    ('units/drowner/*', 'h', 42, 58), ('units/wyvern/*', 'h', 60, 136), ('units/giant_leech/*', 'h', 12, 50),
+    ('units/toad/*', 'h', 26, 72),
+    ('units/bone_abbot/*', 'h', 100, 124), ('units/bog_mother/*', 'h', 96, 124),
+    ('units/three_headed_dragon/*', 'h', 120, 210),
     ('buildings/guard_tower_*', 'h', 140, 200),   # towers: tall and narrow
     ('buildings/castle_*', 'w', 200, 300),        # castle I-III grows: 215/250/280
+    ('buildings/tavern_*', 'w', 195, 290),        # tavern I-IV grows: 205/235/255/275
+    ('buildings/blacksmith_*', 'w', 145, 230),    # blacksmith I-III grows: 155/180/210
     ('buildings/*', 'w', 165, 260),
 ]
 PROP_SPEC = {  # category -> (axis, min, max)
@@ -93,7 +102,7 @@ def main() -> int:
     for f in sorted(root.rglob('*.png')):
         rel = f.relative_to(root).as_posix()
         a = np.asarray(Image.open(f).convert('RGBA'))
-        if rel.startswith('map/') or rel.startswith('ui/') or rel.endswith(('atlas.png', '_emit.png', '_emitmap.png')):
+        if rel.startswith('map/') or rel.startswith('ui/') or rel.endswith(('atlas.png', '_emit.png', '_emitmap.png', '_flags.png')):
             continue  # nav masks, UI (screen space), the generated atlas and emission layers
         px, sharp, semi = stats(a)
         w, h = content(a)

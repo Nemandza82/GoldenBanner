@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of a grey creature walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2 and 3 show the THREE-HEADED DRAGON from our concept art (its portrait with the three heads, and its sprite row): copy its design and colors exactly.
+
+Draw ONE row of 4 frames: the three headed dragon walking, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+the THREE-HEADED DRAGON, an ancient huge boss dragon: a massive four-legged body with dark bronze-brown scales and a pale tan ribbed belly, big folded bat-like WINGS with dark red-brown membranes, a long spiked tail, and THREE long necks with three horned, fanged dragon HEADS (the middle one a bit higher), glowing orange throats
+Heavy prowling walk on four legs: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the three heads sway, wings folded on its back.
+We see its back, folded wings and tail, the three necks rising ahead, heads seen from behind.
+
+Same three headed dragon, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

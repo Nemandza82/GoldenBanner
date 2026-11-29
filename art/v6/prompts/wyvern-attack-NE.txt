@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our wyvern flying, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the wyvern, including its fire-breath frame.
+
+Draw ONE row of 4 frames: the wyvern's FIRE BREATH, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: it pulls its head back on the long neck, wings spread wide, chest swelling;
+frame 2: the head snaps forward toward the facing direction, jaws opening, a small orange glow in its mouth;
+frame 3: it breathes a SHORT burst of orange-yellow fire from its open mouth toward the facing direction (the flame touches the mouth and is only about as long as its head);
+frame 4: the fire fades to a few embers at the mouth, wings beating down.
+It stays airborne in every frame, legs tucked. No smoke clouds, no long fire stream.
+Same wyvern, same size, design and colors as image 1 (flying wyvern with dark olive-brown scales and red-brown bat wings). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

@@ -1,0 +1,13 @@
+Image 1 is a pixel-art walking sprite sheet of our berserker: 5 rows, one row per facing direction (labels on the left say the direction), 4 frames per row.
+Image 2 is the berserker's concept art, including his axe attack frames.
+
+Create a NEW sprite sheet with EXACTLY the same layout as image 1: the same 5 rows in the same order, the same facing direction in each row (SOUTH toward the viewer, SOUTH-EAST down-right, EAST right side profile, NORTH-EAST up-right back three-quarter, NORTH away from the viewer), 4 frames per row, same character size and spacing.
+Each row is now the berserker's FRENZIED TWO-HANDED AXE ATTACK toward that row's facing direction:
+frame 1: he raises the battle axe high over his head with BOTH hands, roaring, body coiled;
+frame 2: frenzied overhead chop: the axe comes down hard in front of him toward the facing direction;
+frame 3: he follows through low and immediately whips the axe back in a wide sideways swing at waist height;
+frame 4: the axe sweeps across to the other side, he leans into the swing, wild and off-balance.
+The berserker keeps facing the row's direction in all 4 frames (never turn to another direction). For the NORTH rows we see the back; EAST is a side profile.
+Both hands on the axe haft in every frame. No blood, no trails, no motion arcs.
+Same character in every frame (huge muscular berserker, wild reddish-brown braids, red war paint, white-grey fur mantle, dark red kilt, big single-bladed battle axe). Keep the exact pixel-art style, palette, outline, pixel size and character design of image 1.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no motion lines. Remove all text and labels. Only the sprites on green.

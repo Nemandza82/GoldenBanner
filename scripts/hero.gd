@@ -7,13 +7,6 @@ extends Unit
 
 enum State { IDLE, FIGHT, BOUNTY, EXPLORE, RETREAT, SHOPPING, REST, DRINK, SUPPORT }
 
-const NAMES := {
-	"warrior": ["Aldric", "Edmund", "Godric", "Oswin", "Wulfric", "Cedric", "Harold", "Leofric", "Bertram", "Osric"],
-	"rogue": ["Rowan", "Wystan", "Garrick", "Ashby", "Tobias", "Jory", "Fenwick", "Silas", "Corwin", "Dunstan"],
-	"ranger": ["Alden", "Brand", "Elric", "Hereward", "Kenrick", "Merewin", "Radulf", "Selwyn", "Tilden", "Wade"],
-	"priestess": ["Aelswith", "Eadgyth", "Hild", "Mildred", "Edith", "Wynflaed", "Godgifu", "Elfleda", "Eleanor", "Aldith"],
-	"mage": ["Alcuin", "Aldhelm", "Wilfrid", "Cynric", "Eadric", "Ealdred", "Wigmund", "Ordric", "Beornoth", "Sigeric"],
-}
 const STATE_LABEL := ["Idle", "Fighting", "Hunting a bounty", "Exploring", "Fleeing", "Shopping", "Resting", "Drinking", "Supporting"]
 const ROGUE_DRINK_LINES := ["Another round!", "Not my problem.", "Pay me and I'll go.", "Where's my ale?"]
 const ROGUE_FLEE_LINES := ["Not worth it!", "I'm out!", "Too many!", "Run!", "Nope!", "My gold!"]
@@ -80,6 +73,11 @@ var healed_at: Dictionary = {}
 ## Priestess: when her Martyr / Resurrection can save a hero again. Mage: casts so far (meteor).
 var revive_ready_at: float = 0.0
 var _casts: int = 0
+## Knight charge (first blow after a run-up), Berserker's Undying (once per fight), Monk aura.
+var _charge_ready: bool = false
+var _charge_target: Entity = null
+var _undying_used: bool = false
+var _aura_tick: float = 0.0
 
 
 func setup(cls: String, guild: Building) -> Hero:
@@ -90,6 +88,9 @@ func setup(cls: String, guild: Building) -> Hero:
 	placeholder = def.get("placeholder", {})
 	ranged = def.get("ranged", false)
 	projectile = def.get("projectile", "arrow")
+	# Big units (mounted knight): wider contact shadow and selection ring.
+	shadow_scale = float(def.get("shadow_scale", 1.0))
+	ring_radii = Vector2(16, 8) * float(def.get("ring_scale", 1.0))
 	projectile_speed = def.get("projectile_speed", Config.ARROW_SPEED)
 	return self
 
@@ -114,11 +115,23 @@ func _ready() -> void:
 
 ## A name no living hero has, if possible.
 func _unused_name() -> String:
-	var used: Array[String] = []
-	for h in get_tree().get_nodes_in_group("heroes"):
-		used.append((h as Hero).hero_name)
-	var free: Array = (NAMES[hero_class] as Array).filter(func(n: String) -> bool: return not used.has(n))
-	return free.pick_random() if not free.is_empty() else NAMES[hero_class].pick_random()
+	# Names (and their portraits) come from data/hero_portraits.json (HeroNames); names not used
+	# yet in this match come first, then the least-used.
+	var used: Dictionary = Game.stats.get("names_used", {})
+	var n := HeroNames.pick(hero_class, used)
+	used[n] = int(used.get(n, 0)) + 1
+	Game.stats["names_used"] = used
+	return n
+
+
+## This hero's face: the portrait bound to its name, else the class portrait.
+func portrait_path() -> String:
+	return HeroNames.portrait_path(hero_class, hero_name)
+
+
+func portrait_texture() -> Texture2D:
+	var p := portrait_path()
+	return load(p) if p != "" else SelectionPanel.portrait(hero_class, placeholder)
 
 
 func is_rogue() -> bool:
@@ -168,6 +181,24 @@ func think(delta: float) -> void:
 		hp = minf(max_hp, hp + Config.REGEN_PER_SECOND * delta)
 	if Game.elapsed - _last_hurt > Config.SECOND_WIND_RESET:
 		_second_wind_used = false
+		_undying_used = false
+	# Monk aura: heroes close by heal a little every second.
+	var aura := float(def.get("aura_heal", 0.0))
+	if aura > 0.0:
+		_aura_tick += delta
+		if _aura_tick >= 1.0:
+			_aura_tick -= 1.0
+			aura += bonus_sum("aura_heal")
+			var healed := false
+			for n in get_tree().get_nodes_in_group("heroes"):
+				var o := n as Hero
+				if o.is_targetable() and o.hp < o.max_hp and o.global_position.distance_to(global_position) < float(def["aura_radius"]):
+					o.hp = minf(o.max_hp, o.hp + aura)
+					healed = healed or o != self
+			# The monk's prayer ("cast") while it mends someone and is not fighting.
+			if healed and attack_anim_left <= 0.0 and not valid(target):
+				casting = true
+				attack_anim_left = ATTACK_ANIM_TIME
 	# Drink a potion in the field when badly hurt.
 	if potions > 0 and hp < max_hp * Config.POTION_USE_AT:
 		potions -= 1
@@ -193,6 +224,9 @@ func think(delta: float) -> void:
 		return
 	if def.get("support", false):
 		_support(delta)
+		return
+	if def.get("town_guard", false):
+		_guard_town(delta)
 		return
 
 	# Fight back against monsters right next to us; warriors defend buildings; then rewards.
@@ -345,6 +379,42 @@ func _mass_radius() -> float:
 	for f: Dictionary in features.values():
 		r = maxf(r, float(f.get("mass_heal", 0.0)))
 	return r
+
+
+## Town guard AI (monk): fights monsters inside the town (build zone) or attacking a building,
+## otherwise patrols around the castle. Never hunts rewards.
+func _guard_town(delta: float) -> void:
+	goal = null
+	if attack_anim_left <= 0.0:
+		casting = false
+	if state == State.REST and hp < max_hp * rest_until:
+		_go_rest(delta)
+		return
+	var foe: Entity = nearest_in_group("monsters", Config.SELF_DEFENSE_RANGE, true)
+	if foe == null:
+		var best_d := INF
+		for n in get_tree().get_nodes_in_group("monsters"):
+			var m := n as Monster
+			if not m.is_targetable() or not m.visible:
+				continue
+			var near_town := Game.kingdom.in_build_radius(m.global_position) or (m.target is Building and is_instance_valid(m.target))
+			var d := global_position.distance_to(m.global_position)
+			if near_town and d < best_d and d < float(def["aggro"]) * 2.0:
+				best_d = d
+				foe = m
+	if foe != null:
+		state = State.FIGHT
+		target = foe
+		engage(foe, delta)
+		return
+	if hp < max_hp * Config.IDLE_REST_BELOW and _rest_place() != null:
+		_start_rest(false)
+		_go_rest(delta)
+		return
+	state = State.IDLE
+	target = null
+	var castle := _castle()
+	wander(castle.global_position + Vector2(0, 60) if castle else global_position, Config.HERO_WANDER_RADIUS, delta)
 
 
 ## The hero (not herself) with the lowest HP fraction below 95% within max_dist, or null.
@@ -618,7 +688,16 @@ func refresh_combat_stats() -> void:
 	if features.has("steady_aim"):
 		attack_range += 20.0
 	attack_range += feat_sum("range_bonus")
-	armor = feat_sum("armor") + Config.ARMOR_PER_EPIC_LEVEL * maxi(0, level - Config.EPIC_FROM_LEVEL + 1)
+	armor = bonus_sum("armor") + Config.ARMOR_PER_EPIC_LEVEL * maxi(0, level - Config.EPIC_FROM_LEVEL + 1)
+
+
+## A dynamic effect summed over the hero's features AND its guild's abilities (new-style keys
+## only: armor, dmg_bonus, charge_bonus, rage_bonus, aura_heal, kill_heal).
+func bonus_sum(key: String) -> float:
+	var s := feat_sum(key)
+	for a: Dictionary in abilities.values():
+		s += float(a.get(key, 0.0))
+	return s
 
 
 ## Sum / product of a generic feature effect over this hero's features.
@@ -855,7 +934,24 @@ func quip(text: String) -> void:
 # --- Combat -----------------------------------------------------------------------------
 
 func attack_damage(t: Entity) -> float:
-	var d := damage * (1.0 + float(_expertise()[1]))
+	var d := damage * (1.0 + float(_expertise()[1]) + bonus_sum("dmg_bonus"))
+	# Berserker rage: more damage the more wounded (+rage x missing HP fraction).
+	var rage: float = def.get("rage", 0.0)
+	if rage > 0.0:
+		d *= 1.0 + (rage + bonus_sum("rage_bonus")) * (1.0 - hp / max_hp)
+	# A knight's Rally: heroes near one hit harder.
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var o := n as Hero
+		var rally: Dictionary = o.features.get("rally", {}).get("rally", {})
+		if o != self and not rally.is_empty() and o.is_alive() and o.global_position.distance_to(global_position) < float(rally["radius"]):
+			d *= 1.0 + float(rally["bonus"])
+			break
+	# Knight charge: the first blow after a run-up.
+	var charge: Dictionary = def.get("charge", {})
+	if not charge.is_empty() and _charge_ready:
+		_charge_ready = false
+		d *= float(charge["damage"]) + bonus_sum("charge_bonus")
+		Game.float_text(global_position + Vector2(0, -60), "Charge!", Color(1.0, 0.8, 0.4))
 	# Sneak Attack: extra damage against a foe already fighting another hero.
 	if features.has("sneak_attack") and t != null and _engaged_by_other(t):
 		d += Config.SNEAK_PER_2_LEVELS * ceilf(level / 2.0) * feat_prod("sneak_mult")
@@ -864,6 +960,25 @@ func attack_damage(t: Entity) -> float:
 		d *= float(backstab["multiplier"])
 		Game.float_text(global_position + Vector2(0, -60), "Backstab!", Color(1.0, 0.5, 0.4))
 	return d
+
+
+## Knights charge: farther than "min_dist" from the target they ride in faster, and the next
+## blow hits harder (attack_damage).
+func engage(t: Entity, delta: float) -> void:
+	var charge: Dictionary = def.get("charge", {})
+	if charge.is_empty() or t == null:
+		super(t, delta)
+		return
+	if t != _charge_target:
+		_charge_target = t
+		_charge_ready = false
+	if gap_to(t) > float(charge["min_dist"]):
+		_charge_ready = true
+	var s := speed
+	if _charge_ready:
+		speed = s * float(charge["speed"])
+	super(t, delta)
+	speed = s
 
 
 func hit(t: Entity) -> void:
@@ -940,8 +1055,14 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		return
 	if features.has("tough") and not pierce:
 		amount *= Config.TOUGH_DAMAGE_TAKEN
-	if not pierce and armor > 0.0:
-		amount = Unit.after_armor(amount, armor)
+	if not pierce and current_armor() > 0.0:
+		amount = Unit.after_armor(amount, current_armor())
+	# Berserker's Undying: once per fight a killing blow leaves it at 1 HP.
+	if hp - amount <= 0.0 and bonus_sum("undying") > 0.0 and not _undying_used:
+		_undying_used = true
+		hp = 1.0
+		Game.float_text(global_position + Vector2(0, -72), "Undying!", Color(1.0, 0.4, 0.3))
+		return
 	# Martyr / Resurrection: a priestess close by saves a hero from a killing blow.
 	if hp - amount <= 0.0 and _saved_by_priestess():
 		return
@@ -1009,6 +1130,12 @@ func _saved_by_priestess() -> bool:
 ## Called by the kingdom when this hero killed something worth `reward` gold.
 ## Gold (and a kill) from the kingdom; XP comes separately through gain_xp.
 func reward(amount: int, was_kill: bool) -> void:
+	# Monks take no gold: it goes to the treasury.
+	if def.get("no_gold", false):
+		Game.add_gold(amount)
+		if was_kill:
+			kills += 1
+		return
 	gold += amount
 	if amount > 0:
 		Game.float_text(global_position + Vector2(0, -64), "+%dg" % amount, Color(1.0, 0.85, 0.35))
@@ -1123,6 +1250,10 @@ func _personality() -> String:
 		parts.append("bolts when %d+ monsters are near" % Config.ROGUE_CROWD)
 	if def.get("support", false):
 		parts[0] = "Selfless (hunts no rewards)"
+	if def.get("town_guard", false):
+		parts[0] = "Takes no gold, guards the town"
+	if def.get("rage", 0.0) > 0.0:
+		parts[1] = "Never retreats; rage grows as it bleeds"
 	return "[color=#c9a878]%s[/color]" % ", ".join(parts)
 
 

@@ -229,7 +229,9 @@ func place_dens(specs: Array, opts: Dictionary = {}) -> Array[Vector2]:
 		var kind: String = o.get("kind", "goblin")
 		o["kind"] = kind
 		if not o.has("name"):
-			o["name"] = DEN_NAMES.get(kind, "Monster Lair")
+			# A lair type's own name (Sacred Grove, Swamp, ...), else the den kind's.
+			var lair := str(o.get("lair", "lair"))
+			o["name"] = Config.LAIRS[lair]["name"] if lair != "lair" and Config.LAIRS.has(lair) else DEN_NAMES.get(kind, "Monster Lair")
 		# Staggered by a few seconds only, so pressure comes from several sides at once.
 		if not o.has("first_spawn_delay"):
 			o["first_spawn_delay"] = float(opts.get("first_spawn", 10.0)) + rng.randf_range(0, 8)
@@ -237,6 +239,24 @@ func place_dens(specs: Array, opts: Dictionary = {}) -> Array[Vector2]:
 		keep_path_open(_castle, pos, opts.get("path_width", u(20)))
 		out.append(pos)
 	return out
+
+
+## Gives the first `count` den entries (in the order they were listed) the spots farthest
+## from the castle, e.g. the den a boss lair will replace (main.gd replaces the farthest) or a
+## lair that should guard a far corner. Only the entries move; spots and paths stay.
+func farthest_to_first(count: int) -> void:
+	var spots: Array[Vector2] = []
+	for d: Dictionary in layout.dens:
+		spots.append(d["pos"])
+	var sorted := spots.duplicate()
+	sorted.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(_castle) > b.distance_to(_castle))
+	var far: Array = sorted.slice(0, count)
+	var rest: Array[Vector2] = []
+	for p in spots:
+		if not far.has(p):
+			rest.append(p)
+	for i in layout.dens.size():
+		layout.dens[i]["pos"] = far[i] if i < far.size() else rest[i - far.size()]
 
 
 # --- Protected zones -------------------------------------------------------------------------

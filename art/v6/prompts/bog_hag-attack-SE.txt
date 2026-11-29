@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bog hag walking, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the bog hag, including her green curse spell frame.
+
+Draw ONE row of 4 frames: the bog hag's CURSE CAST, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: she raises the skull staff and pulls her free clawed hand back;
+frame 2: a small sickly green glow gathers in her clawed hand;
+frame 3: she thrusts the clawed hand toward the facing direction, a small green-black orb of curse magic sits in her palm, about to leave;
+frame 4: follow-through: arm extended, hand empty, a tiny green wisp at her fingers.
+The magic stays small and touches her hand (no flying bolts, no big glow, no particles).
+Same bog hag, same size, design and colors as image 1 (hunched bog witch in a ragged mossy brown-olive hooded cloak, grey hair, skull-topped crooked staff). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

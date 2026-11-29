@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our mounted knight walking, facing EAST, to the right (true side profile, facing right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the knight (sprites including his charge strike).
+
+Draw ONE row of 4 frames: the mounted knight's CHARGE STRIKE, facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: the horse gathers itself, the knight raises his longsword high above his head;
+frame 2: the horse lunges forward (front legs off the ground in a short charge), the sword at the top of its swing;
+frame 3: STRIKE: the knight leans forward out of the saddle and slashes the sword down and forward toward the facing direction at full reach;
+frame 4: the horse lands, the sword follows through low, ready again.
+
+Same mounted knight, same size, design and colors as image 1 (steel plate knight with red plume and red cape on a pale grey war horse with a deep red caparison). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

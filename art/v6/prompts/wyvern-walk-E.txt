@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a grey creature flying, facing EAST, to the right (true side profile, facing right) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2 and 3 show the WYVERN from our concept art (its portrait and its sprites): copy its design and colors.
+
+Draw ONE row of 4 frames: the wyvern flying, facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+a WYVERN: a vicious winged dragon-like predator with only two legs (no front legs), a long neck and long tail with a spiked tip, a dark olive-brown scaly body with a lighter tan belly, big bat-like wings with dark RED-BROWN membranes, small horns and a toothy snout; it is FLYING in the air, legs tucked under its body, no ground
+Flying cycle: frame 1 wings raised high, frame 2 wings level, frame 3 wings swept down, frame 4 wings level again; the body glides forward, tail trailing behind.
+
+Same wyvern, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

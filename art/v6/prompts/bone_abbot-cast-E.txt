@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bone abbot walking, facing EAST, to the right (true side profile, facing right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the Bone Abbot.
+
+Draw ONE row of 4 frames: the bone abbot's RAISE DEAD ritual (feet planted, he does not walk), facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: he plants the bell staff upright and lifts his free bony hand, the bells ringing;
+frame 2: he raises the staff high overhead, a faint pale green light starts on the spiked ring;
+frame 3: full cast: staff and free hand raised, the ring glows pale sickly green and a thin pale-green ring of light glows on the ground at his feet;
+frame 4: the light fades and he lowers the staff.
+The light stays small and touches him (thin ring at his feet, glow on the staff head); no rays, no skeletons, no floating particles.
+Same bone abbot, same size, design and colors as image 1 (skeletal undead abbot in a tattered grey-brown hooded robe with a dark red stole and mantle, bronze bell staff). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

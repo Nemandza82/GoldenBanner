@@ -1,0 +1,7 @@
+Image 1 shows our three headed dragon walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, facing right).
+Image 2 is the concept art of the dragon, including its fire-breath frame.
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same three headed dragon size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view, facing right):
+a DEATH animation: frame 1: hit, all three heads rear up roaring in pain; frame 2: it staggers, the necks sagging, wings drooping; frame 3: it collapses onto its side; frame 4: lying dead on the ground, the three necks and heads limp, one wing spread flat.
+Same three headed dragon in every frame (huge three-headed dragon with dark bronze-brown scales, pale belly, red-brown wings). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the 8 sprites on green.

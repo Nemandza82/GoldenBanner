@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our monk walking, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the monk's concept art, including his fighting frames.
+
+Draw ONE row of 4 frames: the monk's STAFF STRIKE, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: feet planted, he grips the cross staff with both hands and raises it high over his head;
+frame 2: he brings the staff down in a hard overhead blow toward the facing direction (halfway down);
+frame 3: STRIKE: the staff end hits forward and down at full reach in the facing direction, his body leaning into the blow;
+frame 4: he pulls the staff back upright in front of him, guarding.
+His body, face (or back) and feet keep exactly the facing of image 1 in all 4 frames; only his arms and the staff move. No glow, no swoosh arcs.
+Same monk, same size, design and colors as image 1 (old monk in a cream-white hooded robe with small red crosses, rope belt, bedroll pack on his back, wooden cross staff). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

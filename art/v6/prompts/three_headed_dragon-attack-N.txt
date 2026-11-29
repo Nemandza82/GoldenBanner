@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our three headed dragon walking, facing NORTH, away from the viewer (back view: we see only the back, no face) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the dragon, including its fire-breath frame.
+
+Draw ONE row of 4 frames: the three headed dragon's FIRE BREATH, facing NORTH, away from the viewer (back view: we see only the back, no face) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: it rears up slightly, the three heads pulled back, throats glowing orange;
+frame 2: the three heads snap forward toward the facing direction, jaws opening;
+frame 3: the MIDDLE head breathes a burst of orange-yellow fire toward the facing direction (the flame touches the mouth and is about as long as the neck), the side heads roar;
+frame 4: the fire fades to a few embers at the mouths, the heads pull back.
+Feet planted, wings half spread. No smoke clouds, no long fire stream.
+Same three headed dragon, same size, design and colors as image 1 (huge three-headed dragon with dark bronze-brown scales, pale belly, red-brown wings). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

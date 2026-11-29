@@ -1,50 +1,120 @@
 [
  {
   "pos": [
-   179.3,
-   75.4
+   179.4,
+   48.8
   ],
   "manual": true,
   "kind": "window",
   "color": [
    1.0,
-   0.592,
-   0.108
+   0.703,
+   0.134
   ],
-  "area": 28
+  "area": 9
  },
  {
   "pos": [
-   166.1,
-   80.5
+   163.4,
+   56.8
   ],
   "manual": true,
   "kind": "window",
   "color": [
    1.0,
-   0.597,
-   0.128
+   0.744,
+   0.117
   ],
-  "area": 41
+  "area": 9
  },
  {
   "pos": [
-   186.1,
-   178.4
+   177.8,
+   71.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.545,
+   0.086
+  ],
+  "area": 26
+ },
+ {
+  "pos": [
+   141.0,
+   75.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.556,
+   0.113
+  ],
+  "area": 29
+ },
+ {
+  "pos": [
+   165.2,
+   75.6
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.557,
+   0.071
+  ],
+  "area": 32
+ },
+ {
+  "pos": [
+   59.8,
+   78.9
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.524,
+   0.077
+  ],
+  "area": 20
+ },
+ {
+  "pos": [
+   229.0,
+   198.1
   ],
   "manual": true,
   "kind": "torch",
   "color": [
    1.0,
-   0.621,
-   0.153
+   0.643,
+   0.161
   ],
-  "area": 172
+  "area": 61
  },
  {
   "pos": [
-   139.4,
-   80.3
+   185.2,
+   216.8
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.602,
+   0.141
+  ],
+  "area": 80
+ },
+ {
+  "pos": [
+   155.0,
+   9.3
   ],
   "manual": true,
   "kind": "window",
@@ -52,8 +122,8 @@
  },
  {
   "pos": [
-   33.7,
-   83.9
+   122.0,
+   46.5
   ],
   "manual": true,
   "kind": "window",
@@ -61,8 +131,8 @@
  },
  {
   "pos": [
-   52.7,
-   83.6
+   138.3,
+   52.9
   ],
   "manual": true,
   "kind": "window",
@@ -70,8 +140,8 @@
  },
  {
   "pos": [
-   221.4,
-   108.3
+   171.5,
+   53.0
   ],
   "manual": true,
   "kind": "window",
@@ -79,8 +149,8 @@
  },
  {
   "pos": [
-   59.5,
-   182.3
+   147.2,
+   57.9
   ],
   "manual": true,
   "kind": "window",
@@ -88,8 +158,44 @@
  },
  {
   "pos": [
-   78.3,
-   182.8
+   42.4,
+   79.3
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   217.1,
+   102.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   66.5,
+   170.4
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   83.9,
+   170.1
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   183.3,
+   192.1
   ],
   "manual": true,
   "kind": "window",

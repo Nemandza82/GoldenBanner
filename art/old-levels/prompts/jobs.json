@@ -1,0 +1,59 @@
+{
+ "guild_warrior_l1": [
+  "art/env/src/guild_warrior-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "guild_warrior_l3": [
+  "art/env/src/guild_warrior-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "guild_warrior_l4": [
+  "art/env/src/guild_warrior-v3.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/castle_l3-v3.png"
+ ],
+ "tavern_l1": [
+  "art/env/src/tavern-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "tavern_l3": [
+  "art/env/src/tavern-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "tavern_l4": [
+  "art/env/src/tavern-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "blacksmith_l1": [
+  "art/env/src/blacksmith-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "blacksmith_l3": [
+  "art/env/src/blacksmith-v3.png",
+  "art/env/src/castle_l2-v3.png"
+ ],
+ "guild_ranger_l3": [
+  "art/env/src/guild_ranger_l3-v3.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/guild_ranger_l2-v3.png"
+ ],
+ "guild_ranger_l4": [
+  "art/env/src/guild_ranger_l3-v3.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/castle_l3-v3.png"
+ ],
+ "marketplace_l3": [
+  "art/env/src/marketplace_l3-v3.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/env/src/marketplace_l2-v3.png"
+ ],
+ "guild_knight_l4": [
+  "art/old-levels/refs/guild_knight_l4_old.png",
+  "art/env/src/castle_l2-v3.png",
+  "art/old-levels/refs/guild_knight_l3_old.png"
+ ],
+ "guild_berserker_l4": [
+  "art/old-levels/refs/guild_berserker_l4_old.png",
+  "art/env/src/castle_l2-v3.png"
+ ]
+}

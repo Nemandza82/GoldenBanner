@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our toad hopping, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the toad, including its tongue attack frame.
+
+Draw ONE row of 4 frames: the toad's TONGUE LASH, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: it crouches low, its throat puffing out;
+frame 2: its wide mouth opens and a long pink tongue shoots out toward the facing direction;
+frame 3: the sticky tongue at full length in the facing direction, about as long as its body;
+frame 4: the tongue snaps back into its mouth, the toad still crouched.
+No slime splashes.
+Same toad, same size, design and colors as image 1 (giant warty olive-brown swamp toad with orange eyes). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

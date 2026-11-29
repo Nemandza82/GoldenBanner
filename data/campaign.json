@@ -43,7 +43,7 @@
 			"map": "spider_woods",
 			"region": "old_kingdom",
 			"pos": [0.46, 0.76],
-			"description": "A dark forest where few paths stay open for long. Wild boars guard its sacred groves and wolves hunt between the old trees; the priestesses of the woods will help, if you build them a temple.",
+			"description": "A dark forest where few paths stay open for long. Forest spirits haunt its sacred groves and bandits hide in its caves; the priestesses of the woods will help, if you build them a temple.",
 			"new": [],
 			"difficulty": "Medium",
 			"next": ["gallows_hill"],
@@ -54,7 +54,7 @@
 			"map": "troll_bridge",
 			"region": "old_kingdom",
 			"pos": [0.52, 0.47],
-			"description": "The old stone crossing of the great river. Whoever holds the bridge holds the road east, and the creatures under it know it.",
+			"description": "The old stone crossing of the great river. Whoever holds the bridge holds the road east; cave trolls lurk under it and a wyvern nests on the cliffs above.",
 			"new": [],
 			"difficulty": "Medium",
 			"next": ["gallows_hill"],
@@ -66,12 +66,12 @@
 			"name": "Gallows Hill",
 			"region": "old_kingdom",
 			"pos": [0.66, 0.64],
-			"description": "A hill of old gibbets above forgotten graveyards. The dead do not stay buried here, and a lone mage in a crooked tower claims he can help, for a price.",
-			"objective": "Cleanse every graveyard",
+			"description": "A hill of old gibbets above forgotten graveyards. The Bone Abbot raises the dead from his ruined abbey, and a lone mage in a crooked tower claims he can help, for a price.",
+			"objective": "Destroy the Bone Abbot's abbey and every lair",
 			"new": [
-				"Enemies: skeletons, ghouls and wraiths",
-				"Building: Wizard Tower",
-				"Hero: Mage"
+				"Heroes: Mage (Wizard Tower), Knight (Knights' Hall)",
+				"Mini-boss: the Bone Abbot",
+				"Enemies: skeletons, ghouls, wraiths, bog hags"
 			],
 			"difficulty": "Medium",
 			"requires": ["spider_woods", "troll_bridge"],
@@ -84,10 +84,11 @@
 			"name": "Wolfvale",
 			"region": "old_kingdom",
 			"pos": [0.82, 0.52],
-			"description": "A vast wild valley ruled by the Wolf King. His packs hunt in every wood, and his den lies somewhere deep in the valley.",
-			"objective": "Slay the Wolf King: destroy his den and every wolf lair",
+			"description": "A vast wild valley ruled by the Wolf King. His packs hunt in every wood, drowners lurk in the lowland swamps, and his den lies somewhere deep in the valley.",
+			"objective": "Slay the Wolf King: destroy his den and every lair",
 			"new": [
 				"Boss: the Wolf King",
+				"Enemies: swamp drowners, giant leeches and toads",
 				"A wide, wild valley to explore"
 			],
 			"difficulty": "Hard",
@@ -100,11 +101,12 @@
 			"name": "Stonebridge",
 			"region": "old_kingdom",
 			"pos": [0.72, 0.24],
-			"description": "The Bandit Lord holds the old stone bridges and taxes every traveller with steel. His bandits and their trolls hold the caves beyond both rivers.",
-			"objective": "Storm the Bandit Lord's hold and clear every cave",
+			"description": "The Bandit Lord holds the old stone bridges and taxes every traveller with steel. His bandits, archers and trolls hold the caves beyond both rivers, and wyverns nest on the cliffs.",
+			"objective": "Storm the Bandit Lord's hold and clear every lair",
 			"new": [
-				"Boss: the Bandit Lord",
-				"Enemies: bandits and cave trolls"
+				"Boss: the Bandit Lord (flees and returns)",
+				"Caves of bandits, archers and trolls",
+				"Wyvern roosts on the cliffs"
 			],
 			"difficulty": "Hard",
 			"next": ["kings_rest"],
@@ -116,10 +118,11 @@
 			"name": "King's Rest",
 			"region": "old_kingdom",
 			"pos": [0.92, 0.32],
-			"description": "The last realm, in the shadow of the mountains, where the old kings sleep. Every threat of the land gathers here, and both lords ride to war at once.",
-			"objective": "Defeat the Wolf King and the Bandit Lord: destroy every lair",
+			"description": "The last realm, in the shadow of the mountains, where the old kings sleep. Every threat of the land gathers here: the Bog Mother's brood in the fens, and beyond them the Three-Headed Dragon.",
+			"objective": "Slay the Bog Mother and the Three-Headed Dragon: destroy every lair",
 			"new": [
-				"Finale: all enemies and both lords",
+				"Finale: every enemy family",
+				"Bosses: the Bog Mother and the Three-Headed Dragon",
 				"Guilds up to level 4"
 			],
 			"difficulty": "Hard",

@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bog mother walking, facing SOUTH, toward the viewer (front view) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the Bog Mother.
+
+Draw ONE row of 4 frames: the bog mother's BIRTHING / SUMMONING ritual (feet planted, she does not walk), facing SOUTH, toward the viewer (front view) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: she hunches over, clutching her bloated belly with both clawed hands;
+frame 2: she throws her head back and spreads her arms, howling;
+frame 3: full cast: arms spread wide, mouth open, a small pool of bubbling dark green bog slime spreads on the ground at her feet;
+frame 4: she sinks back, hunched, the slime pool fading.
+The slime pool stays flat and small at her feet; no creatures, no splashes, no floating particles.
+Same bog mother, same size, design and colors as image 1 (huge hunched swamp matriarch with branch antlers, white hair, fanged mouth, moss and mushrooms, belt of skulls, big clawed hands). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

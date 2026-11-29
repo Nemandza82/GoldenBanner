@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors and its daggers.
+Images 2 and 3 show the BOG HAG from our concept art (her portrait and her sprite row): copy her design and colors.
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this bog hag, in full color:
+a BOG HAG: a hunched old witch in a ragged dark brown-olive hooded cloak covered in moss and dripping weeds, long stringy grey-white hair, a wrinkled grey-green face with a hooked nose and a snarling mouth, bony clawed hands, and a gnarled crooked wooden STAFF topped with a small animal skull and hanging twigs, held in her right hand (the skull reaches a little above her hood)
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; a slow hobbling shuffle, leaning on the staff, the cloak hem swings.
+Frames facing north show her back: hood and ragged mossy cloak, the staff beside her; west and east are true side profiles with the staff in front. She is hunched and a bit shorter than a man.
+Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

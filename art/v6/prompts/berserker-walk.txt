@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors and its daggers.
+Images 2, 3 and 4 show the BERSERKER from our concept art (his portrait, his large sprite with attack frames, and a turnaround row: front, three-quarter, side, back): copy his design and colors exactly.
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this berserker, in full color:
+a huge, heavily muscled BERSERKER warrior: long wild reddish-brown hair in thick braids and dreadlocks, a full beard, a red war-paint stripe across his eyes, bare scarred chest and arms with leather arm wraps, a big shaggy WHITE-GREY FUR MANTLE over his shoulders, a necklace of teeth and bones with a round bronze medallion, a tattered dark red and brown cloth kilt over leather belts, fur-trimmed boots, and a big single-bladed BATTLE AXE with a long wooden haft held in his right hand
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; legs clearly alternate, a heavy aggressive stride, shoulders hunched forward.
+Frames facing north show his back: braids and the fur mantle, the axe beside him; west and east are true side profiles. He is broad and stocky, the axe head hangs low by his knee.
+Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

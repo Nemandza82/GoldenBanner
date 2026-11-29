@@ -5,3 +5,5 @@ export/
 __pycache__/
 .claude/scheduled_tasks.lock
 art/v4/tm/
+art/v5/tm/
+art/v6/tm/

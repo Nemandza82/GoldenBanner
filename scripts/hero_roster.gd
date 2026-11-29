@@ -78,7 +78,7 @@ func _row(h: Hero) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
 	var pic := TextureRect.new()
-	pic.texture = SelectionPanel.portrait(h.hero_class, h.placeholder)
+	pic.texture = h.portrait_texture()
 	pic.custom_minimum_size = Vector2(44, 50)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

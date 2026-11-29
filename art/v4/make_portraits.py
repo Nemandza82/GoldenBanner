@@ -22,6 +22,20 @@ JOBS = {  # kind: (sheet, x0, y0, width) -> height follows the 96x104 aspect
     'ghoul': (C + 'Graveyard Creature Compendium.png', 200, 494, 180, 0),
     'wolf_king': (C + 'Boss Concept Art.png', 250, 492, 190, 0),
     'bandit_lord': (C + 'Boss Concept Art.png', 170, 770, 195, 0),
+    # content 6 (art/v6)
+    'knight': (C + 'Hero Units Concept Sheet.png', 820, 140, 260, 0),
+    'berserker': (C + 'Hero Units II.png', 820, 150, 260, 0),
+    'monk': (C + 'Hero Units II.png', 1180, 145, 250, 0),
+    'bandit_archer': (C + 'Mountain Cave Creeps.png', 272, 500, 115, 0.7),
+    'forest_spirit': (C + 'Forest Creature Concept.png', 1290, 80, 210, 0),
+    'wyvern': (C + 'Mountain Cave Creeps.png', 300, 790, 165, 0.5),
+    'drowner': (C + 'Swamp Creep Concept Art.png', 272, 228, 165, 0),
+    'bog_hag': (C + 'Swamp Creep Concept Art.png', 225, 478, 175, 0),
+    'giant_leech': (C + 'Swamp Creep Concept Art.png', 190, 770, 195, 0),
+    'toad': (C + 'Swamp Creep Concept Art.png', 860, 745, 220, 0),
+    'bone_abbot': (C + 'Creeps - Bone Abbot and Bog Mother.png', 120, 90, 200, 0),
+    'bog_mother': (C + 'Creeps - Bone Abbot and Bog Mother.png', 90, 560, 230, 0),
+    'three_headed_dragon': (C + 'Boss Concept Art.png', 175, 196, 220, 0),
 }
 only = sys.argv[1:]
 for k, (sheet, x, y, w, tm) in JOBS.items():

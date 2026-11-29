@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our bone abbot walking, facing EAST, to the right (true side profile, facing right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the Bone Abbot.
+
+Draw ONE row of 4 frames: the bone abbot's STAFF STRIKE, facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: he lifts the bell staff high with both bony hands, the bells swinging;
+frame 2: he swings the staff down hard toward the facing direction (halfway);
+frame 3: STRIKE: the spiked ring of the staff smashes down in front of him at full reach, his body leaning into the blow;
+frame 4: he pulls the staff back upright beside him.
+No glow, no motion lines.
+Same bone abbot, same size, design and colors as image 1 (skeletal undead abbot in a tattered grey-brown hooded robe with a dark red stole and mantle, bronze bell staff). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

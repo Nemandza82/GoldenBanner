@@ -6,7 +6,10 @@ extends Node2D
 ##     [--rows=castle,guild_warrior,blacksmith,tavern;guard_tower@1,guard_tower@2,...]
 ## Each row becomes one screenshot <dir>/row<N>.png (buildings side by side on the town ground,
 ## one row at a time).
-## "kind@N" = level N (dens: lair level N).
+## "kind@N" = level N (dens: lair level N). --anim=N also saves N frames per row (every 4th frame).
+## Upgrade check: --upgrade=guild_warrior,tavern,... places ONE building per kind at level 1,
+## selects it (ring visible) and saves <dir>/up_<kind>_l<N>.png, then upgrades the SAME instance
+## (level += 1, apply_level -> refresh_look) and saves again, up to the kind's max level.
 
 const DEFAULT_ROWS := "castle,guild_warrior,blacksmith,tavern" \
 	+ ";castle,guard_tower@1,guard_tower@2,guard_tower@3,guild_warrior" \
@@ -46,7 +49,46 @@ func _build() -> void:
 	_world = world
 	_cam = Camera2D.new()
 	world.add_child(_cam)
+	if _args.has("upgrade"):
+		_up_kinds = String(_args["upgrade"]).split(",")
+		_up_next_kind()
+		return
 	_place_row(0)
+
+
+var _up_kinds: PackedStringArray
+var _up_b: Building
+
+
+func _up_next_kind() -> void:
+	if is_instance_valid(_up_b):
+		_up_b.queue_free()
+	var k := _up_kinds[0]
+	_up_kinds.remove_at(0)
+	_up_b = Building.new()
+	_up_b.setup(k)
+	_up_b.position = WorldMap.TOWN + Vector2(0, 60)
+	_world.add_child(_up_b)
+	Game.selected = _up_b
+	_cam.position = _up_b.position + Vector2(0, -50)
+	_frames = 0
+
+
+func _up_process() -> void:
+	_frames += 1
+	if _frames != 12:
+		return
+	var path := "%s/up_%s_l%d.png" % [_out, _up_b.kind, _up_b.level]
+	get_viewport().get_texture().get_image().save_png(path)
+	print("saved ", path, " look=", _up_b.look, " foot=", _up_b.foot)
+	if _up_b.level < Config.max_level(_up_b.kind):
+		_up_b.level += 1
+		_up_b.apply_level()
+		_frames = 0
+	elif _up_kinds.is_empty():
+		get_tree().quit()
+	else:
+		_up_next_kind()
 
 
 ## One row at a time on the town ground (the previous row is removed).
@@ -82,11 +124,25 @@ func _process(_delta: float) -> void:
 		_built = true
 		_build()
 		return
+	if _args.has("upgrade"):
+		_up_process()
+		return
 	_frames += 1
+	# --anim=N: N extra frames per row (every 4th rendered frame) for GIFs of animated parts
+	# (flags, smoke): <dir>/row<R>_f<i>.png
+	var anim := int(_args.get("anim", "0"))
+	if _frames > 10 and _frames <= 10 + anim * 4:
+		if (_frames - 10) % 4 == 0:
+			var fp := "%s/row%d_f%03d.png" % [_out, _row + 1, (_frames - 10) / 4]
+			get_viewport().get_texture().get_image().save_png(fp)
+		return
 	if _frames == 10:
 		var path := "%s/row%d.png" % [_out, _row + 1]
 		get_viewport().get_texture().get_image().save_png(path)
 		print("saved ", path)
+		if anim > 0:
+			return
+	if _frames == 10 or _frames > 10 + anim * 4:
 		_row += 1
 		if _row >= _rows.size():
 			get_tree().quit()

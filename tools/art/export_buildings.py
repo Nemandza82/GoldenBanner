@@ -90,13 +90,20 @@ LEVEL_KINDS = {
     'guard_tower_l2': {'height': 170, 'anchor': (1075, 1741), 'door': (896, 1715), 'foot_src': (420, 210), 'lot': 100,
                        'main_only': True},
     'guard_tower_l3': {'height': 190, 'anchor': (1024, 1536), 'door': (1459, 1638), 'foot_src': (600, 300), 'lot': 150},
-    'marketplace_l1': {'width': 175, 'anchor': (1009, 1275), 'door': (1001, 1638), 'foot_src': (650, 325), 'lot': 185},
-    'marketplace_l2': {'width': 200, 'anchor': (1024, 1382), 'door': (1229, 1280), 'foot_src': (750, 375), 'lot': 210},
-    'marketplace_l3': {'width': 215, 'anchor': (1024, 1290), 'door': (1306, 1357), 'foot_src': (780, 390), 'lot': 225},
-    'guild_ranger_l1': {'width': 170, 'anchor': (1024, 1306), 'door': (1485, 1715), 'foot_src': (650, 325), 'lot': 180},
-    'guild_ranger_l2': {'width': 200, 'anchor': (1024, 1372), 'door': (1178, 1434), 'foot_src': (760, 380), 'lot': 210,
+    # Marketplace (2026-11-29): the old beige tent (l1) dropped, old l2/l3 moved down, l3 = new trade hall.
+    'marketplace_l1': {'width': 180, 'anchor': (1024, 1382), 'door': (1229, 1280), 'foot_src': (750, 375), 'lot': 235,
+                       'smoke': {'points_src': [(1519, 345)]}},
+    'marketplace_l2': {'width': 200, 'anchor': (1024, 1290), 'door': (1306, 1357), 'foot_src': (780, 390), 'lot': 235},
+    'marketplace_l3': {'width': 225, 'anchor': (1020, 1332), 'door': (1260, 1532), 'foot_src': (802, 401), 'lot': 235,
+                       'smoke': {'points_src': [(1155, 280)]}},
+    # Rangers' guild (2026-11-29, art/old-levels/): the old plain cabin (l1) is dropped
+    # (art/env/src/old/), the Lodge and Hall moved down to l1/l2, l3/l4 generated from the Hall.
+    # Every level keeps the l4 lot.
+    'guild_ranger_l1': {'width': 180, 'anchor': (1024, 1372), 'door': (1178, 1434), 'foot_src': (760, 380), 'lot': 255,
                         'main_only': True},
-    'guild_ranger_l3': {'width': 215, 'anchor': (1050, 1178), 'door': (1280, 1485), 'foot_src': (760, 380), 'lot': 225},
+    'guild_ranger_l2': {'width': 205, 'anchor': (1050, 1178), 'door': (1280, 1485), 'foot_src': (760, 380), 'lot': 255},
+    'guild_ranger_l3': {'width': 225, 'anchor': (1060, 1346), 'door': (1287, 1535), 'foot_src': (757, 379), 'lot': 255},
+    'guild_ranger_l4': {'width': 245, 'anchor': (1039, 1456), 'door': (1270, 1649), 'foot_src': (770, 385), 'lot': 255},
     'graveyard_l1': {'width': 180, 'anchor': (1009, 1116), 'door': (1485, 1434), 'foot_src': (860, 430), 'lot': 190},
     'graveyard_l2': {'width': 205, 'anchor': (1009, 1254), 'door': (1408, 1434), 'foot_src': (840, 420), 'lot': 215},
     'graveyard_l3': {'width': 225, 'anchor': (1024, 1152), 'door': (1434, 1434), 'foot_src': (870, 435), 'lot': 235},
@@ -125,14 +132,16 @@ LEVEL_KINDS = {
     'wizard_tower_l2': {'width': 190, 'anchor': (1036, 1233), 'door': (1225, 1390), 'foot_src': (629, 314), 'lot': 240, 'main_only': True},
     'wizard_tower_l3': {'width': 210, 'anchor': (1032, 1496), 'door': (1246, 1675), 'foot_src': (714, 357), 'lot': 240, 'main_only': True},
     'wizard_tower_l4': {'width': 230, 'anchor': (998, 1319), 'door': (1224, 1507), 'foot_src': (753, 376), 'lot': 240, 'main_only': True},
-    'guild_knight_l1': {'width': 175, 'anchor': (1088, 1344), 'door': (1315, 1533), 'foot_src': (757, 379), 'lot': 250, 'main_only': True},
-    'guild_knight_l2': {'width': 200, 'anchor': (1044, 1468), 'door': (1284, 1667), 'foot_src': (797, 399), 'lot': 250, 'main_only': True},
-    'guild_knight_l3': {'width': 220, 'anchor': (1059, 1418), 'door': (1280, 1602), 'foot_src': (736, 368), 'lot': 250, 'main_only': True},
-    'guild_knight_l4': {'width': 240, 'anchor': (1005, 1327), 'door': (1216, 1503), 'foot_src': (703, 352), 'lot': 250, 'main_only': True},
-    'guild_berserker_l1': {'width': 170, 'anchor': (1016, 1173), 'door': (1246, 1364), 'foot_src': (766, 383), 'lot': 250, 'main_only': True},
-    'guild_berserker_l2': {'width': 200, 'anchor': (1044, 1181), 'door': (1270, 1370), 'foot_src': (754, 377), 'lot': 250, 'main_only': True},
-    'guild_berserker_l3': {'width': 220, 'anchor': (1044, 1504), 'door': (1282, 1702), 'foot_src': (794, 397), 'lot': 250, 'main_only': True},
-    'guild_berserker_l4': {'width': 240, 'anchor': (1000, 1504), 'door': (1235, 1700), 'foot_src': (786, 393), 'lot': 250, 'main_only': True},
+    # Knights' / berserkers' guild (2026-11-29, art/old-levels/): the weak level I (open shed, hut) is
+    # dropped, old II-IV moved down to I-III, IV generated from the old IV (make_prompts.py).
+    'guild_knight_l1': {'width': 180, 'anchor': (1044, 1468), 'door': (1284, 1667), 'foot_src': (797, 399), 'lot': 255, 'main_only': True},
+    'guild_knight_l2': {'width': 205, 'anchor': (1059, 1418), 'door': (1280, 1602), 'foot_src': (736, 368), 'lot': 255, 'main_only': True},
+    'guild_knight_l3': {'width': 225, 'anchor': (1005, 1327), 'door': (1216, 1503), 'foot_src': (703, 352), 'lot': 255, 'main_only': True},
+    'guild_knight_l4': {'width': 245, 'anchor': (1024, 1597), 'door': (1680, 1730), 'foot_src': (800, 400), 'lot': 255},
+    'guild_berserker_l1': {'width': 180, 'anchor': (1044, 1181), 'door': (1270, 1370), 'foot_src': (754, 377), 'lot': 255, 'main_only': True},
+    'guild_berserker_l2': {'width': 205, 'anchor': (1044, 1504), 'door': (1282, 1702), 'foot_src': (794, 397), 'lot': 255, 'main_only': True},
+    'guild_berserker_l3': {'width': 225, 'anchor': (1000, 1504), 'door': (1235, 1700), 'foot_src': (786, 393), 'lot': 255, 'main_only': True},
+    'guild_berserker_l4': {'width': 245, 'anchor': (1004, 1674), 'door': (1434, 1680), 'foot_src': (789, 395), 'lot': 255},
     'monastery_l1': {'width': 170, 'anchor': (1020, 1184), 'door': (1232, 1362), 'foot_src': (709, 355), 'lot': 250, 'main_only': True},
     'monastery_l2': {'width': 200, 'anchor': (1044, 1591), 'door': (1257, 1769), 'foot_src': (709, 355), 'lot': 250, 'main_only': True},
     'monastery_l3': {'width': 220, 'anchor': (1020, 1474), 'door': (1240, 1657), 'foot_src': (735, 367), 'lot': 250, 'main_only': True},
@@ -158,10 +167,85 @@ LEVEL_KINDS = {
     'bone_abbot_abbey': {'width': 250, 'anchor': (1029, 1412), 'door': (1268, 1611), 'foot_src': (797, 398), 'lot': 260, 'main_only': True},
     'dragon_lair': {'width': 260, 'anchor': (1029, 1499), 'door': (1269, 1700), 'foot_src': (802, 401), 'lot': 270, 'main_only': True},
     # END content3
+    # Warriors' guild, tavern, blacksmith per level (2026-11-29, art/old-levels/): l2 is the established
+    # sprite (same source, anchor, door, foot and size as the single-look kind), the other levels are
+    # generated from it. Every level keeps the top level's lot. blockers_src: prop diamonds in source px
+    # relative to the anchor. The single-look kinds above stay for icons and placeholders.
+    # BEGIN old-levels
+    'guild_warrior_l1': {'width': 165, 'anchor': (1039, 1349), 'door': (1272, 1463), 'foot_src': (740, 370), 'lot': 250},
+    'guild_warrior_l2': {'scale': 0.107608, 'anchor': (945.0, 1302.0), 'door': (1290, 1430), 'foot': (81.7, 40.9), 'lot': 250},
+    'guild_warrior_l3': {'width': 225, 'anchor': (946, 1272), 'door': (1259, 1378), 'foot_src': (830, 415), 'lot': 250},
+    'guild_warrior_l4': {'width': 240, 'anchor': (969, 1408), 'door': (1283, 1400), 'foot_src': (800, 400), 'lot': 250},
+    'tavern_l1': {'width': 205, 'anchor': (1083, 1318), 'door': (1463, 1378), 'foot_src': (462, 231), 'lot': 280,
+                  'smoke': {'points_src': [(1183, 505)]},
+                  'blockers_src': [((-808, 198), (254, 127)), ((687, 39), (85, 64))]},
+    'tavern_l2': {'width': 235, 'anchor': (1100.0, 1440.0), 'door': (1480, 1500), 'foot': (62.0, 31.0), 'lot': 280,
+                  'smoke': {'clear': (115, 0, 175, 31), 'points': [(135, 30)]},
+                  'blockers': [((-93.0, 9.0), (30.0, 16.0)), ((78.0, -1.0), (13.0, 8.0))]},
+    'tavern_l3': {'width': 255, 'anchor': (1084, 1425), 'door': (1464, 1485), 'foot_src': (560, 280), 'lot': 280,
+                  'smoke': {'points_src': [(1184, 500)]},
+                  'blockers_src': [((-797, 50), (246, 120)), ((-101, 275), (130, 70)), ((677, -73), (90, 60))]},
+    'tavern_l4': {'width': 275, 'anchor': (1084, 1374), 'door': (1464, 1434), 'foot_src': (680, 340), 'lot': 280,
+                  'smoke': {'points_src': [(1362, 184)]},
+                  'blockers_src': [((-797, 141), (246, 120)), ((677, -2), (90, 60))]},
+    'blacksmith_l1': {'width': 155, 'anchor': (1031, 1241), 'door': (1246, 1420), 'foot_src': (716, 358), 'lot': 220},
+    'blacksmith_l2': {'scale': 0.100827, 'anchor': (980.0, 1295.0), 'door': (900, 1470), 'foot': (74.1, 37.0), 'lot': 220},
+    'blacksmith_l3': {'width': 210, 'anchor': (1022, 1325), 'door': (1250, 1516), 'foot_src': (763, 381), 'lot': 220},
+    # END old-levels
 }
 for _k, _c in LEVEL_KINDS.items():
     _c.setdefault('tone', TONE.get(re.sub(r'_l\d+$', '', _k)))
 KINDS.update(LEVEL_KINDS)
+
+# Pole flags (pennants against the sky) waved in game by scripts/building_flags.gd. Per exported key:
+# [(cloth rect (x0, y0, x1, y1), pole point (x, y))] in OUTPUT sprite px (proposed by
+# tools/art/flags_detect.py, checked by eye; the top of the pole is where the cloth is attached).
+# The export cuts the cloth (opaque pixels of the rect grown by 1 px, the pole column excluded) out of
+# the sprite into <key>_flags.png and writes meta "flags". Hanging wall banners stay painted.
+FLAGS = {
+    'guard_tower_l1': [((46, 4, 77, 15), (45, 4))],
+    'guard_tower_l2': [((43, 4, 72, 15), (42, 4))],
+    'guard_tower_l3': [((92, 5, 125, 16), (91, 5))],
+    'castle_l1': [((109, 3, 133, 14), (108, 3))],
+    'castle_l3': [((181, 2, 192, 7), (179, 2)), ((255, 40, 266, 46), (254, 40)), ((26, 44, 37, 50), (25, 44))],
+    'guild_warrior': [((97, 7, 121, 21), (95, 7))],
+    'guild_warrior_l1': [((93, 5, 123, 16), (91, 5))],
+    'guild_warrior_l2': [((97, 7, 121, 21), (95, 7))],
+    'guild_warrior_l3': [((103, 8, 128, 22), (101, 8))],
+    'guild_warrior_l4': [((39, 7, 57, 18), (38, 7)), ((108, 10, 138, 29), (106, 10)), ((211, 6, 228, 16), (209, 6))],
+    'guild_knight_l2': [((129, 3, 147, 12), (128, 3)), ((37, 15, 55, 24), (36, 15))],
+    'guild_knight_l3': [((148, 6, 172, 17), (147, 6)), ((43, 17, 66, 28), (42, 17)), ((201, 44, 225, 55), (200, 44))],
+    'guild_knight_l4': [((52, 18, 76, 32), (51, 18)), ((209, 44, 230, 55), (208, 44)), ((224, 106, 243, 116), (223, 106))],
+    'guild_ranger_l3': [((30, 4, 54, 16), (28, 4))],
+    'guild_ranger_l4': [((27, 1, 50, 14), (26, 1)), ((212, 1, 235, 14), (211, 1))],
+    'marketplace_l2': [((89, 7, 112, 20), (88, 7))],
+    'marketplace_l3': [((185, 4, 205, 13), (184, 4))],
+    'wizard_tower_l4': [((58, 6, 78, 16), (56, 6)), ((202, 30, 222, 40), (200, 30))],
+    'wyvern_roost_l4': [((176, 0, 196, 10), (175, 0)), ((89, 18, 108, 26), (88, 18))],
+}
+
+
+def cut_flags(spr: Image.Image, flags: list) -> tuple[Image.Image, Image.Image, list]:
+    """Moves the flag cloth pixels into a separate layer. Returns (sprite, flags layer, meta list)."""
+    arr = np.array(spr)
+    layer = np.zeros_like(arr)
+    h, w = arr.shape[:2]
+    out = []
+    for (x0, y0, x1, y1), (px, py) in flags:
+        side = 1 if x0 > px else -1                  # cloth flies to the right (1) or left (-1) of the pole
+        gx0, gy0, gx1, gy1 = max(0, x0 - 1), max(0, y0 - 1), min(w, x1 + 1), min(h, y1 + 1)
+        m = np.zeros((h, w), bool)
+        m[gy0:gy1, gx0:gx1] = arr[gy0:gy1, gx0:gx1, 3] > 0
+        cols = np.arange(w)[None, :]
+        m &= (cols > px) if side > 0 else (cols < px)  # the pole stays in the sprite
+        layer[m] = arr[m]
+        arr[m, 3] = 0
+        ys, xs = np.nonzero(m)
+        if len(xs) == 0:
+            continue
+        out.append({'rect': [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1],
+                    'pole': [px, py], 'dir': side})
+    return Image.fromarray(arr), Image.fromarray(layer), out
 
 
 def main_part(rgba: np.ndarray) -> np.ndarray:
@@ -219,19 +303,26 @@ def export(kind: str) -> None:
             tone['mask'] = (arr[..., 3] > 0) & ~glow_mask(arr)
         spr = Image.fromarray(tone_match(arr, **tone))
     smoke = cfg.get('smoke')
-    if smoke:
-        # Painted smoke goes: the game draws animated smoke at the chimney instead.
+    if smoke and 'clear' in smoke:
+        # Painted smoke goes: the game draws animated smoke at the chimney instead. (Sources whose
+        # smoke overlaps the roof are cleaned beforehand, art/old-levels/desmoke.py, no 'clear'.)
         arr = np.array(spr)
         cx0, cy0, cx1, cy1 = smoke['clear']
         arr[cy0:cy1, cx0:cx1, 3] = 0
         spr = Image.fromarray(arr)
     out = cfg.get('out', kind)
+    flags_meta = []
+    if FLAGS.get(out):
+        spr, layer, flags_meta = cut_flags(spr, FLAGS[out])
+        layer.save(f'assets/buildings/{out}_flags.png')
     os.makedirs(os.path.dirname(f'assets/buildings/{out}.png'), exist_ok=True)
     spr.save(f'assets/buildings/{out}.png')
 
     anchor = np.array([(cfg['anchor'][0] - x0) * s, (cfg['anchor'][1] - y0) * s])
     foot = cfg['foot'] if 'foot' in cfg else (round(cfg['foot_src'][0] * s, 1), round(cfg['foot_src'][1] * s, 1))
     blockers = [{'pos': list(p), 'half': list(hf)} for p, hf in cfg.get('blockers', [])]
+    blockers += [{'pos': [round(p[0] * s, 1), round(p[1] * s, 1)], 'half': [round(hf[0] * s, 1), round(hf[1] * s, 1)]}
+                 for p, hf in cfg.get('blockers_src', [])]
     # Door: the painted door threshold, pushed toward the viewer (down) until it is clear of the
     # footprint (with a margin), so heroes can always reach it.
     door = np.array([(cfg['door'][0] - cfg['anchor'][0]) * s, (cfg['door'][1] - cfg['anchor'][1]) * s])
@@ -254,8 +345,13 @@ def export(kind: str) -> None:
     }
     if smoke:
         # chimney mouths in local world px (relative to the building position = anchor)
-        meta['smoke'] = [[round(px - float(anchor[0]), 1), round(py - float(anchor[1]), 1)]
-                         for px, py in smoke['points']]
+        # points: sprite px; points_src: source px
+        pts = list(smoke.get('points', [])) + [((qx - x0) * s, (qy - y0) * s) for qx, qy in smoke.get('points_src', [])]
+        meta['smoke'] = [[round(px - float(anchor[0]), 1), round(py - float(anchor[1]), 1)] for px, py in pts]
+    if flags_meta:
+        # rect / pole in sprite px (the flag layer has the sprite's size); dir: cloth side of the pole
+        meta['flags'] = flags_meta
+        meta['flags_tex'] = f'{out}_flags.png'
     with open(f'assets/buildings/{out}_meta.json', 'w') as f:
         json.dump(meta, f, indent=1)
     print(out, spr.size, 'anchor', meta['anchor'], 'door', meta['door'])

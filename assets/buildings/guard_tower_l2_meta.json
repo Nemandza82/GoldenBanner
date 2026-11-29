@@ -27,5 +27,21 @@
   ]
  },
  "lot_half": 50.0,
- "wear": 70.0
+ "wear": 70.0,
+ "flags": [
+  {
+   "rect": [
+    43,
+    3,
+    71,
+    14
+   ],
+   "pole": [
+    42,
+    4
+   ],
+   "dir": 1
+  }
+ ],
+ "flags_tex": "guard_tower_l2_flags.png"
 }

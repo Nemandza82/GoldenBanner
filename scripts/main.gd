@@ -46,6 +46,11 @@ var _probe_flee: bool = false
 var _enter_dir: String = ""
 var _probe_roster: bool = false
 var _probe_power: bool = false
+var _probe_roster2: bool = false
+var _probe_names: bool = false
+## --showcase=kind,kind,...: lines up these monsters / hero classes (frozen, mid-attack) south
+## of the castle for an art screenshot (use with --shot).
+var _showcase: PackedStringArray = PackedStringArray()
 ## --time-limit=<s>: autoplay gives up (timeout result) after this much game time.
 var _time_limit: float = AUTOPLAY_TIME_LIMIT
 ## --soak (with --autoplay): endurance test of the epic levels. Lairs can't be destroyed, they
@@ -102,6 +107,12 @@ func _ready() -> void:
 			_time_limit = float(a.trim_prefix("--time-limit="))
 		elif a == "--soak":
 			_soak = true
+		elif a.begins_with("--showcase="):
+			_showcase = a.trim_prefix("--showcase=").split(",")
+		elif a == "--probe-names":
+			_probe_names = true
+		elif a == "--probe-roster2":
+			_probe_roster2 = true
 		elif a == "--probe-power":
 			_probe_power = true
 		elif a == "--probe-roster":
@@ -563,6 +574,30 @@ func _test_hooks(delta: float) -> void:
 		var phase := _probe_boss
 		_probe_boss = ""
 		_run_boss_save_probe(phase)
+	if not _showcase.is_empty() and kingdom.started:
+		var spot := castle.global_position + Vector2(-(_showcase.size() - 1) * 45.0, 230)
+		for i in _showcase.size():
+			var k := _showcase[i]
+			var u: Unit
+			if Config.HEROES.has(k):
+				u = kingdom.spawn_hero(k, castle)
+			else:
+				u = Monster.new().setup(k, 1, null)
+				add_child(u)
+			u.global_position = spot + Vector2(i * 90.0, (i % 2) * 30.0)
+			u.facing = Vector2(1, 1).normalized()
+			u.process_mode = Node.PROCESS_MODE_DISABLED
+		kingdom.update_fog()
+		for n in get_tree().get_nodes_in_group("monsters"):
+			(n as Node2D).visible = true
+		camera.look_at_point(spot + Vector2((_showcase.size() - 1) * 45.0, -20))
+		_showcase = PackedStringArray()
+	if _probe_names and kingdom.started:
+		_probe_names = false
+		_run_names_probe()
+	if _probe_roster2 and kingdom.started:
+		_probe_roster2 = false
+		_run_roster2_probe()
 	if _probe_power and kingdom.started:
 		_probe_power = false
 		_run_power_probe()
@@ -774,8 +809,9 @@ func _run_area_probe() -> void:
 			castle.level = int(a.trim_prefix("--castle-level="))
 			castle.apply_level()
 	var c := castle.global_position
-	var r := kingdom.build_radius()
-	var ry := r * Config.BUILD_ELLIPSE_Y
+	# The zone is the castle's vision circle x BUILD_AREA_OF_VISION (round, like the fog).
+	var r := Config.CASTLE_SIGHT * Config.BUILD_AREA_OF_VISION
+	var ry := r
 	var ok := true
 	var lines: Array[String] = []
 	for d: Array in [["N", Vector2(0, -ry)], ["S", Vector2(0, ry)], ["E", Vector2(r, 0)], ["W", Vector2(-r, 0)]]:
@@ -785,14 +821,19 @@ func _run_area_probe() -> void:
 		ok = ok and a and not b
 		lines.append("%s inside=%s outside=%s" % [d[0], a, not b])
 	# The zone grows around a finished building east of the castle.
-	var far := c + Vector2(r + 60.0, 0)
-	var before := kingdom.in_build_radius(far)
 	var g := Building.new().setup("guild_warrior")
 	g.position = c + Vector2(r - 40.0, 0)
 	add_child(g)
-	var after := kingdom.in_build_radius(far)
-	ok = ok and not before and after
-	print("PROBE area: %s  grows=%s -> %s" % [", ".join(lines), (not before) and after, "PASS" if ok else "FAIL"])
+	# How far the zone now reaches east (it should follow the guild's vision circle).
+	var reach_before := r
+	var east := r
+	while kingdom.in_build_radius(c + Vector2(east + 2.0, 0)):
+		east += 2.0
+	var grows := east > reach_before + 100.0
+	ok = ok and grows
+	print("PROBE area: %s  east reach %d -> %d px after a guild at %d (vision %d x %.2f = %d) -> %s" % [", ".join(lines),
+		int(reach_before), int(east), int(r - 40.0), int(Config.BUILDING_SIGHT), Config.BUILD_AREA_OF_VISION,
+		int(Config.BUILDING_SIGHT * Config.BUILD_AREA_OF_VISION), "PASS" if ok else "FAIL"])
 	g.take_damage(99999.0, null)
 	# Spacing: how close a Warriors' Guild may stand N/S/E/W of the castle (base to base gap).
 	var gaps: Array[String] = []
@@ -808,6 +849,25 @@ func _run_area_probe() -> void:
 		gaps.append("%s at %d px (diamond gap %d)" % [d[0], int(dist), int(dist - reach)])
 		spots.append(c + dir * dist)
 	print("PROBE spacing: " + ", ".join(gaps))
+	# Guard tower: shoots at its (longer) range and its sight shows in the fog.
+	var tw := Building.new().setup("guard_tower")
+	tw.position = c + Vector2(0, -900)
+	add_child(tw)
+	var wolf := Monster.new().setup("wolf", 3, null)
+	wolf.position = tw.position + Vector2(225, 0)
+	wolf.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(wolf)
+	var hp0 := wolf.hp
+	kingdom.update_fog()
+	wolf.visible = true
+	var seen_far := Game.fog.is_visible(tw.position + Vector2(0, 285))
+	var t0 := Game.elapsed
+	while Game.elapsed - t0 < 3.0 and is_instance_valid(wolf) and wolf.hp >= hp0:
+		await get_tree().process_frame
+	print("PROBE tower: range %d sight %d, wolf at 225 px hit=%s, fog visible at 285 px=%s, zone covers 250 px=%s | %s" % [
+		int(tw.stats["range"]), int(Config.building_sight(tw)), not is_instance_valid(wolf) or wolf.hp < hp0, seen_far,
+		kingdom.in_build_radius(tw.position + Vector2(250, 0)), tw.describe().replace("\n", " / ")])
+	tw.take_damage(99999.0, null)
 	for sp: Vector2 in spots:
 		var gb := Building.new().setup("guild_warrior")
 		gb.position = sp
@@ -919,13 +979,16 @@ func _autoplay_tick() -> void:
 	hero_buildings.append_array(_buildings_of("guild_ranger"))
 	hero_buildings.append_array(_buildings_of("temple"))
 	hero_buildings.append_array(_buildings_of("wizard_tower"))
+	hero_buildings.append_array(_buildings_of("monastery"))
+	hero_buildings.append_array(_buildings_of("guild_knight"))
+	hero_buildings.append_array(_buildings_of("guild_berserker"))
 	var all_full := true
 	for g in hero_buildings:
 		if not g.is_ready() or g.hero_count() + g.train_queue.size() < g.hero_capacity():
 			all_full = false
 	var want := ""
-	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7, "temple": 6, "wizard_tower": 8}
-	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith", "temple", "wizard_tower"]:
+	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7, "temple": 6, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
+	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith", "temple", "wizard_tower", "guild_berserker", "guild_knight"]:
 		if unlocked.has(kind) and _buildings_of(kind).is_empty() and heroes >= int(wanted[kind]):
 			want = kind
 			break
@@ -1172,6 +1235,163 @@ func _run_boss_save_probe(phase: String) -> void:
 	get_tree().quit()
 
 
+## --probe-names: names come from data/hero_portraits.json, unused first, each with its face.
+func _run_names_probe() -> void:
+	var g := _instant_guild()
+	var names: Array[String] = []
+	var faces := 0
+	for i in 12:
+		var h := kingdom.spawn_hero("warrior", g)
+		h.process_mode = Node.PROCESS_MODE_DISABLED
+		names.append(h.hero_name)
+		if h.portrait_path() != "":
+			faces += 1
+	var first := names.slice(0, 10)
+	var unique := {}
+	for n in first:
+		unique[n] = true
+	var godric := HeroNames.portrait_path("warrior", "Godric")
+	var m := kingdom.spawn_hero("mage", g)
+	print("PROBE names: %s | first 10 unique=%d/10, faces %d/12, Godric -> %s, mage %s -> %s -> %s" % [
+		", ".join(names), unique.size(), faces, godric.get_file(), m.hero_name, m.portrait_path().get_file(),
+		"PASS" if unique.size() == 10 and faces == 12 and godric.ends_with("warrior_01.png") else "FAIL"])
+	get_tree().quit()
+
+
+## --probe-roster2: the Knight/Berserker/Monk, the swamp/forest/air creeps and the three new
+## bosses (mechanics only, no balance).
+func _run_roster2_probe() -> void:
+	Game.gold = 9000
+	var out: Array[String] = []
+	var spot := castle.global_position + Vector2(0, 280)
+	var g := _instant_guild()
+	var dummy := Monster.new().setup("cave_troll", 5, null)
+	dummy.position = spot + Vector2(300, 0)
+	dummy.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(dummy)
+	# Knight charge, berserker rage + undying, monk no-gold + aura.
+	var kn := kingdom.spawn_hero("knight", g)
+	kn.process_mode = Node.PROCESS_MODE_DISABLED
+	var base := kn.attack_damage(dummy)
+	kn._charge_ready = true
+	out.append("knight charge %.0f->%.0f" % [base, kn.attack_damage(dummy)])
+	var bz := kingdom.spawn_hero("berserker", g)
+	bz.process_mode = Node.PROCESS_MODE_DISABLED
+	var full := bz.attack_damage(dummy)
+	bz.hp = bz.max_hp * 0.2
+	out.append("berserker rage %.0f->%.0f retreat_at=%.2f" % [full, bz.attack_damage(dummy), bz.retreat_at])
+	bz.features["undying"] = Config.HERO_FEATURES["berserker"][9]
+	bz.take_damage(9999.0, dummy)
+	out.append("undying hp=%.0f" % bz.hp)
+	var monk := kingdom.spawn_hero("monk", g)
+	monk.global_position = spot
+	var gold0 := Game.gold
+	monk.reward(20, true)
+	out.append("monk reward to treasury +%d (monk gold %d)" % [Game.gold - gold0, int(monk.gold)])
+	var hurt := kingdom.spawn_hero("warrior", g)
+	hurt.global_position = spot + Vector2(20, 0)
+	hurt.process_mode = Node.PROCESS_MODE_DISABLED
+	hurt.hp = 50.0
+	var t0 := Game.elapsed
+	while Game.elapsed - t0 < 3.2:
+		await get_tree().process_frame
+	out.append("monk aura warrior 50->%.0f" % hurt.hp)
+	# Creep effects on a hero.
+	var v := kingdom.spawn_hero("warrior", g)
+	v.global_position = spot + Vector2(-200, 0)
+	v.process_mode = Node.PROCESS_MODE_DISABLED
+	v.armor = 5.0
+	for kind: String in ["giant_leech", "drowner", "bog_hag", "toad"]:
+		var m := Monster.new().setup(kind, 1, null)
+		m.position = v.global_position + Vector2(60, 0)
+		m.process_mode = Node.PROCESS_MODE_DISABLED
+		add_child(m)
+		var p0 := v.global_position
+		m.on_hit(v)
+		out.append("%s: moved %d px, slowed=%s, dot=%.0f/s, armor %.0f" % [kind, int(p0.distance_to(v.global_position)),
+			Game.elapsed < v._slow_until, v._dot_dps if Game.elapsed < v._dot_until else 0.0, v.current_armor()])
+		m.free()
+	var hp0 := v.hp
+	t0 = Game.elapsed
+	while Game.elapsed - t0 < 2.0:
+		await get_tree().process_frame
+	out.append("dot drained %.0f HP in 2 s" % (hp0 - v.hp))
+	# Hag mends allies; wyvern shrugs off melee unless it just bit; spirit hides.
+	var hag := Monster.new().setup("bog_hag", 1, null)
+	hag.position = spot + Vector2(-400, 100)
+	add_child(hag)
+	var wy := Monster.new().setup("wyvern", 1, null)
+	wy.position = hag.position + Vector2(40, 0)
+	wy.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(wy)
+	wy.hp = 100.0
+	t0 = Game.elapsed
+	while Game.elapsed - t0 < 0.3:
+		await get_tree().process_frame
+	out.append("hag mended wyvern 100->%.0f" % wy.hp)
+	var before := wy.hp
+	wy.take_damage(20.0, v)
+	out.append("wyvern took %.0f of a 20 melee blow (flying)" % (before - wy.hp))
+	hag.take_damage(9999.0, null)
+	wy.take_damage(9999.0, null)
+	var sp := Monster.new().setup("forest_spirit", 1, null)
+	sp.position = spot + Vector2(-700, -150)
+	sp.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(sp)
+	kingdom.update_fog()
+	var hidden := sp.stealthed
+	v.global_position = sp.position + Vector2(40, 0)
+	kingdom.update_fog()
+	out.append("spirit stealthed far=%s near=%s" % [hidden, sp.stealthed])
+	sp.take_damage(9999.0, null)
+	# Bosses.
+	var n0 := get_tree().get_nodes_in_group("monsters").size()
+	var ab := Monster.new().setup("bone_abbot", 1, null)
+	ab.position = spot + Vector2(0, 250)
+	ab.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(ab)
+	var a0 := ab.hp
+	ab.take_damage(100.0, v)
+	var phys := a0 - ab.hp
+	ab.take_damage(ab.max_hp * 0.6, null)
+	out.append("bone abbot: 100 physical -> %.0f, raised %d" % [phys, get_tree().get_nodes_in_group("monsters").size() - n0 - 1])
+	var bm := Monster.new().setup("bog_mother", 1, null)
+	bm.position = spot + Vector2(300, 250)
+	bm.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(bm)
+	n0 = get_tree().get_nodes_in_group("monsters").size()
+	bm.take_damage(bm.max_hp * 0.85, null)
+	out.append("bog mother spawned %d" % (get_tree().get_nodes_in_group("monsters").size() - n0))
+	var dr := Monster.new().setup("three_headed_dragon", 28, null)
+	dr.position = spot + Vector2(-300, 400)
+	dr.process_mode = Node.PROCESS_MODE_DISABLED
+	add_child(dr)
+	var group: Array[Hero] = []
+	for i in 3:
+		var h := kingdom.spawn_hero("warrior", g)
+		h.process_mode = Node.PROCESS_MODE_DISABLED
+		h.global_position = dr.global_position + Vector2(60, (i - 1) * 25.0)
+		h.max_hp = 99999.0
+		h.hp = 99999.0
+		group.append(h)
+	dr.hit(group[1])
+	var burned := 0
+	for h in group:
+		if h.hp < 99999.0:
+			burned += 1
+	var dmg0 := dr.damage
+	dr.take_damage(dr.max_hp * 0.4, null)
+	out.append("dragon L28 hp=%d dmg=%.0f armor=%.0f breath hit %d/3, after a head %.0f" % [int(dr.max_hp), dmg0, dr.armor, burned, dr.damage])
+	print("PROBE roster2: " + "; ".join(out))
+	print("PROBE capacity: " + ", ".join(["temple", "wizard_tower", "guild_knight", "guild_berserker", "monastery", "tavern"].map(
+		func(k: String) -> String: return "%s %s" % [k, str(range(1, 5).map(func(l: int) -> int: return int(Config.building_stats(k, l)["hero_capacity"])))])))
+	for k: String in ["guild_warrior", "tavern", "guild_ranger", "temple", "monastery", "guild_berserker", "guild_knight", "wizard_tower"]:
+		print("PROBE guild %s: build %dg, upgrades %s" % [k, int(Config.BUILDINGS[k]["cost"]), str(range(1, 4).map(
+			func(l: int) -> String: return "Lv%d %dg/%ds" % [l + 1, Config.upgrade_cost(k, l), int(Config.building_stats(k, l + 1)["upgrade_time"])]))])
+	print("PROBE upgrade text: " + Config.describe_upgrade("wizard_tower", 1).replace("\n", " | "))
+	get_tree().quit()
+
+
 ## --probe-power: power table. Heroes built by the real level-up code; fights are a quick
 ## simultaneous-damage simulation on their expected numbers (focus fire, extra targets spill
 ## over, armor and dodge applied), so it shows the Lanchester balance, not AI behaviour.
@@ -1400,13 +1620,18 @@ func _run_roster_probe() -> void:
 ## Map info "boss": a boss lair kind, or "auto" (picked by the family of that den), replaces the
 ## den farthest from the castle; a list of kinds (e.g. ["wolf_king_den", "bandit_lord_hold"])
 ## replaces the farthest dens in turn. Map info "boss_den" (optional) overrides fields of each
-## boss den (lair_level, max_hp, levels, ...). Skirmish on Hard and up gets "auto". A boss lair
-## counts as a lair (victory still means all lairs destroyed).
+## boss den (lair_level, max_hp, levels, ...), "boss_dens" ({lair kind: overrides}) of one kind.
+## Skirmish on Hard and up gets "auto". A boss lair counts as a lair (victory still means
+## all lairs destroyed).
 func _place_boss_lair(layout: MapLayout) -> void:
 	var boss: Variant = Game.map_info.get("boss", "")
 	if str(boss) == "" and Game.skirmish and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.HARD:
 		boss = "auto"
 	var kinds: Array = boss if boss is Array else ([] if str(boss) == "" else [str(boss)])
+	# Random maps on Extra Hard: the dragon too.
+	if Game.skirmish and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.EXTRA_HARD and not kinds.has("dragon_lair"):
+		kinds = kinds.duplicate()
+		kinds.append("dragon_lair")
 	var used: Array[Dictionary] = []
 	for k: Variant in kinds:
 		var far: Dictionary = {}
@@ -1419,7 +1644,10 @@ func _place_boss_lair(layout: MapLayout) -> void:
 			return
 		var kind := str(k)
 		if kind == "auto":
+			# By the family of that den (Extra Hard adds the dragon above).
 			kind = Config.BOSS_LAIR_FOR.get(far.get("lair", "lair"), "wolf_king_den")
+		if kind == "dragon_lair" and int(Game.map_info.get("difficulty", Difficulty.NORMAL)) >= Difficulty.EXTRA_HARD:
+			far["boss_level"] = Config.BOSS_LEVEL_EXTRA_HARD
 		if not Config.LAIRS.has(kind):
 			continue
 		used.append(far)
@@ -1427,6 +1655,8 @@ func _place_boss_lair(layout: MapLayout) -> void:
 		far.erase("kind")
 		far.erase("enemies")
 		far.merge(Game.map_info.get("boss_den", {}), true)
+		# Per boss lair overrides (map info "boss_dens": {kind: {...}}, e.g. a campaign boss_level).
+		far.merge((Game.map_info.get("boss_dens", {}) as Dictionary).get(kind, {}), true)
 		far["name"] = Config.LAIRS[kind]["name"]
 		print("boss lair: %s at %s" % [kind, far["pos"]])
 

@@ -1,0 +1,99 @@
+[
+ {
+  "pos": [
+   18.0,
+   75.5
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.602,
+   0.186
+  ],
+  "area": 8
+ },
+ {
+  "pos": [
+   183.8,
+   119.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.633,
+   0.178
+  ],
+  "area": 12
+ },
+ {
+  "pos": [
+   164.9,
+   124.5
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.585,
+   0.115
+  ],
+  "area": 60
+ },
+ {
+  "pos": [
+   98.8,
+   130.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.514,
+   0.068
+  ],
+  "area": 43
+ },
+ {
+  "pos": [
+   122.1,
+   131.9
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.569,
+   0.127
+  ],
+  "area": 60
+ },
+ {
+  "pos": [
+   138.1,
+   110.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   73.7,
+   129.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   219.7,
+   160.3
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

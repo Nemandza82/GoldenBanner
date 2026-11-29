@@ -19,7 +19,7 @@ da prođe kroz ovaj standard. Provera je automatska (`tools/art/check_assets.py`
 | heroj (Warrior/Rogue) | visina ~58 (ćelija 64x64) |
 | vuk | ~71x40 iz profila |
 | zgrade (bez ploče) | širina 180–235 (zamak 214, ceh 202, krčma 235, kovačnica 180, jazbina 220) |
-| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 175/200/215; ceh rendžera 170/200/215; groblje 180/205/225; pećina 170/200/225 (širina) |
+| nove zgrade po nivou I/II/III | kula visina 151/170/190 (širina 85/83/147); pijaca 180/200/225; ceh rendžera 180/205/225/245; ceh ratnika 165/202/225/240; krčma 205/235/255/275; kovačnica 155/180/210; groblje 180/205/225; pećina 170/200/225 (širina) |
 | kamen kaldrme | 8–12 |
 | busen trave u teksturi | 4–8 |
 | bor/smrča | visina 110–150 (mladi bor 72) |
@@ -173,7 +173,7 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   `Building.meta(kind, lvl)`, `footprint/lot_half/wear_radius/ring_of(kind, lvl)`; na instanci `look`
   (trenutni ključ) i `refresh_look()` (posle promene nivoa, `apply_level` ga zove): menja teksturu,
   `foot`, blokiranje navigacije, svetla i senku. Jazbine koriste `lair_level` iz spec-a.
-  Postojeće vrste za sada imaju jedan izgled.
+  Ceh ratnika, krčma i kovačnica (2026-11-29) takođe imaju izgled po nivou (vidi „Stare zgrade po nivou“).
 - **Nove zgrade (2026-11-28):** kula (`guard_tower`), pijaca (`marketplace`), ceh rendžera
   (`guild_ranger`, nivo 4 = izgled III), groblje (`graveyard`) i pećina (`cave`), svaka sa 3 nivoa po
   konceptima `Fearbane Buildings Concept Sheet 2`, `Graveyard Building Concept`, `Mountain Cave Building
@@ -192,6 +192,34 @@ Tačne mere po prop-u su u `tools/art/export_props.py` (tabela `PROPS`), a grani
   amblemi na crvenim zastavama, mesing, pečurke su `off`; prozori bez belog jezgra su `window`; u jazbinama
   baklje su `den_torch`; lava zmaja je `forge`). Zgrade heroja na svim nivoima imaju `lot` nivoa IV (kao
   zamak). `TONE` opcija `glow: True` (zmaj) izuzima crveno-narandžasti sjaj iz tone match-a.
+- **Stare zgrade po nivou (2026-11-29, `art/old-levels/`):** ceh ratnika I-IV, krčma I-IV, kovačnica I-III.
+  Nivo II je postojeći sprite (isti izvor, anchor, vrata, foot, veličina); ostali nivoi su generisani sa
+  njim kao glavnom referencom (+ zamak za ugao/stil): `make_prompts.py`, `gen.py <sufiks> key...`,
+  izvori `art/env/src/<kind>_l<N>-v3.png`. Svi nivoi imaju lot najvišeg nivoa. Fajlovi sa jednim izgledom
+  (`guild_warrior.png` ...) ostaju za ikone i placeholder-e. Unosi su u `LEVEL_KINDS` između
+  `BEGIN/END old-levels`; `blockers_src` (dijamanti prop-ova u px izvora, relativno na anchor) i
+  `smoke.points_src` (dimnjak u px izvora). Naslikani dim nad nebom briše `desmoke.py` u izvoru
+  (originali u `art/old-levels/src/smoky/`); krčma III/IV je generisana bez dima. Svetla: `lights.py`
+  (nivo II kopira ručne unose, novi nivoi pravila iz batch-a 3: „candle“ = prozor/lampa; krčma: lampe
+  kod vrata su `torch` r78, ostale `lantern`, natpis sa kriglom `off`; kovačnice `forge`).
+  Ceh rendžera i pijaca: stari nivo I (koliba, šator) izbačen (ostaje samo u git istoriji), stari II/III
+  su sada I/II (~0,9x), novi III (i IV za ceh) generisan iz starog III. Isto za ceh vitezova i ceh
+  berserkera: stari I (šupa, koliba) izbačen, stari II-IV su sada I-III, novi IV generisan iz starog IV
+  (reference `art/old-levels/refs/<kind>_l4_old.png` = stari izvor iz git-a). Ceh vitezova, berserkera
+  i rendžera: širine 180/205/225/245, lot 255.
+  Pregled nadogradnje: `building_preview.tscn -- --out=<dir> --upgrade=guild_warrior,tavern,...`
+  (jedna zgrada po vrsti, selektovana, snimak po nivou posle `apply_level`).
+- **Zastave na kopljima (2026-11-29):** zastavice na vrhu koplja (prema nebu) se vijore u igri. U
+  `export_buildings.py` tabela `FLAGS` (po ključu: pravougaonik platna i tačka koplja u px izlaznog
+  sprite-a; predlaže ih `tools/art/flags_detect.py out.png key...`, provereno okom). Export iseca platno
+  (neprozirni pikseli pravougaonika +1 px, bez kolone koplja) u `<key>_flags.png`, briše ga iz sprite-a
+  (pa i iz `_base`), a u meta piše `flags` (`rect`, `pole`, `dir`) i `flags_tex`. U igri
+  `scripts/building_flags.gd` (`BuildingFlags.attach(sprite, meta)`, `set_enabled`, kao dim): Sprite2D po
+  zastavi sa `building_flags.gdshader` (talas od koplja ka vrhu, zamah raste sa udaljenošću, mali trzaj
+  vrha ka koplju, pomeranja za cele piksele, sopstvena faza i brzina). Osvetljene su kao zgrada; senka
+  ostaje bez platna. Viseći baneri na zidovima ostaju naslikani. Sada: kula I-III, zamak I i III, ceh
+  ratnika (svi), ceh vitezova II-IV, ceh rendžera III-IV, pijaca II-III, kula čarobnjaka IV, gnezdo
+  vivernâ IV. Posle izmene: `export_buildings.py <key>`, `export_lights.py <key>`, `--import`.
 - **Provera u igri:** `godot --path . res://tools/art/building_preview.tscn -- --out=<dir>
   [--rows=castle,guard_tower@2;...]` stavlja prave `Building` čvorove (isti sprite, svetla, senke) na
   teren grada i snima 1x screenshot po redu.

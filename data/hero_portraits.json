@@ -1,0 +1,290 @@
+{
+ "warrior": [
+  {
+   "name": "Godric",
+   "portrait": "res://assets/ui/portraits/warrior_01.png"
+  },
+  {
+   "name": "Aldric",
+   "portrait": "res://assets/ui/portraits/warrior_02.png"
+  },
+  {
+   "name": "Edmund",
+   "portrait": "res://assets/ui/portraits/warrior_03.png"
+  },
+  {
+   "name": "Oswin",
+   "portrait": "res://assets/ui/portraits/warrior_04.png"
+  },
+  {
+   "name": "Wulfric",
+   "portrait": "res://assets/ui/portraits/warrior_05.png"
+  },
+  {
+   "name": "Harold",
+   "portrait": "res://assets/ui/portraits/warrior_06.png"
+  },
+  {
+   "name": "Leofric",
+   "portrait": "res://assets/ui/portraits/warrior_07.png"
+  },
+  {
+   "name": "Bertram",
+   "portrait": "res://assets/ui/portraits/warrior_08.png"
+  },
+  {
+   "name": "Cedric",
+   "portrait": "res://assets/ui/portraits/warrior_09.png"
+  },
+  {
+   "name": "Osric",
+   "portrait": "res://assets/ui/portraits/warrior_10.png"
+  }
+ ],
+ "rogue": [
+  {
+   "name": "Rowan",
+   "portrait": "res://assets/ui/portraits/rogue_01.png"
+  },
+  {
+   "name": "Wystan",
+   "portrait": "res://assets/ui/portraits/rogue_02.png"
+  },
+  {
+   "name": "Garrick",
+   "portrait": "res://assets/ui/portraits/rogue_03.png"
+  },
+  {
+   "name": "Fenwick",
+   "portrait": "res://assets/ui/portraits/rogue_04.png"
+  },
+  {
+   "name": "Silas",
+   "portrait": "res://assets/ui/portraits/rogue_05.png"
+  },
+  {
+   "name": "Jory",
+   "portrait": "res://assets/ui/portraits/rogue_06.png"
+  },
+  {
+   "name": "Corwin",
+   "portrait": "res://assets/ui/portraits/rogue_07.png"
+  },
+  {
+   "name": "Tobias",
+   "portrait": "res://assets/ui/portraits/rogue_08.png"
+  },
+  {
+   "name": "Ashby",
+   "portrait": "res://assets/ui/portraits/rogue_09.png"
+  },
+  {
+   "name": "Dunstan",
+   "portrait": "res://assets/ui/portraits/rogue_10.png"
+  }
+ ],
+ "ranger": [
+  {
+   "name": "Brenna Hawke",
+   "portrait": "res://assets/ui/portraits/ranger_01.png"
+  },
+  {
+   "name": "Eadric Thorne",
+   "portrait": "res://assets/ui/portraits/ranger_02.png"
+  },
+  {
+   "name": "Cyneric",
+   "portrait": "res://assets/ui/portraits/ranger_03.png"
+  },
+  {
+   "name": "Wren Ashwood",
+   "portrait": "res://assets/ui/portraits/ranger_04.png"
+  },
+  {
+   "name": "Aelwyn",
+   "portrait": "res://assets/ui/portraits/ranger_05.png"
+  },
+  {
+   "name": "Hereward",
+   "portrait": "res://assets/ui/portraits/ranger_06.png"
+  },
+  {
+   "name": "Elfled",
+   "portrait": "res://assets/ui/portraits/ranger_07.png"
+  },
+  {
+   "name": "Osbeorn",
+   "portrait": "res://assets/ui/portraits/ranger_08.png"
+  }
+ ],
+ "priestess": [
+  {
+   "name": "Eleanor",
+   "portrait": "res://assets/ui/portraits/priestess_01.png"
+  },
+  {
+   "name": "Aldith",
+   "portrait": "res://assets/ui/portraits/priestess_02.png"
+  },
+  {
+   "name": "Edith",
+   "portrait": "res://assets/ui/portraits/priestess_03.png"
+  },
+  {
+   "name": "Hilda",
+   "portrait": "res://assets/ui/portraits/priestess_04.png"
+  },
+  {
+   "name": "Mildred",
+   "portrait": "res://assets/ui/portraits/priestess_05.png"
+  },
+  {
+   "name": "Rowena",
+   "portrait": "res://assets/ui/portraits/priestess_06.png"
+  },
+  {
+   "name": "Wynfled",
+   "portrait": "res://assets/ui/portraits/priestess_07.png"
+  },
+  {
+   "name": "Aethelburg",
+   "portrait": "res://assets/ui/portraits/priestess_08.png"
+  }
+ ],
+ "monk": [
+  {
+   "name": "Brother Alcuin",
+   "portrait": "res://assets/ui/portraits/monk_01.png"
+  },
+  {
+   "name": "Brother Cuthbert",
+   "portrait": "res://assets/ui/portraits/monk_02.png"
+  },
+  {
+   "name": "Brother Aidan",
+   "portrait": "res://assets/ui/portraits/monk_03.png"
+  },
+  {
+   "name": "Brother Wilfrid",
+   "portrait": "res://assets/ui/portraits/monk_04.png"
+  },
+  {
+   "name": "Brother Oswald",
+   "portrait": "res://assets/ui/portraits/monk_05.png"
+  },
+  {
+   "name": "Brother Felix",
+   "portrait": "res://assets/ui/portraits/monk_06.png"
+  },
+  {
+   "name": "Brother Eadmer",
+   "portrait": "res://assets/ui/portraits/monk_07.png"
+  },
+  {
+   "name": "Brother Eanbald",
+   "portrait": "res://assets/ui/portraits/monk_08.png"
+  }
+ ],
+ "berserker": [
+  {
+   "name": "Thorkel the Red",
+   "portrait": "res://assets/ui/portraits/berserker_01.png"
+  },
+  {
+   "name": "Hrolf Ironhide",
+   "portrait": "res://assets/ui/portraits/berserker_02.png"
+  },
+  {
+   "name": "Sweyn Wolfmane",
+   "portrait": "res://assets/ui/portraits/berserker_03.png"
+  },
+  {
+   "name": "Ulf the Unbroken",
+   "portrait": "res://assets/ui/portraits/berserker_04.png"
+  },
+  {
+   "name": "Grimbold",
+   "portrait": "res://assets/ui/portraits/berserker_05.png"
+  },
+  {
+   "name": "Ketil Ashborn",
+   "portrait": "res://assets/ui/portraits/berserker_06.png"
+  },
+  {
+   "name": "Asgar Skullsplitter",
+   "portrait": "res://assets/ui/portraits/berserker_07.png"
+  },
+  {
+   "name": "Ragna Stormborn",
+   "portrait": "res://assets/ui/portraits/berserker_08.png"
+  }
+ ],
+ "knight": [
+  {
+   "name": "Sir Aldhelm",
+   "portrait": "res://assets/ui/portraits/knight_01.png"
+  },
+  {
+   "name": "Sir Geoffrey",
+   "portrait": "res://assets/ui/portraits/knight_02.png"
+  },
+  {
+   "name": "Sir Baldwin",
+   "portrait": "res://assets/ui/portraits/knight_03.png"
+  },
+  {
+   "name": "Sir Osmund",
+   "portrait": "res://assets/ui/portraits/knight_04.png"
+  },
+  {
+   "name": "Sir Hugh of Ravenmoor",
+   "portrait": "res://assets/ui/portraits/knight_05.png"
+  },
+  {
+   "name": "Sir Edwin the Steadfast",
+   "portrait": "res://assets/ui/portraits/knight_06.png"
+  },
+  {
+   "name": "Dame Matilda",
+   "portrait": "res://assets/ui/portraits/knight_07.png"
+  },
+  {
+   "name": "Sir Gerald Oakenshield",
+   "portrait": "res://assets/ui/portraits/knight_08.png"
+  }
+ ],
+ "mage": [
+  {
+   "name": "Eadwig Starcaller",
+   "portrait": "res://assets/ui/portraits/mage_01.png"
+  },
+  {
+   "name": "Wystan Emberhand",
+   "portrait": "res://assets/ui/portraits/mage_02.png"
+  },
+  {
+   "name": "Osgar Rimefrost",
+   "portrait": "res://assets/ui/portraits/mage_03.png"
+  },
+  {
+   "name": "Aelfric Spellwright",
+   "portrait": "res://assets/ui/portraits/mage_04.png"
+  },
+  {
+   "name": "Morcant Hollowmoon",
+   "portrait": "res://assets/ui/portraits/mage_05.png"
+  },
+  {
+   "name": "Thurstan Cinderveil",
+   "portrait": "res://assets/ui/portraits/mage_06.png"
+  },
+  {
+   "name": "Hildegard the Ashen",
+   "portrait": "res://assets/ui/portraits/mage_07.png"
+  },
+  {
+   "name": "Ysolde of the Seven Lanterns",
+   "portrait": "res://assets/ui/portraits/mage_08.png"
+  }
+ ]
+}

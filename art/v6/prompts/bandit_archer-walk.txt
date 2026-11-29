@@ -1,0 +1,9 @@
+Image 1 is a grey LAYOUT TEMPLATE for a pixel-art walking sprite sheet: 8 rows, one row per facing direction (labels on the left say the direction), 4 frames per row. It only shows layout, facing and pose; ignore its grey colors and its daggers.
+Images 2 and 3 show the BANDIT ARCHER from our concept art (his row of bow sprites, and the outlaw group portrait: he is the man with the green hood and the bow): copy his design and colors.
+
+Redraw image 1 keeping EXACTLY the same layout, rows, facing directions, sizes and spacing, but replace the character in every frame with this bandit archer, in full color:
+a BANDIT ARCHER (outlaw): a lean man with a dark OLIVE-GREEN hood and short hooded cape, a scruffy dark beard, a brown leather jerkin with straps over a dark red tunic, brown trousers and boots, a quiver of arrows on his back, and a plain wooden LONGBOW held in his left hand
+Walking cycle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; the legs clearly alternate.
+Frames facing north show his back: hood, cape and the quiver of arrows; west and east are true side profiles with the bow in front. No shield, no sword.
+Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows. Remove all text and labels. Only the sprites on green.

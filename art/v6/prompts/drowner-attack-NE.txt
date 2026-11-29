@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our drowner walking, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the drowner.
+
+Draw ONE row of 4 frames: the drowner's CLAW ATTACK, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: it rears up, both clawed arms raised high, mouth gaping;
+frame 2: it lunges forward toward the facing direction, arms reaching out to grab;
+frame 3: it rakes both claws down in front of it at full reach;
+frame 4: it pulls back hunched, arms low, ready to lunge again.
+No water splashes, no blood, no motion lines.
+Same drowner, same size, design and colors as image 1 (hunched drowned corpse with grey-green wet skin, long stringy black hair, rags and weeds, clawed hands). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

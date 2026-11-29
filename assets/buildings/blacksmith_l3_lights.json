@@ -1,0 +1,99 @@
+[
+ {
+  "pos": [
+   66.1,
+   50.1
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.667,
+   0.213
+  ],
+  "area": 35
+ },
+ {
+  "pos": [
+   84.0,
+   56.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.653,
+   0.208
+  ],
+  "area": 34
+ },
+ {
+  "pos": [
+   108.3,
+   58.3
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.673,
+   0.22
+  ],
+  "area": 34
+ },
+ {
+  "pos": [
+   123.5,
+   107.3
+  ],
+  "manual": true,
+  "kind": "forge",
+  "color": [
+   1.0,
+   0.467,
+   0.072
+  ],
+  "area": 259
+ },
+ {
+  "pos": [
+   30.4,
+   120.3
+  ],
+  "manual": true,
+  "kind": "forge",
+  "color": [
+   1.0,
+   0.517,
+   0.108
+  ],
+  "area": 244
+ },
+ {
+  "pos": [
+   76.5,
+   92.2
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   150.3,
+   94.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   140.5,
+   122.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

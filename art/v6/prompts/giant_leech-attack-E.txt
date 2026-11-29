@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our giant leech crawling, facing EAST, to the right (true side profile, facing right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the giant leech.
+
+Draw ONE row of 4 frames: the giant leech's BITE, facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: the front end rears up high, the round toothed mouth opening;
+frame 2: it lunges forward toward the facing direction, mouth wide open showing the ring of teeth;
+frame 3: it strikes down at full reach, the mouth clamped on the ground in front of it;
+frame 4: it pulls back, bunching its body, mouth closing.
+No blood, no water splashes.
+Same giant leech, same size, design and colors as image 1 (giant dark red-brown segmented leech with a round toothed mouth). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

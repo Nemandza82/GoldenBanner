@@ -1,0 +1,13 @@
+Image 1 is the finished in-game sprite of the Marketplace (Level III) in an isometric dark-medieval pixel-art strategy game. Image 2 is another finished sprite from the same game (the castle), for camera angle and style only.
+
+Image 3 is the same market at its previous level (for the design language).
+
+Draw ONE game sprite of the SAME marketplace grown into a grand TRADE HALL: keep image 1 fully recognisable (same red-brown tile roofs, same stone walls and arched door, same dark red hanging sign with golden scales, same canvas and red-striped awnings over the stalls), but MUCH bigger and grander (about 1.6x the bulk): a large two-storey stone-and-timber trade hall with a second hall wing, a covered open market arcade with stone arches on the front left, a tall square stone BELL TOWER with a bell visible and a pointed tile roof with a red pennant, MORE market stalls with canvas and striped awnings around the front, crates of apples and vegetables, barrels, sacks, potion bottles, hanging lanterns, warm lit windows. It must read as the same market, grown into the trade centre of the kingdom.
+
+Keep EXACTLY the same camera as image 1 (classic 2:1 isometric, same height and tilt, same orientation, do not mirror or rotate): the same side faces the viewer and the entrance stays where it is in image 1. Same pixel-art rendering, dark outline, same materials and dark desaturated dusk palette as image 1 and image 2 (muted colours, not bright or saturated), same lighting as image 1 (soft light from the upper left, warm lit windows and flames).
+
+Important:
+- NO trees, NO bushes, NO grass, NO cobblestone, NO paved yard, NO stairs leading off, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a grey creature walking, facing EAST, to the right (true side profile, facing right) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2 and 3 show the DROWNER from our concept art (its portrait and its sprite row): copy its design and colors.
+
+Draw ONE row of 4 frames: the drowner walking, facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+a DROWNER: a drowned corpse risen from the swamp, gaunt and hunched, grey-green bloated wet skin, long stringy wet black hair hanging over its face, pale dead eyes, a gaping mouth, rotting rags and green water weeds hanging from its body, long arms with clawed hands
+Shambling walk: frame 1 left foot forward and right arm forward, frame 2 passing, frame 3 right foot forward and left arm forward, frame 4 passing; dragging feet, arms hanging low.
+
+Same drowner, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

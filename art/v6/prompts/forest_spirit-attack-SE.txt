@@ -1,0 +1,11 @@
+Image 1 is one row of 4 frames of our forest spirit walking, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) (label on the left). Use it for the facing direction, camera angle, design, colors and size.
+Image 2 is the concept art of the forest spirit, including its green magic attack frame.
+
+Draw ONE row of 4 frames: the forest spirit's MAGIC BOLT CAST, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction, never mirror it):
+frame 1: it draws one long twig arm back, a faint green light gathers in the twig fingers;
+frame 2: the green light grows into a small glowing green orb of leaves and light in its hand;
+frame 3: it thrusts the arm toward the facing direction, the small green orb at its fingertips, about to leave;
+frame 4: follow-through: arm extended, hand empty, a few tiny green sparks at its fingers.
+The magic stays small and touches its hand (no flying bolts, no big glow, no particles).
+Same forest spirit, same size, design and colors as image 1 (bark and moss forest spirit with big branch antlers and glowing green eyes). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

@@ -8,19 +8,31 @@ extends Node2D
 var entity: Entity
 ## Ellipse radii in px.
 var radii: Vector2 = Vector2(16, 8)
+## Building look the ring was fitted to; a new look (upgrade) refits it.
+var _fitted_look: String = ""
 
 
 func _ready() -> void:
 	z_index = -5
 	visible = false
+	_refit()
+
+
+## Buildings: ring from the current look's meta (each level has its own size).
+func _refit() -> void:
 	var b := entity as Building
-	if b != null:
-		var fit := Building.ring_of(b.look)
-		position = fit[0]
-		radii = fit[1]
+	if b == null or b.look == _fitted_look:
+		return
+	_fitted_look = b.look
+	var fit := Building.ring_of(b.look)
+	position = fit[0]
+	radii = fit[1]
+	queue_redraw()
 
 
 func _process(_delta: float) -> void:
+	if is_instance_valid(entity):
+		_refit()
 	var on := is_instance_valid(entity) and Game.selected == entity and entity.is_alive()
 	if on != visible:
 		visible = on

@@ -27,5 +27,21 @@
   ]
  },
  "lot_half": 107.5,
- "wear": 150.5
+ "wear": 150.5,
+ "flags": [
+  {
+   "rect": [
+    96,
+    6,
+    121,
+    20
+   ],
+   "pole": [
+    95,
+    7
+   ],
+   "dir": 1
+  }
+ ],
+ "flags_tex": "guild_warrior_flags.png"
 }

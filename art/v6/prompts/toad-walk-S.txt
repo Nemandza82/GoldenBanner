@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of a grey creature hopping, facing SOUTH, toward the viewer (front view) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2 and 3 show the TOAD from our concept art (its portrait and its sprites): copy its design and colors.
+
+Draw ONE row of 4 frames: the toad hopping, facing SOUTH, toward the viewer (front view) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+a GIANT SWAMP TOAD: a huge fat warty toad, olive-green and brown mottled skin, a pale yellowish belly, big orange-gold eyes and a wide mouth, thick bent hind legs, as big as a large dog
+Hopping cycle: frame 1 crouched low, frame 2 pushing off with the hind legs, frame 3 in the air with the hind legs stretched back, frame 4 landing on the front legs.
+We see its face and front, its body foreshortened behind it.
+
+Same toad, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

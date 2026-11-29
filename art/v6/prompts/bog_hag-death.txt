@@ -1,0 +1,7 @@
+Image 1 shows our bog hag walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, facing right).
+Image 2 is the concept art of the bog hag.
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same bog hag size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view, facing right):
+a DEATH animation: frame 1: hit, she shrieks and reels back; frame 2: she crumples to her knees clutching the staff; frame 3: she collapses forward; frame 4: lying dead, a heap of mossy rags with the skull staff beside her.
+Same bog hag in every frame (hunched bog witch in a ragged mossy brown-olive hooded cloak, grey hair, skull-topped crooked staff). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the 8 sprites on green.

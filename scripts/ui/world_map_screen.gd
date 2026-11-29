@@ -402,12 +402,24 @@ func _fill_chronicle() -> void:
 		_chron_list.add_child(none)
 	for i in range(fallen.size() - 1, -1, -1):
 		var f: Dictionary = fallen[i]
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		# The hero's own face (stored in the entry), if there is one.
+		var pic_path := str(f.get("portrait", ""))
+		if pic_path != "" and ResourceLoader.exists(pic_path):
+			var pic := TextureRect.new()
+			pic.texture = load(pic_path)
+			pic.custom_minimum_size = Vector2(44, 48)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			line.add_child(pic)
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
 		row.add_child(UiTheme.label("%s the %s" % [f.get("name", "?"), str(f.get("class", "?")).capitalize()], 19, UiTheme.GOLD_BRIGHT))
 		row.add_child(UiTheme.label("Level %d  ·  %d kills  ·  fell in %s" % [int(f.get("level", 1)), int(f.get("kills", 0)),
 			f.get("map", "?")], 15, UiTheme.MUTED))
-		_chron_list.add_child(row)
+		line.add_child(row)
+		_chron_list.add_child(line)
 
 
 func _focus_selected() -> void:

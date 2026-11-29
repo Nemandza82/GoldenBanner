@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a grey wolf walking, facing EAST, to the right (true side profile, facing right) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2, 3 and 4 show the KNIGHT from our concept art (his mounted sprites, a side-view walk row, and his portrait): copy his design and colors exactly.
+
+Draw ONE row of 4 frames: the mounted knight walking, facing EAST, to the right (true side profile, facing right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+a mounted KNIGHT: a man in polished steel plate armor with a steel helmet with an open visor and a tall RED PLUME, a dark red cape, a longsword in his right hand and a heater shield with a gold lion on red on his left arm, sitting upright in the saddle of a strong PALE GREY-WHITE WAR HORSE with a dark mane; the horse wears a long DEEP RED CAPARISON (horse cloth) with gold trim and a gold lion emblem, brown leather bridle and reins. Horse and rider are one sprite, the horse about 1.5 times as long as the rider is tall
+Walk cycle of the horse: frame 1 front-left and back-right legs forward, frame 2 passing, frame 3 front-right and back-left legs forward, frame 4 passing; the hooves clearly alternate. The rider bobs slightly.
+
+Same mounted knight, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

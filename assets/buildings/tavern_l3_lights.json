@@ -1,0 +1,221 @@
+[
+ {
+  "pos": [
+   226.6,
+   71.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "energy": 0.75,
+  "color": [
+   1.0,
+   0.653,
+   0.133
+  ],
+  "area": 52
+ },
+ {
+  "pos": [
+   107.5,
+   85.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "energy": 0.75,
+  "color": [
+   1.0,
+   0.542,
+   0.067
+  ],
+  "area": 34
+ },
+ {
+  "pos": [
+   187.2,
+   94.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "energy": 0.75,
+  "color": [
+   1.0,
+   0.558,
+   0.09
+  ],
+  "area": 25
+ },
+ {
+  "pos": [
+   199.3,
+   127.4
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.54,
+   0.102
+  ],
+  "area": 133
+ },
+ {
+  "pos": [
+   22.3,
+   136.2
+  ],
+  "manual": true,
+  "kind": "window",
+  "energy": 0.75,
+  "color": [
+   1.0,
+   0.654,
+   0.175
+  ],
+  "area": 10
+ },
+ {
+  "pos": [
+   164.6,
+   138.2
+  ],
+  "manual": true,
+  "kind": "torch",
+  "radius": 78.0,
+  "energy": 0.95,
+  "color": [
+   1.0,
+   0.549,
+   0.156
+  ],
+  "area": 48
+ },
+ {
+  "pos": [
+   124.1,
+   142.7
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.558,
+   0.107
+  ],
+  "area": 73
+ },
+ {
+  "pos": [
+   150.6,
+   142.8
+  ],
+  "manual": true,
+  "kind": "torch",
+  "radius": 78.0,
+  "energy": 0.95,
+  "color": [
+   1.0,
+   0.634,
+   0.259
+  ],
+  "area": 18
+ },
+ {
+  "pos": [
+   35.1,
+   143.1
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.683,
+   0.18
+  ],
+  "area": 7
+ },
+ {
+  "pos": [
+   45.8,
+   145.0
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.663,
+   0.182
+  ],
+  "area": 9
+ },
+ {
+  "pos": [
+   81.6,
+   145.2
+  ],
+  "manual": true,
+  "kind": "lantern",
+  "color": [
+   1.0,
+   0.613,
+   0.147
+  ],
+  "area": 60
+ },
+ {
+  "pos": [
+   62.8,
+   146.3
+  ],
+  "manual": true,
+  "kind": "window",
+  "energy": 0.75,
+  "color": [
+   1.0,
+   0.686,
+   0.221
+  ],
+  "area": 11
+ },
+ {
+  "pos": [
+   105.4,
+   154.1
+  ],
+  "manual": true,
+  "kind": "window",
+  "energy": 0.75,
+  "color": [
+   1.0,
+   0.639,
+   0.18
+  ],
+  "area": 19
+ },
+ {
+  "pos": [
+   236.0,
+   119.9
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   36.0,
+   156.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   74.0,
+   170.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

@@ -1,1 +1,48 @@
-[]
+[
+ {
+  "pos": [
+   128.6,
+   87.3
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.567,
+   0.161
+  ],
+  "area": 132
+ },
+ {
+  "pos": [
+   87.2,
+   101.6
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.619,
+   0.169
+  ],
+  "area": 88
+ },
+ {
+  "pos": [
+   143.7,
+   55.4
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   144.3,
+   67.0
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ }
+]

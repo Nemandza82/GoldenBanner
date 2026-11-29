@@ -27,5 +27,21 @@
   ]
  },
  "lot_half": 145.0,
- "wear": 203.0
+ "wear": 203.0,
+ "flags": [
+  {
+   "rect": [
+    109,
+    2,
+    133,
+    15
+   ],
+   "pole": [
+    108,
+    3
+   ],
+   "dir": 1
+  }
+ ],
+ "flags_tex": "castle_l1_flags.png"
 }

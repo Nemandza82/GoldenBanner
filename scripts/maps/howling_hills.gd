@@ -1,30 +1,35 @@
 extends RefCounted
-## Map 2: Howling Hills (Easy, S). Wolf dens in the hills, led by dire wolves; the first raids
-## on the town. Introduces castle Lv2, the Marketplace and the Rangers' Guild.
+## Map 2: Howling Hills (Easy, S). Wolf dens in the hills, led by dire wolves, and a boar den;
+## the first raids on the town. Introduces castle Lv2, the Rangers' Guild (Ranger), the
+## Monastery (Monk) and the Marketplace.
 
 
 static func info() -> Dictionary:
 	return {
 		"name": "Howling Hills",
-		"description": ("The howling never stops in these hills. Dire wolves lead the packs and they grow "
-			+ "bolder with every moon, raiding your town. Grow your castle and clear out every den."),
-		"objective": "Destroy all wolf dens",
+		"description": ("The howling never stops in these hills. Dire wolves lead the packs, wild boars root "
+			+ "in the thickets and both grow bolder with every moon, raiding your town. Grow your castle "
+			+ "and clear out every den."),
+		"objective": "Destroy all dens",
 		"victory_text": "The hills fall silent at last.",
 		"size": Vector2(2752, 1536), # S
 		"starting_gold": 480,
 		"max_castle_level": 2,
 		"guild_lv4": false,
 		# Easy, but the packs now raid the town (see Kingdom._update_raids).
-		"raids": {"first": 210.0, "interval": 140.0, "size": 4, "growth": 2, "level": 1, "level_growth": 0.7, "pack": ["wolf", "wolf", "dire_wolf"], "size_cap": 10},
+		"raids": {"first": 210.0, "interval": 140.0, "size": 4, "growth": 2, "level": 1, "level_growth": 0.7,
+			"pack": ["wolf", "wolf", "dire_wolf", "wolf", "wild_boar"], "size_cap": 10},
 		"grace_period": 80.0,
 		"den_growth_interval": 160.0,
 		"den_growth_cap": 1,
-		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "marketplace", "guild_ranger"],
+		# Cumulative unlocks: map 1 + Rangers' Guild, Monastery, Marketplace.
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace"],
 		"new": [
 			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Castle Lv2, and raids on your town"},
 			{"icon": "res://assets/ui/portrait_ranger.png", "caption": "NEW HERO", "text": "Rangers' Guild: archers who keep their distance"},
+			{"icon": "res://assets/ui/portrait_monk.png", "caption": "NEW HERO", "text": "Monastery: Monks fight bare-handed and mend themselves"},
 			{"icon": "res://assets/ui/icon_marketplace.png", "caption": "NEW BUILDING", "text": "Marketplace: heroes buy healing potions"},
-			{"icon": "res://assets/ui/portrait_dire_wolf.png", "caption": "NEW ENEMY", "text": "Dire Wolf: leads the pack"},
+			{"icon": "res://assets/ui/portrait_dire_wolf.png", "caption": "NEW ENEMIES", "text": "Dire wolves lead the packs; wild boars charge"},
 		],
 	}
 
@@ -32,9 +37,11 @@ static func info() -> Dictionary:
 static func generate(kit: MapGen) -> void:
 	kit.keep_clear(Vector2.ZERO, kit.u(80))
 	kit.place_dens([
-		{"kind": "wolf", "name": "Hill Den", "spawn_interval": 13.0, "max_alive": 4, "max_hp": 500.0, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Rocky Den", "spawn_interval": 13.0, "max_alive": 4, "max_hp": 500.0, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 14.0, "max_alive": 3, "max_hp": 450.0, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "spawn_interval": 13.0, "max_alive": 4, "max_hp": 500.0, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 14.0, "max_alive": 3,
+			"max_hp": 450.0, "min_level": 1, "max_level": 2},
+		{"kind": "wolf", "name": "Boar Thicket", "lair": "sacred_grove", "enemies": ["wild_boar", "wolf"], "spawn_interval": 18.0, "max_alive": 2,
+			"max_hp": 450.0, "min_level": 1, "max_level": 1},
 	], {"min_from_castle": kit.u(140), "first_spawn": 10.0, "path_width": kit.u(22)})
 
 	# Hilly land: rock fields and ruins, open slopes between small woods.

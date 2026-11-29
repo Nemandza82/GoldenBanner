@@ -1,0 +1,11 @@
+Image 1 is the finished in-game sprite of the Berserkers' Guild (Hall of Fury) in an isometric dark-medieval pixel-art strategy game. Image 2 is another finished sprite from the same game (the castle), for camera angle and style only.
+
+Draw ONE game sprite of the SAME berserkers' guild grown into its top level grand HALL OF FURY: keep image 1 recognisable at its heart (same dark stone and timber long hall, same huge horned bull skull over the entrance, same dark red banners with the white wolf head, same burning fire braziers on the towers, rough rocks at the base), but clearly grander: a much larger and taller long hall with carved dragon-head roof beams, two massive square stone towers with burning braziers on top, a fighting pit ring of wooden stakes at the front right, more war banners, shields and crossed axes on the walls, bone totems, warm firelight in the doorway and windows. Savage and mighty, still compact enough to be one building.
+
+Keep EXACTLY the same camera as image 1 (classic 2:1 isometric, same height and tilt, same orientation, do not mirror or rotate): the same side faces the viewer and the entrance stays where it is in image 1. Same pixel-art rendering, dark outline, same materials and dark desaturated dusk palette as image 1 and image 2 (muted colours, not bright or saturated), same lighting as image 1 (soft light from the upper left, warm lit windows and flames).
+
+Important:
+- NO trees, NO bushes, NO grass, NO cobblestone, NO paved yard, NO stairs leading off, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

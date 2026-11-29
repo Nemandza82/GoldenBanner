@@ -1,0 +1,9 @@
+Image 1 is one row of 4 frames of a grey creature walking, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2, 3 and 4 show the BOG MOTHER from our concept art (her large sprite, a turnaround row: front, side, back, three-quarter, and detail close-ups of her face, mushrooms and skulls): copy her design and colors exactly.
+
+Draw ONE row of 4 frames: the bog mother walking, facing SOUTH-EAST, toward the lower right (three-quarter front view: face and chest turned to the lower right) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+the BOG MOTHER, a huge grotesque swamp matriarch (a boss, much bigger and bulkier than a man): hunched, with bare twisted BRANCHES like antlers growing from her head, long stringy white-grey hair, a monstrous grey face with a wide fanged mouth, a heavy body draped in hanging green MOSS and rotting brown rags, orange-brown MUSHROOMS growing on her shoulders and back, a bloated pale belly with sores, a belt of hanging SKULLS and bone charms, and long arms with big clawed hands
+Heavy lumbering shuffle: frame 1 left foot forward, frame 2 passing, frame 3 right foot forward, frame 4 passing; her bulk sways, the moss swings.
+
+Same bog mother, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

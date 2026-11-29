@@ -1,0 +1,11 @@
+Image 1 is the finished in-game sprite of the Warriors' Guild (Level II) in an isometric dark-medieval pixel-art strategy game. Image 2 is another finished sprite from the same game (the castle), for camera angle and style only.
+
+Draw ONE game sprite of the SAME warriors' guild grown into its Level III: keep the timber hall of image 1 fully recognisable (same roof shapes, same dark red banner with crossed golden swords, same arched door with torches), but bigger: add a solid two-storey STONE wing on the left side (dark blue-grey stone blocks like the castle, crenellated top or slate roof, narrow lit windows), and right against the front right wall a small compact TRAINING YARD (touching the building, not spread out) with a short low wooden fence, two straw training dummies, a weapon rack with swords, spears and shields. A second smaller red banner. It must read as the same guild, grown.
+
+Keep EXACTLY the same camera as image 1 (classic 2:1 isometric, same height and tilt, same orientation, do not mirror or rotate): the same side faces the viewer and the entrance stays where it is in image 1. Same pixel-art rendering, dark outline, same materials and dark desaturated dusk palette as image 1 and image 2 (muted colours, not bright or saturated), same lighting as image 1 (soft light from the upper left, warm lit windows and flames).
+
+Important:
+- NO trees, NO bushes, NO grass, NO cobblestone, NO paved yard, NO stairs leading off, NO ground platform, NO base slab, NO plinth, NO tile under it. The building and its props stand directly on nothing, as a cut-out sprite that will be placed on the game terrain. The bottom of the walls, posts and props ends cleanly at the ground line.
+- Background: perfectly flat pure green #00FF00 everywhere around the sprite, no shadow on the background, no gradient, no text, no labels, no frame.
+- Crisp pixel art (art pixels about 4x4 screen pixels), no blur, no anti-aliased glow halo onto the background.
+- The whole sprite fills about 80% of the image width, centered, nothing cropped.

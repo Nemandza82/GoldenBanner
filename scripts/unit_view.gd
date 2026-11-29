@@ -33,10 +33,15 @@ func setup(u: Unit) -> void:
 		sprite_frames = frames_for("wolf")  # last resort: never crash on missing art
 	var first: String = sprite_frames.get_animation_names()[0]
 	var tex := sprite_frames.get_frame_texture(first, 0)
-	offset = Vector2(0, -tex.get_height() / 2.0 + 3.0)
+	offset = Vector2(0, -tex.get_height() / 2.0 + 3.0 - u.fly_height)
 	_update(true)
 	# Local (0, 0) is at the feet (offset above); the shadow follows frame, flip and fade.
-	CastShadow.attach(self, {"contact": true, "contact_size": Vector2(14, 5) * u.shadow_scale, "length": 0.35})
+	if u.fly_height > 0.0:
+		# Flyers: a flat, small shadow on the ground under the raised sprite.
+		CastShadow.attach(self, {"contact": true, "contact_size": Vector2(14, 5) * u.shadow_scale,
+			"contact_offset": Vector2(6, 3), "length": 0.1, "skew": 0.25})
+	else:
+		CastShadow.attach(self, {"contact": true, "contact_size": Vector2(14, 5) * u.shadow_scale, "length": 0.35})
 
 
 static func frames_for(kind: String) -> SpriteFrames:

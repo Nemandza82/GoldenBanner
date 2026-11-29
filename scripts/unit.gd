@@ -46,6 +46,17 @@ var projectile_speed: float = Config.ARROW_SPEED
 var placeholder: Dictionary = {}
 ## Busy with a job on the spot (workers hammering): the view plays "work" (or "attack").
 var working: bool = false
+## Status effects from monster hits: slowed (speed x _slow_mult), bleeding / poisoned
+## (_dot_dps HP/s, ignores armor and dodge) and cursed (curse_armor less armor) until a time.
+var _slow_until: float = -1.0
+var _slow_mult: float = 1.0
+var _dot_until: float = -1.0
+var _dot_dps: float = 0.0
+var _dot_src: Entity = null
+var curse_armor: float = 0.0
+var curse_until: float = -1.0
+## Flyers: the sprite is drawn this high above the ground (shadow and ring stay below).
+var fly_height: float = 0.0
 ## Size of the contact shadow under the feet (big monsters).
 var shadow_scale: float = 1.0
 ## Flat damage taken off every hit (see Config.MIN_DAMAGE_FRACTION).
@@ -83,6 +94,12 @@ func _process(delta: float) -> void:
 	is_moving = false
 	if Game.over:
 		return
+	if Game.elapsed < _dot_until and is_alive():
+		hp -= _dot_dps * delta
+		if hp <= 0.0:
+			hp = 0.0
+			_on_killed(_dot_src if is_instance_valid(_dot_src) else null)
+			return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
 	attack_anim_left = maxf(0.0, attack_anim_left - delta)
 	special_left = maxf(0.0, special_left - delta)
@@ -130,6 +147,35 @@ func _die() -> void:
 	target = null
 	overlay.visible = false
 	z_index = -1
+
+
+func apply_slow(mult: float, time: float) -> void:
+	_slow_mult = mult
+	_slow_until = Game.elapsed + time
+
+
+func apply_dot(dps: float, time: float, src: Entity) -> void:
+	_dot_dps = maxf(dps, _dot_dps if Game.elapsed < _dot_until else 0.0)
+	_dot_until = Game.elapsed + time
+	_dot_src = src
+
+
+func apply_curse(arm: float, time: float) -> void:
+	curse_armor = arm
+	curse_until = Game.elapsed + time
+
+
+## Armor right now (a curse lowers it).
+func current_armor() -> float:
+	return maxf(0.0, armor - (curse_armor if Game.elapsed < curse_until else 0.0))
+
+
+## Dragged `px` toward `to` (drowner, toad tongue), onto walkable ground.
+func pull_toward(to: Vector2, px: float) -> void:
+	var d := to - global_position
+	if d.length() > 1.0:
+		global_position = Game.nearest_open_point(global_position + d.normalized() * minf(px, d.length() - radius))
+		_path = PackedVector2Array()
 
 
 ## A hit of `amount` after `arm` armor: never below MIN_DAMAGE_FRACTION of the hit.
@@ -181,7 +227,8 @@ func _step_toward(next: Vector2, delta: float) -> void:
 	var to := next - global_position
 	var dist := to.length()
 	var dir := to / dist if dist > 0.01 else Vector2.ZERO
-	var step := minf(speed * delta, dist)
+	var spd := speed * (_slow_mult if Game.elapsed < _slow_until else 1.0)
+	var step := minf(spd * delta, dist)
 	var sep := _separation()
 	global_position += dir * step + sep * speed * delta * 1.0
 	if Game.world_rect.has_area():

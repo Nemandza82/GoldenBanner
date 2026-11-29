@@ -1,0 +1,7 @@
+Image 1 shows our wyvern walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, facing right).
+Image 2 is the concept art of the wyvern.
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same wyvern size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view, facing right):
+a DEATH animation: frame 1: hit in the air, it screeches, wings jerking up; frame 2: its wings fold and it drops; frame 3: it crashes onto the ground on its side; frame 4: lying dead on the ground, one wing spread flat, neck and tail limp.
+Same wyvern in every frame (flying wyvern with dark olive-brown scales and red-brown bat wings). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the 8 sprites on green.

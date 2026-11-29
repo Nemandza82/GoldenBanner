@@ -56,6 +56,8 @@ func _process(delta: float) -> void:
 		var center := target.global_position
 		var hit_monster := target is Monster
 		target.take_damage(damage, by)
+		if by is Monster and is_instance_valid(target):
+			(by as Monster).on_hit(target)
 		if splash > 0.0 and hit_monster:
 			for n in get_tree().get_nodes_in_group("monsters"):
 				var m := n as Monster
@@ -74,6 +76,14 @@ func _draw() -> void:
 	if kind == "bolt":
 		draw_circle(Vector2.ZERO, 5.0, Color(0.35, 0.95, 0.85, 0.35))
 		draw_circle(Vector2.ZERO, 3.0, Color(0.6, 1.0, 0.95))
+	elif kind == "spirit_bolt":
+		draw_circle(Vector2.ZERO, 5.0, Color(0.5, 1.0, 0.5, 0.35))
+		draw_circle(Vector2.ZERO, 3.0, Color(0.8, 1.0, 0.75))
+	elif kind == "curse_bolt":
+		draw_circle(Vector2.ZERO, 5.0, Color(0.6, 0.3, 0.8, 0.4))
+		draw_circle(Vector2.ZERO, 3.0, Color(0.85, 0.6, 1.0))
+	elif kind == "spit":
+		draw_circle(Vector2.ZERO, 3.5, Color(0.55, 0.85, 0.3, 0.8))
 	elif kind == "firebolt":
 		draw_circle(Vector2(-6, 0), 4.0, Color(1.0, 0.35, 0.1, 0.35))
 		draw_circle(Vector2.ZERO, 6.0, Color(1.0, 0.5, 0.15, 0.4))

@@ -1,0 +1,10 @@
+Image 1 is one row of 4 frames of a grey creature walking, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) (label on the left). Use it ONLY for the facing direction, camera angle and spacing; ignore its colors, design and species.
+Images 2 and 3 show the FOREST SPIRIT from our concept art (its portrait, and its large sprite with walk, attack and death frames): copy its design and colors.
+
+Draw ONE row of 4 frames: the forest spirit walking, facing NORTH-EAST, away from the viewer toward the upper right (three-quarter back view: we see the back and the right side, the face is hidden) in EVERY frame, exactly the facing and camera angle of image 1 (never turn it to another direction).
+a FOREST SPIRIT: a tall gaunt humanoid made of gnarled brown bark and roots, long thin arms with twig fingers, a long wooden face with a beard of hanging moss and roots and small glowing green eyes, big branching ANTLERS of bare branches on its head, clumps of green moss and leaves on its shoulders, back and arms, and root-like legs
+Slow creaking stride: frame 1 left root-leg forward, frame 2 passing, frame 3 right root-leg forward, frame 4 passing; the long arms swing.
+We see its back and right side, moving up and to the right; the face is turned away.
+
+Same forest spirit, same size and colors in all 4 frames, no two frames identical. Pixel-art style, dark outline and pixel size of the concept sprites, muted dark-medieval colors. Soft light from the front-right.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no grass, no motion lines. No text or labels. Only the 4 sprites on green.

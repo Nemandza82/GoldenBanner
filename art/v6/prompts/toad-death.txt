@@ -1,0 +1,7 @@
+Image 1 shows our toad walking in two rows: row 1 faces SOUTH (toward the viewer), row 2 faces EAST (side profile, facing right).
+Image 2 is the concept art of the toad.
+
+Create a NEW sprite sheet with TWO rows of 4 frames, same toad size, design and style as image 1. Row 1 faces south (toward the viewer), row 2 faces east (side view, facing right):
+a DEATH animation: frame 1: hit, it jumps up in pain; frame 2: it lands on its side; frame 3: it rolls onto its back, legs twitching; frame 4: lying dead on its back, belly up, legs limp.
+Same toad in every frame (giant warty olive-brown swamp toad with orange eyes). Keep its exact pixel-art style, palette, outline and pixel size.
+Background: perfectly flat solid pure green (#00FF00), no gradient, no ground shadows, no blood pool. No text. Only the 8 sprites on green.

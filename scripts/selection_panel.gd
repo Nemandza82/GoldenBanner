@@ -230,7 +230,7 @@ static func portrait(kind: String, ph: Dictionary = {}) -> Texture2D:
 
 func _portrait_for(e: Entity) -> Texture2D:
 	if e is Hero:
-		return portrait((e as Hero).hero_class, (e as Hero).placeholder)
+		return (e as Hero).portrait_texture()
 	if e is Monster:
 		return portrait((e as Monster).enemy_kind, (e as Monster).placeholder)
 	if e is Worker:
@@ -322,7 +322,7 @@ func _inside_entry(h: Hero) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(row)
 	var pic := TextureRect.new()
-	pic.texture = portrait(h.hero_class, h.placeholder)
+	pic.texture = h.portrait_texture()
 	pic.custom_minimum_size = Vector2(36, 40)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -421,5 +421,6 @@ Takes %d s%s." % [
 			status = ""
 		var hotkey := " [%s]" % OS.get_keycode_string(HOTKEYS[a]) if HOTKEYS.has(a) else ""
 		b.text = "%s%s   %s\n%s" % [title, hotkey, status, desc]
-		b.tooltip_text = desc if blocked == "" else "%s\n(%s)" % [desc, blocked]
+		var cost_line := "\nCost: %dg" % cost if cost > 0 else ""
+		b.tooltip_text = desc + cost_line if blocked == "" else "%s%s\n(%s)" % [desc, cost_line, blocked]
 		b.disabled = blocked != "" or cost < 0 or Game.gold < cost
