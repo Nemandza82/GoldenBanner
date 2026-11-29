@@ -11,6 +11,10 @@ var areas: Array = []
 var center: Vector2 = Vector2.ZERO
 var radius: float = 490.0
 
+## The outline is not shown (user decision 2026-11-29): the zone still applies, placement feedback
+## comes from the ghost tint and the "Outside your town" message. Set true to draw it again.
+const SHOW := false
+
 const SEGMENTS := 96
 const LINE := Color(0.95, 0.8, 0.4, 0.8)
 const FILL := Color(0.9, 0.75, 0.35, 0.05)
@@ -41,6 +45,8 @@ static func _ys(a: Array) -> float:
 
 
 func _draw() -> void:
+	if not SHOW:
+		return
 	var list := _list()
 	for a: Array in list:
 		draw_set_transform(a[0], 0.0, Vector2(1.0, _ys(a)))

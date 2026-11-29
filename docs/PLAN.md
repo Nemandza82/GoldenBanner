@@ -183,6 +183,14 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Odvod zlata za heroje: oprema u 5-6 nivoa sa nelinearnim cenama (prati nivoe 1-20), potrošna
   roba (napici, svitci), usluge (blagoslov, trening, gozba); porez vraća deo kraljevstvu.
 
+## Faza 2 i 3 (2026-11-29)
+- Faza 2 (velike mape) GOTOVA: streaming terena i objekata, magla, uspavljivanje dalekih čudovišta,
+  autosave na 3 min (ostaje kao zaštita od pada, iako omogućava ponovno učitavanje), Shift/ivica za
+  kameru. U toku: ekran za učitavanje sa trakom napretka.
+- Faza 3 (generator sadržaja po zonama) je SLEDEĆA VELIKA FAZA i okosnica random mapa; i mape
+  kampanje postaju nasumične po šablonima sa ograničenjima „šta mora“. Kampanja prelazi na
+  M (srednje) i L (teške) tek uz generator. Istraživanje i plan: docs/MAPGEN-PLAN.md (u izradi).
+
 ## Logika kripova
 - Podrazumevano je vraćena STARA logika (Config.MONSTER_AI = "classic", 2026-11-29): sa novom
   („natural“) kripovi čuvaju teritoriju i grad napadaju samo talasi, pa su lake mape bile previše

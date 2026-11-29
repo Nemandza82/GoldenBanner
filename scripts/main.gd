@@ -114,6 +114,10 @@ func _ready() -> void:
 			Unit.cadence_off = true
 		elif a == "--probe-react":
 			_probe_react = true
+		elif a == "--terrain-sync":
+			_terrain_sync = true
+		elif a.begins_with("--load-shot="):
+			_load_shot = a.trim_prefix("--load-shot=")
 		elif a == "--soak":
 			_soak = true
 		elif a.begins_with("--showcase="):
@@ -195,6 +199,26 @@ func _ready() -> void:
 	if not _resume.is_empty():
 		map_id = str(_resume["meta"]["map_id"])
 	var size := resume_size if not _resume.is_empty() else Session.map_size(seed_value, Game.skirmish)
+	# Loading screen: the map is built in steps, yielding a frame between them so the bar moves.
+	var title: String = MapGen.map_info(map_id).get("name", map_id)
+	var sub := "Continuing the battle" if not _resume.is_empty() else ""
+	if Game.skirmish:
+		title = "Random Map"
+		# "XL  ·  Hard" (the size name, else the size in px).
+		var size_name := ""
+		for k: String in Session.SIZES:
+			if Session.SIZES[k] == size:
+				size_name = k
+		if size_name == "" and size != Vector2.ZERO:
+			size_name = "%dx%d" % [int(size.x), int(size.y)]
+		var parts: Array[String] = []
+		for p: String in [sub, size_name, Difficulty.name_of(resume_difficulty if resume_difficulty >= 0 else Session.difficulty(true))]:
+			if p != "":
+				parts.append(p)
+		sub = "  ·  ".join(parts)
+	_loading = LoadingScreen.new().setup(title, sub)
+	add_child(_loading)
+	await _load_step("Drawing the map...", 0.04)
 	var layout := MapGen.generate_map(map_id, seed_value, size)
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
@@ -224,7 +248,8 @@ func _ready() -> void:
 		print("layout preview saved: ", _layout_png)
 		get_tree().quit()
 		return
-	_build_terrain(layout)
+	await _build_terrain_staged(layout)
+	await _load_step("Building the kingdom...", 0.86)
 	var restored: Array[Building] = []
 	if _resume.is_empty():
 		castle = _place("castle", layout.town)
@@ -279,6 +304,7 @@ func _ready() -> void:
 		camera.position = Vector2(float(c[0]), float(c[1]))
 		camera.zoom = Vector2(float(c[2]), float(c[2]))
 
+	await _load_step("Waking the monsters...", 0.94)
 	hud = Hud.new()
 	add_child(hud)
 	_menus = GameMenus.new().setup(hud, self) # [Session]
@@ -314,6 +340,7 @@ func _ready() -> void:
 		kingdom.started = true
 		Game.say("Welcome back! The battle continues.")
 		print("RESUMED " + _snapshot())
+		_load_done()
 		return
 	kingdom.update_fog()
 	if _autoplay:
@@ -327,6 +354,91 @@ func _ready() -> void:
 	# info; the game starts right away (GameMenus shows the objective and tips as toasts).
 	hud.overlay.visible = false
 	_begin()
+	_load_done()
+
+
+## Loading screen step: status + bar, then one frame so it is drawn (main.gd _ready yields).
+## Also prints how long the previous step took (load timing in the console).
+var _loading: LoadingScreen = null
+var _load_shot: String = ""
+var _terrain_sync: bool = false
+var _load_t0: int = 0
+var _load_last := ""
+
+
+func _load_step(text: String, fraction: float) -> void:
+	var now := Time.get_ticks_msec()
+	if _load_last != "":
+		print("LOAD %-28s %5d ms" % [_load_last, now - _load_t0])
+	_load_last = text
+	_load_t0 = now
+	if is_instance_valid(_loading):
+		_loading.step(text, fraction)
+	await get_tree().process_frame
+	# --load-shot=<file.png>: a screenshot of the loading screen half-way (test hook).
+	if _load_shot != "" and fraction >= 0.5:
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(_load_shot)
+		print("loading screenshot saved: ", _load_shot)
+		_load_shot = ""
+
+
+func _load_done() -> void:
+	if _load_last != "":
+		print("LOAD %-28s %5d ms" % [_load_last, Time.get_ticks_msec() - _load_t0])
+		_load_last = ""
+	if is_instance_valid(_loading):
+		_loading.finish()
+
+
+## The terrain for the loading screen: Terrain.build_async() yields between slices and reports
+## progress, so the bar moves during the raster and the props; then the nav mask and the light
+## (as WorldMap.build does). --terrain-sync builds it in one go (for comparing the result).
+func _build_terrain_staged(layout: MapLayout) -> void:
+	if _terrain_sync or not Terrain.new(layout).has_method("build_async"):
+		await _load_step("Raising the land...", 0.2)
+		_build_terrain(layout)
+		_terrain_digest()
+		return
+	var t := Terrain.new(layout)
+	await _load_step("Painting the land...", 0.1)
+	await t.build_async(self, func(f: float) -> void:
+		var text := "Painting the land..."
+		if f >= 0.76:
+			text = "Scattering the meadows..."
+		elif f >= 0.56:
+			text = "Raising the forests..."
+		elif f >= 0.46:
+			text = "Drawing roads and rivers..."
+		if is_instance_valid(_loading):
+			_loading.step(text, 0.1 + 0.68 * f)
+		# --load-shot: a picture of the loading screen while the props are placed.
+		if _load_shot != "" and f >= 0.6:
+			var path := _load_shot
+			_load_shot = ""
+			RenderingServer.frame_post_draw.connect(func() -> void:
+				get_viewport().get_texture().get_image().save_png(path)
+				print("loading screenshot saved: ", path), CONNECT_ONE_SHOT))
+	await _load_step("Mapping the roads...", 0.8)
+	Game.load_nav_mask(t.nav_mask())
+	Lighting.setup(self)
+	_terrain = t
+	_terrain_digest()
+
+
+## Prints a digest of the built terrain (ground ids, nav mask, random state, node count), to
+## check that the sliced build gives exactly the same map as the one-shot build.
+func _terrain_digest() -> void:
+	if _terrain == null:
+		return
+	var hc := HashingContext.new()
+	hc.start(HashingContext.HASH_MD5)
+	hc.update(_terrain.ids)
+	hc.update(_terrain.nav_mask().get_data())
+	# (Streamed props are created lazily around the camera, so count specs, not nodes.)
+	var specs: int = _terrain.streamer.spec_count() if _terrain.streamer != null else -1
+	print("TERRAIN DIGEST ids+nav=%s rng=%d props=%d streamed=%d" % [hc.finish().hex_encode(), _terrain.rng.state,
+		int(_terrain.stats.tall), specs])
 
 
 ## Terrain for the layout. Until WorldMap.build(root, layout) exists, the old painted map is
@@ -380,8 +492,8 @@ func _place(kind: String, pos: Vector2) -> Building:
 
 
 func _process(delta: float) -> void:
-	if camera == null:
-		return
+	if camera == null or hud == null:
+		return  # still loading (main.gd _ready yields between build steps)
 	_clock += delta
 	camera.overscroll = hud.ui_margins()
 	_update_ghost()
@@ -399,6 +511,8 @@ func _clamp_camera() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hud == null:
+		return  # still loading
 	var key := event as InputEventKey
 	if key and key.pressed and not key.echo:
 		match key.keycode:

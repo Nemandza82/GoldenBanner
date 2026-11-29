@@ -115,6 +115,56 @@ func _init(l: MapLayout) -> void:
 
 func build(root: Node2D) -> void:
 	_rasterize()
+	_add_ground(root)
+	_place_props(root)
+
+
+## The same build in slices for the loading screen: long loops yield a frame every SLICE_MS and
+## report progress (0..1) to `progress`. The result is identical to build() (same calls, same
+## random draws, in the same order; only frames pass in between).
+func build_async(root: Node2D, progress: Callable = Callable()) -> void:
+	_async = true
+	_progress_cb = progress
+	_slice_t = Time.get_ticks_msec()
+	await _rasterize()
+	_stage(0.56, 0.0)
+	_add_ground(root)
+	await _place_props(root)
+	_async = false
+	if _progress_cb.is_valid():
+		_progress_cb.call(1.0)
+
+
+# --- Incremental build (build_async) ---------------------------------------------------------
+const SLICE_MS := 40
+var _async := false
+var _slice_t := 0
+var _progress_cb := Callable()
+var _stage_base := 0.0
+var _stage_span := 0.0
+
+
+## Starts a build stage covering [base, base + span] of the progress.
+func _stage(base: float, span: float) -> void:
+	_stage_base = base
+	_stage_span = span
+	if _async and _progress_cb.is_valid():
+		_progress_cb.call(base)
+
+
+## In build_async: yields a frame once SLICE_MS have passed (local = progress inside the stage,
+## 0..1, or -1). In build() it returns at once, so the plain build never waits.
+func _slice(local: float = -1.0) -> void:
+	if not _async or Time.get_ticks_msec() - _slice_t < SLICE_MS:
+		return
+	if _progress_cb.is_valid():
+		_progress_cb.call(_stage_base + _stage_span * (clampf(local, 0.0, 1.0) if local >= 0.0 else 0.0))
+	await (Engine.get_main_loop() as SceneTree).process_frame
+	_slice_t = Time.get_ticks_msec()
+
+
+## Ground layer, decals and (big maps) the prop streamer.
+func _add_ground(root: Node2D) -> void:
 	root.add_child(_ground())
 	_decals = Node2D.new()
 	_decals.name = "TerrainDecals"
@@ -126,7 +176,6 @@ func build(root: Node2D) -> void:
 		streamer.name = "TerrainStreamer"
 		streamer.root = root
 		root.add_child(streamer)
-	_place_props(root)
 
 
 ## Runtime: tramples the ground around `pos` (e.g. when a building is placed there).
@@ -240,6 +289,7 @@ func _town_clear() -> Vector2:
 
 
 func _rasterize() -> void:
+	_stage(0.0, 0.3)
 	ids.resize(w * h)
 	ids.fill(Mat.GRASS)
 	_plan_biomes()
@@ -262,15 +312,22 @@ func _rasterize() -> void:
 				var n := noise.get_noise_2d(p.x * 0.6, p.y * 0.6) * 0.7 + noise.get_noise_2d(p.x * 2.5, p.y * 2.5) * 0.3
 				if d < BORDER_DEPTH + n * BORDER_VAR:
 					ids[y * w + x] = Mat.FOREST
+			await _slice(float(y) / h)
+	_stage(0.3, 0.07)
+	var fi := 0
 	for f in layout.forests:
 		var r: float = f.radius
 		_paint_ellipse(f.center, Vector2(r, r * 0.8), Mat.FOREST, 0.3)
+		fi += 1
+		await _slice(float(fi) / layout.forests.size())
 	# Clearings: dens and the build area never sit in forest. (Corridors to dens stay forest
 	# visually; they are opened in the nav mask only, so dens are not given away.)
 	for den in layout.dens:
 		_paint_ellipse(den.pos, DEN_CLEAR, Mat.GRASS, 0.2, Mat.FOREST)
 	_paint_ellipse(layout.town, _town_clear(), Mat.GRASS, 0.1, Mat.FOREST)
+	_stage(0.37, 0.05)
 	for pt in layout.patches:
+		await _slice()
 		var pr: float = pt.radius
 		match String(pt.material):
 			"dirt":
@@ -281,15 +338,20 @@ func _rasterize() -> void:
 			_:
 				_paint_ellipse(pt.center, Vector2(pr, pr * 0.7), Mat.GRASS, 0.3)
 	# Small bare-earth spots break up big meadows (not near town: that reads as mess).
-	for i in int(rect.size.x * rect.size.y / 380000.0) + 3:
+	_stage(0.42, 0.04)
+	var spots := int(rect.size.x * rect.size.y / 380000.0) + 3
+	for i in spots:
+		await _slice(float(i) / spots)
 		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		if ((c - layout.town) / (_town_clear() * 1.4)).length() < 1.0:
 			continue
 		var r := rng.randf_range(24.0, 52.0)
 		_paint_trampled(c, Vector2(r, r * 0.65))
+	_stage(0.46, 0.06)
 	for road in layout.roads:
 		_paint_line(road.points, float(road.width), Mat.DIRT, 4.0)
-	_paint_trails()
+		await _slice()
+	await _paint_trails()
 	# Roads run onto both bridge ends.
 	for b in layout.bridges:
 		var bd: Vector2 = (b.dir as Vector2).normalized()
@@ -317,7 +379,8 @@ func _rasterize() -> void:
 		else:
 			var wr: float = wt.radius
 			_paint_ellipse(wt.center, Vector2(wr, wr * 0.7), Mat.WATER, 0.18)
-	_paint_biomes()
+	_stage(0.52, 0.04)
+	await _paint_biomes()
 	_plan_vignettes()
 
 
@@ -447,6 +510,7 @@ func _paint_biomes() -> void:
 	# Walk bio blocks (k x k cells share one bio cell) and skip empty blocks whole. Each cell only
 	# reads and writes itself, so the visiting order does not change the result.
 	for gy in _bio_h:
+		await _slice(float(gy) / _bio_h)
 		var gy2 := mini(gy + 1, _bio_h - 1)
 		for gx in _bio_w:
 			var gx2 := mini(gx + 1, _bio_w - 1)
@@ -571,6 +635,7 @@ func _paint_trails() -> void:
 	r.seed = layout.seed + 31
 	var want := int(rect.size.x * rect.size.y / 1500000.0) + 1
 	for road in layout.roads:
+		await _slice()
 		if want <= 0:
 			break
 		var pts: PackedVector2Array = road.points
@@ -979,15 +1044,20 @@ var _root: Node2D
 
 func _place_props(root: Node2D) -> void:
 	_root = root
-	_place_forest(root)
+	_stage(0.56, 0.07)
+	await _place_forest(root)
+	_stage(0.63, 0.02)
 	_place_obstacles(root)
 	_place_bridges()
-	_place_biomes()
-	_place_regions()
+	_stage(0.65, 0.08)
+	await _place_biomes()
+	_stage(0.73, 0.03)
+	await _place_regions()
 	_place_roadside()
 	_place_dens()
 	_place_vignettes()
-	_place_meadow()
+	_stage(0.76, 0.24)
+	await _place_meadow()
 	for b: DecalBatch in _batches.values():
 		b.queue_redraw()
 
@@ -1010,6 +1080,7 @@ func _place_forest(root: Node2D) -> void:
 			x += sx
 		y += sy
 		row += 1
+		await _slice((y - rect.position.y) / rect.size.y)
 
 
 func _place_obstacles(root: Node2D) -> void:
@@ -1232,6 +1303,7 @@ func _place_biomes() -> void:
 	var step := 15.0
 	var y := rect.position.y + step
 	while y < rect.end.y - 4.0:
+		await _slice((y - rect.position.y) / rect.size.y)
 		var x := rect.position.x + step
 		while x < rect.end.x - 4.0:
 			var p := Vector2(x + rng.randf_range(-6, 6), y + rng.randf_range(-5, 5))
@@ -1279,6 +1351,7 @@ func _place_regions() -> void:
 	var tc := _town_clear()
 	var y := rect.position.y + step
 	while y < rect.end.y - 4.0:
+		await _slice((y - rect.position.y) / rect.size.y)
 		var x := rect.position.x + step
 		while x < rect.end.x - 4.0:
 			var p := Vector2(x + rng.randf_range(-8, 8), y + rng.randf_range(-6, 6))
@@ -1550,6 +1623,7 @@ func _place_meadow() -> void:
 	var area := rect.size.x * rect.size.y
 	# Single tufts, flowers and pebbles, denser in lush zones...
 	for i in int(area / 3500.0 * Config.TERRAIN_DETAIL_DENSITY):
+		await _slice()
 		var p := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		if rng.randf() > 0.35 + _lush(p) * 0.65 or not _free_meadow(p, 10.0):
 			continue
@@ -1571,6 +1645,7 @@ func _place_meadow() -> void:
 	# ...and hand-made looking groups.
 	var autumn := layout.theme == "autumn"
 	for i in int(area / 6500.0 * Config.TERRAIN_GROUP_DENSITY):
+		await _slice()
 		var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 		var lush := _lush(c)
 		if rng.randf() > 0.3 + lush * 0.7 or not _free_meadow(c, 26.0):
@@ -1588,6 +1663,7 @@ func _place_meadow() -> void:
 		_cluster(name, c, MEADOW, 1.25, 1.5)
 	# A couple of old campfire spots in the wild (travellers), away from dens and town.
 	for i in int(area / 2500000.0) + 1:
+		await _slice()
 		for _try in 20:
 			var c := Vector2(rng.randf_range(rect.position.x, rect.end.x), rng.randf_range(rect.position.y, rect.end.y))
 			if _free_meadow(c, 40.0) and _is_clear(c, 60.0) and not _near_den(c, 450.0) and not _near_path(c, 50.0):
