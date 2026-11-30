@@ -53,9 +53,9 @@ var _probe_names: bool = false
 var _showcase: PackedStringArray = PackedStringArray()
 ## --time-limit=<s>: autoplay gives up (timeout result) after this much game time.
 var _time_limit: float = AUTOPLAY_TIME_LIMIT
-## --soak (with --autoplay): endurance test of the epic levels. Lairs can't be destroyed, they
-## grow a level every SOAK_GROWTH s (up to 25), and the treasury gets SOAK_GOLD per bot tick so
-## the bot survives; prints a level table every 300 s.
+## --soak (with --autoplay): endurance test of the epic levels. Lairs can't be destroyed (the wave
+## table's repeats raise the levels), and the treasury gets SOAK_GOLD per bot tick so the bot
+## survives; prints a level table every 300 s.
 var _soak: bool = false
 var _probe_react: bool = false
 var _probe_waves: bool = false
@@ -68,6 +68,9 @@ var _probe_monastery: bool = false
 ## --probe-coop: a warrior, a ranger, a rogue and a priestess on one far lair bounty: logs who
 ## leads, the gathering, the arrival spread and whom the priestess heals.
 var _probe_coop: bool = false
+## --probe-scout: two level-1 rangers with nothing else to do scout for 10 min (the town can't
+## fall); logs the fog they uncover, their XP, levels, states and deaths.
+var _probe_scout: bool = false
 ## Autoplay: which Monastery order the bot recruits first (random per run, both paths get tested).
 var _bot_alt_order: bool = randf() < 0.5
 var _trickle_next: float = 0.0
@@ -81,6 +84,9 @@ func _trickle_check() -> void:
 	_trickle_next = Game.elapsed + 1.0
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
+		if m.raider and m.has_meta("burst") and not m.has_meta("burst_arrived") and m.global_position.distance_to(castle.global_position) < 600.0:
+			m.set_meta("burst_arrived", true)
+			print("BURST arrived t=%d %s (%d s after the burst)" % [int(Game.elapsed), m.enemy_kind, int(Game.elapsed - float(m.get_meta("wave_sent", Game.elapsed)))])
 		if m.raider or m.has_meta("trickle") or not m.is_alive() or m.global_position.distance_to(castle.global_position) > 600.0:
 			continue
 		m.set_meta("trickle", true)
@@ -88,7 +94,6 @@ func _trickle_check() -> void:
 			is_instance_valid(m.den), m.guardian, m.is_boss(), int(m.home.distance_to(castle.global_position)) if m.home.x != INF else -1])
 var _probe_caravan: String = ""
 var _soak_next: float = 300.0
-const SOAK_GROWTH := 150.0
 const SOAK_GOLD := 12
 ## --probe-boss-save=save|check: suspend a boss fight after the first howl / check it on resume.
 var _probe_boss: String = ""
@@ -147,6 +152,12 @@ func _ready() -> void:
 				_probe_caravan = "run"
 		elif a == "--probe-waves":
 			_probe_waves = true
+		elif a == "--probe-scout":
+			_probe_scout = true
+		elif a == "--probe-worktime":
+			_probe_worktime()
+			get_tree().quit()
+			return
 		elif a == "--probe-coop":
 			_probe_coop = true
 		elif a == "--probe-monastery":
@@ -272,7 +283,7 @@ func _ready() -> void:
 			if Session.SIZES[k] == size:
 				size_name = k
 		if size_name == "" and size != Vector2.ZERO:
-			size_name = "%dx%d" % [int(size.x), int(size.y)]
+			size_name = ZoneGen.tiles_text(size)
 		var parts: Array[String] = []
 		for p: String in [sub, size_name, Difficulty.name_of(resume_difficulty if resume_difficulty >= 0 else Session.difficulty(true))]:
 			if p != "":
@@ -295,23 +306,21 @@ func _ready() -> void:
 		var raids: Dictionary = (Game.map_info["raids"] as Dictionary).duplicate()
 		raids["pack"] = zinfo["raid_pack"]
 		Game.map_info["raids"] = raids
+	# Random zone maps: the generator's wave table (ZoneGen._wave_table). Campaign maps author
+	# their own tables in their info (never the generated one).
+	if map_id.begins_with("zone:") and zinfo.has("waves") and not Game.map_info.has("waves"):
+		Game.map_info["waves"] = (zinfo["waves"] as Dictionary).duplicate(true)
 	if not Game.skirmish:
 		# Branch-aware intro: what a won map on the other branch already introduced is not new.
-		var seen := Campaign.seen_texts(map_id)
-		Game.map_info["new"] = (Game.map_info.get("new", []) as Array).filter(func(it: Dictionary) -> bool:
-			return not seen.has(str(it.get("text", ""))))
+		# What is new here: computed from the map facts (MapFacts.new_lines), never a hand list.
+		Game.map_info["new"] = MapFacts.new_lines(map_id, MapFacts.seen_things(map_id))
 	if Game.skirmish:
 		# Everything unlocked, nothing to introduce.
 		Game.map_info["name"] = "Skirmish: %s" % Game.map_info["name"]
 		Game.map_info["buildings"] = Config.BUILD_ORDER.duplicate()
 		Game.map_info["max_castle_level"] = 3
 		Game.map_info["new"] = []
-		# Long random maps: the lairs keep growing (monster levels up to the 20s), so heroes can
-		# reach the epic levels 11-20 (see Config.SKIRMISH_DEN_GROWTH_CAP).
-		Game.map_info["den_growth_cap"] = Config.SKIRMISH_DEN_GROWTH_CAP
-		# Zone maps: the lairs already climb by zone tier; time adds only a little on top.
 		if map_id.begins_with("zone:"):
-			Game.map_info["den_growth_cap"] = {"S": 2, "M": 3, "L": 5, "XL": 8}.get(ZoneGen.size_name(size), 3)
 			# Big maps: bigger waves (the standard wave timing stays) and a fuller purse to start
 			# with (more to scout before the first lairs fall).
 			var big: float = {"L": 1.3, "XL": 1.5}.get(ZoneGen.size_name(size), 1.0)
@@ -325,8 +334,6 @@ func _ready() -> void:
 	_place_boss_lair(layout)
 	if _soak:
 		Game.map_info["soak"] = true
-		Game.map_info["den_growth_interval"] = SOAK_GROWTH
-		Game.map_info["den_growth_cap"] = 25
 	Game.reset(layout.rect(), self)
 	Monster.ai_stats.clear()
 	print("map=%s seed=%d theme=%s dens=%d bridges=%d" % [map_id, seed_value, layout.theme,
@@ -351,6 +358,10 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	await _load_step("Building the kingdom...", 0.86)
+	# Placement spacing reads every buildable kind's drawn silhouette (Kingdom.spacing_conflict):
+	# build them now, not on the first ghost frame.
+	for k in ["castle"] + Array(Config.BUILD_ORDER):
+		Building.silhouette(str(k))
 	var restored: Array[Building] = []
 	if _resume.is_empty():
 		castle = _place("castle", layout.town)
@@ -876,6 +887,9 @@ func _test_hooks(delta: float) -> void:
 		var mode := _probe_caravan
 		_probe_caravan = ""
 		_run_caravan_probe(mode)
+	if _probe_scout and kingdom.started:
+		_probe_scout = false
+		_run_scout_probe()
 	if _probe_coop and kingdom.started:
 		_probe_coop = false
 		_run_coop_probe()
@@ -1309,7 +1323,9 @@ func _autoplay_tick() -> void:
 		if kingdom.build_blocked(want) != "":
 			cost = 0
 		elif Game.gold >= cost:
-			kingdom.try_place_building(want, _free_spot(want))
+			var built := kingdom.try_place_building(want, _free_spot(want))
+			if OS.get_cmdline_user_args().has("--bot-debug"):
+				print("BOT build %s at %d s: %s" % [want, int(Game.elapsed), built])
 		else:
 			# Only hero buildings are worth saving for; towers and shops come from spare gold.
 			saving = cost if kingdom.is_guild(want) else 0
@@ -1399,10 +1415,10 @@ func _autoplay_tick() -> void:
 			kingdom.try_action(fl, "bounty", 50)
 			break
 	if int(Game.elapsed) % 20 < AUTOPLAY_TICK:
-		print("t=%ds fps=%d gold=%d heroes=%d wolves=%d dens=%d (found %d) castle=%d growth=%d" % [
+		print("t=%ds fps=%d gold=%d heroes=%d wolves=%d dens=%d (found %d) castle=%d wave=%d" % [
 			int(Game.elapsed), Engine.get_frames_per_second(), Game.gold, heroes, get_tree().get_nodes_in_group("monsters").size(),
 			kingdom.dens_left(), kingdom.dens_found(),
-			int(castle.hp) if is_instance_valid(castle) else 0, Game.den_growth])
+			int(castle.hp) if is_instance_valid(castle) else 0, kingdom._raids_sent])
 		var states := {}
 		for h in get_tree().get_nodes_in_group("heroes"):
 			var st: String = Hero.STATE_LABEL[(h as Hero).state] + (" (in)" if (h as Hero).inside != null else "")
@@ -1450,7 +1466,8 @@ func _unexplored_spot() -> Vector2:
 			for f in [0.62, 0.82, 0.72, 0.52]:
 				candidates.append(Vector2(cx * half.x * f, cy * half.y * f))
 	var corner_count := candidates.size()
-	# Rings grow with the map (an L map is 3.5x as wide as a small one).
+	# Rings grow with the map. 2752 px is the bot's reference width (the old small map), kept
+	# on purpose so its scouting rings did not change when S grew to 3392 px.
 	var k := clampf(Game.world_rect.size.x / 2752.0, 1.0, 3.5)
 	for r in [500.0, 700.0, 900.0, 1100.0]:
 		for i in 24:
@@ -1644,8 +1661,8 @@ func _soak_line() -> String:
 	var mlv := 0
 	for m in get_tree().get_nodes_in_group("monsters"):
 		mlv = maxi(mlv, (m as Monster).level)
-	return "t=%d den_growth=%d monsters_max_lvl_now=%d heroes=%d levels=%s classes=%s deaths=%d castle=%d" % [
-		int(Game.elapsed), Game.den_growth, mlv, lv.size(), lv, cls, Game.stats["hero_deaths"],
+	return "t=%d wave=%d monsters_max_lvl_now=%d heroes=%d levels=%s classes=%s deaths=%d castle=%d" % [
+		int(Game.elapsed), kingdom._raids_sent, mlv, lv.size(), lv, cls, Game.stats["hero_deaths"],
 		int(castle.hp) if is_instance_valid(castle) else 0]
 
 
@@ -1681,7 +1698,17 @@ func _result_stats() -> String:
 		int(hp * 100.0), kingdom.dens_left(), get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
 		Game.stats["income"], Game.stats["taxes"], Game.gold] + (" zones_woken=%d zones_cleared=%d" % [
-		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if kingdom.zones != null else "")
+		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if kingdom.zones != null else "") + _scout_stats()
+
+
+## Scouting (rangers): fog cells they uncovered and the XP it gave, per living scout.
+func _scout_stats() -> String:
+	var parts: Array[String] = []
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if h.def.get("scout", false):
+			parts.append("%s Lv%d %d cells %.0f xp" % [h.hero_name, h.level, h.scout_cells, h.scout_cells * Config.SCOUT_XP_PER_CELL])
+	return " scout_cells=%d scouts=[%s]" % [int(Game.stats.get("scout_cells", 0)), ", ".join(parts)]
 
 
 func _bosses() -> Array[Monster]:
@@ -1736,6 +1763,55 @@ func _run_boss_save_probe(phase: String) -> void:
 ## --probe-caravan[=save|check]: Troll Bridge caravans on both routes with a guard bounty and
 ## escorting heroes (no waves). "save" suspends mid-route (--suspend-file), "check" (with
 ## --resume-file) verifies the caravan continues and arrives.
+func _run_scout_probe() -> void:
+	for n in get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var g := _instant_guild()
+	var team: Array[Hero] = []
+	for i in 2:
+		team.append(kingdom.spawn_hero("ranger", g))
+	var deaths := 0
+	var t0 := Game.elapsed
+	var next_log := t0 + 60.0
+	while Game.elapsed - t0 < 600.0:
+		if Game.elapsed >= next_log:
+			next_log += 60.0
+			var parts: Array[String] = []
+			for h in team:
+				parts.append("%s Lv%d %s %d cells %.0f xp hp %d%%" % [h.hero_name, h.level, Hero.STATE_LABEL[h.state], h.scout_cells,
+					h.scout_cells * Config.SCOUT_XP_PER_CELL, int(100.0 * h.hp / h.max_hp)] if is_instance_valid(h) and h.is_alive() else "dead")
+			print("PROBE scout t=%d: %s" % [int(Game.elapsed - t0), "; ".join(parts)])
+		await get_tree().process_frame
+	deaths = int(Game.stats["hero_deaths"])
+	print("PROBE scout result: deaths=%d killers=%s map explored %.0f%%" % [deaths, Game.stats.get("hero_killers", {}), 100.0 * _explored_frac()])
+	get_tree().quit()
+
+
+func _explored_frac() -> float:
+	var n := 0
+	for b in Game.fog.explored:
+		n += b
+	return float(n) / maxf(1.0, Game.fog.explored.size())
+
+
+## --probe-worktime: real seconds to build / upgrade every building with 1 and 2 workers on site
+## (time / Config.WORK_RATE sum, as Building._process advances it).
+func _probe_worktime() -> void:
+	var r1 := float(Config.WORK_RATE[0])
+	var r2 := r1 + float(Config.WORK_RATE[1])
+	for kind: String in Config.BUILDINGS:
+		var b: Dictionary = Config.BUILDINGS[kind]
+		var parts: Array[String] = []
+		if float(b.get("build_time", 0.0)) > 0.0:
+			parts.append("build %.1f/%.1f" % [float(b["build_time"]) / r1, float(b["build_time"]) / r2])
+		for l in range(2, Config.max_level(kind) + 1):
+			var ut := float(Config.building_stats(kind, l).get("upgrade_time", 0.0))
+			if ut > 0.0:
+				parts.append("Lv%d %.1f/%.1f" % [l, ut / r1, ut / r2])
+		print("WORKTIME %s: %s" % [kind, ", ".join(parts)])
+
+
 func _run_coop_probe() -> void:
 	Game.gold = 9000
 	kingdom.raids_paused_until = INF
@@ -2347,56 +2423,8 @@ func _run_roster_probe() -> void:
 ## all lairs destroyed).
 func _place_boss_lair(layout: MapLayout) -> void:
 	var diff := int(Game.map_info.get("difficulty", Difficulty.NORMAL))
-	# [den, boss lair kind] pairs: zone maps mark their boss lairs ("boss_slot": a kind or
-	# "auto"); other maps replace the farthest dens by the map info's "boss" list.
-	var picks: Array = []
-	for d: Dictionary in layout.dens:
-		if d.has("boss_slot"):
-			picks.append([d, str(d["boss_slot"])])
-	if picks.is_empty():
-		var boss: Variant = Game.map_info.get("boss", "")
-		if str(boss) == "" and Game.skirmish and diff >= Difficulty.HARD:
-			boss = "auto"
-		var kinds: Array = boss if boss is Array else ([] if str(boss) == "" else [str(boss)])
-		# Random maps on Extra Hard: the dragon too, on XL only (user decision, provisional).
-		if Game.skirmish and diff >= Difficulty.EXTRA_HARD and not kinds.has("dragon_lair") and ZoneGen.size_name(layout.size) == "XL":
-			kinds = kinds.duplicate()
-			kinds.append("dragon_lair")
-		var used: Array[Dictionary] = []
-		for k: Variant in kinds:
-			var far: Dictionary = {}
-			for d: Dictionary in layout.dens:
-				if used.has(d):
-					continue
-				if far.is_empty() or (d["pos"] as Vector2).distance_to(layout.town) > (far["pos"] as Vector2).distance_to(layout.town):
-					far = d
-			if far.is_empty():
-				break
-			used.append(far)
-			picks.append([far, str(k)])
-	for p: Array in picks:
-		var far: Dictionary = p[0]
-		var kind := str(p[1])
-		if kind == "auto":
-			# By the family of that den (Extra Hard adds the dragon above).
-			kind = Config.BOSS_LAIR_FOR.get(far.get("lair", "lair"), "wolf_king_den")
-		if kind == "dragon_lair" and diff >= Difficulty.EXTRA_HARD and ZoneGen.size_name(layout.size) == "XL":
-			far["boss_level"] = Config.BOSS_LEVEL_EXTRA_HARD
-		if not Config.LAIRS.has(kind):
-			continue
-		far["lair"] = kind
-		far.erase("kind")
-		far.erase("enemies")
-		far.merge(Game.map_info.get("boss_den", {}), true)
-		# Per boss lair overrides (map info "boss_dens": {kind: {...}}, e.g. a campaign boss_level).
-		far.merge((Game.map_info.get("boss_dens", {}) as Dictionary).get(kind, {}), true)
-		far["name"] = Config.LAIRS[kind]["name"]
-		# Random maps: the boss level follows the difficulty (campaign maps set "boss_level").
-		if Game.skirmish and not far.has("boss_level"):
-			# By map size and difficulty (docs/MAPGEN-PLAN.md 4.5); S keeps the old values.
-			var by_size: Array = Config.BOSS_LEVEL_BY_SIZE.get(ZoneGen.size_name(layout.size), Config.BOSS_LEVEL_BY_DIFFICULTY)
-			far["boss_level"] = int(by_size[clampi(diff, 0, by_size.size() - 1)])
-		print("boss lair: %s at %s" % [kind, far["pos"]])
+	for d: Dictionary in MapFacts.apply_boss_lairs(layout, Game.map_info, Game.skirmish, diff):
+		print("boss lair: %s at %s" % [d["lair"], d["pos"]])
 
 
 ## Big random zone maps: the kingdom knows its own land (the start zone is revealed), so the
@@ -2446,9 +2474,10 @@ func _spawn_camps(layout: MapLayout) -> void:
 
 ## First free building spot on rings around the castle (autoplay).
 func _free_spot(kind: String) -> Vector2:
-	for r in [260.0, 330.0, 200.0, 400.0]:
-		for i in 16:
-			var a := TAU * i / 16.0
+	# Wider rings since spacing also keeps the drawn sprites apart (Kingdom.spacing_conflict).
+	for r in [260.0, 330.0, 200.0, 400.0, 480.0, 560.0, 650.0]:
+		for i in 24:
+			var a := TAU * i / 24.0
 			var p: Vector2 = castle.global_position + Vector2(cos(a), sin(a) * Config.BUILD_ELLIPSE_Y) * r
 			if kingdom.placement_error(kind, p) == "":
 				return p

@@ -74,7 +74,7 @@ TONE = {
     'guard_tower': {'strength': 0.3},
     'marketplace': {'strength': 0.6},
     'guild_ranger': {'strength': 0.4},
-    'cave': {'strength': 0.85, 'ref': 'buildings', 'cast': 0.3, 'sat': 0.6},   # the cave concept is too light
+    'cave': {'strength': 0.4},   # was 0.85 (ref buildings, sat 0.6) for the old, too light cave; flattened it
     'graveyard': None,                                     # stays dark as generated
     # content batch 3 (art/buildings-c3/): hero buildings, lairs with 4 stages, boss habitats
     'temple': {'strength': 0.4}, 'wizard_tower': {'strength': 0.4}, 'guild_knight': {'strength': 0.4},
@@ -107,9 +107,14 @@ LEVEL_KINDS = {
     'graveyard_l1': {'width': 180, 'anchor': (1009, 1116), 'door': (1485, 1434), 'foot_src': (860, 430), 'lot': 190},
     'graveyard_l2': {'width': 205, 'anchor': (1009, 1254), 'door': (1408, 1434), 'foot_src': (840, 420), 'lot': 215},
     'graveyard_l3': {'width': 225, 'anchor': (1024, 1152), 'door': (1434, 1434), 'foot_src': (870, 435), 'lot': 235},
-    'cave_l1': {'width': 170, 'anchor': (1034, 1265), 'door': (1331, 1434), 'foot_src': (780, 390), 'lot': 180},
-    'cave_l2': {'width': 200, 'anchor': (1034, 1341), 'door': (1178, 1536), 'foot_src': (820, 410), 'lot': 210},
-    'cave_l3': {'width': 225, 'anchor': (1034, 1331), 'door': (1024, 1485), 'foot_src': (800, 400), 'lot': 235},
+    # cave I/II regenerated 2026-11-30 (finer pixel density, art/cave-fix/), III = old source with the
+    # two hammer banners removed by script (art/cave-fix/unflag.py)
+    'cave_l1': {'width': 170, 'anchor': (1032, 1202), 'door': (1264, 1394), 'foot_src': (771, 386), 'lot': 180,
+                'main_only': True},
+    'cave_l2': {'width': 200, 'anchor': (1044, 1388), 'door': (1265, 1572), 'foot_src': (736, 368), 'lot': 210,
+                'main_only': True},
+    'cave_l3': {'width': 225, 'anchor': (1044, 1370), 'door': (1265, 1554), 'foot_src': (736, 368), 'lot': 235,
+                'main_only': True},
     # Castle I Keep / II Castle / III Stronghold (art/castle-levels/): L2 is castle-v3 (the
     # established look, same anchor/door as 'castle') re-exported ~17% bigger, L1/L3 generated
     # from it. Every level keeps the Stronghold's lot and wear, so the town reserves room for the

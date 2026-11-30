@@ -103,6 +103,8 @@ var walls: Array[Dictionary] = []
 var errors: Array[String] = []
 ## Timing per step (ms) and counters, for the batch tool.
 var stats: Dictionary = {}
+## The authored wave table this generator writes for the map (layout.data.info.waves; _wave_table).
+var wave_table: Dictionary = {}
 
 
 ## Builds a layout from a template; retries whole attempts (next attempt number) until the
@@ -125,7 +127,21 @@ static func generate(template: Dictionary, seed_in: int, map_size: Vector2, opts
 
 
 ## World sizes by name (Session.SIZES; an autoload is not reachable from tools run with -s).
-const SIZES := {"S": Vector2(2752, 1536), "M": Vector2(4800, 2688), "L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
+const SIZES := {"S": Vector2(3392, 1920), "M": Vector2(4800, 2688), "L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
+
+
+## Map sizes are told to the player in tiles: one tile = one zone cell (64 world px).
+## S 53 x 30, M 75 x 42, L 150 x 84, XL 225 x 126.
+static func tiles_text(size: Vector2) -> String:
+	return "%d × %d tiles" % [int(size.x / CELL), int(size.y / CELL)]
+
+
+## The world size of a campaign map built by this generator (its template's size), else ZERO.
+static func campaign_size(map_id: String) -> Vector2:
+	var path := CAMPAIGN_DIR + map_id + ".gd"
+	if not ResourceLoader.exists(path):
+		return Vector2.ZERO
+	return default_size((load(path) as GDScript).call("template"))
 
 
 static func default_size(template: Dictionary) -> Vector2:
@@ -276,6 +292,7 @@ func build(template: Dictionary, seed_in: int, map_size: Vector2, opts: Dictiona
 	_sites(_rng("sites"))
 	_markers(_rng("markers"))
 	_names(_rng("names"))
+	_wave_table()
 	stats["ms_lairs"] = Time.get_ticks_msec() - t
 	t = Time.get_ticks_msec()
 	_routes()
@@ -336,8 +353,13 @@ func _finish(t0: int) -> void:
 			for e: String in en:
 				if Config.ENEMIES.has(e):
 					pack.append(e)
+	var zinfo := {}
 	if not pack.is_empty():
-		layout.data["info"] = {"raid_pack": pack}
+		zinfo["raid_pack"] = pack
+	if not wave_table.is_empty():
+		zinfo["waves"] = wave_table
+	if not zinfo.is_empty():
+		layout.data["info"] = zinfo
 	layout.data["biome"] = "none"
 	for b: String in cover:
 		if float(cover[b]) > total / 3.0:
@@ -1567,7 +1589,7 @@ static func den_threat(d: Dictionary) -> float:
 
 
 ## Threat of the front awake from the start (tier 0-1 zones), in wolves of level 1, by size.
-const FRONT_BUDGET := {"S": 4.0, "M": 5.0, "L": 6.0, "XL": 7.0}
+const FRONT_BUDGET := {"S": 5.0, "M": 5.0, "L": 6.0, "XL": 7.0}
 
 
 ## Per-zone threat (zones[*].threat, for the batch and the docs). The front that raids from the
@@ -1614,6 +1636,202 @@ func _budget(r: RandomNumberGenerator) -> void:
 		softened += 1
 	stats["front_threat"] = snappedf(total, 0.1)
 	stats["front_softened"] = softened
+
+
+# --- Wave table (authored waves, user rule 2026-11-30) ----------------------------------------
+## Zone maps get a REAL wave table like the campaign maps (map info "waves": {"first",
+## "interval", "repeat_level_every", "repeat_from", "list": [{"lair:<i>": [[kind, count, level],
+## ...]}, ...]}): wave w sends, from every lair listed, exactly those monsters. Lairs have no
+## guards; a destroyed lair releases its group of the next wave. The rules are data (WAVE_RULES;
+## a template may override any key with "waves": {...}); difficulty scales the table at load
+## (scale_waves, called by Difficulty.apply).
+##   weak: [first wave size, +per wave, cap] by map size: the weak monsters of the whole wave,
+##     split evenly over the lairs taking part (the remainder rotates), each lair cycling its own
+##     weak kinds in their list order (so its list is also its mix);
+##   medium / strong: {"from": wave, "every": waves, "count": [first, +1 per N appearances, cap]}:
+##     those tiers come only from lairs that have them (none taking part: that tier is skipped);
+##   deep: lairs of zones asleep by the timer get their own small group every wave (sent only
+##     when heroes woke the zone early), until their timer wave puts them in the main split;
+##   substitute: a tier no taking-part lair has turns into N weak monsters each, +1/+2 levels;
+##   level_every: weak level +1 every N waves (from the zone's low level, at most its high + 1);
+##     tier_level_every: the same for medium/strong (at most the zone's high level);
+##   waves: table length; repeat_from: after the last wave the game cycles waves
+##     repeat_from..end (1-based), +1 level every repeat_level_every waves.
+## Wave timing (first, interval) is a fun rule, never a balance knob (2 min, like every map).
+const WAVE_RULES := {
+	"first": 120.0, "interval": 120.0, "waves": 19, "repeat_from": 14, "repeat_level_every": 2,
+	"level_every": 4, "tier_level_every": 6,
+	"weak": {"S": [4, 1, 9], "M": [5, 1, 11], "L": [5, 1, 12], "XL": [6, 1, 13]},
+	"medium": {"from": 4, "every": 3, "count": [2, 2, 4]},
+	"strong": {"from": 10, "every": 6, "count": [1, 2, 3]},
+	# A tier no lair taking part has: each of its monsters becomes this many weak ones a level
+	# (medium) or two (strong) up, from the weak lairs.
+	"substitute": {"medium": 2, "strong": 3},
+	# A lair of a zone asleep by the timer (woken early by heroes or a broken camp): its own
+	# group on top of the wave, weak [first, +1 every N waves, cap], plus one of its medium/strong
+	# kinds on those tiers' waves.
+	"deep": {"weak": [1, 3, 4]},
+}
+
+
+## Builds wave_table from the lairs (see WAVE_RULES). Boss-slot lairs and lairs of zones that only
+## an event wakes are left out; a lair of a dormant zone joins from the first wave after its
+## zone's wake timer (heroes may wake it earlier; the game skips lairs that are not awake).
+func _wave_table() -> void:
+	var rules: Dictionary = WAVE_RULES.duplicate(true)
+	rules.merge(tpl.get("waves", {}), true)
+	var weak_by: Variant = rules["weak"]
+	var weak: Array = (weak_by as Dictionary).get(size_name(size), (weak_by as Dictionary)["M"]) if weak_by is Dictionary else weak_by
+	var first := float(rules["first"])
+	var interval := float(rules["interval"])
+	var n_waves := int(rules["waves"])
+	var lairs: Array[Dictionary] = []
+	for di in layout.dens.size():
+		var d: Dictionary = layout.dens[di]
+		if d.has("boss_slot"):
+			continue
+		var zi := -1
+		for i in zones.size():
+			if (zones[i]["dens"] as Array).has(di):
+				zi = i
+		if zi >= 0 and str(zones[zi].get("wake", "auto")) == "event":
+			continue
+		var by_tier := {"weak": [], "medium": [], "strong": []}
+		for k: String in MapFacts.den_enemies(str(d.get("lair", "lair")), d):
+			var t := MapFacts.tier_of_kind(k)
+			if by_tier.has(t):
+				(by_tier[t] as Array).append(k)
+		var tier := int(zones[zi]["tier"]) if zi >= 0 else 1
+		var wake := 0.0
+		if zi >= 0:
+			wake = float(zones[zi].get("wake_after", ZoneState.WAKE_AFTER[clampi(tier, 0, ZoneState.WAKE_AFTER.size() - 1)]))
+		var lv: Array = _level_range(tier)
+		lairs.append({"key": "lair:%d" % di, "by_tier": by_tier, "lo": int(lv[0]), "hi": int(lv[1]), "i": 0,
+			"from": 1 + maxi(0, int(ceilf((wake - first) / interval)))})
+	var list: Array = []
+	var seen_tier := {"medium": 0, "strong": 0}
+	for w in range(1, n_waves + 1):
+		var wave := {}
+		var active: Array[Dictionary] = []
+		for l in lairs:
+			if int(l["from"]) <= w:
+				active.append(l)
+		# Weak part: split evenly over the taking-part lairs that have weak kinds.
+		var senders: Array[Dictionary] = []
+		for l in active:
+			if not (l["by_tier"]["weak"] as Array).is_empty():
+				senders.append(l)
+		var n_weak := mini(int(weak[0]) + int(weak[1]) * (w - 1), int(weak[2]))
+		if not senders.is_empty():
+			for k in n_weak:
+				var l: Dictionary = senders[(k + w) % senders.size()]
+				var kinds: Array = l["by_tier"]["weak"]
+				var kind: String = kinds[int(l["i"]) % kinds.size()]
+				l["i"] = int(l["i"]) + 1
+				_wave_add(wave, str(l["key"]), kind, mini(int(l["lo"]) + (w - 1) / int(rules["level_every"]), int(l["hi"]) + 1))
+		# Medium / strong: on their waves, from the lairs that have them.
+		for tier_name: String in ["medium", "strong"]:
+			var tr: Dictionary = rules[tier_name]
+			if w < int(tr["from"]) or (w - int(tr["from"])) % maxi(1, int(tr["every"])) != 0:
+				continue
+			var from_tier: Array[Dictionary] = []
+			for l in active:
+				if not (l["by_tier"][tier_name] as Array).is_empty():
+					from_tier.append(l)
+			var c: Array = tr["count"]
+			var n := mini(int(c[0]) + int(seen_tier[tier_name]) / maxi(1, int(c[1])), int(c[2]))
+			seen_tier[tier_name] = int(seen_tier[tier_name]) + 1
+			if from_tier.is_empty():
+				# No lair taking part has that tier (e.g. only wolf dens and bandit caves near the
+				# castle): its share comes as weak monsters one level up (medium) or two (strong),
+				# so the pressure still grows on schedule instead of jumping when deep zones wake.
+				var sub := int(rules.get("substitute", {}).get(tier_name, 0))
+				for k in n * sub:
+					if senders.is_empty():
+						break
+					var l: Dictionary = senders[(k + w + 1) % senders.size()]
+					var kinds: Array = l["by_tier"]["weak"]
+					var kind: String = kinds[int(l["i"]) % kinds.size()]
+					l["i"] = int(l["i"]) + 1
+					var up := 1 if tier_name == "medium" else 2
+					_wave_add(wave, str(l["key"]), kind, mini(int(l["lo"]) + (w - 1) / int(rules["level_every"]), int(l["hi"]) + 1) + up)
+				continue
+			for k in n:
+				var l: Dictionary = from_tier[(k + w) % from_tier.size()]
+				var kinds: Array = l["by_tier"][tier_name]
+				var kind: String = kinds[(k + w) % kinds.size()]
+				_wave_add(wave, str(l["key"]), kind, mini(int(l["lo"]) + (w - 1) / int(rules["tier_level_every"]), int(l["hi"])))
+		# Lairs of zones still asleep by the timer: their own small group every wave, sent only
+		# if heroes woke the zone early (the game skips lairs that are not awake). Waking a zone
+		# so adds raiders on top; once its timer wave comes it shares the main split instead.
+		var deep: Dictionary = rules["deep"]
+		for l in lairs:
+			if int(l["from"]) <= w:
+				continue
+			var dw: Array = deep["weak"]
+			var kinds: Array = l["by_tier"]["weak"]
+			if not kinds.is_empty():
+				for k in mini(int(dw[0]) + (w - 1) / maxi(1, int(dw[1])), int(dw[2])):
+					var kind: String = kinds[int(l["i"]) % kinds.size()]
+					l["i"] = int(l["i"]) + 1
+					_wave_add(wave, str(l["key"]), kind, mini(int(l["lo"]) + (w - 1) / int(rules["level_every"]), int(l["hi"]) + 1))
+			for tier_name: String in ["medium", "strong"]:
+				var tr: Dictionary = rules[tier_name]
+				var tk: Array = l["by_tier"][tier_name]
+				if tk.is_empty() or w < int(tr["from"]) or (w - int(tr["from"])) % maxi(1, int(tr["every"])) != 0:
+					continue
+				_wave_add(wave, str(l["key"]), str(tk[w % tk.size()]), mini(int(l["lo"]) + (w - 1) / int(rules["tier_level_every"]), int(l["hi"])))
+		list.append(wave)
+	wave_table = {"first": first, "interval": interval, "repeat_level_every": int(rules["repeat_level_every"]),
+		"repeat_from": int(rules["repeat_from"]), "list": list, "generated": true}
+	# Batch summary: units and power (in wolves of level 1) per wave, of the lairs awake by the
+	# timer (what comes if nobody wakes a zone early); "all" adds every early-woken zone's group.
+	var from_of := {}
+	for l in lairs:
+		from_of[l["key"]] = int(l["from"])
+	var units: Array = []
+	var power: Array = []
+	var units_all: Array = []
+	for wi in list.size():
+		var wave: Dictionary = list[wi]
+		var u := 0
+		var ua := 0
+		var p := 0.0
+		for key: String in wave:
+			for e: Array in wave[key]:
+				ua += int(e[1])
+				if int(from_of.get(key, 1)) <= wi + 1:
+					u += int(e[1])
+					p += monster_power(str(e[0]), int(e[2])) * int(e[1])
+		units.append(u)
+		units_all.append(ua)
+		power.append(snappedf(p, 0.1))
+	stats["wave_units"] = units
+	stats["wave_power"] = power
+	stats["wave_units_all_awake"] = units_all
+
+
+## Adds one monster to a lair's group of a wave ([kind, count, level] entries, merged).
+static func _wave_add(wave: Dictionary, key: String, kind: String, lvl: int) -> void:
+	if not wave.has(key):
+		wave[key] = []
+	for e: Array in wave[key]:
+		if str(e[0]) == kind and int(e[2]) == lvl:
+			e[1] = int(e[1]) + 1
+			return
+	(wave[key] as Array).append([kind, 1, lvl])
+
+
+## Difficulty for an authored wave table (Difficulty.apply): counts x `size_mult` (a group never
+## drops to nothing), levels + `levels`. Returns a scaled copy.
+static func scale_waves(waves: Dictionary, size_mult: float, levels: int) -> Dictionary:
+	var out := waves.duplicate(true)
+	for wave: Dictionary in out.get("list", []):
+		for key: String in wave:
+			for e: Array in wave[key]:
+				e[1] = maxi(1, int(round(int(e[1]) * size_mult)))
+				e[2] = int(e[2]) + levels
+	return out
 
 
 # --- Gate guards, names ---------------------------------------------------------------------
@@ -1739,11 +1957,15 @@ func _markers(r: RandomNumberGenerator) -> void:
 			var key := "%s-%s" % [zones[l["a"]]["id"], zones[l["b"]]["id"]]
 			m["gate:" + key] = l["pos"]
 			m["rally:" + key] = l["rally"]
-	# Lairs: "lair:<index>" and, for tagged ones, "<tag>_<n>" (1-based, in placement order).
+	# Lairs: "lair:<index>", "<id>" for a lair with a fixed "id" (a must item's, e.g. the
+	# campaign's "wolf_den_a": wave tables and events name it) and, for tagged ones,
+	# "<tag>_<n>" (1-based, in placement order).
 	var tag_n := {}
 	for di in layout.dens.size():
 		var d: Dictionary = layout.dens[di]
 		m["lair:%d" % di] = d["pos"]
+		if d.has("id"):
+			m[str(d["id"])] = d["pos"]
 		if d.has("tag"):
 			tag_n[d["tag"]] = int(tag_n.get(d["tag"], 0)) + 1
 			m["%s_%d" % [d["tag"], tag_n[d["tag"]]]] = d["pos"]

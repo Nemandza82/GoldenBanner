@@ -30,6 +30,8 @@ godot --path . --resolution 1280x720        # manji prozor
 godot --path . -e                           # editor (F5 pokreće igru)
 ```
 
+Veličine mapa se pišu u pločicama (1 pločica = 64 px): S 53×30, M 75×42, L 150×84, XL 225×126.
+
 Mape kampanje: `green_valley`, `howling_hills`, `spider_woods`, `troll_bridge`, `gallows_hill`,
 `wolfvale`, `stonebridge`, `kings_rest`.
 

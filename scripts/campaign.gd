@@ -183,28 +183,15 @@ static func progress_of(id: String) -> Dictionary:
 	return _progress.get(id, {}) as Dictionary
 
 
-## What the node introduces: its own "new" list, else the map's info "new" texts. Things already
-## introduced by a map won on the other branch ([3 | 4], [6 | 7]) are left out.
+## What the node introduces (MapFacts.new_lines): new enemies, buildings and heroes, minus what a
+## map won on the other branch ([3 | 4], [6 | 7]) already introduced.
 static func new_items(n: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	for s in n.get("new", []):
-		out.append(str(s))
-	if out.is_empty() and is_playable(n):
-		var seen := seen_texts(str(n["map"]))
-		for item: Dictionary in MapGen.map_info(str(n["map"])).get("new", []):
-			if not seen.has(str(item.get("text", ""))):
-				out.append("%s: %s" % [str(item.get("caption", "New")).capitalize(), str(item.get("text", ""))])
+	if is_playable(n):
+		var map_id := str(n["map"])
+		for item: Dictionary in MapFacts.new_lines(map_id, MapFacts.seen_things(map_id)):
+			out.append("%s: %s" % [str(item["caption"]).capitalize(), str(item["text"])])
 	return out
-
-
-## "new" texts of every completed campaign map except `except_map` (branch-aware intro cards).
-static func seen_texts(except_map: String) -> Dictionary:
-	var seen := {}
-	for n in nodes():
-		if is_playable(n) and is_completed(str(n["id"])) and str(n["map"]) != except_map:
-			for item: Dictionary in MapGen.map_info(str(n["map"])).get("new", []):
-				seen[str(item.get("text", ""))] = true
-	return seen
 
 
 ## The node to select when the world map opens: the first unlocked, playable, not completed
@@ -508,6 +495,17 @@ static func fallen() -> Array:
 	return cfg.get_value("chronicle", "fallen", [])
 
 
+## The fallen sorted for display: highest level first, then most kills (one rule for every list
+## that shows fallen heroes: the world map chronicle and the result card).
+static func sort_fallen(list: Array) -> Array:
+	var out := list.duplicate()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a.get("level", 1)) != int(b.get("level", 1)):
+			return int(a.get("level", 1)) > int(b.get("level", 1))
+		return int(a.get("kills", 0)) > int(b.get("kills", 0)))
+	return out
+
+
 static func add_fallen(entry: Dictionary) -> void:
 	_ensure()
 	if read_only:
@@ -516,5 +514,8 @@ static func add_fallen(entry: Dictionary) -> void:
 	cfg.load(progress_path)
 	var list: Array = cfg.get_value("chronicle", "fallen", [])
 	list.append(entry)
+	# Bounded: keep the CHRONICLE_KEEP most notable (highest level, most kills).
+	if list.size() > Config.CHRONICLE_KEEP:
+		list = sort_fallen(list).slice(0, Config.CHRONICLE_KEEP)
 	cfg.set_value("chronicle", "fallen", list)
 	cfg.save(progress_path)

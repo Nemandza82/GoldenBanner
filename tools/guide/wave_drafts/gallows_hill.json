@@ -1,0 +1,30 @@
+{
+ "first": 120, "interval": 120, "repeat_level_every": 2,
+ "list": [
+  {"graveyard_1": [["skeleton", 1, 1]], "graveyard_2": [["skeleton", 1, 1]]},
+  {"graveyard_1": [["skeleton", 1, 1]], "graveyard_2": [["skeleton", 1, 1]], "graveyard_3": [["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 1, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1], ["wraith", 1, 1]], "graveyard_3": [["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},
+  {"graveyard_1": [["skeleton", 1, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1]], "graveyard_3": [["ghoul", 1, 1], ["skeleton", 1, 1]], "hag_marsh": [["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 1]], "graveyard_2": [["skeleton", 2, 1]], "graveyard_3": [["ghoul", 1, 1], ["skeleton", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 1, 1], ["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 1, 2], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 2]], "graveyard_3": [["ghoul", 1, 2]], "hag_marsh": [["bog_hag", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2]], "graveyard_3": [["ghoul", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},
+  {"graveyard_1": [["skeleton", 3, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 1, 1]]},
+  {"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},
+  {"graveyard_1": [["skeleton", 3, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 1, 1]]}
+ ],
+ "after_wake": {
+  "abbey": [
+   [["skeleton", 3, 2], ["ghoul", 1, 2]],
+   [["skeleton", 2, 2], ["wraith", 1, 2]],
+   [["skeleton", 2, 2], ["ghoul", 1, 2]],
+   [["skeleton", 2, 3], ["wraith", 1, 2]],
+   [["skeleton", 3, 3], ["ghoul", 1, 2], ["wraith", 1, 2]]
+  ]
+ },
+ "comment_sr": "Srednje, 25-35 min = 14 talasa. graveyard_1 = Old Graveyard (kosturi + ghoul), _2 = srednje groblje (kosturi + wraith), _3 = Crypt of Whispers (ghoul + wraith); redosled _n proveriti prema redosledu postavljanja. Wraith-ovi dolaze u talasima 3, 6, 9 i 12 (svakih 6 min), pa događaj 'Wraith svakih 6 min' može da se izbaci. Potpisni Night of the Dead je 7. talas (14:00) i najjači je u prvoj polovini; posle njega dolazi namerni pad (8), da igrač stigne do groblja. Hag's Marsh ostaje na Lv1 (uvod za Bog Hag). Opatija šalje tek kad se otpečati (after_wake); njen prvi red zamenjuje raid_now iz događaja 5.",
+ "estimate": {"note": "po talasu [jedinki, vučjih ekvivalenata], sve jazbine žive (najgori slučaj)", "waves": [[2, 3.0], [3, 4.5], [6, 8.7], [6, 9.0], [7, 10.3], [9, 13.2], [11, 19.9], [5, 8.5], [9, 15.7], [9, 16.1], [10, 17.8], [13, 23.1], [10, 17.8], [13, 23.1]]}
+}

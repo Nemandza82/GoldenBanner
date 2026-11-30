@@ -23,8 +23,6 @@ var _chron_list: VBoxContainer
 var _chron_all: CheckButton
 var _chron_map: String = ""
 var _selected: String = ""
-## map id -> enemy kinds met there (from a sample layout; cached).
-var _enemy_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -215,8 +213,9 @@ func _select(id: String) -> void:
 		status_col = Color(0.85, 0.45, 0.38)
 	var st := _text(status, 17, status_col)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_text(str(n.get("description", "")), 17, UiTheme.TEXT)
-	var objective := str(info.get("objective", n.get("objective", "")))
+	# One source of truth: the map info's texts and MapFacts (never the campaign node's own copies).
+	_text(str(info.get("description", "")), 17, UiTheme.TEXT)
+	var objective := str(info.get("objective", ""))
 	if objective != "":
 		_text("Objective: %s" % objective, 16, Color(0.86, 0.85, 0.9))
 
@@ -226,7 +225,8 @@ func _select(id: String) -> void:
 		_text("\n".join(PackedStringArray(items.map(func(s: String) -> String: return "·  " + s))), 16, UiTheme.GOLD)
 
 	if playable:
-		var enemies := _enemies_of(str(n["map"]))
+		var facts := MapFacts.of(str(n["map"]))
+		var enemies: Array[String] = facts["enemies"]
 		if not enemies.is_empty():
 			_caption("ENEMIES")
 			var flow := HFlowContainer.new()
@@ -239,13 +239,9 @@ func _select(id: String) -> void:
 					str(e.get("name", k.capitalize())), 44))
 		# No full building list here (user decision): the "New here" list already names new buildings.
 		_caption("MAP")
-		var dims: Vector2 = info.get("size", MapGen.BASE_SIZE)
-		var size_name := "Medium"
-		for sid: String in Session.SIZES:
-			if (Session.SIZES[sid] as Vector2).x <= dims.x + 1.0:
-				size_name = SIZE_NAMES[sid]
-		_text("%s map (%d × %d)  ·  Castle up to level %d" % [size_name, int(dims.x), int(dims.y),
-			int(info.get("max_castle_level", info.get("max_building_level", 3)))], 16, UiTheme.TEXT)
+		var size_name := str(SIZE_NAMES.get(str(facts["size_name"]), "Medium"))
+		_text("%s map (%s)  ·  Castle up to level %d" % [size_name, ZoneGen.tiles_text(facts["size"]),
+			int(facts["castle_cap"])], 16, UiTheme.TEXT)
 
 	var tips: Array = n.get("tips", [])
 	if not tips.is_empty():
@@ -305,31 +301,6 @@ func _first_existing(paths: Array) -> String:
 		if ResourceLoader.exists(p):
 			return p
 	return ""
-
-
-## Monster kinds of a map: what its dens spawn (a sample layout, as Building.setup reads den
-## specs) and its raid packs.
-func _enemies_of(map_id: String) -> Array[String]:
-	if _enemy_cache.has(map_id):
-		return _enemy_cache[map_id]
-	var out: Array[String] = []
-	var add := func(k: String) -> void:
-		var kind := k if Config.ENEMIES.has(k) else Config.FALLBACK_ENEMY
-		if not out.has(kind):
-			out.append(kind)
-	var layout := MapGen.generate_map(map_id, 1)
-	for d: Dictionary in layout.dens:
-		var lair := str(d.get("lair", "lair"))
-		if lair == "lair":
-			add.call(str(d.get("kind", Config.FALLBACK_ENEMY)))
-		elif Config.LAIRS.has(lair):
-			for e: String in Config.LAIRS[lair]["enemies"]:
-				add.call(e)
-	var raids: Dictionary = MapGen.map_info(map_id).get("raids", {})
-	for k: String in raids.get("pack", []):
-		add.call(k)
-	_enemy_cache[map_id] = out
-	return out
 
 
 func _fallen_on(map_name: String) -> Array:
@@ -400,8 +371,11 @@ func _fill_chronicle() -> void:
 		var none := UiTheme.label("No hero has fallen %s yet." % ("" if all else "in " + _chron_map), 17, UiTheme.MUTED)
 		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_chron_list.add_child(none)
-	for i in range(fallen.size() - 1, -1, -1):
-		var f: Dictionary = fallen[i]
+	# Highest level first, at most CHRONICLE_SHOW rows (+ how many more).
+	var shown := Campaign.sort_fallen(fallen)
+	var more := maxi(0, shown.size() - Config.CHRONICLE_SHOW)
+	shown = shown.slice(0, Config.CHRONICLE_SHOW)
+	for f: Dictionary in shown:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
 		# The hero's own face (stored in the entry), if there is one.
@@ -420,6 +394,8 @@ func _fill_chronicle() -> void:
 			f.get("map", "?")], 15, UiTheme.MUTED))
 		line.add_child(row)
 		_chron_list.add_child(line)
+	if more > 0:
+		_chron_list.add_child(UiTheme.label("...and %d more" % more, 15, UiTheme.MUTED))
 
 
 func _focus_selected() -> void:

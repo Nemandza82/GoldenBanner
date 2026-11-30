@@ -37,28 +37,38 @@ static func info() -> Dictionary:
 					{"say": "The Old Troll rises from the river!", "style": "banner"}]},
 		],
 		"description": ("Cave trolls hold the crossings of the great river, a wyvern nests on the cliffs above "
-			+ "and bandits and wolves raid the land beyond the bridge. Raise towers, grow your castle to a "
-			+ "Stronghold and clear every lair, on both banks."),
-		"objective": "Destroy all monster lairs",
+			+ "and bandits and wolves raid the land beyond the bridge. Bertha's caravans must cross: "
+			+ "put a guard bounty on each and see them safely to the west edge."),
+		"objective": "Escort Bertha's caravans across the river (3 runs, lose at most 1)",
 		"victory_text": "The road east is open again.",
-		"size": Vector2(3488, 1952), # M (4800x2700 later)
-		"starting_gold": 650,
+		"starting_gold": 850,
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		# Medium: mixed raids of bandits and wolves that grow slowly; trolls and wyverns join later.
-		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.4,
-			"pack": ["bandit", "wolf", "bandit_archer", "wolf", "bandit", "cave_troll", "wyvern"], "size_cap": 14},
+		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
+		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+			"list": [
+				{"troll_cave_1": [["bandit", 1, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "wolf_den": [["wolf", 1, 1]]},  # wave 1
+				{"troll_cave_1": [["bandit", 1, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 2
+				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 3
+				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 2, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 4
+				{"troll_cave_1": [["cave_troll", 1, 1]], "troll_cave_2": [["bandit", 2, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 5
+				{"troll_cave_1": [["bandit", 2, 2]], "troll_cave_2": [["cave_troll", 1, 1]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 6
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 1, 1]], "troll_cave_2": [["bandit", 2, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]]},  # wave 7
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 1, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 8
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 1, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]]},  # wave 9
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 2, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 2, 2]], "bandit_cave": [["bandit", 3, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 10
+			],
+		},
 		"grace_period": 60.0,
-		"den_growth_interval": 200.0,
-		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-3 + Berserker Lodge (castle Lv3).
 		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace",
 			"guild_berserker"],
 		"new": [
-			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Castle Lv3 Stronghold: a second guild of each type"},
-			{"icon": "res://assets/ui/portrait_berserker.png", "caption": "NEW HERO", "text": "Berserker Lodge: Berserkers grow fiercer when wounded"},
-			{"icon": "res://assets/ui/portrait_cave_troll.png", "caption": "NEW ENEMY", "text": "Cave trolls: slow, tough, they smash buildings"},
-			{"icon": "res://assets/ui/icon_wyvern_roost.png", "caption": "NEW ENEMY", "text": "Wyverns fly over walls and water"},
+			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Castle Lv3 Stronghold: a second guild of each type", "about": ["castle_lv3", "second_guild"]},
+			{"icon": "res://assets/ui/portrait_berserker.png", "caption": "NEW HERO", "text": "Berserker Lodge: Berserkers grow fiercer when wounded", "about": ["guild_berserker", "berserker"]},
+			{"icon": "res://assets/ui/portrait_cave_troll.png", "caption": "NEW ENEMY", "text": "Cave trolls: slow, tough, they smash buildings", "about": ["cave_troll"]},
+			{"icon": "res://assets/ui/icon_wyvern_roost.png", "caption": "NEW ENEMY", "text": "Wyverns fly over walls and water", "about": ["wyvern"]},
 		],
 	}
 

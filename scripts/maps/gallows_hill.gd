@@ -19,10 +19,6 @@ static func info() -> Dictionary:
 			{"id": "sealed", "when": {"revealed": "abbey"}, "do": [{"say": "The abbey is sealed. The graves around it are not."}]},
 			{"id": "hint", "when": {"time": {"at": 300}},
 				"do": [{"say": "The dead shrug off steel: raise a Wizard Tower, and seek holy healers.", "style": "hint"}]},
-			{"id": "wraiths", "when": {"time": {"at": 360, "every": 360}}, "once": false, "if": {"lair_alive": "graveyard"},
-				"do": [{"spawn": {"kind": "wraith", "at": "lair:graveyard", "behavior": "raid"}}]},
-			{"id": "night", "when": {"time": {"at": 840}},
-				"do": [{"raid_now": {"from": "graveyard", "size": 6, "warn": 12}}, {"say": "Night of the Dead!", "style": "banner"}]},
 			{"id": "rise", "when": {"lairs_destroyed": {"tag": "graveyard", "count": "all"}},
 				"do": [{"fx": "bells"}, {"set_lair": {"id": "abbey", "state": "awake"}},
 					{"spawn_boss": {"lair": "abbey", "boss_level": 2}},
@@ -32,28 +28,51 @@ static func info() -> Dictionary:
 		"description": ("The dead do not rest on Gallows Hill. The Bone Abbot raises skeletons from the old "
 			+ "graveyards, ghouls hunt the wounded and wraiths hurl cold bolts, while bog hags curse from the "
 			+ "marsh and wolves raid the town. Raise a Wizard Tower: fire burns them all."),
-		"objective": "Destroy the Bone Abbot's abbey and every lair",
+		"objective": "Destroy the three graveyards, then the Bone Abbot",
 		"victory_text": "The Bone Abbot is dust and the dead sleep again beneath Gallows Hill.",
-		"size": Vector2(3488, 1952), # M (4800x2700 later)
-		"starting_gold": 600,
+		"starting_gold": 800,
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		# Mini-boss: the farthest den becomes the Bone Abbot's abbey.
 		"boss": "bone_abbot_abbey",
 		"boss_den": {"spawn_interval": 24.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den's
-		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.6,
-			"pack": ["skeleton", "wolf", "ghoul", "wolf", "bog_hag", "wraith"], "size_cap": 16},
+		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
+		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+			"list": [
+				{"graveyard_1": [["skeleton", 1, 1]], "graveyard_2": [["skeleton", 1, 1]]},  # wave 1
+				{"graveyard_1": [["skeleton", 1, 1]], "graveyard_2": [["skeleton", 1, 1]], "graveyard_3": [["ghoul", 1, 1]]},  # wave 2
+				{"graveyard_1": [["skeleton", 1, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1], ["wraith", 1, 1]], "graveyard_3": [["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 3
+				{"graveyard_1": [["skeleton", 1, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1]], "graveyard_3": [["ghoul", 1, 1], ["skeleton", 1, 1]], "hag_marsh": [["ghoul", 1, 1]]},  # wave 4
+				{"graveyard_1": [["skeleton", 2, 1]], "graveyard_2": [["skeleton", 2, 1]], "graveyard_3": [["ghoul", 1, 1], ["skeleton", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 5
+				{"graveyard_1": [["skeleton", 2, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 1, 1], ["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},  # wave 6
+				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]], "say": "Night of the Dead!"},  # wave 7
+				{"graveyard_1": [["skeleton", 1, 2], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 2]], "graveyard_3": [["ghoul", 1, 2]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 8
+				{"graveyard_1": [["skeleton", 2, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},  # wave 9
+				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2]], "graveyard_3": [["ghoul", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},  # wave 10
+				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},  # wave 11
+				{"graveyard_1": [["skeleton", 3, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 1, 1]]},  # wave 12
+				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},  # wave 13
+				{"graveyard_1": [["skeleton", 3, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 1, 1]]},  # wave 14
+			],
+			"after_wake": {
+				"abbey": [
+					[["skeleton", 3, 2], ["ghoul", 1, 2]],
+					[["skeleton", 2, 2], ["wraith", 1, 2]],
+					[["skeleton", 2, 2], ["ghoul", 1, 2]],
+					[["skeleton", 2, 3], ["wraith", 1, 2]],
+					[["skeleton", 3, 3], ["ghoul", 1, 2], ["wraith", 1, 2]],
+				],
+			},
+		},
 		"grace_period": 60.0,
-		"den_growth_interval": 190.0,
-		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-4 + Wizard Tower and Knights' Hall (castle Lv3).
 		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace",
 			"guild_berserker", "wizard_tower", "guild_knight"],
 		"new": [
-			{"icon": "res://assets/ui/icon_wizard_tower.png", "caption": "NEW HERO", "text": "Wizard Tower: Mages hurl fire that burns whole packs"},
-			{"icon": "res://assets/ui/portrait_knight.png", "caption": "NEW HERO", "text": "Knights' Hall: armored Knights hold the line"},
-			{"icon": "res://assets/ui/icon_bone_abbot_abbey.png", "caption": "MINI-BOSS", "text": "The Bone Abbot: raises the dead as he weakens"},
-			{"icon": "res://assets/ui/portrait_wraith.png", "caption": "NEW ENEMIES", "text": "Skeletons, ghouls and wraiths; bog hags curse and heal"},
+			{"icon": "res://assets/ui/icon_wizard_tower.png", "caption": "NEW HERO", "text": "Wizard Tower: Mages hurl fire that burns whole packs", "about": ["wizard_tower", "mage"]},
+			{"icon": "res://assets/ui/portrait_knight.png", "caption": "NEW HERO", "text": "Knights' Hall: armored Knights hold the line", "about": ["guild_knight", "knight"]},
+			{"icon": "res://assets/ui/icon_bone_abbot_abbey.png", "caption": "MINI-BOSS", "text": "The Bone Abbot: raises the dead as he weakens", "about": ["bone_abbot"]},
+			{"icon": "res://assets/ui/portrait_wraith.png", "caption": "NEW ENEMIES", "text": "Skeletons, ghouls and wraiths; bog hags curse and heal", "about": ["skeleton", "ghoul", "wraith", "bog_hag"]},
 		],
 		"themes": ["autumn", "winter"],
 	}

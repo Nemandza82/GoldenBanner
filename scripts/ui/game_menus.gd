@@ -148,6 +148,10 @@ func _build_esc_menu() -> void:
 	resume.pressed.connect(_close)
 	# Save & Quit: the match is suspended and can be resumed later (once).
 	_menu_button(v, "Save & Quit").pressed.connect(func() -> void: Session.save_and_quit(_world))
+	# Restart: the same map from the beginning (as Try Again on the result card).
+	_menu_button(v, "Restart Map").pressed.connect(func() -> void:
+		_menu.visible = false
+		_world.call("_restart", false))
 	if Session.mode == "campaign":
 		_menu_button(v, "World Map").pressed.connect(Session.go_world_map)
 	_menu_button(v, "Main Menu").pressed.connect(Session.go_main_menu)

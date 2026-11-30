@@ -13,7 +13,6 @@ var terrain: Terrain = null
 var castle: Building
 var started: bool = false
 var _income: float = 0.0
-var _growth_timer: float = -1.0
 var _fog_timer: float = 0.0
 var _was_peaceful: bool = true
 ## Where the last "under attack" alert happened (Tab jumps there), INF = none yet.
@@ -24,15 +23,24 @@ const ALERT_INTERVAL := 15.0
 ## Raid waves (map info "raids"): game time of the next raid and how many came so far.
 var _next_raid: float = -1.0
 var _raids_sent: int = 0
-var _raid_warned: bool = false
-## Wave timers of the stronger creep tiers (Config.RAID_TIERS): tier -> next wave time; and how
-## many waves each tier has joined (their allowance grows with it). The weak tier uses _next_raid.
-var _tier_next: Dictionary = {}
-var _tier_waves: Dictionary = {}
-var _pack_i: int = 0
 ## The Monastery's order on this map: "" until the first recruit there, then that class (the
 ## other order leaves for the rest of the map; saved).
 var monastery_order: String = ""
+## Size of the last timed wave (lair bursts copy it); -1 before the first one.
+var last_wave_size: int = -1
+## Coordinated arrival: members waiting to leave (meta "march"), extra raiders still to spawn
+## ({den, kinds, lvl, march}), when the timed wave on its way arrives (-1 = none) and its tiers.
+var _waiting: Array[Monster] = []
+var _pending_packs: Array = []
+var _arrival_at: float = -1.0
+var _arrival_warned: bool = false
+## What the wave on its way brings, for its warning: {"n", "strong" (trolls / wyverns), "big"}.
+var _arrival_note: Dictionary = {}
+var _last_travel: float = -1.0
+var _estimate: float = 0.0
+var _estimate_at: float = -1.0
+var _pace_left: float = 0.0
+var _plan_arrive: float = -1.0
 ## Zone maps (Phase 3): which zones are awake (raid and grow). Null on classic maps.
 var zones: ZoneState = null
 
@@ -80,16 +88,6 @@ func _process(delta: float) -> void:
 	if _was_peaceful and not peaceful:
 		Game.say("The monsters are on the move!")
 	_was_peaceful = peaceful
-	# Waiting is punished: every DEN_GROWTH_INTERVAL all dens spawn one level higher.
-	var interval := float(Game.map_value("den_growth_interval", Config.DEN_GROWTH_INTERVAL))
-	if _growth_timer < 0.0:
-		_growth_timer = interval
-	if not peaceful and dens_left() > 0 and Game.den_growth < int(Game.map_value("den_growth_cap", Config.DEN_GROWTH_CAP)):
-		_growth_timer -= delta
-		if _growth_timer <= 0.0:
-			_growth_timer = interval
-			Game.den_growth += 1
-			Game.say("The monster lairs grow stronger!")
 
 	if zones != null:
 		zones.update(delta, get_tree())
@@ -107,14 +105,10 @@ func _process(delta: float) -> void:
 		finish(true)
 
 
-## Raid waves (map info "raids": {"first": s, "interval": s, "min": n, "growth": n per wave,
-## "size_cap": n, "level": monster level, "level_growth": levels per wave, "pack": [kinds],
-## "tiers": {tier: overrides}}). Between waves the lairs' monsters muster at home (they only
-## fight heroes who come close). When a wave starts, EVERY lair sends part of its muster at once
-## and extra raiders fill the weak part up to "min" (+ "growth" per weak wave), spread over the
-## lairs, so the attack comes from several sides together; stronger tiers (Config.RAID_TIERS)
-## join on their own timers. Each lair's group marches at its slowest member's speed so it
-## arrives as one. Announced RAID_WARNING s ahead.
+## Raid waves (scripts/wave_table.gd): at every wave time (a fixed grid: "first" + k x
+## "interval") each living lair sends the group the map's wave table names for it (maps without a
+## table: WaveTable's TEMPORARY generator), and all groups reach the town together (coordinated
+## arrival below). Lairs have no guards between waves. Announced RAID_WARNING s before arrival.
 const RAID_WARNING := 12.0
 ## Quest objectives and events (scripts/scenario.gd); null on maps without them.
 var scenario: Scenario = null
@@ -125,52 +119,24 @@ var wave_log: Array = []
 
 
 func _update_raids() -> void:
-	var raids: Dictionary = Game.map_value("raids", {})
-	if raids.is_empty() or dens_left() == 0:
+	_launch_due()
+	_pace_marchers(get_process_delta_time())
+	_arrival_messages()
+	var clock := WaveTable.timing()
+	if clock.is_empty() or dens_left() == 0:
 		return
 	if _next_raid < 0.0:
-		_next_raid = float(raids["first"])
-	for tier: String in Config.RAID_TIERS:
-		if not _tier_next.has(tier):
-			_tier_next[tier] = float(_tier_def(tier, raids)["first"])
+		_next_raid = float(clock["first"])
+	# A wave time inside a pause (caravans) is skipped: it plays no wave and uses no table row.
 	if Game.elapsed < raids_paused_until:
-		var hold := Game.elapsed + RAID_WARNING + 1.0
-		_next_raid = maxf(_next_raid, hold)
-		for tier: String in _tier_next:
-			_tier_next[tier] = maxf(float(_tier_next[tier]), hold)
-		_raid_warned = false
+		if Game.elapsed >= _next_raid:
+			_next_raid = _grid_next(float(clock["first"]), float(clock["interval"]), Game.elapsed)
 		return
-	# The next wave: the earliest tier timer, joined by every tier due within RAID_MERGE of it.
-	var t0 := _next_raid
-	for tier: String in _tier_next:
-		t0 = minf(t0, float(_tier_next[tier]))
-	var due := _tiers_due(t0)
-	# Tiers no lair can send just let their timer run on (no empty wave, no warning).
-	var tiers: Array[String] = []
-	for tier in due:
-		if tier == "weak" or _tier_has_lairs(tier):
-			tiers.append(tier)
-	if not tiers.is_empty() and not _raid_warned and Game.elapsed >= t0 - RAID_WARNING:
-		_raid_warned = true
-		_warn_wave(tiers)
-	if Game.elapsed >= t0:
-		if not tiers.is_empty():
-			_send_wave(raids, tiers)
-			_raids_sent += 1
-		_raid_warned = false
-		# Timers stay on a fixed grid from the map start (first + k * interval): a pause or a
-		# merge delays one wave, the next ones snap back to the grid.
-		var now := Game.elapsed
-		if due.has("weak"):
-			_next_raid = _grid_next(float(raids["first"]), float(raids["interval"]), now)
-			if tiers.has("weak"):
-				_tier_waves["weak"] = int(_tier_waves.get("weak", 0)) + 1
-		for tier in due:
-			if tier != "weak":
-				if tiers.has(tier):
-					_tier_waves[tier] = int(_tier_waves.get(tier, 0)) + 1
-				var td := _tier_def(tier, raids)
-				_tier_next[tier] = _grid_next(float(td["first"]), float(td["interval"]), now)
+	if Game.elapsed >= _next_raid:
+		_send_wave()
+		_raids_sent += 1
+		# A fixed grid from the map start: a pause delays one wave, the next ones snap back.
+		_next_raid = _grid_next(float(clock["first"]), float(clock["interval"]), Game.elapsed)
 
 
 ## The first grid time (first + k * interval) after `now` (+ a margin so a wave sent a bit late
@@ -182,46 +148,22 @@ func _grid_next(first: float, interval: float, now: float) -> float:
 	return first + maxi(k, 1) * interval
 
 
-## A tier's wave timing and size (Config.RAID_TIERS, map "raids" "tiers" overrides per key).
-func _tier_def(tier: String, raids: Dictionary) -> Dictionary:
-	var d: Dictionary = (Config.RAID_TIERS.get(tier, {}) as Dictionary).duplicate()
-	d.merge(raids.get("tiers", {}).get(tier, {}), true)
-	return d
-
-
-## The tiers whose timers fall within RAID_MERGE s of t0 (one big wave when they line up).
-func _tiers_due(t0: float) -> Array[String]:
-	var out: Array[String] = []
-	if _next_raid <= t0 + Config.RAID_MERGE:
-		out.append("weak")
-	for tier: String in _tier_next:
-		if float(_tier_next[tier]) <= t0 + Config.RAID_MERGE:
-			out.append(tier)
+## Lairs that take part in waves now: alive, awake (not sealed / dormant, zone awake).
+func wave_lairs() -> Array[Building]:
+	var out: Array[Building] = []
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var b := n as Building
+		if b.is_alive() and den_awake(b) and b.lair_state == "awake":
+			out.append(b)
 	return out
 
 
-## True if an awake lair (or the map's raid pack) can send monsters of `tier`.
-func _tier_has_lairs(tier: String) -> bool:
-	for k: String in Game.map_value("raids", {}).get("pack", []):
-		if Config.creep_tier(k) == tier:
-			return true
-	for n in get_tree().get_nodes_in_group("lairs"):
-		var b := n as Building
-		if b.is_alive() and b.lair_state == "awake" and den_awake(b):
-			for k: String in b.stats.get("enemies", []):
-				if Config.creep_tier(k) == tier:
-					return true
-	return false
-
-
-func _warn_wave(tiers: Array[String]) -> void:
+func _warn_wave(note: Dictionary) -> void:
 	var sides := _sides_text()
-	if tiers.has("strong") and tiers.size() >= 3:
+	if bool(note.get("big", false)):
 		_banner("A great host gathers! Every lair marches on you at once, from %s." % sides)
-	elif tiers.has("strong"):
+	elif bool(note.get("strong", false)):
 		_banner("Trolls and wyverns march with the next attack, from %s! Gather your heroes." % sides)
-	elif tiers.has("medium") and tiers.size() >= 2:
-		Game.say("A big attack gathers at the lairs! It comes from %s." % sides)
 	else:
 		Game.say("The monsters are gathering at their lairs! An attack comes from %s." % sides)
 
@@ -233,28 +175,43 @@ func _banner(text: String) -> void:
 		Game.say(text)
 
 
-## Every lair sends its mustered monsters of the wave's tiers plus its share of the extra raiders.
-func _send_wave(raids: Dictionary, tiers: Array[String]) -> void:
-	var dens: Array[Building] = []
-	for n in get_tree().get_nodes_in_group("lairs"):
-		var b := n as Building
-		if b.is_alive() and den_awake(b) and b.lair_state == "awake":
-			dens.append(b)
-	# Extra (weak) raiders grow per weak wave up to "size_cap"; past the cap only their level grows.
-	# The weak part of a wave: "min" monsters (muster included) at the first weak wave, "growth"
-	# more per weak wave after it, up to "size_cap".
-	var extra := 0
-	if tiers.has("weak"):
-		var n := int(_tier_waves.get("weak", 0))
-		extra = mini(int(raids.get("min", Config.WAVE_MIN_SIZE)) + roundi(float(raids.get("growth", 1)) * n), int(raids.get("size_cap", 999)))
-	var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
-	_wave(dens, extra, lvl, raids, tiers)
+## Every living lair sends its group from the wave table (wave _raids_sent).
+func _send_wave() -> void:
+	var before := Game.elapsed
+	_plan_arrive = before
+	var groups := {}
+	for den in wave_lairs():
+		# The first wave a lair takes part in ("after_wake" rows count from it).
+		if not den.has_meta("first_wave"):
+			den.set_meta("first_wave", _raids_sent)
+		groups[den] = WaveTable.group_for(den, _raids_sent)
+	var say := WaveTable.say_for(_raids_sent)
+	if say != "":
+		_banner(say)
+	var prev := last_wave_size
+	last_wave_size = _wave(groups)
+	_arrival_at = maxf(before, _plan_arrive)
+	_arrival_note = {"n": last_wave_size, "big": prev > 0 and last_wave_size >= prev * 1.5, "strong": _last_strong}
+	_arrival_warned = Game.elapsed >= _arrival_at - RAID_WARNING
+	_last_travel = _arrival_at - before
+	if _arrival_warned:
+		_warn_wave(_arrival_note)
 
 
-## A quest wave right now (Scenario raid_now): from every awake lair ("all") or those of a tag/id.
-## It brings every tier whose first wave time has come.
-func wave_from(sel: String, extra: int) -> void:
-	var raids: Dictionary = Game.map_value("raids", {})
+## The next timed wave sets out now (Scenario next_wave_now): no extra wave, the table row of
+## the coming wave is played early and the grid goes on from its usual next time.
+func next_wave_now() -> void:
+	if WaveTable.timing().is_empty() or dens_left() == 0:
+		return
+	_send_wave()
+	_raids_sent += 1
+	var clock := WaveTable.timing()
+	_next_raid = _grid_next(float(clock["first"]), float(clock["interval"]), maxf(Game.elapsed, _next_raid))
+
+
+## A quest wave right now (Scenario raid_now): every selected lair ("all", or a tag / id) sends
+## its group of the coming wave from the table, or `group` ([[kind, count, level]]) if given.
+func wave_from(sel: String, group: Array = []) -> void:
 	var dens: Array[Building] = []
 	if sel == "all" or scenario == null:
 		for n in get_tree().get_nodes_in_group("lairs"):
@@ -265,127 +222,213 @@ func wave_from(sel: String, extra: int) -> void:
 		for b in scenario.lairs(sel):
 			if b.is_alive() and b.lair_state != "sealed":
 				dens.append(b)
-	var tiers: Array[String] = ["weak"]
-	for tier: String in Config.RAID_TIERS:
-		if Game.elapsed >= float(_tier_def(tier, raids)["first"]):
-			tiers.append(tier)
-	var lvl := int(raids.get("level", 1)) + int(float(raids.get("level_growth", 0.0)) * _raids_sent) + Game.den_growth
-	_wave(dens, extra, lvl, raids, tiers)
+	var groups := {}
+	for den in dens:
+		groups[den] = group if not group.is_empty() else WaveTable.group_for(den, _raids_sent)
+	_wave(groups)
 
 
-## How many monsters of a non-weak tier one wave may bring: "per_wave", one more every
-## "grow_waves" waves of that tier, up to "cap".
-func _tier_allowance(tier: String, raids: Dictionary) -> int:
-	var d := _tier_def(tier, raids)
-	var n := int(d.get("per_wave", 1)) + int(_tier_waves.get(tier, 0)) / maxi(1, int(d.get("grow_waves", 2)))
-	return mini(n, int(d.get("cap", n)))
+var _last_strong: bool = false
 
 
-func _wave(dens: Array[Building], extra: int, lvl: int, raids: Dictionary, tiers: Array[String]) -> void:
-	if dens.is_empty():
-		return
+## Plans one wave: {lair: [[kind, count, level]]} plus the scripted bands waiting for a wave;
+## every group leaves its lair so all arrive together. Returns how many monsters march.
+func _wave(groups: Dictionary) -> int:
 	var total := 0
-	# Monsters of a tier not in this wave (or past its allowance) stay home and guard their lair.
-	var left := {}
-	for tier: String in Config.RAID_TIERS:
-		left[tier] = _tier_allowance(tier, raids) if tiers.has(tier) else 0
 	var kinds := {}
 	var sides := 0
-	# Pass 1: the mustered monsters that join (WAVE_DEN_SHARE of each lair's, rounded up).
-	var groups: Array = []
-	var mustered_n := 0
-	for den in dens:
-		var group: Array[Monster] = []
-		var mustered: Array[Monster] = []
-		for m in den.monsters():
-			if m.is_alive() and not m.raider and not m.is_boss() and not m.guardian:
-				var tier := Config.creep_tier(m.enemy_kind)
-				if tier == "elite" or not _kind_ready(m.enemy_kind, raids):
-					continue
-				if tier != "weak":
-					if int(left.get(tier, 0)) <= 0:
-						continue
-					left[tier] = int(left[tier]) - 1
-				elif not tiers.has("weak"):
-					continue
-				mustered.append(m)
-		for k in ceili(mustered.size() * Config.WAVE_DEN_SHARE):
-			group.append(mustered[k])
-			if Config.creep_tier(mustered[k].enemy_kind) == "weak":
-				mustered_n += 1
-		groups.append(group)
-	# Pass 2: extra raiders fill the weak part up to its size (`extra`, counting the muster),
-	# spread round-robin from a random lair so a wave always comes from several sides.
-	var fill := maxi(0, extra - mustered_n)
-	var shares: Array[int] = []
-	shares.resize(dens.size())
-	shares.fill(0)
-	var start := randi() % dens.size()
-	for i in fill:
-		shares[(start + i) % dens.size()] += 1
-	for di in dens.size():
-		var den := dens[di]
-		var group: Array[Monster] = groups[di]
-		var pack: Array[String] = []
-		for kind in _raid_pack(den, shares[di]):
-			var tier := Config.creep_tier(kind)
-			if not _kind_ready(kind, raids):
-				pack.append(_light_kind(den))
-			elif tier == "weak":
-				pack.append(kind)
-			elif int(left.get(tier, 0)) > 0:
-				left[tier] = int(left[tier]) - 1
-				pack.append(kind)
-			else:
-				pack.append(_light_kind(den))
-		# Medium/strong tiers bring the rest of their allowance from the map's pack (from a lair
-		# of that tier if there is one, else the last lair).
-		for tier: String in left:
-			if tiers.has(tier) and int(left[tier]) > 0 and (_den_has_tier(den, tier) or di == dens.size() - 1):
-				for k: String in raids.get("pack", den.stats.get("enemies", [])):
-					if Config.creep_tier(k) == tier and int(left[tier]) > 0 and _kind_ready(k, raids):
-						left[tier] = int(left[tier]) - 1
-						pack.append(k)
-		# A deep lair's raiders are at least its own level (zone maps).
-		var den_lvl := maxi(lvl, int(den.stats.get("min_level", 1)) + Game.den_growth)
-		for kind: String in pack:
-			var m := den.spawn_monster(den_lvl, kind)
-			m.den = null  # not counted against the den's own monsters
-			group.append(m)
-		if group.is_empty():
+	var plan: Array = []
+	_last_strong = false
+	for den: Building in groups:
+		var units := WaveTable.units(groups[den])
+		if units.is_empty():
 			continue
-		# March together: the group moves at its slowest member's speed.
-		var slowest := INF
-		for m in group:
-			slowest = minf(slowest, m.speed)
-		for m in group:
-			m.raider = true
-			m.speed = slowest
-			m.set_meta("wave", _raids_sent)
-			m.set_meta("wave_sent", Game.elapsed)
-		total += group.size()
-		for m in group:
-			kinds[m.enemy_kind] = int(kinds.get(m.enemy_kind, 0)) + 1
+		plan.append({"den": den, "members": [], "pack": units, "from": den.door()})
+		total += units.size()
 		sides += 1
-		wave_log.append({"t": Game.elapsed, "den": den.display_name(), "n": group.size(), "pos": den.global_position})
-	# Scripted bands waiting for a wave (Scenario spawn "raid") march with this one.
-	var joiners: Array[Monster] = []
+		var gk: Array[String] = []
+		for u: Array in units:
+			kinds[u[0]] = int(kinds.get(u[0], 0)) + 1
+			gk.append("%s L%d" % [u[0], int(u[1])])
+			_last_strong = _last_strong or Config.creep_tier(str(u[0])) == "strong"
+		print("  GROUP t=%d %s: %s" % [int(Game.elapsed), den.display_name(), ", ".join(gk)])
+		wave_log.append({"t": Game.elapsed, "den": den.display_name(), "n": units.size(), "pos": den.global_position})
+	# Scripted bands waiting for a wave (Scenario spawn "raid") march with this one, on the same plan.
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
-		if m.is_alive() and m.has_meta("join_wave") and not m.raider:
-			joiners.append(m)
-	for m in joiners:
-		m.remove_meta("join_wave")
-		m.guardian = false
-		m.raider = true
-		m.set_meta("wave", _raids_sent)
-		m.set_meta("wave_sent", Game.elapsed)
-		kinds[m.enemy_kind] = int(kinds.get(m.enemy_kind, 0)) + 1
-	total += joiners.size()
+		var joins := m.is_alive() and m.has_meta("join_wave") and not m.raider and not m.has_meta("march")
+		# (Saves from the first burst test: burst monsters waiting at a ruin.)
+		if m.is_alive() and m.has_meta("burst_join_at") and not m.raider:
+			m.remove_meta("burst_join_at")
+			m.leash = -1.0
+			joins = true
+		if joins:
+			plan.append({"den": null, "members": [m], "pack": [], "from": m.global_position})
+			total += 1
+			kinds[m.enemy_kind] = int(kinds.get(m.enemy_kind, 0)) + 1
+	var arrive := _plan_arrival(plan)
 	Game.stats["waves"] = int(Game.stats.get("waves", 0)) + 1
 	if total > 0:
-		print("WAVE t=%d tiers=%s n=%d lairs=%d %s" % [int(Game.elapsed), ",".join(tiers), total, sides, kinds])
-	Game.say("RAID! %d monsters attack from %s!" % [total, _sides_text()])
+		print("WAVE t=%d n=%d lairs=%d %s arrive=%d" % [int(Game.elapsed), total, sides, kinds, int(arrive)])
+	return total
+
+
+# --- Coordinated arrival (Config.WAVE_ARRIVAL_*) -------------------------------------------
+
+## Gives every group of a wave a departure time so all reach the town together: travel time =
+## real path length (lair to the castle entrance) / the group's speed (its slowest member); the
+## farthest group leaves now, the others later by the difference. A lair's group only appears
+## when it leaves (scripted bands wait where they are). Returns the arrival.
+func _plan_arrival(plan: Array) -> float:
+	if plan.is_empty() or not is_instance_valid(castle):
+		return Game.elapsed
+	var goal := castle.entrance()
+	var longest := 0.0
+	for e: Dictionary in plan:
+		var speed := INF
+		for m: Monster in e["members"]:
+			speed = minf(speed, m.speed)
+		for u: Array in e["pack"]:
+			speed = minf(speed, float(Config.ENEMIES[u[0]]["speed"]))
+		var from: Vector2 = e["from"]
+		var path_len := _path_length(from, goal)
+		e["speed"] = maxf(1.0, speed)
+		e["factor"] = maxf(1.0, path_len / maxf(1.0, from.distance_to(goal)))
+		e["travel"] = path_len / e["speed"]
+		longest = maxf(longest, float(e["travel"]))
+	var arrive := Game.elapsed + longest
+	_plan_arrive = arrive
+	for gi in plan.size():
+		var e: Dictionary = plan[gi]
+		var march := {"depart_at": arrive - float(e["travel"]), "arrive_at": arrive, "speed": e["speed"], "factor": e["factor"], "group": gi}
+		for m: Monster in e["members"]:
+			m.set_meta("march", march.duplicate())
+			if not _waiting.has(m):
+				_waiting.append(m)
+		if not (e["pack"] as Array).is_empty():
+			_pending_packs.append({"den": e["den"], "units": e["pack"], "march": march})
+	_launch_due()
+	return arrive
+
+
+## Path length from `a` to `b` along the nav grid (straight line if no path).
+func _path_length(a: Vector2, b: Vector2) -> float:
+	var path := Game.find_path(a, b)
+	if path.size() < 2:
+		return a.distance_to(b)
+	var length := a.distance_to(path[0])
+	for i in range(1, path.size()):
+		length += path[i - 1].distance_to(path[i])
+	return length
+
+
+## Sends every waiting group (members and extra raiders) whose departure time has come.
+func _launch_due() -> void:
+	var now := Game.elapsed
+	var keep: Array[Monster] = []
+	for m in _waiting:
+		if not is_instance_valid(m) or not m.is_alive() or not m.has_meta("march"):
+			continue
+		var march: Dictionary = m.get_meta("march")
+		if now + 0.25 >= float(march["depart_at"]):
+			_set_marching(m, march)
+		else:
+			keep.append(m)
+	_waiting = keep
+	var still: Array = []
+	for p: Dictionary in _pending_packs:
+		var march: Dictionary = p["march"]
+		if now + 0.25 < float(march["depart_at"]):
+			still.append(p)
+			continue
+		var den: Building = p["den"] if is_instance_valid(p["den"]) else null
+		if den == null or not den.is_alive():
+			continue  # its lair fell meanwhile: those raiders never set out
+		for u: Array in p["units"]:
+			var m := den.spawn_monster(int(u[1]), str(u[0]))
+			m.den = null  # a raider, not the lair's
+			_set_marching(m, march)
+	_pending_packs = still
+
+
+func _set_marching(m: Monster, march: Dictionary) -> void:
+	m.remove_meta("join_wave")
+	m.guardian = false
+	m.raider = true
+	m.speed = float(march["speed"])
+	m.set_meta("march", march)
+	m.set_meta("wave", _raids_sent)
+	m.set_meta("wave_sent", Game.elapsed)
+
+
+## On the way: a group ahead of plan slows down a little (Config.WAVE_ARRIVAL_*); delays from
+## fights are not made up. Near the town the plan ends.
+func _pace_marchers(delta: float) -> void:
+	_pace_left -= delta
+	if _pace_left > 0.0:
+		return
+	_pace_left = 1.0
+	if not is_instance_valid(castle):
+		return
+	var goal := castle.entrance()
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if not m.raider or not m.has_meta("march") or not m.is_alive():
+			continue
+		var march: Dictionary = m.get_meta("march")
+		var full := float(march["speed"])
+		var dist := m.global_position.distance_to(goal)
+		if dist < Config.WAVE_ARRIVAL_DONE:
+			m.speed = full
+			m.remove_meta("march")
+			print("ARRIVE plan=%d group=%d t=%d" % [int(march["arrive_at"]), int(march.get("group", -1)), int(Game.elapsed)])
+			continue
+		var need := dist * float(march["factor"]) / full
+		var left := float(march["arrive_at"]) - Game.elapsed
+		if left > need + Config.WAVE_ARRIVAL_SLACK:
+			m.speed = full * clampf(need / left, Config.WAVE_ARRIVAL_MIN_PACE, 1.0)
+		else:
+			m.speed = full
+
+
+## When the wave on its way reaches the town: the warning WAVE_ARRIVAL... RAID_WARNING s ahead
+## and the "RAID!" call on arrival.
+func _arrival_messages() -> void:
+	if _arrival_at < 0.0:
+		return
+	if not _arrival_warned and Game.elapsed >= _arrival_at - RAID_WARNING:
+		_arrival_warned = true
+		_warn_wave(_arrival_note)
+	if Game.elapsed >= _arrival_at:
+		Game.say("RAID! %d monsters attack from %s!" % [last_wave_size, _sides_text()])
+		_arrival_at = -1.0
+
+
+## Estimated travel time of the next wave (for the clock before it leaves): the last wave's, or
+## from the awake lairs at a wolf's pace before the first one.
+func _travel_estimate() -> float:
+	if _last_travel >= 0.0:
+		return _last_travel
+	if Game.elapsed < _estimate_at:
+		return _estimate
+	_estimate_at = Game.elapsed + 10.0
+	_estimate = 0.0
+	if is_instance_valid(castle):
+		var goal := castle.entrance()
+		for n in get_tree().get_nodes_in_group("lairs"):
+			var b := n as Building
+			if b.is_alive() and b.lair_state == "awake" and den_awake(b):
+				var speed := INF
+				for u: Array in WaveTable.units(WaveTable.group_for(b, _raids_sent)):
+					speed = minf(speed, float(Config.ENEMIES[u[0]]["speed"]))
+				if speed == INF:
+					continue
+				_estimate = maxf(_estimate, _path_length(b.door(), goal) / speed)
+	return _estimate
+
+
+
+
 
 
 ## "the north, the east and the south-west": where the lairs are, as seen from the castle.
@@ -475,49 +518,15 @@ func raid_active() -> bool:
 
 ## Seconds until the next raid wave (INF when this map has none).
 func seconds_to_raid() -> float:
-	var raids: Dictionary = Game.map_value("raids", {})
-	if raids.is_empty() or dens_left() == 0:
+	var clock := WaveTable.timing()
+	if clock.is_empty() or dens_left() == 0:
 		return INF
-	var t := _next_raid if _next_raid >= 0.0 else float(raids.get("first", 120.0))
-	for tier: String in _tier_next:
-		if _tier_has_lairs(tier):
-			t = minf(t, float(_tier_next[tier]))
+	var t := _next_raid if _next_raid >= 0.0 else float(clock["first"])
 	t = maxf(t, raids_paused_until)
-	return maxf(0.0, t - Game.elapsed)
-
-
-## The kinds in a raid of `size`: the map's "pack" list repeated (e.g. ["wolf", "wolf", "bandit"]),
-## else the den's own spawn list.
-func _raid_pack(den: Building, size: int) -> Array[String]:
-	var src: Array = Game.map_value("raids", {}).get("pack", den.stats.get("enemies", ["wolf"]))
-	var out: Array[String] = []
-	for i in size:
-		# A running index across lairs and waves, so the whole pack list shows up (not only its head).
-		var k: String = src[_pack_i % src.size()]
-		_pack_i += 1
-		out.append(k if Config.ENEMIES.has(k) else Config.FALLBACK_ENEMY)
-	return out
-
-
-func _den_has_tier(den: Building, tier: String) -> bool:
-	for k: String in den.stats.get("enemies", []):
-		if Config.creep_tier(k) == tier:
-			return true
-	return false
-
-
-## False while the map holds `kind` out of the waves ("raids" "kind_after": {kind: s}).
-func _kind_ready(kind: String, raids: Dictionary) -> bool:
-	return Game.elapsed >= float((raids.get("kind_after", {}) as Dictionary).get(kind, 0.0))
-
-
-## A weak raider kind: the map pack's or the den's first light kind.
-func _light_kind(den: Building) -> String:
-	for src: Array in [Game.map_value("raids", {}).get("pack", []), den.stats.get("enemies", [])]:
-		for k: String in src:
-			if Config.creep_tier(k) == "weak" and Config.ENEMIES.has(k) and _kind_ready(k, Game.map_value("raids", {})):
-				return k
-	return Config.FALLBACK_ENEMY
+	# The clock shows when the attack reaches the town.
+	if _arrival_at >= 0.0 and _arrival_at > Game.elapsed:
+		return _arrival_at - Game.elapsed
+	return maxf(0.0, t + _travel_estimate() - Game.elapsed)
 
 
 ## "wolves and bandits" for a pack.
@@ -593,8 +602,11 @@ func update_fog() -> void:
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
 		sources.append([b.global_position, Config.building_sight(b)])
+	var first_hero := sources.size()
+	var fog_heroes: Array[Hero] = []
 	for n in get_tree().get_nodes_in_group("heroes"):
 		sources.append([(n as Node2D).global_position, (n as Hero).sight()])
+		fog_heroes.append(n as Hero)
 	# Monsters that just attacked us show themselves and a small ring around them.
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
@@ -605,7 +617,11 @@ func update_fog() -> void:
 		if (n as Caravan).is_alive():
 			sources.append([(n as Node2D).global_position, Config.CARAVAN_SIGHT])
 	# Explore flags reveal nothing by themselves: the land is seen when a hero gets there.
-	Game.fog.update(sources)
+	var fresh := Game.fog.update(sources)
+	for hi in fog_heroes.size():
+		var cells := fresh[first_hero + hi]
+		if cells > 0 and is_instance_valid(fog_heroes[hi]):
+			fog_heroes[hi].on_explored(cells)
 	# Monsters outside sight are hidden; dens stay visible once discovered.
 	for n in get_tree().get_nodes_in_group("monsters"):
 		var m := n as Monster
@@ -662,21 +678,47 @@ func placement_error(kind: String, pos: Vector2) -> String:
 			return "Too close to a monster lair"
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
-	# Keep buildings apart so their (tall) sprites don't cover each other.
-	# Spacing is measured on the ground: the two isometric footprint diamonds (at the level each
-	# building can grow to) must not overlap (with a small margin), and neither may cover the
-	# other's door. Sprites overlapping is fine: y-sorting draws the front one over the back one.
-	var mine := Building.footprint(kind, Config.max_level(kind))
-	var my_door := pos + Building.door_offset(kind)
+	# Keep buildings apart (Kingdom.spacing_conflict): ground footprints, doors and the drawn
+	# sprites, each at every look the building can reach.
 	for group in ["buildings", "lairs"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var b := n as Building
-			var lvl := Config.max_level(b.kind) if Config.BUILDINGS.has(b.kind) else b.level
-			var theirs := Building.footprint(b.kind, lvl)
-			if _diamonds_overlap(pos, mine, b.global_position, theirs, Config.BUILD_GAP):
-				return "Too close to the %s" % b.display_name()
-			if _in_diamond(b.entrance(), pos, mine, 6.0) or _in_diamond(my_door, b.global_position, theirs, 6.0):
-				return "That would block the %s's door" % b.display_name()
+			match spacing_conflict(kind, pos, b.kind, b.global_position):
+				"ground", "sprite":
+					return "Too close to the %s" % b.display_name()
+				"door":
+					return "That would block the %s's door" % b.display_name()
+	return ""
+
+
+## Why buildings of kinds `ka` at `pa` and `kb` at `pb` may not stand together ("" = they may).
+## One rule for the player's placement, the bot and tools/check_spacing.gd, always at EVERY look
+## each kind can reach (so an upgrade never grows into a neighbour):
+## - "ground": the footprint diamonds (core + ground props like a wagon, meta "blockers") come
+##   closer than Config.BUILD_GAP (props: Config.BUILD_PROP_GAP);
+## - "door": one stands on the other's door;
+## - "sprite": the drawn sprites overlap by more than Config.BUILD_SPRITE_OVERLAP of the back one
+##   (y-sorting would hide it behind the front one, or fuse the two side by side).
+static func spacing_conflict(ka: String, pa: Vector2, kb: String, pb: Vector2) -> String:
+	var parts_a := Building.ground_parts(ka)
+	var parts_b := Building.ground_parts(kb)
+	for i in parts_a.size():
+		for j in parts_b.size():
+			var gap := Config.BUILD_GAP if i == 0 and j == 0 else Config.BUILD_PROP_GAP
+			var a: Array = parts_a[i]
+			var b: Array = parts_b[j]
+			if _diamonds_overlap(pa + (a[0] as Vector2), a[1], pb + (b[0] as Vector2), b[1], gap):
+				return "ground"
+	var core_a: Vector2 = parts_a[0][1]
+	var core_b: Vector2 = parts_b[0][1]
+	for d: Vector2 in Building.door_offsets(kb):
+		if _in_diamond(pb + d, pa, core_a, 6.0):
+			return "door"
+	for d: Vector2 in Building.door_offsets(ka):
+		if _in_diamond(pa + d, pb, core_b, 6.0):
+			return "door"
+	if Building.silhouette_cover(Building.silhouette(ka), pa, Building.silhouette(kb), pb) > Config.BUILD_SPRITE_OVERLAP:
+		return "sprite"
 	return ""
 
 
@@ -716,6 +758,115 @@ func guild_limit() -> int:
 ## Why `kind` can't be built at all right now (regardless of the spot), or "".
 ## Test hook: extra exclusive pairs (kind -> [kinds]) on top of Config "exclusive_with".
 var exclusive_override: Dictionary = {}
+
+
+## A fog-frontier spot for a scouting hero (Hero._scout): unexplored, open, next to explored
+## land, within `max_dist` of the castle, not in a dormant zone or one deeper than `max_tier`,
+## clear of known lairs (leash + Config.SCOUT "lair_margin") and of other scouts' spots, and
+## reachable. Nearer the castle first. INF if none.
+func scout_spot(hero: Hero, max_dist: float, max_tier: int) -> Vector2:
+	if not is_instance_valid(castle):
+		return Vector2.INF
+	var sc: Dictionary = Config.SCOUT
+	var step := float(sc["step"])
+	var c := castle.global_position
+	var r := Game.world_rect.grow(-80.0).intersection(Rect2(c - Vector2(max_dist, max_dist), Vector2(max_dist, max_dist) * 2.0))
+	var keep_off := Config.MONSTER_LEASH + float(sc["lair_margin"])
+	var lairs: Array[Vector2] = []
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var b := n as Building
+		if b.is_alive() and b.discovered:
+			lairs.append(b.global_position)
+	var taken: Array[Vector2] = []
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var o := n as Hero
+		if o != hero and o._scout_spot != Vector2.INF:
+			taken.append(o._scout_spot)
+	var cands: Array = []
+	var y := r.position.y
+	while y < r.end.y:
+		var x := r.position.x
+		while x < r.end.x:
+			var p := Vector2(x, y)
+			x += step
+			if p.distance_to(c) > max_dist or Game.fog.is_explored(p) or not Game.is_open(Game.cell_of(p)):
+				continue
+			var edge := false
+			for o: Vector2 in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+				if Game.fog.is_explored(p + o) and Game.is_open(Game.cell_of(p + o)):
+					edge = true
+					break
+			if not edge:
+				continue
+			if zones != null and zones.active():
+				var zi := zones.zone_at(p)
+				if zi >= 0 and (zones.state[zi] == ZoneState.DORMANT or int(zones.layout.zones[zi].get("tier", 1)) > max_tier):
+					continue
+			var bad := false
+			for l in lairs:
+				if l.distance_to(p) < keep_off:
+					bad = true
+					break
+			for t in taken:
+				if t.distance_to(p) < 400.0:
+					bad = true
+					break
+			if not bad:
+				cands.append([p.distance_to(c) + 0.5 * p.distance_to(hero.global_position), p])
+		y += step
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for i in mini(cands.size(), int(sc["tries"])):
+		var q: Vector2 = cands[i][1]
+		var path := Game.find_path(hero.global_position, q)
+		if path.size() > 0 and path[path.size() - 1].distance_to(q) < 120.0:
+			return q
+	return Vector2.INF
+
+
+# --- Lair burst ---------------------------------------------------------------------------
+
+## What pours out of `den` when it is destroyed: its group of the coming wave (WaveTable).
+func burst_group(den: Building) -> Array:
+	return WaveTable.group_for(den, _raids_sent)
+
+
+## The lair collapses: its group of the coming wave pours out of the ruin in 2-3 quick bursts and
+## marches on the town at once as one group (slowest member's speed, raiders). A standalone
+## attack: the timed waves go on without this lair.
+func _lair_burst(den: Building) -> void:
+	var units := WaveTable.units(burst_group(den))
+	if units.is_empty():
+		return
+	var ruin := den.door()
+	var slowest := INF
+	for u: Array in units:
+		slowest = minf(slowest, float(Config.ENEMIES[u[0]]["speed"]))
+	Game.say("The lair collapses: %d monsters pour out of the %s and march on your town!" % [units.size(), _direction(ruin)])
+	print("BURST t=%d %s: %s" % [int(Game.elapsed), den.display_name(), WaveTable.describe(burst_group(den))])
+	var n := units.size()
+	var bursts := 3 if n >= 6 else 2
+	var at := 0
+	for b in bursts:
+		var count := n / bursts + (1 if b < n % bursts else 0)
+		for i in count:
+			var u: Array = units[at]
+			at += 1
+			var m := Monster.new().setup(str(u[0]), int(u[1]), null)
+			m.position = Game.nearest_open_point(ruin + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
+			world.add_child(m)
+			_burst_raider(m, slowest)
+		if b < bursts - 1:
+			await get_tree().create_timer(1.5, false).timeout
+			if Game.over:
+				return
+
+
+func _burst_raider(m: Monster, speed: float) -> void:
+	m.raider = true
+	m.guardian = false
+	m.speed = minf(m.speed, speed)
+	m.set_meta("burst", true)
+	m.set_meta("wave_sent", Game.elapsed)
 
 
 ## The first recruit at a Monastery picks its order for the map; the other one leaves.
@@ -1087,6 +1238,8 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		if target is Building:
 			var left := dens_left() - 1
 			Game.say("%s destroyed!" % target.display_name() + (" %d left." % left if left > 0 else ""))
+			if hero != null and str((target as Building).stats.get("boss", "")) == "":
+				_lair_burst(target as Building)
 	elif target is Worker:
 		on_worker_died()
 	elif target is Hero:
@@ -1111,7 +1264,7 @@ func on_killed(target: Entity, killer: Entity) -> void:
 ## XP for a destroyed lair: XP_DEN per lair level, more for lairs of high-level monsters (deep
 ## zones of big maps; lairs of level 1-2 monsters, all campaign lairs today, are unchanged).
 func _den_xp(den: Building) -> float:
-	var lv := int(den.stats.get("max_level", 1)) + (Game.den_growth if den_awake(den) else 0)
+	var lv := int(den.stats.get("max_level", 1))
 	return Config.XP_DEN * int(den.stats.get("lair_level", 1)) * (1.0 + maxi(0, lv - 2) / 5.0)
 
 

@@ -121,7 +121,7 @@ func lairs(sel: String) -> Array[Building]:
 					out.append(b)
 		return out
 	for b in all:
-		if str(b.stats.get("tag", "")) == sel or "lair:%d" % int(b.get_meta("den_index", -1)) == sel:
+		if str(b.stats.get("tag", "")) == sel or str(b.stats.get("id", "")) == sel or "lair:%d" % int(b.get_meta("den_index", -1)) == sel:
 			out.append(b)
 	if out.is_empty():
 		var m: Variant = markers().get(sel)
@@ -346,7 +346,10 @@ func _act(a: Dictionary, ev_id: String) -> void:
 			later["warn"] = -1.0
 			pending.append({"at": Game.elapsed + warn, "do": [{"raid_now": later}], "id": ev_id})
 		else:
-			Game.kingdom.wave_from(str(rn.get("from", "all")), int(rn.get("size", 0)))
+			# Each selected lair sends its group of the coming wave (WaveTable), or "group".
+			Game.kingdom.wave_from(str(rn.get("from", "all")), rn.get("group", []))
+	if a.has("next_wave_now"):
+		Game.kingdom.next_wave_now()
 	if a.has("set_lair"):
 		var sl: Dictionary = a["set_lair"]
 		for b in lairs(str(sl.get("id", sl.get("tag", "")))):
@@ -430,7 +433,7 @@ func _spawn(sp: Dictionary) -> void:
 		pos = marker_pos(at)
 	if pos == Vector2.INF:
 		pos = _edge_spot()
-	var lvl := int(sp.get("level", 1)) + Game.den_growth
+	var lvl := int(sp.get("level", 1))
 	var behavior := str(sp.get("behavior", "raid"))
 	for i in int(sp.get("count", 1)):
 		var m := Monster.new().setup(str(sp["kind"]), lvl, null)

@@ -143,8 +143,12 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Worker (gradski NPC): zgrade se grade/nadograđuju SAMO radom workera (bez workera nema napretka;
   izmena korisnika 2026-11-30), više workera = brže, workeri se dele na sva gradilišta i popravke;
   zamak daje 2 + 1 po nivou; beže tek kad ih udare, ginu, zamak šalje novog.
-  Brzina: 1 worker = 2× stare brzine samogradnje, 2 = 2,6×, 3 = 2,9× (Config.WORK_RATE); deljenje:
+  Brzina: build_time/upgrade_time u Config = vreme sa 1 workerom (WORK_RATE [1,0; 0,3; 0,15; 0,075]:
+  2 workera = 1,3×, 3 = 1,45× brže; normalizovano 2026-11-30 bez promene ponašanja). Deljenje:
   gradilište sa najmanje workera, pa gradnja > nadogradnja > popravka, pa najbliže.
+- Sporija gradnja (odobreno 2026-11-30), vreme sa 1 workerom: osnovne gilde (Warriors' Guild,
+  Tavern, Rangers' Guild, Monastery) 35 s, jake (Knights' Hall, Wizard Tower, Berserker Lodge) 50 s,
+  Guard Tower 20 s, Blacksmith i Marketplace 30 s. Nadogradnje, zamak i regrutacija bez promene.
 - Zgrade NE prikazuju „Lv N“ bedž (probano i uklonjeno 2026-11-30 po želji korisnika); nivo se vidi u
   panelu, heroji zadržavaju bedž.
 - Save/Load: profili kampanje (Continue/New/Load) + „Save & Quit“ usred mape (jedan suspend slot
@@ -249,7 +253,10 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Daleka/opasna meta (jazbina 1.500+ px od zamka, boss): saborci se okupe na tački ~650 px pre
   mete i kreću zajedno (najmanje 8 s, najviše 45 s × ličnost klase). Povlače se zajedno kad
   zbir HP-a saboraca padne ispod 40%. Brojevi u Config.COOP.
-- Monk ostaje čuvar grada (ne ide na nagrade), leči aurom u blizini.
+- Monk (uloga „support“, odluka 2026-11-30): brani grad; kad u gradu nema posla, ide sa družinom
+  na nagradi (2+ heroja na istoj nagradi ili jedan ka dalekoj/opasnoj meti) kao borac uz njih, aura
+  ih leči. Zlato i dalje ne uzima (ide u riznicu), XP normalno. Za vreme napada, ako je do 900 px
+  od zamka, ostaje da brani.
 
 ## Talasi i težina (pravila korisnika, 2026-11-29 veče)
 - UČESTALOST TALASA JE PRAVILO ZABAVE, NE POLUGA BALANSA. Talasi moraju da dolaze dovoljno često
@@ -268,6 +275,14 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   poklope (u roku od 30 s) spajaju se u jedan veliki
   talas sa jačim upozorenjem. Jazbine jakih kripova drže svoje kod kuće (čuvaju jazbinu) dok
   njihov tier ne krene. Mapa može da menja sve preko `raids.tiers`.
+- Usklađen dolazak (odobreno 2026-11-30): u talasu svaka grupa kreće tako da sve stignu do grada
+  zajedno (putanja / brzina najsporijeg; najdalja kreće na vreme talasa, bliže kasnije). Grupe koje
+  čekaju ostaju kod kuće kao obični čuvari; dodatni napadači se pojave tek pri polasku. Grupa ispred
+  plana malo uspori; kašnjenja (borbe) se ne nadoknađuju. Sat u HUD-u i najava 12 s pokazuju DOLAZAK.
+  Burst iz srušene jazbine ne učestvuje (ide odmah). Izmereno: raspon dolaska 0-4 s (GV, TB, WV).
+- Rast talasa na M/L (po Q5, odobreno 2026-11-30): growth TB/GH/WV/SB/KR 1,0, Thornwood 0,75;
+  level_growth TB/KR/WV 0,25, GH/SB 0,3; size_cap Thornwood/TB 11, GH/WV/SB 12, KR 13. Početno zlato
+  mapa 3-8 +200. XP za explore zastavicu 30 (ostali heroji ne dobijaju XP za maglu, samo Ranger).
 - Veličina talasa: `raids.min` (prvi talas, uključujući okupljene iz jazbina; ostatak dopune
   dodatni napadači raspoređeni po više jazbina, pa talas dolazi sa više strana) + `growth` po
   slabom talasu, do `size_cap`. Srednje mape: prvi talas 5, +1,5 po talasu.

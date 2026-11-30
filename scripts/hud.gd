@@ -399,7 +399,7 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 	overlay.visible = true
 	_grace.text = ""
 	var st := Game.stats
-	text += "\n\nTime %d:%02d   ·   Wolves slain %d   ·   Heroes recruited %d, lost %d   ·   Gold earned %d" % [
+	text += "\n\nTime %d:%02d   ·   Monsters slain %d   ·   Heroes recruited %d, lost %d   ·   Gold earned %d" % [
 		int(Game.elapsed) / 60, int(Game.elapsed) % 60, int(st.get("monsters_killed", 0)),
 		int(st.get("recruited", 0)), int(st.get("hero_deaths", 0)),
 		int(st.get("income", 0)) + int(st.get("taxes", 0))]
@@ -409,9 +409,14 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 	var fallen: Array = st.get("fallen", [])
 	if not fallen.is_empty():
 		text += "\n\nThe fallen:"
-		for f: Dictionary in fallen:
+		# Highest level first, at most CHRONICLE_RESULT_SHOW lines (+ how many more).
+		var shown := Campaign.sort_fallen(fallen)
+		var more := maxi(0, shown.size() - Config.CHRONICLE_RESULT_SHOW)
+		for f: Dictionary in shown.slice(0, Config.CHRONICLE_RESULT_SHOW):
 			text += "\n%s the %s, level %d, %d kills (fell at %d:%02d)" % [
 				f["name"], f["class"], int(f["level"]), int(f["kills"]), int(f["time"]) / 60, int(f["time"]) % 60]
+		if more > 0:
+			text += "\n...and %d more" % more
 	_overlay_text.text = text
 	for c in _overlay_extra.get_children():
 		c.queue_free()
@@ -508,6 +513,8 @@ func _raid_clock() -> String:
 	if left == INF:
 		return ""
 	var clock := "%d:%02d" % [int(left) / 60, int(left) % 60]
+	if k._arrival_at > Game.elapsed:
+		return "Raid reaches the town in %s" % clock
 	if k.raid_active():
 		return "RAID!  ·  next in %s" % clock
 	if k._raids_sent == 0:
@@ -519,5 +526,11 @@ func refresh(heroes: int, capacity: int, dens_left: int, dens_found: int) -> voi
 	_refresh_build_buttons()
 	_gold_label.text = "Gold: %d" % Game.gold
 	_heroes_label.text = "Heroes: %d/%d" % [heroes, capacity]
-	_objective.text = "%s  ·  %s  (%d left, %d found)" % [_map_name(), _objective_text(), dens_left, dens_found]
+	# Maps with quest objectives list them in the Objectives panel: the top line shows only the
+	# map's name (the old "destroy all lairs (N left)" text contradicted the real goals).
+	var k: Kingdom = Game.kingdom
+	if k != null and k.scenario != null and k.scenario.has_objectives():
+		_objective.text = _map_name()
+	else:
+		_objective.text = "%s  ·  %s  (%d left, %d found)" % [_map_name(), _objective_text(), dens_left, dens_found]
 	_grace.text = "" if overlay.visible else _raid_clock()

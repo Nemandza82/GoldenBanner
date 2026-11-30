@@ -11,7 +11,7 @@ static func template() -> Dictionary:
 		"start": {"anchor": "center"},
 		"zones": [
 			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.6},
-			{"id": "wild", "type": "wild", "tier": 1, "biome": "any", "size": 1.0, "count": [3, 3], "lairs": [1, 1]},
+			{"id": "wild", "type": "wild", "tier": 1, "biome": "any", "size": 1.0, "count": [3, 4], "lairs": [1, 1]},
 			{"id": "deep", "type": "wild", "tier": 2, "biome": "any", "size": 1.1, "lairs": [1, 2]},
 		],
 		"links": [

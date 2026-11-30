@@ -94,12 +94,16 @@ func reveal(pos: Vector2, r: float) -> void:
 		version += 1
 
 
-## sources: Array of [position: Vector2, radius: float].
-func update(sources: Array) -> void:
+## sources: Array of [position: Vector2, radius: float]. Returns how many cells each source
+## explored for the first time (same order as `sources`; scouting XP).
+func update(sources: Array) -> PackedInt32Array:
 	_tick += 1
 	var now := PackedInt32Array()
 	var changed := false
-	for s: Array in sources:
+	var fresh := PackedInt32Array()
+	fresh.resize(sources.size())
+	for si in sources.size():
+		var s: Array = sources[si]
 		var p: Vector2 = s[0]
 		var r: float = s[1]
 		var b := _box(p, r)
@@ -115,6 +119,8 @@ func update(sources: Array) -> void:
 				now.append(i)
 				if seen[i] == 0:
 					seen[i] = 1
+					if _explored[i] == 0:
+						fresh[si] += 1
 					_explored[i] = 1
 					shade[i] = SHADE_VISIBLE
 					changed = true
@@ -127,6 +133,7 @@ func update(sources: Array) -> void:
 	_seen_list = now
 	if changed:
 		version += 1
+	return fresh
 
 
 func _rebuild_shade() -> void:

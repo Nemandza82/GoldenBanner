@@ -59,13 +59,17 @@ func _draw() -> void:
 		var af := (entity as Building).activity_fraction()
 		draw_rect(Rect2(-bw / 2.0 - 1, by - 1, bw + 2, 5), Color(0, 0, 0, 0.8))
 		draw_rect(Rect2(-bw / 2.0, by, bw * af, 3), Color(0.95, 0.78, 0.3) if (entity as Building).upgrading else Color(0.6, 0.8, 1.0))
-	# Heroes always show their level in a small badge at the left end of the bar.
-	if entity is Hero:
+	# Heroes and monsters always show their level in a small badge at the left end of the bar
+	# (gold for heroes, red for monsters).
+	if entity is Hero or entity is Monster:
+		var lvl: int = (entity as Hero).level if entity is Hero else (entity as Monster).level
+		var hero := entity is Hero
 		var lw := clampf(entity.radius * 2.4, 22.0, 70.0)
-		# Two-digit levels (10-20) get a wider badge.
-		var bw := 11.0 if (entity as Hero).level < 10 else 15.0
+		# Two-digit levels (10-30) get a wider badge.
+		var bw := 11.0 if lvl < 10 else 15.0
 		var p := Vector2(-lw / 2.0 - bw - 2.0, -entity.bar_height - 5.0)
 		draw_rect(Rect2(p, Vector2(bw, 11)), Color(0.08, 0.07, 0.05, 0.9))
-		draw_rect(Rect2(p, Vector2(bw, 11)), Color(0.9, 0.75, 0.4, 0.9), false, 1.0)
+		draw_rect(Rect2(p, Vector2(bw, 11)), Color(0.9, 0.75, 0.4, 0.9) if hero else Color(0.85, 0.3, 0.25, 0.9), false, 1.0)
 		var font := ThemeDB.fallback_font
-		draw_string(font, p + Vector2(0, 9), str((entity as Hero).level), HORIZONTAL_ALIGNMENT_CENTER, bw, 9, Color(1, 0.88, 0.5))
+		draw_string(font, p + Vector2(0, 9), str(lvl), HORIZONTAL_ALIGNMENT_CENTER, bw, 9,
+				Color(1, 0.88, 0.5) if hero else Color(1, 0.62, 0.55))

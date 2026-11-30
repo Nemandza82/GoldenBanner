@@ -1,0 +1,77 @@
+{
+ "_comment": "Otvorene odluke i odluke donete. Ručno održava koordinator posle svake odluke korisnika; build_proposals.py ih stavlja na vrh artifact-a Golden Banner predlozi.",
+ "open": [
+  {
+   "topic": "Zamak pada od koordinisanog talasa (bot gubi TB/GH/WV 18/18)",
+   "options": [
+    "jači zamak 1500→2200 + puca (ranije odbijeno)",
+    "jače / jeftinije kule"
+   ],
+   "recommendation": "",
+   "status": "Korisnik prvo igra TB, pa odlučuje."
+  },
+  {
+   "topic": "Green Valley, treća jedinica: Pack Leader (elitni Dire Wolf) ili Wild Boar",
+   "recommendation": "Pack Leader.",
+   "status": "Čeka odluku, kao i da li dobija svoj izgled (sprite)."
+  },
+  {
+   "topic": "Sposobnosti bossova",
+   "recommendation": "Predlozi u sekciji ispod.",
+   "status": "Čeka review.",
+   "link": "#predlozi"
+  },
+  {
+   "topic": "Ostatak Faze 3 (balans L/XL random mapa, M4 budžet, M5 ispostave, M8)",
+   "recommendation": "",
+   "status": "Čeka „kreni“ od korisnika."
+  },
+  {
+   "topic": "GV: HP brloga i osveta, posle testiranja",
+   "options": [
+    "HP brloga ×3,2 → ×1,6",
+    "osvetnički talas 3 → 1"
+   ],
+   "recommendation": "",
+   "status": "Čeka da korisnik isproba tabelu talasa."
+  },
+  {
+   "topic": "Balans talasa: korisnik igra i javlja koji talas je preslab ili prejak",
+   "recommendation": "",
+   "status": "Čeka igranje."
+  }
+ ],
+ "decided": [
+  {
+   "date": "2026-11-30",
+   "items": [
+    "S mapa je pola površine M (53×30 tile-ova).",
+    "Brlog šalje ×1 i odmah kreće na grad.",
+    "Koordinisani dolazak talasa: uvedeno.",
+    "Sporiji rast na M/L mapama i +200 zlata.",
+    "Monk ide sa družinama.",
+    "Ranger izviđa sam; samo on dobija XP za maglu.",
+    "Zastavica za istraživanje: 30 XP.",
+    "Blacksmith: najviše 1 po gradu.",
+    "Vrste u talasu dolaze iz brloga (u radu).",
+    "Novi Green Valley: 3 vučja brloga sa Dire Wolf-om, zamak Lv2 (u radu).",
+    "Napadači idu na najbližu zgradu.",
+    "Nema vidljivog okupljanja pre talasa.",
+    "Za sad nema jačeg zamka ni poziva u odbranu.",
+    "Marketplace na Green Valley: da (dodaje se u redizajnu).",
+    "Brzine gradnje usvojene (1 radnik): osnovna gilda 35 s, jaka 50 s, kula 20 s, kovačnica/pijaca 30 s; unapređenja, zamak i regrutovanje bez promene.",
+    "Config normalizovan: build_time je vreme sa 1 radnikom.",
+    "Talasi po napisanim tabelama za svaku mapu i svaki brlog (opšte pravilo): brlogovi nemaju stražu; u vreme talasa svaki živ brlog šalje svoju grupu iz tabele; srušen brlog odmah oslobađa svoju grupu za sledeći talas; kad tabela istekne, ponavlja se poslednji talas sa +1 nivoom na svaka 2 talasa. Koordinisani dolazak ostaje.",
+    "Green Valley dobija prvu tabelu (7 talasa: prvo vukovi, Dire Wolf od 3. talasa).",
+    "Random mape: tabele pravi generator (radi poseban agent).",
+    "Hronika palih: sortirana po nivou, prikazuje 20 (6 na kartici rezultata), čuva 100.",
+    "Bot i merenja balansa nikad ništa ne menjaju sami, samo predlažu.",
+    "Sporija gradnja: urađeno.",
+    "Green Valley: početno zlato 450 → 550 (urađeno).",
+    "Tabele talasa usvojene za sve mape (ugrađuje ih mehanika). Suvišni događaji se izbacuju: noćni čopor, Night of the Dead, pun mesec, swamp boils, wraith na 6 min; zmaj na 33% samo pomera sledeći talas ranije.",
+    "Poziv u odbranu kad zamak padne ispod 70%: odbijeno, ne razmatra se više.",
+    "Ograničen koordinisani dolazak: odbijeno, dolazak ostaje potpuno usklađen."
+   ]
+  }
+ ]
+}

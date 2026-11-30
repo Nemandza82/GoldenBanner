@@ -12,7 +12,6 @@ var build_progress: float = 1.0
 var foot: Vector2 = Vector2(70, 35)
 var sprite: Sprite2D
 ## Dens: seconds to the next spawn (counts only after the peaceful time).
-var spawn_timer: float = 0.0
 ## Dens stay hidden in the fog until a hero or building sees them.
 var discovered: bool = false
 ## Heroes being trained here (hero classes, first = in training) and the time left on it.
@@ -38,16 +37,7 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		stats.merge(spec, true)
 		var lair: Dictionary = Config.LAIRS[kind]
 		stats["name"] = spec.get("name", lair["name"]) if kind != "lair" else lair["name"]
-		# What it spawns: the lair type's list; a wolf den entry may name a single kind
-		# (kinds without a definition fall back to Config.FALLBACK_ENEMY).
-		var enemies: Array[String] = []
-		var single: String = spec.get("kind", "")
-		if kind == "lair" and single != "" and not spec.has("enemies"):
-			enemies.append(single if Config.ENEMIES.has(single) else Config.FALLBACK_ENEMY)
-		else:
-			# A map den entry may give its own spawn list ("enemies").
-			for e: String in spec.get("enemies", lair["enemies"]):
-				enemies.append(e if Config.ENEMIES.has(e) else Config.FALLBACK_ENEMY)
+		var enemies := MapFacts.den_enemies(kind, spec)
 		stats["enemies"] = enemies
 		# Boss lairs: one boss guards it (spawned when the peaceful time ends).
 		stats["boss"] = lair.get("boss", "")
@@ -59,11 +49,9 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		stats["max_hp"] = float(stats["max_hp"]) * (1.0 + Config.LAIR_LEVEL["hp"] * ll)
 		stats["min_level"] = int(stats["min_level"]) + Config.LAIR_LEVEL["monster_levels"] * ll
 		stats["max_level"] = int(stats["max_level"]) + Config.LAIR_LEVEL["monster_levels"] * ll
-		stats["max_alive"] = int(stats["max_alive"]) + Config.LAIR_LEVEL["max_alive"] * ll
 		max_hp = stats["max_hp"]
 		radius = stats["radius"]
 		gold_reward = stats["gold_reward"]
-		spawn_timer = stats["first_spawn_delay"]
 		# Tutorial maps can show their dens from the start (map info "reveal_dens").
 		discovered = bool(Game.map_value("reveal_dens", false))
 		add_to_group("lairs")
@@ -268,6 +256,129 @@ static func sprite_rect(k: String, pos: Vector2, lvl: int = 1) -> Rect2:
 	return Rect2(pos + sprite_offset(tex) - size / 2.0, size)
 
 
+# --- Placement spacing: the drawn silhouette ------------------------------------------------
+# Ground diamonds alone let two tall sprites stand so close that one hides most of the other
+# (a Tavern beside a Warriors' Guild fused into one block). Placement therefore also compares the
+# sprites as drawn: each look's opaque pixels, per SIL_COL-px column, as [top, bottom] relative to
+# the ground anchor. A kind's silhouette is the union over EVERY look it can reach (all levels),
+# so an upgrade can never grow into a neighbour. Used by Kingdom.placement_error and
+# tools/check_spacing.gd.
+
+const SIL_COL := 8
+## Alpha above which a pixel counts as part of the building (soft edges and glow below it).
+const SIL_ALPHA := 0.16
+static var _sil_cache: Dictionary = {}
+
+
+## Every art key kind `k` can show: all levels of a town building, lair levels I-III, or the one look.
+static func art_keys_of(k: String) -> Array[String]:
+	var n := 3
+	if Config.BUILDINGS.has(k):
+		n = Config.max_level(k)
+	var out: Array[String] = []
+	for l in range(1, n + 1):
+		var key := art_key(k, l)
+		if not out.has(key):
+			out.append(key)
+	return out
+
+
+## Silhouette of an art key or of a kind (union of its looks): {column: Vector2(top, bottom)},
+## column c covers x in [c * SIL_COL, (c + 1) * SIL_COL) relative to the anchor; y relative to it.
+static func silhouette(k: String) -> Dictionary:
+	if _sil_cache.has(k):
+		return _sil_cache[k]
+	var out: Dictionary = {}
+	# A kind (town building or lair) unions all its looks; anything else is one art key.
+	var is_kind := Config.BUILDINGS.has(k) or Config.LAIRS.has(k)
+	var keys: Array[String] = art_keys_of(k) if is_kind else [k]
+	for key in keys:
+		var tex := texture_for(key)
+		var img := tex.get_image()
+		if img == null:
+			continue
+		if img.is_compressed():
+			img.decompress()
+		var anchor := tex.get_size() / 2.0 - sprite_offset(tex)
+		for x in img.get_width():
+			var top := -1
+			var bottom := -1
+			for y in img.get_height():
+				if img.get_pixel(x, y).a > SIL_ALPHA:
+					if top < 0:
+						top = y
+					bottom = y + 1
+			if top < 0:
+				continue
+			var c := floori((x - anchor.x) / SIL_COL)
+			var span := Vector2(top - anchor.y, bottom - anchor.y)
+			if out.has(c):
+				var o: Vector2 = out[c]
+				span = Vector2(minf(o.x, span.x), maxf(o.y, span.y))
+			out[c] = span
+	_sil_cache[k] = out
+	return out
+
+
+static func silhouette_area(sil: Dictionary) -> float:
+	var a := 0.0
+	for c: int in sil:
+		var s: Vector2 = sil[c]
+		a += (s.y - s.x) * SIL_COL
+	return a
+
+
+## How much of the BACK building (the one standing higher on screen, drawn first) the other
+## covers: overlap area of the two silhouettes / the back one's area (0..1). `sa`, `sb` are
+## silhouettes, `pa`, `pb` the ground positions.
+static func silhouette_cover(sa: Dictionary, pa: Vector2, sb: Dictionary, pb: Vector2) -> float:
+	var shift := (pb - pa) / float(SIL_COL)
+	var overlap := 0.0
+	for c: int in sa:
+		var cb := roundi(c - shift.x)
+		if not sb.has(cb):
+			continue
+		var a: Vector2 = sa[c]
+		var b: Vector2 = sb[cb]
+		var top := maxf(a.x, b.x + pb.y - pa.y)
+		var bottom := minf(a.y, b.y + pb.y - pa.y)
+		if bottom > top:
+			overlap += (bottom - top) * SIL_COL
+	if overlap <= 0.0:
+		return 0.0
+	var back := sb if pb.y < pa.y else sa
+	return overlap / maxf(1.0, silhouette_area(back))
+
+
+## Ground parts used for spacing, over every look the kind can reach: [[offset, half extents]];
+## index 0 is the core footprint (the biggest look's), then every look's ground props
+## (meta "blockers": a wagon, a fence) that stand outside the core.
+static func ground_parts(k: String) -> Array:
+	var ck := "parts:" + k
+	if _sil_cache.has(ck):
+		return _sil_cache[ck]
+	var core := Vector2.ZERO
+	var props: Array = []
+	for key in art_keys_of(k):
+		core = core.max(footprint(key))
+		for b: Dictionary in meta(key).get("blockers", []):
+			props.append([_vec(b.get("pos"), Vector2.ZERO), _vec(b.get("half"), Vector2.ZERO)])
+	var out: Array = [[Vector2.ZERO, core]]
+	out.append_array(props)
+	_sil_cache[ck] = out
+	return out
+
+
+## Door points (relative to the anchor) of every look kind `k` can reach.
+static func door_offsets(k: String) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for key in art_keys_of(k):
+		var d := door_offset(key)
+		if not out.has(d):
+			out.append(d)
+	return out
+
+
 ## Nav footprint: iso diamond half extents around the building position.
 static func footprint(k: String, lvl: int = 1) -> Vector2:
 	var w := float(texture_for(k, lvl).get_width())
@@ -417,14 +528,7 @@ func _process(delta: float) -> void:
 	if is_den() and not constructing and Game.grace_remaining() <= 0.0 and lair_state != "sealed":
 		if str(stats.get("boss", "")) != "" and not boss_spawned:
 			spawn_boss_now()
-		spawn_timer -= delta
-		if spawn_timer <= 0.0:
-			spawn_timer = stats["spawn_interval"]
-			if monsters().size() < int(stats["max_alive"]):
-				# Dormant zones (zone maps) do not grow stronger with time.
-				var grow := Game.den_growth if Game.kingdom == null or Game.kingdom.den_awake(self) else 0
-				var lvl := randi_range(int(stats["min_level"]), int(stats["max_level"])) + grow
-				spawn_monster(lvl)
+		# (Lairs keep no guards: their monsters only come out with the waves, WaveTable.)
 
 
 ## Seconds to train a hero of `cls`.
@@ -517,8 +621,6 @@ func set_lair_state(s: String) -> void:
 		_state_label.visible = s != "awake"
 		_state_label.text = "Sealed" if s == "sealed" else "Sleeping"
 		_state_label.add_theme_color_override("font_color", Color(0.75, 0.7, 0.95) if s == "sealed" else Color(0.7, 0.85, 1.0))
-	if s == "awake":
-		spawn_timer = minf(spawn_timer, 3.0)
 
 
 ## Sends out this lair's boss now (also from a quest event: Scenario spawn_boss).
@@ -568,11 +670,7 @@ func take_damage(amount: float, attacker: Entity) -> void:
 	if is_den() and guarded():
 		return
 	if is_den() and bool(Game.map_value("soak", false)):
-		spawn_timer = minf(spawn_timer, Config.DEN_DEFENSE_SPAWN_DELAY)
 		return  # endurance test (main.gd --soak): lairs stand forever
-	if is_den() and is_alive():
-		# A den under attack sends out defenders quickly.
-		spawn_timer = minf(spawn_timer, Config.DEN_DEFENSE_SPAWN_DELAY)
 	super(amount, attacker)
 
 
@@ -699,9 +797,9 @@ func describe() -> String:
 		return ("[color=#b3d9ff]Sleeping.[/color] Its monsters stay at home and heroes leave it alone. A bounty sends "
 			+ "heroes in, and the first blow wakes it.\n") + Config.bounty_line(bounty)
 	if is_den():
-		return "Lair level %s. Spawns %s until destroyed.\nMonsters out: %d\nKill reward (to the hero): %dg\n%s" % [
-			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], spawns_text(), monsters().size(), gold_reward,
-			Config.bounty_line(bounty)]
+		var next := WaveTable.describe(Game.kingdom.burst_group(self)) if is_instance_valid(Game.kingdom) else "nothing"
+		return "Lair level %s.\nNext wave from here: %s\nWhen destroyed: these burst out now.\nKill reward (to the hero): %dg\n%s" % [
+			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], next, gold_reward, Config.bounty_line(bounty)]
 	if constructing:
 		return "Construction: %d%%%s
 Workers build it; more workers build faster." % [int(build_progress * 100.0), _work_note()]

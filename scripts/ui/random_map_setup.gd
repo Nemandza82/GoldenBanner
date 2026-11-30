@@ -184,7 +184,7 @@ func _refresh() -> void:
 	for id: String in _size_buttons:
 		(_size_buttons[id] as Button).set_pressed_no_signal(id == size_id)
 	var dims: Vector2 = Session.SIZES[size_id]
-	_size_info.text = "%s map  ·  %d × %d" % [SIZE_LABELS[size_id], int(dims.x), int(dims.y)]
+	_size_info.text = "%s map  ·  %s" % [SIZE_LABELS[size_id], ZoneGen.tiles_text(dims)]
 	_refresh_land(size_id)
 	var level := int(_settings.get("difficulty", Difficulty.NORMAL))
 	for i in _diff_buttons.size():

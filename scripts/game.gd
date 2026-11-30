@@ -25,8 +25,6 @@ var stats: Dictionary = {}
 var over: bool = false
 ## Seconds of play since the map started (pauses with the game).
 var elapsed: float = 0.0
-## Extra monster levels all dens add (grows over time, see Kingdom).
-var den_growth: int = 0
 ## Node that world-space effects (floating text) are added to.
 var world: Node2D = null
 ## The rules of the running map (actions, rewards, dens, victory).
@@ -43,7 +41,6 @@ func reset(rect: Rect2, world_node: Node2D) -> void:
 	gold = int(map_value("starting_gold", Config.STARTING_GOLD))
 	over = false
 	elapsed = 0.0
-	den_growth = 0
 	_tax_buffer = 0.0
 	stats = {"hero_deaths": 0, "recruited": 0, "monsters_killed": 0, "income": 0, "taxes": 0}
 	kingdom = null

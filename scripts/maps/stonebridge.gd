@@ -35,25 +35,41 @@ static func info() -> Dictionary:
 		"description": ("The Bandit Lord taxes every crossing of the rivers. His bandits and archers rob your "
 			+ "heroes, his trolls smash your walls and wyverns from the cliffs strike over the water. Corner "
 			+ "him in his hold, and expect him to come back."),
-		"objective": "Storm the Bandit Lord's hold and clear every lair",
+		"objective": "Slay the Bandit Lord",
 		"victory_text": "The bridges are free and the Bandit Lord's band is broken.",
-		"size": Vector2(3840, 2160), # L: 9600x5400 after the big-map work (Phase 2)
-		"starting_gold": 800,
+		"starting_gold": 1000,
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		"boss": "bandit_lord_hold",
 		"boss_den": {"lair_level": 2, "spawn_interval": 18.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den x lair level
 		# Hard: bandit gangs with archers, trolls and wyverns from both banks.
-		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.6,
-			"pack": ["bandit", "bandit_archer", "bandit", "wolf", "cave_troll", "bandit", "wyvern"], "size_cap": 16},
+		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
+		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+			"list": [
+				{"toll_cave": [["bandit", 1, 1]], "wolf_den": [["wolf", 1, 1]]},  # wave 1
+				{"toll_cave": [["bandit", 1, 1]], "bandit_cave": [["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 2
+				{"toll_cave": [["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 3
+				{"toll_cave": [["bandit", 1, 1]], "bandit_cave": [["bandit_archer", 1, 1], ["bandit", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 4
+				{"toll_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 1, 1]], "troll_cave": [["bandit", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 5
+				{"toll_cave": [["bandit", 1, 1]], "bandit_cave": [["bandit_archer", 2, 1]], "troll_cave": [["bandit", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 6
+				{"toll_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 1, 1], ["bandit", 1, 1]], "troll_cave": [["cave_troll", 1, 1]], "wyvern_roost": [["wyvern", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 7
+				{"toll_cave": [["bandit", 2, 1]], "bandit_cave": [["bandit_archer", 2, 1], ["bandit", 1, 1]], "troll_cave": [["bandit", 1, 2]], "wolf_den": [["wolf", 3, 1]]},  # wave 8
+				{"toll_cave": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 2, 2]], "troll_cave": [["cave_troll", 1, 1], ["bandit", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 9
+				{"toll_cave": [["bandit", 2, 2]], "bandit_cave": [["bandit_archer", 2, 2], ["bandit", 1, 2]], "troll_cave": [["cave_troll", 1, 1]], "wyvern_roost": [["wyvern", 1, 1]], "wolf_den": [["wolf", 4, 1]]},  # wave 10
+				{"toll_cave": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 1, 2], ["bandit", 1, 2]], "troll_cave": [["cave_troll", 1, 1], ["bandit", 1, 2]], "wolf_den": [["wolf", 3, 1]]},  # wave 11
+				{"toll_cave": [["bandit", 2, 2]], "bandit_cave": [["bandit_archer", 2, 2], ["bandit", 1, 2]], "troll_cave": [["cave_troll", 1, 2]], "wyvern_roost": [["wyvern", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 12
+				{"toll_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 2, 2], ["bandit", 1, 2]], "troll_cave": [["cave_troll", 1, 2], ["bandit", 1, 2]], "wolf_den": [["wolf", 4, 1]]},  # wave 13
+				{"toll_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "bandit_cave": [["bandit_archer", 2, 2], ["bandit", 2, 2]], "troll_cave": [["cave_troll", 1, 2], ["bandit", 1, 2]], "wyvern_roost": [["wyvern", 1, 1]], "wolf_den": [["wolf", 3, 2]]},  # wave 14
+				{"toll_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "bandit_cave": [["bandit_archer", 2, 2], ["bandit", 1, 2]], "troll_cave": [["cave_troll", 2, 2]], "wolf_den": [["wolf", 3, 2]]},  # wave 15
+				{"toll_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "bandit_cave": [["bandit_archer", 2, 3], ["bandit", 1, 2]], "troll_cave": [["cave_troll", 1, 2], ["bandit", 1, 2]], "wyvern_roost": [["wyvern", 1, 1]], "wolf_den": [["wolf", 3, 2]]},  # wave 16
+				{"toll_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "bandit_cave": [["bandit_archer", 2, 2], ["bandit", 2, 2]], "troll_cave": [["cave_troll", 2, 2]], "wolf_den": [["wolf", 4, 2]]},  # wave 17
+				{"toll_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "bandit_cave": [["bandit_archer", 2, 3], ["bandit", 2, 2]], "troll_cave": [["cave_troll", 1, 2], ["bandit", 2, 2]], "wyvern_roost": [["wyvern", 2, 1]], "wolf_den": [["wolf", 3, 2]]},  # wave 18
+			],
+		},
 		"grace_period": 60.0,
-		"den_growth_interval": 200.0,
-		"den_growth_cap": 2,
 		"buildings": Config.BUILD_ORDER.duplicate(), # everything
 		"new": [
-			{"icon": "res://assets/ui/portrait_bandit_lord.png", "caption": "BOSS", "text": "The Bandit Lord: flees when beaten, returns with his band"},
-			{"icon": "res://assets/ui/icon_cave.png", "caption": "ENEMIES", "text": "Caves of bandits, archers and trolls beyond the rivers"},
-			{"icon": "res://assets/ui/icon_wyvern_roost.png", "caption": "ENEMIES", "text": "Wyvern roosts on the cliffs"},
+			{"icon": "res://assets/ui/portrait_bandit_lord.png", "caption": "BOSS", "text": "The Bandit Lord: flees when beaten, returns with his band", "about": ["bandit_lord"]},
 		],
 	}
 

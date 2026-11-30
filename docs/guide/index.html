@@ -1,0 +1,975 @@
+<title>Golden Banner vodič</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one long guide page; sticky section nav, card grids per section, map ledger as grid rows. No horizontal scroll (only level tables scroll inside their box on phones). */
+:root {
+  --prop: #6b3fa0; --prop-soft: #f1eaf9;
+  --bg: #f3f1ec; --panel: #ffffff; --fg: #24221f; --muted: #6b665c; --line: #ddd7cb;
+  --gold: #9a6f12; --gold-soft: #f3e6c4;
+  --weak: #e9e6df; --weak-fg: #4a463f;
+  --med: #e4ecf5; --med-fg: #2b4c73;
+  --strong: #f6e1dc; --strong-fg: #8a2f1c;
+  --boss: #3a2a12; --boss-fg: #f6dc95;
+  --role: #eae4f3; --role-fg: #4d3a73;
+  --easy: #2f7a3e; --mid: #a26a0d; --hard: #a8321f;
+  --art-bg: #2a2924;
+  --f-display: "Alegreya SC", Georgia, serif;
+  --f-body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #16151a; --panel: #1f1e24; --fg: #e9e5dc; --muted: #a29c90; --line: #34323a;
+  --gold: #e2b54a; --gold-soft: #3a3020;
+  --weak: #2c2b31; --weak-fg: #cfcabf;
+  --med: #1f2b3a; --med-fg: #9cc0e8;
+  --strong: #3a2220; --strong-fg: #f0a593;
+  --boss: #e2b54a; --boss-fg: #1d1606;
+  --role: #2c2540; --role-fg: #c9b8ef;
+  --easy: #6cc27c; --mid: #e0a943; --hard: #f07a63;
+  --art-bg: #121116; --prop: #c7a4f0; --prop-soft: #2a2236; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #16151a; --panel: #1f1e24; --fg: #e9e5dc; --muted: #a29c90; --line: #34323a;
+  --gold: #e2b54a; --gold-soft: #3a3020;
+  --weak: #2c2b31; --weak-fg: #cfcabf;
+  --med: #1f2b3a; --med-fg: #9cc0e8;
+  --strong: #3a2220; --strong-fg: #f0a593;
+  --boss: #e2b54a; --boss-fg: #1d1606;
+  --role: #2c2540; --role-fg: #c9b8ef;
+  --easy: #6cc27c; --mid: #e0a943; --hard: #f07a63;
+  --art-bg: #121116; --prop: #c7a4f0; --prop-soft: #2a2236; color-scheme: dark }
+
+html { scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
+body { background: var(--bg); color: var(--fg); font: 15px/1.45 var(--f-body); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--panel); }
+a { color: inherit; text-decoration-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.small { font-size: .85rem; }
+.gold { color: var(--gold); font-weight: 700; }
+.mono { font-family: var(--f-mono); font-size: .85em; font-variant-numeric: tabular-nums; }
+code { font-family: var(--f-mono); font-size: .8rem; }
+
+nav.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.nav-in { max-width: 1500px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.nav-in .brand { font: 700 1rem var(--f-display); color: var(--gold); margin-right: 8px; }
+.nav-in a { text-decoration: none; font-weight: 500; }
+.nav-in a:hover { color: var(--gold); }
+
+.wrap { max-width: 1500px; margin: 0 auto; padding-block: 24px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 40px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 2rem/1.1 var(--f-display); margin: 0; letter-spacing: .02em; text-wrap: balance; }
+h1 span { color: var(--gold); }
+h2 { font: 700 1.6rem/1.15 var(--f-display); margin: 0; letter-spacing: .02em; border-bottom: 2px solid var(--gold); padding-bottom: 6px; }
+h3 { margin: 0; }
+h3.group { font: 700 1.1rem var(--f-display); color: var(--gold); margin-top: 6px; }
+.meta { color: var(--muted); font-size: .9rem; }
+.sec { display: grid; gap: 18px; min-width: 0; }
+
+.rules { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 18px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 28px; }
+.rules h3 { grid-column: 1 / -1; font: 700 1rem var(--f-display); color: var(--gold); letter-spacing: .04em; }
+.rule b { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.rule { font-size: .92rem; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: .85rem; color: var(--muted); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: .78rem; padding: 1px 7px; border-radius: 3px; white-space: nowrap; text-decoration: none; }
+a.chip:hover { outline: 1px solid var(--gold); }
+.c-weak { background: var(--weak); color: var(--weak-fg); }
+.c-med { background: var(--med); color: var(--med-fg); }
+.c-strong { background: var(--strong); color: var(--strong-fg); font-weight: 700; }
+.c-boss { background: var(--boss); color: var(--boss-fg); font-weight: 700; }
+.c-role { background: var(--role); color: var(--role-fg); }
+
+/* Map ledger: each map one grid row (name column + four detail columns). */
+.table-box { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.maps table, .maps tbody { display: block; width: 100%; }
+.maps thead { display: none; }
+.maps tr { display: grid; grid-template-columns: minmax(140px, 170px) 1.1fr 1fr 1.3fr 1fr; column-gap: 22px; row-gap: 6px;
+  padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.maps tbody tr:last-child { border-bottom: 0; }
+.maps td { display: block; padding: 0; min-width: 0; }
+.maps td[data-label="Mapa"] { grid-column: 1; grid-row: 1; }
+.maps td[data-label="Težina"] { grid-column: 1; grid-row: 2; }
+.maps td[data-label="Veličina"] { grid-column: 1; grid-row: 3 / span 2; }
+.maps td[data-label="Protivnici i brlogovi"] { grid-column: 2; grid-row: 1 / span 4; }
+.maps td[data-label="Cilj za pobedu"] { grid-column: 3; grid-row: 1 / span 4; }
+.maps td[data-label="Događaji i boss"] { grid-column: 4; grid-row: 1 / span 4; }
+.maps td[data-label="Talasi"] { grid-column: 5; grid-row: 1; }
+.maps td[data-label="Start i ograničenja"] { grid-column: 5; grid-row: 2 / span 3; }
+.maps td:not([data-label="Mapa"]):not([data-label="Težina"]):not([data-label="Veličina"])::before { content: attr(data-label); display: block;
+  font: 500 .7rem var(--f-body); text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: 4px; }
+@media (max-width: 1050px) {
+  .maps tr { grid-template-columns: minmax(130px, 160px) 1fr 1fr; }
+  .maps td[data-label="Protivnici i brlogovi"] { grid-column: 2; grid-row: 1 / span 2; }
+  .maps td[data-label="Cilj za pobedu"] { grid-column: 3; grid-row: 1 / span 2; }
+  .maps td[data-label="Veličina"] { grid-row: 3; }
+  .maps td[data-label="Događaji i boss"] { grid-column: 2; grid-row: 3 / span 2; }
+  .maps td[data-label="Talasi"] { grid-column: 3; grid-row: 3; }
+  .maps td[data-label="Start i ograničenja"] { grid-column: 3; grid-row: 4; }
+}
+@media (max-width: 640px) {
+  .maps tr { grid-template-columns: 1fr; }
+  .maps tr td[data-label] { grid-column: 1; grid-row: auto; }
+}
+.map { display: grid; gap: 2px; }
+.map .no { font: 500 .75rem var(--f-mono); color: var(--gold); }
+.map .name { font: 700 1.12rem/1.15 var(--f-display); }
+.map .id { font: .72rem var(--f-mono); color: var(--muted); }
+.diff { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+.diff i { display: inline-flex; gap: 2px; }
+.pip { width: 7px; height: 14px; border-radius: 1px; background: var(--line); display: inline-block; }
+.easy { color: var(--easy); } .easy .on { background: var(--easy); }
+.mid { color: var(--mid); } .mid .on { background: var(--mid); }
+.hard { color: var(--hard); } .hard .on { background: var(--hard); }
+.sub { display: block; font-size: .8rem; color: var(--muted); font-weight: 400; margin-top: 3px; }
+.size b { font: 700 1.05rem var(--f-mono); }
+.lairs { font-size: .82rem; color: var(--muted); margin-top: 6px; }
+.goal strong { display: block; }
+.goal .opt { font-size: .85rem; margin-top: 4px; }
+ul.ev { margin: 0; padding-left: 1.05em; display: grid; gap: 3px; font-size: .88rem; }
+.waves { font-size: .86rem; }
+.start { font-size: .86rem; }
+.start .new { color: var(--muted); margin-top: 4px; }
+.start .lim { margin-top: 4px; }
+
+/* Cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.card-head { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.head-text { display: grid; gap: 5px; min-width: 0; }
+.card h3 { font: 700 1.2rem/1.1 var(--f-display); }
+.portrait { width: 96px; height: auto; border-radius: 4px; background: var(--art-bg); image-rendering: pixelated; }
+.desc { margin: 0; font-style: italic; color: var(--muted); font-size: .9rem; }
+.role, .traits { margin: 0; font-size: .9rem; }
+.card.enemy.t-elite { border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+dl.stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px 10px; }
+dl.stats div { min-width: 0; }
+dl.stats dt { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+dl.stats dd { margin: 0; font: 500 .92rem var(--f-mono); font-variant-numeric: tabular-nums; }
+dl.stats dd small { font-family: var(--f-body); color: var(--muted); font-size: .72rem; display: block; }
+details summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+ul.levels { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: .86rem; }
+ul.levels li { display: grid; grid-template-columns: 4.6em 1fr; gap: 8px; padding-top: 4px; border-top: 1px solid var(--line); }
+ul.levels li.epic .lv { color: var(--gold); }
+ul.levels .lv { font: 500 .8rem var(--f-mono); color: var(--muted); }
+ul.phases { margin: 0; padding-left: 1.1em; font-size: .88rem; }
+
+/* Buildings */
+.bcards { display: grid; gap: 16px; }
+.bld-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.offers { margin: 0; font-size: .9rem; }
+.strip { display: flex; flex-wrap: wrap; gap: 10px; }
+.strip figure { margin: 0; background: var(--art-bg); border-radius: 4px; padding: 8px 8px 4px; display: grid; justify-items: center; gap: 2px; }
+.strip img { max-height: 150px; width: auto; image-rendering: pixelated; }
+.strip figcaption { font: .72rem var(--f-mono); color: #cfc9bb; }
+.tbl { overflow-x: auto; }
+table.lv { border-collapse: collapse; width: 100%; font-size: .85rem; }
+table.lv th { text-align: left; font-weight: 500; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.lv td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.lv td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.lv td.ab { min-width: 16em; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; align-content: start; }
+.panel h3 { font: 700 1.05rem var(--f-display); }
+.panel p { margin: 0; }
+
+/* Lairs */
+.lcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.card.lair h3 { font-size: 1.1rem; margin-bottom: 6px; }
+.card.lair .strip img { max-height: 110px; }
+table.lair-lv { max-width: 560px; }
+
+@media (max-width: 600px) { h1 { font-size: 1.6rem; } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+.note { margin: 0; font-size: .88rem; padding-left: 10px; border-left: 2px solid var(--gold); }
+.camp { margin: 0; font-size: .9rem; }
+ul.abil { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: .88rem; }
+
+/* Proposals: not in the game, so they look different (dashed purple frame, PREDLOG chip). */
+.c-prop { background: var(--prop); color: var(--panel); font-weight: 700; letter-spacing: .05em; }
+.proposals h2 { border-bottom-style: dashed; border-color: var(--prop); }
+.prop-note { margin: 0; padding: 10px 14px; border: 1px dashed var(--prop); border-radius: 6px; background: var(--prop-soft); }
+.card.prop { border: 2px dashed var(--prop); background: color-mix(in srgb, var(--prop-soft) 45%, var(--panel)); }
+ul.props { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+ul.props li { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 4px; }
+ul.props li.old { opacity: .8; }
+dl.p-dl { margin: 0; display: grid; gap: 3px; font-size: .88rem; }
+dl.p-dl dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+dl.p-dl dd { margin: 0; }
+
+</style>
+<nav class="top"><div class="nav-in">
+  <span class="brand">Golden Banner</span>
+  <a href="#mape">Mape</a><a href="#heroji">Heroji</a><a href="#protivnici">Protivnici</a><a href="#zgrade">Zgrade</a><a href="#brlogovi">Brlogovi</a>
+</div></nav>
+<div class="wrap">
+<header>
+  <h1>Golden Banner · <span>vodič</span></h1>
+  <div class="meta">Ažurirano 30. 11. 2026. Generisano iz koda igre (<code>tools/guide/build_guide.py</code>); brojevi su osnovni, na nivou 1.</div>
+</header>
+<section id="mape" class="sec">
+<h2>Mape kampanje</h2>
+
+<div class="rules">
+  <h3>Važi na svakoj mapi</h3>
+  <div class="rule"><b>Talasi po tabeli</b>U vreme talasa svaki živ brlog šalje svoju grupu iz tabele mape i sve grupe stižu do grada zajedno. Brlogovi nemaju stražu. Srušen brlog odmah šalje svoju grupu za sledeći talas. Posle kraja tabele ponavlja se poslednji talas, sa +1 nivoom na svaka 2 ponavljanja. U HUD-u brojač mira i odbrojavanje.</div>
+  <div class="rule"><b>Bounty</b>Bounty je družinski: dele ga svi koji su učestvovali. Bounty za čuvanje postoji samo za karavan.</div>
+  <div class="rule"><b>Gradnja</b>Grade i unapređuju samo radnici. Monastery: prvi izabrani red zaključava drugi do kraja mape.</div>
+  <div class="rule"><b>Broj heroja po gildi</b>Osnovni 4, srednji 3, jaki 1 do 2 (raste sa nivoom gilde). Druga gilda iste vrste od zamka Lv3.</div>
+</div>
+<div class="rules">
+  <h3>Mape još bez tabele (privremeno): <span class="mono">min · +N · max</span></h3>
+  <div class="rule"><b>min</b>Broj protivnika u prvom talasu, podeljen na žive brlogove.</div>
+  <div class="rule"><b>+N</b>Svaki sledeći talas ima toliko više.</div>
+  <div class="rule"><b>max</b>Gornja granica; posle nje raste nivo, ne broj.</div>
+  <div class="rule"><b>Vrste</b>Iz liste brloga; srednje od 8:00, jake od 20:00.</div>
+</div>
+<div class="legend">Protivnici: <span class="chip c-weak">slab</span> <span class="chip c-med">srednji</span> <span class="chip c-strong">jak</span> <span class="chip c-boss">boss (samo kroz događaje)</span></div>
+<div class="table-box maps"><table>
+<thead><tr><th>Mapa</th><th>Težina</th><th>Veličina</th><th>Protivnici i brlogovi</th><th>Cilj za pobedu</th><th>Događaji i boss</th><th>Talasi</th><th>Start i ograničenja</th></tr></thead>
+<tbody>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">1</span><span class="name">Green Valley</span><span class="id">green_valley</span></div></td>
+  <td data-label="Težina"><span class="diff easy"><i><span class="pip on"></span><span class="pip"></span><span class="pip"></span></i>Lako</span><span class="sub">tutorijal</span></td>
+  <td data-label="Veličina" class="size"><b>S</b><span class="sub mono">53×30 tile-ova</span><span class="sub">fiksna mapa</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-med" href="#e-dire_wolf">Dire Wolf</a></div><div class="lairs">3× Wolf Den</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Uništi: Wolf Den ×3</strong></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>Kad otkriješ wolf den a ili kad otkriješ wolf den b ili kad otkriješ wolf den c: +100 g</li><li>Kad padne prvi od: Wolf Den ×3: napad 3 protivnika iz: Wolf Den ×3</li><li>Saveti za igrača: 2</li></ul></td>
+  <td data-label="Talasi" class="waves mono">tabela: 7 talasa, od 2:00 svakih 2 min (ispod)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">550 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv2</b></div><div class="new">Zgrade: Warriors&#x27; Guild, Tavern, Guard Tower, Blacksmith, Marketplace</div><div class="new">Heroji: Warrior, Rogue</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">2</span><span class="name">Howling Hills</span><span class="id">howling_hills</span></div></td>
+  <td data-label="Težina"><span class="diff easy"><i><span class="pip on"></span><span class="pip"></span><span class="pip"></span></i>Lako</span></td>
+  <td data-label="Veličina" class="size"><b>S</b><span class="sub mono">53×30 tile-ova</span><span class="sub">fiksna mapa</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-med" href="#e-dire_wolf">Dire Wolf</a><a class="chip c-med" href="#e-wild_boar">Wild Boar</a></div><div class="lairs">Wolf Den, Boar Thicket, Dire Den (spava)</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Izdrži 18 min ili Uništi sve brlogove</strong></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>8:00 (dok stoji Dire Den): budi se Dire Den</li><li>12:00: napad 4 protivnika sa svih strana</li><li>16:00: 1× Dire Wolf, napada grad</li><li>Saveti za igrača: 1</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 4 · +1 · max 10 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">480 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv2</b></div><div class="new">Zgrade: + Rangers&#x27; Guild, Monastery</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">3</span><span class="name">Thornwood</span><span class="id">spider_woods</span></div></td>
+  <td data-label="Težina"><span class="diff mid"><i><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></i>Srednje</span></td>
+  <td data-label="Veličina" class="size"><b>M</b><span class="sub mono">75×42 tile-ova</span><span class="sub">polu-random zone</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-bandit">Bandit</a><a class="chip c-weak" href="#e-bandit_archer">Bandit Archer</a><a class="chip c-weak" href="#e-forest_spirit">Forest Spirit</a><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-med" href="#e-wild_boar">Wild Boar</a></div><div class="lairs">Bandit Cave, 2× Outlaw Camp, Little Grove, 2× Sacred Grove (spava), Elder Grove (spava)</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Uništi: Bandit Cave, Outlaw Camp ×2</strong><div class="opt">Ubij: Elder Spirit (pojavljuje se kasnije)</div></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>Kad otkriješ Bandit Cave, pa svakih 3 min od 6:40 (dok stoji Bandit Cave, Outlaw Camp ×2): 3× Bandit, napada grad</li><li>Kad padne prvi od: Sacred Grove ×2: +150 g</li><li>Kad padnu svi: Bandit Cave, Outlaw Camp ×2: budi se Elder Grove, Elder Spirit (elitni Forest Spirit), napada grad</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 4 · +0,75 · max 11 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">800 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv2</b></div><div class="new">Nema novih zgrada</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">4</span><span class="name">Troll Bridge</span><span class="id">troll_bridge</span></div></td>
+  <td data-label="Težina"><span class="diff mid"><i><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></i>Srednje</span></td>
+  <td data-label="Veličina" class="size"><b>M</b><span class="sub mono">75×42 tile-ova</span><span class="sub">polu-random zone, reka i 2 mosta</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-bandit">Bandit</a><a class="chip c-weak" href="#e-bandit_archer">Bandit Archer</a><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-strong" href="#e-cave_troll">Cave Troll</a><a class="chip c-strong" href="#e-wyvern">Wyvern</a></div><div class="lairs">Under the Bridge, Troll Cave, Bandit Cave, Wolf Den, Wyvern Roost</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Isprati 3 karavana, smeš da izgubiš najviše 1</strong></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>6:00: „Bertha&#x27;s caravan reaches the road in a minute.“</li><li>7:00: karavan 1 kreće (+300 g kraljevstvu ako stigne), talasi stoje 60 s</li><li>8:00: 3× Bandit, napada karavan</li><li>16:00: „The second caravan is a minute out.“</li><li>17:00: karavan 2 kreće (+400 g kraljevstvu ako stigne), talasi stoje 60 s</li><li>18:10: 2× Cave Troll, napada karavan, 1× Wyvern, napada karavan</li><li>26:00: „The last caravan, Bertha&#x27;s own, is a minute out.“</li><li>27:00: karavan 3 kreće (+500 g kraljevstvu ako stigne), talasi stoje 60 s</li><li>28:10: Old Troll (elitni Cave Troll), napada karavan, 3× Bandit, napada karavan</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 5 · +1 · max 11 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">850 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv3</b>; druga gilda moguća</div><div class="new">Zgrade: + Berserker Lodge</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess, Berserker</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">5</span><span class="name">Gallows Hill</span><span class="id">gallows_hill</span></div></td>
+  <td data-label="Težina"><span class="diff mid"><i><span class="pip on"></span><span class="pip on"></span><span class="pip"></span></i>Srednje</span></td>
+  <td data-label="Veličina" class="size"><b>M</b><span class="sub mono">75×42 tile-ova</span><span class="sub">polu-random zone</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-bog_hag">Bog Hag</a><a class="chip c-weak" href="#e-ghoul">Ghoul</a><a class="chip c-weak" href="#e-skeleton">Skeleton</a><a class="chip c-weak" href="#e-wraith">Wraith</a><a class="chip c-boss" href="#e-bone_abbot">Bone Abbot</a></div><div class="lairs">Old Graveyard, Graveyard, Crypt of Whispers, Hag&#x27;s Marsh, Bone Abbot&#x27;s Abbey (zapečaćen)</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Ubij: Bone Abbot (pojavljuje se kasnije)</strong></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>14:00: napad 6 protivnika iz: Old Graveyard, Graveyard, Crypt of Whispers</li><li>Kad otkriješ Bone Abbot&#x27;s Abbey: „The abbey is sealed. The graves around it are not.“</li><li>Svakih 6 min od 6:00 (dok stoji Old Graveyard, Graveyard, Crypt of Whispers): 1× Wraith, napada grad</li><li>Kad padnu svi: Old Graveyard, Graveyard, Crypt of Whispers: budi se Bone Abbot&#x27;s Abbey, izlazi boss Bone Abbot, napad 5 protivnika iz: Bone Abbot&#x27;s Abbey</li><li>Saveti za igrača: 1</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 5 · +1 · max 12 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">800 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv3</b>; druga gilda moguća</div><div class="new">Sve zgrade (+ Wizard Tower, Knights&#x27; Hall)</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess, Berserker, Mage, Knight</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">6</span><span class="name">Wolfvale</span><span class="id">wolfvale</span></div></td>
+  <td data-label="Težina"><span class="diff hard"><i><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span></i>Teško</span></td>
+  <td data-label="Veličina" class="size"><b>L</b><span class="sub mono">150×84 tile-ova</span><span class="sub">polu-random zone, kraljev brlog na najdaljem kraju, iza prolaza sa stražom</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-forest_spirit">Forest Spirit</a><a class="chip c-weak" href="#e-giant_leech">Giant Leech</a><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-med" href="#e-dire_wolf">Dire Wolf</a><a class="chip c-med" href="#e-drowner">Drowner</a><a class="chip c-med" href="#e-toad">Giant Toad</a><a class="chip c-med" href="#e-wild_boar">Wild Boar</a><a class="chip c-boss" href="#e-wolf_king">Wolf King</a></div><div class="lairs">2× Wolf Den, Dire Den, Howling Den, Sacred Grove, Leech Pool, Drowned Fen (spava), Wolf King&#x27;s Den</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Ubij: Wolf King</strong></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>20:00: otkriva Wolf King&#x27;s Den, napad 6 protivnika iz: Wolf Den ×2, Dire Den, Howling Den</li><li>Kad se 3+ heroja približe (Wolf King&#x27;s Den) ili postaviš bounty na Wolf King: čopor dolazi da brani (Wolf King&#x27;s Den)</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 5 · +1 · max 12 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">900 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv3</b>; druga gilda moguća</div><div class="new">Sve zgrade</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess, Mage, Knight, Berserker</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">7</span><span class="name">Stonebridge</span><span class="id">stonebridge</span></div></td>
+  <td data-label="Težina"><span class="diff hard"><i><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span></i>Teško</span></td>
+  <td data-label="Veličina" class="size"><b>L</b><span class="sub mono">150×84 tile-ova</span><span class="sub">polu-random zone, 2 reke i 5 mostova</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-bandit">Bandit</a><a class="chip c-weak" href="#e-bandit_archer">Bandit Archer</a><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-strong" href="#e-cave_troll">Cave Troll</a><a class="chip c-strong" href="#e-wyvern">Wyvern</a><a class="chip c-boss" href="#e-bandit_lord">Bandit Lord</a></div><div class="lairs">3× Toll Cave, Troll Cave, Archers&#x27; Cave, Wyvern Roost, Wolf Den, Bandit Lord&#x27;s Hold</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Ubij: Bandit Lord</strong><div class="opt">Bonus: Skupi 6000 zlata</div></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>Kad padne prvi od: Toll Cave ×3, pa svakih 30 s: +10 g</li><li>Kad padne 2. od: Toll Cave ×3, pa svakih 30 s: +10 g</li><li>Kad padne 3. od: Toll Cave ×3, pa svakih 30 s: +10 g</li><li>Kad padne prvi od: Toll Cave ×3 ili na 3000 g: Bandit Lord kreće u napad, 3× Bandit, napada grad</li><li>Na 2000 g: 3× Bandit, napada grad</li><li>Na 4000 g: 4× Bandit, napada grad</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 5 · +1 · max 12 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">1000 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv3</b>; druga gilda moguća</div><div class="new">Sve zgrade</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess, Mage, Knight, Berserker</div></td>
+</tr>
+<tr>
+  <td data-label="Mapa"><div class="map"><span class="no">8</span><span class="name">King&#x27;s Rest</span><span class="id">kings_rest</span></div></td>
+  <td data-label="Težina"><span class="diff hard"><i><span class="pip on"></span><span class="pip on"></span><span class="pip on"></span></i>Teško</span><span class="sub">finale</span></td>
+  <td data-label="Veličina" class="size"><b>L</b><span class="sub mono">150×84 tile-ova</span><span class="sub">polu-random zone, reka između zamka i starog kraljevstva</span></td>
+  <td data-label="Protivnici i brlogovi"><div class="chips"><a class="chip c-weak" href="#e-bandit">Bandit</a><a class="chip c-weak" href="#e-bandit_archer">Bandit Archer</a><a class="chip c-weak" href="#e-bog_hag">Bog Hag</a><a class="chip c-weak" href="#e-forest_spirit">Forest Spirit</a><a class="chip c-weak" href="#e-ghoul">Ghoul</a><a class="chip c-weak" href="#e-giant_leech">Giant Leech</a><a class="chip c-weak" href="#e-skeleton">Skeleton</a><a class="chip c-weak" href="#e-wolf">Wolf</a><a class="chip c-weak" href="#e-wraith">Wraith</a><a class="chip c-med" href="#e-dire_wolf">Dire Wolf</a><a class="chip c-med" href="#e-drowner">Drowner</a><a class="chip c-med" href="#e-toad">Giant Toad</a><a class="chip c-med" href="#e-wild_boar">Wild Boar</a><a class="chip c-strong" href="#e-cave_troll">Cave Troll</a><a class="chip c-strong" href="#e-wyvern">Wyvern</a><a class="chip c-boss" href="#e-bog_mother">Bog Mother</a><a class="chip c-boss" href="#e-three_headed_dragon">Three-Headed Dragon</a></div><div class="lairs">Dire Den, Sacred Grove, Bandit Cave, King&#x27;s Barrow, 2× Swamp, Wyvern Roost, Bog Mother&#x27;s Lair, Dragon&#x27;s Lair (zapečaćen)</div></td>
+  <td data-label="Cilj za pobedu" class="goal"><strong>Ubij: Bog Mother</strong><div class="opt">Ubij: Three-Headed Dragon (pojavljuje se kasnije)</div></td>
+  <td data-label="Događaji i boss"><ul class="ev"><li>10:00: „It stirs.“</li><li>40:00 (dok stoji Bog Mother&#x27;s Lair): napad 5 protivnika iz: Swamp ×2, Bog Mother&#x27;s Lair</li><li>Kad padnu svi: King&#x27;s Barrow: oslobađa se William (Knight Lv4), 3× Skeleton, lovi William</li><li>Kad padne Bog Mother: budi se Dragon&#x27;s Lair, izlazi boss Three-Headed Dragon, Three-Headed Dragon kreće u napad</li><li>Kad Three-Headed Dragon padne ispod 33% HP: napad 4 protivnika sa svih strana</li></ul></td>
+  <td data-label="Talasi" class="waves mono">min 5 · +1 · max 13 (privremeno)</td>
+  <td data-label="Start i ograničenja" class="start"><span class="gold">1000 g</span> start<div class="lim">Zamak i zgrade najviše <b>Lv3</b>, gilde do <b>Lv4</b>; druga gilda moguća</div><div class="new">Sve zgrade</div><div class="new">Heroji: Warrior, Rogue, Ranger, Monk ili Priestess, Mage, Knight, Berserker</div></td>
+</tr></tbody></table></div>
+<p class="muted small">Skirmish i random mape nisu u tabeli.</p>
+
+</section>
+
+<section id="heroji" class="sec">
+  <h2>Heroji</h2>
+  <div class="rules">
+    <h3>Kako heroji napreduju</h3>
+    <div class="rule"><b>Nivoi 1–10</b>Svaki nivo: HP po klasi, +1 šteta. Potrebno ukupno XP: Lv2 40, Lv3 120, Lv4 240, Lv5 400, Lv6 600, Lv7 840, Lv8 1120, Lv9 1440, Lv10 1800.</div>
+    <div class="rule"><b>Epski nivoi 11–20</b>HP po nivou ×2, šteta +10% osnovne, +0,3 oklopa po nivou. Za Lv20 treba 26000 XP.</div>
+    <div class="rule"><b>Svi heroji</b>Trening na Lv4/8/12/16/19: +15% HP (hrabri) ili štete (pohlepni). Iskustvo: Lv5 +15% štete, 5% izbegavanja; Lv9 +30% štete, 10% izbegavanja; Lv13 +60% štete, 12% izbegavanja; Lv17 +100% štete, 15% izbegavanja.</div>
+    <div class="rule"><b>XP</b>10 × nivo protivnika (manje od slabijih). Srušen brlog: 150 × nivo brloga svima u blizini; boss: 100 × nivo.</div>
+    <div class="rule"><b>Bounty je družinski</b>Pola nagrade se deli jednako, pola po učinku (lečenje se računa ×0,5). Ostali u blizini dobijaju 50% XP.</div>
+  </div>
+  <div class="cards">
+<article class="card hero" id="h-warrior">
+  <div class="card-head">
+    <img class="portrait" src="img/p_warrior.png" alt="Warrior" width="96" height="104">
+    <div class="head-text">
+      <h3>Warrior</h3>
+      <div class="chips"><span class="chip c-weak">osnovni</span>
+        <span class="chip c-role">tenk</span></div>
+      <p class="desc">Sturdy melee fighter.</p>
+      <div class="sub"><a href="#b-guild_warrior">Warriors&#x27; Guild</a> · <span class="gold">110 g</span> ·
+        mesta po nivou gilde 4/4/4/5</div>
+    </div>
+  </div>
+  <p class="role">tenk: ide prvi, privlači udarce; protivnici ga biraju za metu ×1,6 radije.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>130 <small>+11/nivo</small></dd></div><div><dt>Šteta</dt><dd>14 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 1 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>60</dd></div><div><dt>Pohlepa</dt><dd>0,8–1,3</dd></div><div><dt>Beži</dt><dd>ispod 20%–35% HP</dd></div><div><dt>Obuka</dt><dd>15 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Second Wind</b> <span class="muted">Jednom po borbi, kad HP padne ispod 35%, odmah vraća 30% max HP. Ponovo je spremno posle 10 s bez primljenog udarca.</span></span></li><li><span class="lv">Lv5</span><span><b>Extra Attack</b> <span class="muted">Napada ×1,5 brže.</span></span></li><li><span class="lv">Lv7</span><span><b>Tough as Iron</b> <span class="muted">Prima 15% manje štete (ne protiv napada koji probijaju odbranu).</span></span></li><li><span class="lv">Lv9</span><span><b>Unbreakable</b> <span class="muted">20% šanse da potpuno izbegne udarac.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Extra Attack (2)</b> <span class="muted">Napada ×1,45 brže.</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Indomitable</b> <span class="muted">+2 oklopa (svaki primljeni udarac manji za 2).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Great Cleave</b> <span class="muted">Svaki udarac pogađa i do 3 protivnika u 40 px od mete za 50% štete.</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Champion</b> <span class="muted">+25% štete (trajno); +10% max HP (trajno).</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Extra Attack (3)</b> <span class="muted">Napada ×1,2 brže.</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>Shield Wall</b> <span class="muted">Prima 25% manje štete (ne važi protiv napada koji probijaju odbranu).</span></span></li><li><span class="lv">gilda Lv3</span><span><b>Cleave</b> <span class="muted">Svaki udarac pogađa i sve protivnike u 30 px od mete za 50% štete.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Warlord&#x27;s Drill</b> <span class="muted">+20% štete; +2 oklopa (svaki primljeni udarac manji za 2).</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Worn Sword, Padded Jerkin</div>
+</article>
+<article class="card hero" id="h-rogue">
+  <div class="card-head">
+    <img class="portrait" src="img/p_rogue.png" alt="Rogue" width="96" height="104">
+    <div class="head-text">
+      <h3>Rogue</h3>
+      <div class="chips"><span class="chip c-weak">osnovni</span>
+        <span class="chip c-role">lopov</span></div>
+      <p class="desc">Deadly and greedy: lives for bounties, bolts when it gets crowded.</p>
+      <div class="sub"><a href="#b-tavern">Tavern</a> · <span class="gold">125 g</span> ·
+        mesta po nivou gilde 4/4/4/5</div>
+    </div>
+  </div>
+  <p class="role">brz i pohlepan, beži kad je gužva; beži kad je 2+ protivnika u 110 px, osim ako je tenk bliže od 150 px.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>85 <small>+7/nivo</small></dd></div><div><dt>Šteta</dt><dd>18 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 0,8 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>75</dd></div><div><dt>Pohlepa</dt><dd>1,7–2,5</dd></div><div><dt>Beži</dt><dd>ispod 45%–60% HP</dd></div><div><dt>Obuka</dt><dd>12 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Quick Escape</b> <span class="muted">Kad beži, trči ×1,6 brže (inače ×1,35).</span></span></li><li><span class="lv">Lv5</span><span><b>Sneak Attack</b> <span class="muted">Protiv protivnika koji se već bori sa drugim herojem nanosi +4 štete za svaka 2 nivoa heroja.</span></span></li><li><span class="lv">Lv7</span><span><b>Slippery</b> <span class="muted">50% šanse da izbegne udarac protivnika iz talasa koji napada grad.</span></span></li><li><span class="lv">Lv9</span><span><b>Elusive</b> <span class="muted">15% šanse da izbegne bilo koji udarac.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Reliable Talent</b> <span class="muted">+30% štete (trajno); napada ×1,2 brže.</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Evasion</b> <span class="muted">+15% šanse da izbegne udarac; +2 oklopa (svaki primljeni udarac manji za 2).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Assassinate</b> <span class="muted">Sneak Attack nanosi ×2.</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Shadow Strike</b> <span class="muted">+50% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Stroke of Luck</b> <span class="muted">Napada ×1,6 brže.</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>Backstab</b> <span class="muted">25% šanse da udarac nanese ×3 štete.</span></span></li><li><span class="lv">gilda Lv3</span><span><b>Vanish</b> <span class="muted">Kad bi pao ispod 25% HP, nestaje u senci na 5 s i povlači se na odmor; jednom u 30 s.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Shadow Guild</b> <span class="muted">+25% štete; +10% šanse da izbegne udarac.</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Rusty Dagger, Leather Hood</div>
+</article>
+<article class="card hero" id="h-ranger">
+  <div class="card-head">
+    <img class="portrait" src="img/p_ranger.png" alt="Ranger" width="96" height="104">
+    <div class="head-text">
+      <h3>Ranger</h3>
+      <div class="chips"><span class="chip c-med">srednji</span>
+        <span class="chip c-role">strelac</span></div>
+      <p class="desc">Cautious archer: keeps its distance, picks easy targets, loves exploring.</p>
+      <div class="sub"><a href="#b-guild_ranger">Rangers&#x27; Guild</a> · <span class="gold">145 g</span> ·
+        mesta po nivou gilde 3/3/4/5</div>
+    </div>
+  </div>
+  <p class="role">napada iz daljine, čeka tenka; izviđa sam od sebe: kad nema nagradu ni posao, ima bar 80% HP i nije u toku napad na grad, ide do ivice magle najviše 1200 + 300 px po nivou od zamka, u zone do tier-a 1 + nivo/3, i drži se bar 500 px od poznatih brlogova; novu tačku bira kad stigne ili posle 25 s, a vraća se kad HP padne ispod 60% ili krene napad. Za svako polje magle (32 px) koje sam otkrije dobija 0,06 XP: srednja zona (~2500 polja) donese oko 150 XP, koliko i jedan brlog (150 XP); uzmiče kad mu protivnik izbliza priđe na 45 px; puca iz daljine (domet 90).</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>90 <small>+8/nivo</small></dd></div><div><dt>Šteta</dt><dd>11 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 1,3 s</dd></div><div><dt>Domet</dt><dd>90 px</dd></div><div><dt>Brzina</dt><dd>70</dd></div><div><dt>Pohlepa</dt><dd>0,8–1,2</dd></div><div><dt>Beži</dt><dd>ispod 35%–50% HP</dd></div><div><dt>Obuka</dt><dd>14 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Steady Aim</b> <span class="muted">Puca 20 px dalje.</span></span></li><li><span class="lv">Lv5</span><span><b>Double Shot</b> <span class="muted">Puca ×1,65 brže.</span></span></li><li><span class="lv">Lv7</span><span><b>Camouflage</b> <span class="muted">15% šanse da izbegne udarac izbliza.</span></span></li><li><span class="lv">Lv9</span><span><b>Deadeye</b> <span class="muted">20% šanse da hitac nanese ×2 štete.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Multishot</b> <span class="muted">Uz svaki hitac ispaljuje još 1 na drugog protivnika u dometu.</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Hunter&#x27;s Hide</b> <span class="muted">+3 oklopa (svaki primljeni udarac manji za 3); +15% max HP (trajno).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Quick Draw</b> <span class="muted">Napada ×1,4 brže.</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Slayer</b> <span class="muted">+30% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Foe Slayer</b> <span class="muted">Uz svaki hitac ispaljuje još 1 na drugog protivnika u dometu; +10% štete (trajno).</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>Eagle Eye</b> <span class="muted">+30 px dometa; +70 px vidokruga u magli.</span></span></li><li><span class="lv">gilda Lv3</span><span><b>Volley</b> <span class="muted">Gađa do 3 protivnika odjednom.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Hawkeye</b> <span class="muted">+20% štete; uz svaki hitac ispaljuje još 1 strelu na drugog protivnika u dometu.</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Hunting Bow, Travel Cloak</div>
+</article>
+<article class="card hero" id="h-monk">
+  <div class="card-head">
+    <img class="portrait" src="img/p_monk.png" alt="Monk" width="96" height="104">
+    <div class="head-text">
+      <h3>Monk</h3>
+      <div class="chips"><span class="chip c-med">srednji</span>
+        <span class="chip c-role"></span></div>
+      <p class="desc">Takes no gold. Defends the town and goes along with heroes on a bounty, soothing them with its aura.</p>
+      <div class="sub"><a href="#b-monastery">Monastery</a> · <span class="gold">130 g</span> ·
+        mesta po nivou gilde 3/3/4/5</div>
+    </div>
+  </div>
+  <p class="role">; sveta šteta: ×1,5 protiv nemrtvih; aura: 1 HP/s herojima u 70 px; čuva grad, ne uzima bounty-je; ne uzima zlato, nagrade idu u riznicu.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>100 <small>+9/nivo</small></dd></div><div><dt>Šteta</dt><dd>11 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 0,7 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>66</dd></div><div><dt>Pohlepa</dt><dd>ne lovi nagrade</dd></div><div><dt>Beži</dt><dd>ispod 30%–40% HP</dd></div><div><dt>Obuka</dt><dd>14 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Calm</b> <span class="muted">+10% šanse da izbegne udarac.</span></span></li><li><span class="lv">Lv5</span><span><b>Palm Strike</b> <span class="muted">+20% štete (trajno).</span></span></li><li><span class="lv">Lv7</span><span><b>Inner Fire</b> <span class="muted">Aura leči +1 HP/s.</span></span></li><li><span class="lv">Lv9</span><span><b>Ascetic</b> <span class="muted">+1 oklopa (svaki primljeni udarac manji za 1); +5% šanse da izbegne udarac.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Flurry of Blows</b> <span class="muted">Napada ×1,25 brže.</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Diamond Body</b> <span class="muted">+1 oklopa (svaki primljeni udarac manji za 1); +15% max HP (trajno).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Quivering Palm</b> <span class="muted">+15% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Perfect Self</b> <span class="muted">+20% max HP (trajno); aura leči +2 HP/s.</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Enlightened</b> <span class="muted">Napada ×1,15 brže.</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>Meditation</b> <span class="muted">Aura leči +1 HP/s.</span></span></li><li><span class="lv">gilda Lv3</span><span><b>Iron Fist</b> <span class="muted">+20% štete.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Grandmaster</b> <span class="muted">+20% štete; aura leči +2 HP/s.</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Bare Fists, Habit</div>
+</article>
+<article class="card hero" id="h-priestess">
+  <div class="card-head">
+    <img class="portrait" src="img/p_priestess.png" alt="Priestess" width="96" height="104">
+    <div class="head-text">
+      <h3>Priestess</h3>
+      <div class="chips"><span class="chip c-med">srednji</span>
+        <span class="chip c-role">podrška</span></div>
+      <p class="desc">Healer: follows your wounded heroes and mends them; hunts no rewards of her own.</p>
+      <div class="sub"><a href="#b-monastery">Monastery</a> · <span class="gold">150 g</span> ·
+        mesta po nivou gilde 3/3/4/5</div>
+    </div>
+  </div>
+  <p class="role">podrška i lečenje; prati ranjene heroje do 700 px i dobija 25% nagrade za ubistvo izlečenog heroja; puca iz daljine (domet 90); sveta šteta: ×1,5 protiv nemrtvih; leči najranjenijeg heroja u 90 px za 15 HP (+1,5/nivo) svake 2 s; ne lovi nagrade: prati ranjene i deli njihov plen.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>80 <small>+7/nivo</small></dd></div><div><dt>Šteta</dt><dd>6 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 1,5 s</dd></div><div><dt>Domet</dt><dd>90 px</dd></div><div><dt>Brzina</dt><dd>58</dd></div><div><dt>Pohlepa</dt><dd>ne lovi nagrade</dd></div><div><dt>Beži</dt><dd>ispod 40%–50% HP</dd></div><div><dt>Obuka</dt><dd>16 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Mend</b> <span class="muted">Kad leči drugog, i sama se leči za 50% tog iznosa.</span></span></li><li><span class="lv">Lv5</span><span><b>Prayer of Healing</b> <span class="muted">Isceljenje pogađa i sve heroje u 80 px od pacijenta (za 60% iznosa).</span></span></li><li><span class="lv">Lv7</span><span><b>Blessed Hands</b> <span class="muted">Leči ×1,3 više.</span></span></li><li><span class="lv">Lv9</span><span><b>Martyr</b> <span class="muted">Kad heroj u njenoj blizini (220 px) primi smrtni udarac, ostaje živ sa 30% HP; jednom u 60 s.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Divine Light</b> <span class="muted">Leči ×1,6 više; +25% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Sanctuary</b> <span class="muted">+2 oklopa (svaki primljeni udarac manji za 2).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Mass Prayer</b> <span class="muted">Isceljenje pogađa i sve heroje u 160 px od pacijenta (za 60% iznosa).</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Resurrection</b> <span class="muted">Kad heroj u njenoj blizini (220 px) primi smrtni udarac, ostaje živ sa 30% HP; jednom u 30 s.</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Saint</b> <span class="muted">Leči ×1,6 više; +10% max HP (trajno).</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>Blessed Hands</b> <span class="muted">Leči ×1,25 više.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Sainthood</b> <span class="muted">Leči ×1,4 više; +2 oklopa (svaki primljeni udarac manji za 2).</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Oak Staff, Linen Robe</div>
+</article>
+<article class="card hero" id="h-knight">
+  <div class="card-head">
+    <img class="portrait" src="img/p_knight.png" alt="Knight" width="96" height="104">
+    <div class="head-text">
+      <h3>Knight</h3>
+      <div class="chips"><span class="chip c-strong">jak</span>
+        <span class="chip c-role">tenk</span></div>
+      <p class="desc">Mounted elite: charges into battle, defends your town, too proud for loot gold.</p>
+      <div class="sub"><a href="#b-guild_knight">Knights&#x27; Hall</a> · <span class="gold">250 g</span> ·
+        mesta po nivou gilde 1/2/2/3</div>
+    </div>
+  </div>
+  <p class="role">tenk: ide prvi, privlači udarce; protivnici ga biraju za metu ×1,6 radije; juriš: prvi udarac posle zaleta ×2; brani grad od napada; ne kupi zlato sa zemlje.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>160 <small>+12/nivo</small></dd></div><div><dt>Šteta</dt><dd>16 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 1,1 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>85</dd></div><div><dt>Pohlepa</dt><dd>0,8–1,1</dd></div><div><dt>Beži</dt><dd>ispod 25%–35% HP</dd></div><div><dt>Obuka</dt><dd>26 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Rally</b> <span class="muted">Heroji u 100 px od njega udaraju 10% jače.</span></span></li><li><span class="lv">Lv5</span><span><b>Extra Attack</b> <span class="muted">Napada ×1,4 brže.</span></span></li><li><span class="lv">Lv7</span><span><b>Bulwark</b> <span class="muted">+3 oklopa (svaki primljeni udarac manji za 3).</span></span></li><li><span class="lv">Lv9</span><span><b>Vanguard</b> <span class="muted">+20% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Ride Down</b> <span class="muted">Juriš nanosi još +0,5 × štete; napada ×1,2 brže.</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Shield of Faith</b> <span class="muted">+2 oklopa (svaki primljeni udarac manji za 2); +15% max HP (trajno).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Lance Master</b> <span class="muted">Juriš nanosi još +0,5 × štete; +15% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Paladin&#x27;s Oath</b> <span class="muted">+20% max HP (trajno); +25% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Exalted</b> <span class="muted">Napada ×1,25 brže.</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>Lance</b> <span class="muted">Juriš nanosi još +0,5 × štete.</span></span></li><li><span class="lv">gilda Lv3</span><span><b>Plate Barding</b> <span class="muted">+3 oklopa (svaki primljeni udarac manji za 3).</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Order of the Banner</b> <span class="muted">+20% štete; +3 oklopa (svaki primljeni udarac manji za 3).</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Lance, Mail Hauberk</div>
+</article>
+<article class="card hero" id="h-berserker">
+  <div class="card-head">
+    <img class="portrait" src="img/p_berserker.png" alt="Berserker" width="96" height="104">
+    <div class="head-text">
+      <h3>Berserker</h3>
+      <div class="chips"><span class="chip c-strong">jak</span>
+        <span class="chip c-role">tenk</span></div>
+      <p class="desc">Never retreats and hits harder the more it bleeds. The boss killer.</p>
+      <div class="sub"><a href="#b-guild_berserker">Berserker Lodge</a> · <span class="gold">220 g</span> ·
+        mesta po nivou gilde 1/2/2/3</div>
+    </div>
+  </div>
+  <p class="role">tenk: ide prvi, privlači udarce; protivnici ga biraju za metu ×1,6 radije; bes: do +100% štete što je ranjeniji; nikad ne beži.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>150 <small>+13/nivo</small></dd></div><div><dt>Šteta</dt><dd>20 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 1 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>62</dd></div><div><dt>Pohlepa</dt><dd>1–1,4</dd></div><div><dt>Beži</dt><dd>nikad</dd></div><div><dt>Obuka</dt><dd>22 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Thick Hide</b> <span class="muted">+15% max HP (trajno).</span></span></li><li><span class="lv">Lv5</span><span><b>Frenzy</b> <span class="muted">Napada ×1,5 brže.</span></span></li><li><span class="lv">Lv7</span><span><b>Bloodlust</b> <span class="muted">Svako ubistvo mu vraća 10% max HP.</span></span></li><li><span class="lv">Lv9</span><span><b>Undying</b> <span class="muted">Jednom po borbi preživi smrtni udarac sa 1 HP.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Rampage</b> <span class="muted">Napada ×1,3 brže; +20% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Iron Skin</b> <span class="muted">+3 oklopa (svaki primljeni udarac manji za 3).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Whirlwind</b> <span class="muted">Svaki udarac pogađa i do 3 protivnika u 40 px od mete za 60% štete.</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Titan</b> <span class="muted">+25% max HP (trajno); +30% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Avatar of War</b> <span class="muted">Napada ×1,25 brže; bes raste 50% brže.</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv2</span><span><b>War Cry</b> <span class="muted">+15% štete.</span></span></li><li><span class="lv">gilda Lv3</span><span><b>Blood Rage</b> <span class="muted">Bes raste 50% brže.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Blood Oath</b> <span class="muted">+15% štete; svako ubistvo mu vraća 10% max HP.</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Great Axe, Bear Pelt</div>
+</article>
+<article class="card hero" id="h-mage">
+  <div class="card-head">
+    <img class="portrait" src="img/p_mage.png" alt="Mage" width="96" height="104">
+    <div class="head-text">
+      <h3>Mage</h3>
+      <div class="chips"><span class="chip c-strong">jak</span>
+        <span class="chip c-role">strelac</span></div>
+      <p class="desc">Fragile caster: fire bolts burn groups and ignore physical resistance (wraiths!).</p>
+      <div class="sub"><a href="#b-wizard_tower">Wizard Tower</a> · <span class="gold">230 g</span> ·
+        mesta po nivou gilde 1/2/2/3</div>
+    </div>
+  </div>
+  <p class="role">napada iz daljine, čeka tenka; puca iz daljine (domet 110); šteta po površini (40 px); magija: ignoriše fizičku otpornost.</p>
+  
+  <dl class="stats"><div><dt>HP</dt><dd>70 <small>+6/nivo</small></dd></div><div><dt>Šteta</dt><dd>16 <small>+1/nivo do Lv10</small></dd></div><div><dt>Udarac</dt><dd>svake 1,8 s</dd></div><div><dt>Domet</dt><dd>110 px</dd></div><div><dt>Brzina</dt><dd>55</dd></div><div><dt>Pohlepa</dt><dd>1,3–2</dd></div><div><dt>Beži</dt><dd>ispod 40%–55% HP</dd></div><div><dt>Obuka</dt><dd>24 s</dd></div></dl>
+  <details open><summary>Osobine po nivoima</summary><ul class="levels"><li><span class="lv">Lv3</span><span><b>Spark</b> <span class="muted">Uz svaki hitac ispaljuje još 1 na drugog protivnika u dometu.</span></span></li><li><span class="lv">Lv5</span><span><b>Arcane Reach</b> <span class="muted">+20 px dometa; +25% štete (trajno).</span></span></li><li><span class="lv">Lv7</span><span><b>Mana Shield</b> <span class="muted">+3 oklopa (svaki primljeni udarac manji za 3).</span></span></li><li><span class="lv">Lv9</span><span><b>Meteor</b> <span class="muted">Svaki 5. hitac je meteor: ×3 štete i ×2 veća površina.</span></span></li><li class="epic"><span class="lv">Lv11</span><span><b>Fireball</b> <span class="muted">+30 px površine vatre; +25% štete (trajno).</span></span></li><li class="epic"><span class="lv">Lv13</span><span><b>Arcane Armor</b> <span class="muted">+4 oklopa (svaki primljeni udarac manji za 4); +15% max HP (trajno).</span></span></li><li class="epic"><span class="lv">Lv15</span><span><b>Chain Fire</b> <span class="muted">Uz svaki hitac ispaljuje još 1 na drugog protivnika u dometu.</span></span></li><li class="epic"><span class="lv">Lv17</span><span><b>Inferno</b> <span class="muted">+30% štete (trajno); +20 px površine vatre.</span></span></li><li class="epic"><span class="lv">Lv20</span><span><b>Archmage</b> <span class="muted">Napada ×1,3 brže; svaki 3. hitac je meteor: ×3 štete i ×2 veća površina.</span></span></li></ul></details>
+  <details><summary>Sposobnosti od gilde</summary><ul class="levels"><li><span class="lv">gilda Lv3</span><span><b>Fire Mastery</b> <span class="muted">+15 px površine vatre; +10% štete.</span></span></li><li><span class="lv">gilda Lv4</span><span><b>Circle of Archmagi</b> <span class="muted">+25% štete; svaki 4. hitac je meteor: ×3 štete i ×2 veća površina.</span></span></li></ul></details>
+  <div class="sub">Početna oprema: Ash Wand, Wool Robe</div>
+</article></div>
+  
+  <div class="two">
+    <div class="panel"><h3>Oprema (Blacksmith)</h3><p class="muted small">Heroj kupuje svojim zlatom kad kovačnica i on dostignu nivo. Oružje i oklop posebno; novi nivo zamenjuje stari.</p>
+      <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Oružje</th><th>Oklop</th><th>Cena</th><th>Kovačnica</th><th>Heroj</th></tr></thead><tbody><tr><td>1</td><td>Iron Sword <span class='muted'>+3 štete</span></td><td>Leather Armor <span class='muted'>+15 HP</span></td><td class='num'>40 g</td><td class='num'>Lv1</td><td class='num'>Lv1</td></tr><tr><td>2</td><td>Steel Sword <span class='muted'>+6 štete</span></td><td>Chain Mail <span class='muted'>+35 HP</span></td><td class='num'>100 g</td><td class='num'>Lv1</td><td class='num'>Lv3</td></tr><tr><td>3</td><td>Runed Blade <span class='muted'>+10 štete</span></td><td>Plate Armor <span class='muted'>+60 HP</span></td><td class='num'>250 g</td><td class='num'>Lv2</td><td class='num'>Lv5</td></tr><tr><td>4</td><td>Masterwork Blade <span class='muted'>+16 štete</span></td><td>Masterwork Plate <span class='muted'>+110 HP</span></td><td class='num'>600 g</td><td class='num'>Lv2</td><td class='num'>Lv8</td></tr><tr><td>5</td><td>Dragonsteel Blade <span class='muted'>+26 štete</span></td><td>Dragonscale Mail <span class='muted'>+200 HP</span></td><td class='num'>1500 g</td><td class='num'>Lv3</td><td class='num'>Lv12</td></tr><tr><td>6</td><td>Kingsbane <span class='muted'>+40 štete</span></td><td>Aegis of Kings <span class='muted'>+350 HP</span></td><td class='num'>3500 g</td><td class='num'>Lv3</td><td class='num'>Lv16</td></tr></tbody></table></div></div>
+    <div class="panel"><h3>Usluge i potrošna roba</h3><p class="muted small">Heroji kupuju sami kad imaju dovoljno zlata; kraljevstvo uzima porez.</p>
+      <div class="tbl"><table class="lv"><thead><tr><th>Usluga</th><th>Gde</th><th>Efekat</th><th>Cena</th></tr></thead><tbody><tr><td>Elixir of Strength</td><td>Marketplace Lv2+</td><td>+25% štete, 120 s</td><td class='num'>30 + 6×nivo</td></tr><tr><td>Warding Draught</td><td>Marketplace Lv3+</td><td>+3 oklopa, 120 s</td><td class='num'>30 + 6×nivo</td></tr><tr><td>Fine Luxuries</td><td>Marketplace Lv1+</td><td>+5% štete, 300 s · samo pohlepni</td><td class='num'>60 + 15×nivo</td></tr><tr><td>Monastery Blessing</td><td>Monastery Lv1+</td><td>−15% primljene štete, 180 s</td><td class='num'>25 + 8×nivo</td></tr><tr><td>Guild Training</td><td>svaka gilda (svoja) Lv1+</td><td>25 XP × nivo, jednom u 240 s</td><td class='num'>40 + 20×nivo</td></tr><tr><td>Tavern Feast</td><td>Tavern Lv1+</td><td>puno lečenje, +10% štete, 120 s</td><td class='num'>20 + 5×nivo</td></tr></tbody></table></div></div>
+  </div>
+</section>
+
+<section id="protivnici" class="sec">
+  <h2>Protivnici</h2>
+  <div class="rules">
+    <h3>Nivoi protivnika</h3>
+    <div class="rule"><b>Do Lv10</b>Svaki nivo dodaje 30% osnovnog HP-a, 25% štete i 50% nagrade.</div>
+    <div class="rule"><b>Od Lv11 (random mape)</b>HP ×1,2 i šteta ×1,17 po nivou, +0,6 oklopa po nivou.</div>
+    <div class="rule"><b>Rast brloga</b>Brlogovi s vremenom podižu nivo protivnika (granica po mapi). Talasi rastu i po nivou.</div>
+  </div>
+  <h3 class="group">Slabi</h3><div class="cards">
+<article class="card enemy t-weak" id="e-wolf">
+  <div class="card-head">
+    <img class="portrait" src="img/p_wolf.png" alt="Wolf" width="96" height="104">
+    <div class="head-text">
+      <h3>Wolf</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Fast hunters that roam in packs.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>45</dd></div><div><dt>Šteta</dt><dd>7</dd></div><div><dt>Udarac</dt><dd>0,9 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>70</dd></div><div><dt>Zlato</dt><dd>11</dd></div></dl>
+  <ul class="abil"><li>Bira ranjene heroje: što je heroj ranjeniji, to ga radije napada.</li></ul>
+  
+  
+  <div class="sub">Mape: Green Valley, Howling Hills, Thornwood, Troll Bridge, Wolfvale, Stonebridge, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-bandit">
+  <div class="card-head">
+    <img class="portrait" src="img/p_bandit.png" alt="Bandit" width="96" height="104">
+    <div class="head-text">
+      <h3>Bandit</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Hunts your heroes and steals their gold. Kill it to get the loot back.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>80</dd></div><div><dt>Šteta</dt><dd>8</dd></div><div><dt>Udarac</dt><dd>1,1 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>55</dd></div><div><dt>Zlato</dt><dd>18</dd></div></dl>
+  <ul class="abil"><li>Krađa: svaki udarac uzima heroju do 8 zlata. Ko ga ubije, dobija ukradeno zlato; ako ga niko od heroja ne ubije, zlato se vraća u riznicu.</li><li>Lovac na heroje: primećuje ih na duplo većoj udaljenosti i van talasa bira heroje pre zgrada.</li><li>Bira heroje koji nose zlato.</li><li>Radije napada radnike.</li></ul>
+  
+  
+  <div class="sub">Mape: Thornwood, Troll Bridge, Stonebridge, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-skeleton">
+  <div class="card-head">
+    <img class="portrait" src="img/p_skeleton.png" alt="Skeleton" width="96" height="104">
+    <div class="head-text">
+      <h3>Skeleton</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Relentless undead warriors risen from old graves.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>85</dd></div><div><dt>Šteta</dt><dd>11</dd></div><div><dt>Udarac</dt><dd>1,2 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>40</dd></div><div><dt>Zlato</dt><dd>18</dd></div></dl>
+  <ul class="abil"><li>Nemrtav: sveta šteta (Monk, Priestess) ga pogađa ×1,5 jače.</li><li>Oklop 1: svaki udarac heroja je manji za 1 (uvek prolazi bar 10% udarca).</li></ul>
+  
+  
+  <div class="sub">Mape: Gallows Hill, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-wraith">
+  <div class="card-head">
+    <img class="portrait" src="img/p_wraith.png" alt="Wraith" width="96" height="104">
+    <div class="head-text">
+      <h3>Wraith</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">A floating ghost that hurls teal bolts; its magic ignores armor and shields.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>100</dd></div><div><dt>Šteta</dt><dd>12</dd></div><div><dt>Udarac</dt><dd>1,6 s</dd></div><div><dt>Domet</dt><dd>90 px</dd></div><div><dt>Brzina</dt><dd>60</dd></div><div><dt>Zlato</dt><dd>30</dd></div></dl>
+  <ul class="abil"><li>Nemrtav: sveta šteta (Monk, Priestess) ga pogađa ×1,5 jače.</li><li>Probija odbranu: njegovi udarci ignorišu oklop heroja, Shield Wall i Tough as Iron.</li><li>Lovac na heroje: primećuje ih na duplo većoj udaljenosti i van talasa bira heroje pre zgrada.</li><li>Otpornost: prima 25% manje fizičke štete. Magija (Mage) i sveta šteta (Monk, Priestess) ga pogađaju punom snagom.</li><li>Napada iz daljine (domet 90 px); dok puca, otkriva se kroz maglu.</li><li>Radije napada heroje sa fizičkom štetom nego Mage, Monk i Priestess.</li></ul>
+  
+  
+  <div class="sub">Mape: Gallows Hill, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-ghoul">
+  <div class="card-head">
+    <img class="portrait" src="img/p_ghoul.png" alt="Ghoul" width="96" height="104">
+    <div class="head-text">
+      <h3>Ghoul</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Fast, hungry undead that heal from every bite.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>70</dd></div><div><dt>Šteta</dt><dd>9</dd></div><div><dt>Udarac</dt><dd>0,8 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>75</dd></div><div><dt>Zlato</dt><dd>16</dd></div></dl>
+  <ul class="abil"><li>Nemrtav: sveta šteta (Monk, Priestess) ga pogađa ×1,5 jače.</li><li>Pije krv: svakim udarcem izbliza se leči za 30% nanete štete.</li><li>Bira ranjene heroje: što je heroj ranjeniji, to ga radije napada.</li></ul>
+  
+  
+  <div class="sub">Mape: Gallows Hill, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-bandit_archer">
+  <div class="card-head">
+    <img class="portrait" src="img/p_bandit_archer.png" alt="Bandit Archer" width="96" height="104">
+    <div class="head-text">
+      <h3>Bandit Archer</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Shoots your heroes from behind the bandits.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>60</dd></div><div><dt>Šteta</dt><dd>7</dd></div><div><dt>Udarac</dt><dd>1,4 s</dd></div><div><dt>Domet</dt><dd>100 px</dd></div><div><dt>Brzina</dt><dd>55</dd></div><div><dt>Zlato</dt><dd>18</dd></div></dl>
+  <ul class="abil"><li>Napada iz daljine (domet 100 px); dok puca, otkriva se kroz maglu.</li><li>Lovac na heroje: primećuje ih na duplo većoj udaljenosti i van talasa bira heroje pre zgrada.</li><li>Bira heroje koji nose zlato.</li></ul>
+  
+  
+  <div class="sub">Mape: Thornwood, Troll Bridge, Stonebridge, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-forest_spirit">
+  <div class="card-head">
+    <img class="portrait" src="img/p_forest_spirit.png" alt="Forest Spirit" width="96" height="104">
+    <div class="head-text">
+      <h3>Forest Spirit</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Hidden among the trees until you are close; its spirit bolts ignore armor.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>100</dd></div><div><dt>Šteta</dt><dd>10</dd></div><div><dt>Udarac</dt><dd>1,6 s</dd></div><div><dt>Domet</dt><dd>100 px</dd></div><div><dt>Brzina</dt><dd>50</dd></div><div><dt>Zlato</dt><dd>28</dd></div></dl>
+  <ul class="abil"><li>Napada iz daljine (domet 100 px); dok puca, otkriva se kroz maglu.</li><li>Probija odbranu: njegovi udarci ignorišu oklop heroja, Shield Wall i Tough as Iron.</li><li>Skriven: nevidljiv je i ne može da se napadne dok mu neki heroj ne priđe na manje od 90 px.</li></ul>
+  
+  
+  <div class="sub">Mape: Thornwood, Wolfvale, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-bog_hag">
+  <div class="card-head">
+    <img class="portrait" src="img/p_bog_hag.png" alt="Bog Hag" width="96" height="104">
+    <div class="head-text">
+      <h3>Bog Hag</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Curses heroes (they take 20% more damage) and mends the swamp&#x27;s creatures.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>95</dd></div><div><dt>Šteta</dt><dd>10</dd></div><div><dt>Udarac</dt><dd>1,6 s</dd></div><div><dt>Domet</dt><dd>100 px</dd></div><div><dt>Brzina</dt><dd>45</dd></div><div><dt>Zlato</dt><dd>30</dd></div></dl>
+  <ul class="abil"><li>Napada iz daljine (domet 100 px); dok puca, otkriva se kroz maglu.</li><li>Kletva: pogođeni heroj 6 s prima 20% više štete od svih.</li><li>Leči svoje: svake 3 s vraća 10 HP svim ranjenim protivnicima u krugu od 120 px.</li></ul>
+  
+  
+  <div class="sub">Mape: Gallows Hill, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-weak" id="e-giant_leech">
+  <div class="card-head">
+    <img class="portrait" src="img/p_giant_leech.png" alt="Giant Leech" width="96" height="104">
+    <div class="head-text">
+      <h3>Giant Leech</h3>
+      <div class="chips"><span class="chip c-weak">slab</span></div>
+      <p class="desc">Latches on and drains blood for a while after every bite.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>75</dd></div><div><dt>Šteta</dt><dd>6</dd></div><div><dt>Udarac</dt><dd>0,8 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>50</dd></div><div><dt>Zlato</dt><dd>14</dd></div></dl>
+  <ul class="abil"><li>Otrov: posle pogotka meta gubi još 3 HP u sekundi tokom 5 s.</li></ul>
+  
+  
+  <div class="sub">Mape: Wolfvale, King&#x27;s Rest</div>
+</article></div><h3 class="group">Srednji</h3><div class="cards">
+<article class="card enemy t-medium" id="e-dire_wolf">
+  <div class="card-head">
+    <img class="portrait" src="img/p_dire_wolf.png" alt="Dire Wolf" width="96" height="104">
+    <div class="head-text">
+      <h3>Dire Wolf</h3>
+      <div class="chips"><span class="chip c-med">srednji</span></div>
+      <p class="desc">A huge pack leader: wolves near it bite harder.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>140</dd></div><div><dt>Šteta</dt><dd>12</dd></div><div><dt>Udarac</dt><dd>1 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>72</dd></div><div><dt>Zlato</dt><dd>35</dd></div></dl>
+  <ul class="abil"><li>Vođa čopora: dok je živ, Wolves u krugu od 120 px grizu 20% jače.</li><li>Bira ranjene heroje: što je heroj ranjeniji, to ga radije napada.</li></ul>
+  
+  
+  <div class="sub">Mape: Green Valley, Howling Hills, Wolfvale, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-medium" id="e-wild_boar">
+  <div class="card-head">
+    <img class="portrait" src="img/p_wild_boar.png" alt="Wild Boar" width="96" height="104">
+    <div class="head-text">
+      <h3>Wild Boar</h3>
+      <div class="chips"><span class="chip c-med">srednji</span></div>
+      <p class="desc">Tough and stubborn: charges from a distance, and its first blow hits twice as hard.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>180</dd></div><div><dt>Šteta</dt><dd>15</dd></div><div><dt>Udarac</dt><dd>1,4 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>55</dd></div><div><dt>Zlato</dt><dd>32</dd></div></dl>
+  <ul class="abil"><li>Juriš: kad krene na metu udaljenu više od 70 px, trči ×1,8 brže, a prvi udarac posle zaleta nanosi ×2 štete.</li><li>Oklop 1: svaki udarac heroja je manji za 1 (uvek prolazi bar 10% udarca).</li></ul>
+  
+  
+  <div class="sub">Mape: Howling Hills, Thornwood, Wolfvale, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-medium" id="e-drowner">
+  <div class="card-head">
+    <img class="portrait" src="img/p_drowner.png" alt="Drowner" width="96" height="104">
+    <div class="head-text">
+      <h3>Drowner</h3>
+      <div class="chips"><span class="chip c-med">srednji</span></div>
+      <p class="desc">Crawls out of the water and drags heroes in, slowing them.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>125</dd></div><div><dt>Šteta</dt><dd>12</dd></div><div><dt>Udarac</dt><dd>1,2 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>45</dd></div><div><dt>Zlato</dt><dd>24</dd></div></dl>
+  <ul class="abil"><li>Privlačenje: pogodak povlači heroja 40 px ka njemu i izvlači ga iz grupe.</li><li>Usporavanje: pogođeni heroj se 2 s kreće brzinom ×0,6.</li></ul>
+  
+  
+  <div class="sub">Mape: Wolfvale, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-medium" id="e-toad">
+  <div class="card-head">
+    <img class="portrait" src="img/p_toad.png" alt="Giant Toad" width="96" height="104">
+    <div class="head-text">
+      <h3>Giant Toad</h3>
+      <div class="chips"><span class="chip c-med">srednji</span></div>
+      <p class="desc">Its tongue pulls heroes out of their group, and its slime poisons.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>135</dd></div><div><dt>Šteta</dt><dd>9</dd></div><div><dt>Udarac</dt><dd>1,4 s</dd></div><div><dt>Domet</dt><dd>80 px</dd></div><div><dt>Brzina</dt><dd>45</dd></div><div><dt>Zlato</dt><dd>24</dd></div></dl>
+  <ul class="abil"><li>Napada iz daljine (domet 80 px); dok puca, otkriva se kroz maglu.</li><li>Privlačenje: pogodak povlači heroja 50 px ka njemu i izvlači ga iz grupe.</li><li>Otrov: posle pogotka meta gubi još 2 HP u sekundi tokom 4 s.</li></ul>
+  
+  
+  <div class="sub">Mape: Wolfvale, King&#x27;s Rest</div>
+</article></div><h3 class="group">Jaki</h3><div class="cards">
+<article class="card enemy t-strong" id="e-cave_troll">
+  <div class="card-head">
+    <img class="portrait" src="img/p_cave_troll.png" alt="Cave Troll" width="96" height="104">
+    <div class="head-text">
+      <h3>Cave Troll</h3>
+      <div class="chips"><span class="chip c-strong">jak</span></div>
+      <p class="desc">Huge and slow, and its wounds close by themselves.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>300</dd></div><div><dt>Šteta</dt><dd>18</dd></div><div><dt>Udarac</dt><dd>1,5 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>40</dd></div><div><dt>Zlato</dt><dd>55</dd></div></dl>
+  <ul class="abil"><li>Regeneracija: stalno vraća 5 HP u sekundi, i usred borbe.</li><li>Oklop 3: svaki udarac heroja je manji za 3 (uvek prolazi bar 10% udarca).</li><li>Radije napada zgrade nego heroje.</li><li>Posebno cilja kule.</li></ul>
+  
+  
+  <div class="sub">Mape: Troll Bridge, Stonebridge, King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-strong" id="e-wyvern">
+  <div class="card-head">
+    <img class="portrait" src="img/p_wyvern.png" alt="Wyvern" width="96" height="104">
+    <div class="head-text">
+      <h3>Wyvern</h3>
+      <div class="chips"><span class="chip c-strong">jak</span></div>
+      <p class="desc">Flies over walls and rivers to burn your buildings. Arrows, magic and towers bring it down.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP</dt><dd>220</dd></div><div><dt>Šteta</dt><dd>16</dd></div><div><dt>Udarac</dt><dd>1,2 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>85</dd></div><div><dt>Zlato</dt><dd>60</dd></div></dl>
+  <ul class="abil"><li>Leti preko reka i zidova. Udarci izbliza mu nanose samo 60% štete, osim u prvih 0,8 s posle njegovog ugriza; strele, magija i kule ga pogađaju normalno.</li><li>Radije napada zgrade nego heroje.</li></ul>
+  
+  
+  <div class="sub">Mape: Troll Bridge, Stonebridge, King&#x27;s Rest</div>
+</article></div><h3 class="group">Bossovi (samo kroz događaje na mapi)</h3><div class="cards">
+<article class="card enemy t-elite" id="e-wolf_king">
+  <div class="card-head">
+    <img class="portrait" src="img/p_wolf_king.png" alt="Wolf King" width="96" height="104">
+    <div class="head-text">
+      <h3>Wolf King</h3>
+      <div class="chips"><span class="chip c-boss">boss</span></div>
+      <p class="desc">The old king of the wolves. Wounded, it howls for its pack.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP (Lv1)</dt><dd>900</dd></div><div><dt>Šteta (Lv1)</dt><dd>22</dd></div><div><dt>Udarac</dt><dd>1,3 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>70</dd></div><div><dt>Zlato</dt><dd>300</dd></div></dl>
+  <ul class="abil"><li>Boss: čuva svoj brlog. Bori se do 350 px od njega, juri najdalje ×1,5 toga, pa se vraća i usput leči 25% max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.</li><li>Najviše 6 prizvanih slugu živih odjednom.</li><li>Između dve faze prođe najmanje 10 s.</li><li>Bira ranjene heroje: što je heroj ranjeniji, to ga radije napada.</li></ul>
+  
+  <ul class="phases"><li>Na 66% HP priziva pored sebe 3× Wolf svog nivoa (koliko dozvoljava granica slugu).</li><li>Na 33% HP priziva pored sebe 3× Wolf svog nivoa (koliko dozvoljava granica slugu).</li></ul><p class="camp">U kampanji (Wolfvale): <b>Lv2, 1170 HP, 27,5 štete</b></p>
+  <div class="sub">Mape: Wolfvale</div>
+</article>
+<article class="card enemy t-elite" id="e-bandit_lord">
+  <div class="card-head">
+    <img class="portrait" src="img/p_bandit_lord.png" alt="Bandit Lord" width="96" height="104">
+    <div class="head-text">
+      <h3>Bandit Lord</h3>
+      <div class="chips"><span class="chip c-boss">boss</span></div>
+      <p class="desc">Master of the outlaws. Beaten halfway, he runs, and comes back with his band.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP (Lv1)</dt><dd>1300</dd></div><div><dt>Šteta (Lv1)</dt><dd>26</dd></div><div><dt>Udarac</dt><dd>1,4 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>60</dd></div><div><dt>Zlato</dt><dd>400</dd></div></dl>
+  <ul class="abil"><li>Boss: čuva svoj brlog. Bori se do 350 px od njega, juri najdalje ×1,5 toga, pa se vraća i usput leči 25% max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.</li><li>Krađa: svaki udarac uzima heroju do 20 zlata. Ko ga ubije, dobija ukradeno zlato; ako ga niko od heroja ne ubije, zlato se vraća u riznicu.</li><li>Bira heroje koji nose zlato.</li></ul>
+  
+  <ul class="phases"><li>Na 50% HP beži u brlog i tamo se leči 1% max HP u sekundi; posle 90 s izlazi i sam vodi napad na grad sa pratnjom (Bandit, Bandit, Bandit, Cave Troll, Cave Troll).</li></ul><p class="camp">U kampanji (Stonebridge): <b>Lv2, 1690 HP, 32,5 štete</b></p>
+  <div class="sub">Mape: Stonebridge</div>
+</article>
+<article class="card enemy t-elite" id="e-bone_abbot">
+  <div class="card-head">
+    <img class="portrait" src="img/p_bone_abbot.png" alt="Bone Abbot" width="96" height="104">
+    <div class="head-text">
+      <h3>Bone Abbot</h3>
+      <div class="chips"><span class="chip c-boss">boss</span></div>
+      <p class="desc">A dead abbot who raises the dead. Weapons barely hurt him: bring magic.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP (Lv1)</dt><dd>1100</dd></div><div><dt>Šteta (Lv1)</dt><dd>18</dd></div><div><dt>Udarac</dt><dd>1,5 s</dd></div><div><dt>Domet</dt><dd>90 px</dd></div><div><dt>Brzina</dt><dd>40</dd></div><div><dt>Zlato</dt><dd>400</dd></div></dl>
+  <ul class="abil"><li>Boss: čuva svoj brlog. Bori se do 350 px od njega, juri najdalje ×1,5 toga, pa se vraća i usput leči 25% max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.</li><li>Nemrtav: sveta šteta (Monk, Priestess) ga pogađa ×1,5 jače.</li><li>Napada iz daljine (domet 90 px); dok puca, otkriva se kroz maglu.</li><li>Probija odbranu: njegovi udarci ignorišu oklop heroja, Shield Wall i Tough as Iron.</li><li>Otpornost: prima 40% manje fizičke štete. Magija (Mage) i sveta šteta (Monk, Priestess) ga pogađaju punom snagom.</li><li>Najviše 6 prizvanih slugu živih odjednom.</li><li>Između dve faze prođe najmanje 15 s.</li></ul>
+  
+  <ul class="phases"><li>Na 75% HP priziva pored sebe 3× Skeleton svog nivoa (koliko dozvoljava granica slugu).</li><li>Na 50% HP priziva pored sebe 2× Skeleton, 2× Ghoul svog nivoa (koliko dozvoljava granica slugu).</li><li>Na 25% HP priziva pored sebe 2× Skeleton, 1× Wraith svog nivoa (koliko dozvoljava granica slugu).</li></ul><p class="camp">U kampanji (Gallows Hill): <b>Lv2, 1430 HP, 22,5 štete</b></p>
+  <div class="sub">Mape: Gallows Hill</div>
+</article>
+<article class="card enemy t-elite" id="e-bog_mother">
+  <div class="card-head">
+    <img class="portrait" src="img/p_bog_mother.png" alt="Bog Mother" width="96" height="104">
+    <div class="head-text">
+      <h3>Bog Mother</h3>
+      <div class="chips"><span class="chip c-boss">boss</span></div>
+      <p class="desc">The swamp&#x27;s ancient mother. Wounded, she births leeches, toads and drowners that guard her pool.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP (Lv1)</dt><dd>1200</dd></div><div><dt>Šteta (Lv1)</dt><dd>14</dd></div><div><dt>Udarac</dt><dd>1,7 s</dd></div><div><dt>Domet</dt><dd>blizina</dd></div><div><dt>Brzina</dt><dd>35</dd></div><div><dt>Zlato</dt><dd>500</dd></div></dl>
+  <ul class="abil"><li>Boss: čuva svoj brlog. Bori se do 350 px od njega, juri najdalje ×1,5 toga, pa se vraća i usput leči 25% max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.</li><li>Otrov: posle pogotka meta gubi još 2 HP u sekundi tokom 4 s.</li><li>Najviše 4 prizvanih slugu živih odjednom.</li><li>Između dve faze prođe najmanje 20 s.</li></ul>
+  
+  <ul class="phases"><li>Na 80% HP priziva pored sebe 2× Giant Leech svog nivoa (koliko dozvoljava granica slugu).</li><li>Na 60% HP priziva pored sebe 1× Giant Toad, 1× Bog Hag svog nivoa (koliko dozvoljava granica slugu).</li><li>Na 40% HP priziva pored sebe 1× Drowner, 1× Giant Leech svog nivoa (koliko dozvoljava granica slugu).</li><li>Na 20% HP priziva pored sebe 1× Giant Leech, 1× Drowner, 1× Bog Hag svog nivoa (koliko dozvoljava granica slugu).</li></ul><p class="camp">U kampanji (King&#x27;s Rest): <b>Lv3, 1920 HP, 21 štete</b></p>
+  <div class="sub">Mape: King&#x27;s Rest</div>
+</article>
+<article class="card enemy t-elite" id="e-three_headed_dragon">
+  <div class="card-head">
+    <img class="portrait" src="img/p_three_headed_dragon.png" alt="Three-Headed Dragon" width="96" height="104">
+    <div class="head-text">
+      <h3>Three-Headed Dragon</h3>
+      <div class="chips"><span class="chip c-boss">boss</span></div>
+      <p class="desc">Three heads, three fires. Each head that falls weakens its breath.</p>
+    </div>
+  </div>
+  <dl class="stats"><div><dt>HP (Lv1)</dt><dd>150</dd></div><div><dt>Šteta (Lv1)</dt><dd>6</dd></div><div><dt>Udarac</dt><dd>1,8 s</dd></div><div><dt>Domet</dt><dd>40 px</dd></div><div><dt>Brzina</dt><dd>70</dd></div><div><dt>Zlato</dt><dd>2000</dd></div></dl>
+  <ul class="abil"><li>Boss: čuva svoj brlog. Bori se do 350 px od njega, juri najdalje ×1,5 toga, pa se vraća i usput leči 25% max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.</li><li>Leti preko reka i zidova. Udarci izbliza mu nanose samo 50% štete, osim u prvih 0,6 s posle njegovog ugriza; strele, magija i kule ga pogađaju normalno.</li><li>Vatreni dah: svaki napad je kupa vatre do 120 px ispred njega koja pogađa sve heroje, radnike i zgrade u njoj.</li><li>Radije napada zgrade nego heroje.</li></ul>
+  
+  <ul class="phases"><li>Na 66% HP gubi glavu: šteta mu pada na ×0,75.</li><li>Na 33% HP gubi glavu: šteta mu pada na ×0,67.</li></ul><p class="camp">U kampanji (King&#x27;s Rest): <b>Lv8, 2400 HP, 28 štete</b></p>
+  <div class="sub">Mape: King&#x27;s Rest</div>
+</article></div>
+</section>
+
+<section id="zgrade" class="sec">
+  <h2>Zgrade</h2>
+  <div class="rules">
+    <h3>Pravila gradnje</h3>
+    <div class="rule"><b>Radnici</b>Zgrade grade, unapređuju i popravljaju samo radnici; mogu da se podele na više gradilišta. Vremena u tabelama su za 1 · 2 · 3 radnika. Bez radnika se ne gradi; svaki sledeći radnik ubrzava sve manje.</div>
+    <div class="rule"><b>Nivo</b>Zgrada ne može preći nivo zamka. Gilda Lv4 je izuzetak i samo gde mapa dozvoljava.</div>
+    <div class="rule"><b>Druga gilda</b>Od zamka Lv3, za ×2 cenu.</div>
+    <div class="rule"><b>Slike</b>Prikazana je slika koju igra stvarno koristi za taj nivo (<code>assets/buildings/art_levels.json</code>).</div>
+  </div>
+  <div class="bcards">
+<article class="card bld" id="b-castle">
+  <div class="bld-head"><h3>Castle</h3><span class="sub"></span></div>
+  <p class="desc">Your seat of power. Earns gold every second; if it falls, the battle is lost.</p>
+  
+  
+  <div class="strip"><figure><img src="img/b_castle_l1.png" alt="Castle Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_castle_l2.png" alt="Castle Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_castle_l3.png" alt="Castle Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Prihod/s</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>–</td><td class='num'>–</td><td class='num'>1500</td><td class='num'>3</td><td class='ab'>Gubitak zamka je poraz.</td></tr><tr><td>Lv2</td><td class='num'>300 g</td><td class='num'>45 s · 35 s · 31 s</td><td class='num'>2000</td><td class='num'>5</td><td class='ab'>Otključava: Rangers' Guild, Marketplace, Monastery; zgrade do Lv2<br>Traži 2 zgrade (bez kula)</td></tr><tr><td>Lv3</td><td class='num'>600 g</td><td class='num'>90 s · 69 s · 62 s</td><td class='num'>2600</td><td class='num'>8</td><td class='ab'>Otključava: Wizard Tower, Knights' Hall, Berserker Lodge; zgrade do Lv3<br>Traži 4 zgrade (bez kula), 1 gildu Lv2+</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-guild_warrior">
+  <div class="bld-head"><h3>Warriors&#x27; Guild</h3><span class="sub"><span class="gold">200 g</span> · zamak Lv1</span></div>
+  <p class="desc">Trains warriors: sturdy fighters who hunt monsters and defend your buildings.</p>
+  <p class="offers">Regrutuje: <a href="#h-warrior">Warrior</a></p>
+  
+  <div class="strip"><figure><img src="img/b_guild_warrior_l1.png" alt="Warriors&#x27; Guild Lv1–4" loading="lazy"><figcaption>Lv1–4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>200 g</td><td class='num'>35 s · 27 s · 24 s</td><td class='num'>400</td><td class='num'>4</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>200 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>600</td><td class='num'>4</td><td class='ab'><b>Shield Wall</b>: Prima 25% manje štete (ne važi protiv napada koji probijaju odbranu).</td></tr><tr><td>Lv3</td><td class='num'>400 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>850</td><td class='num'>4</td><td class='ab'><b>Cleave</b>: Svaki udarac pogađa i sve protivnike u 30 px od mete za 50% štete.</td></tr><tr><td>Lv4</td><td class='num'>900 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>1100</td><td class='num'>5</td><td class='ab'><b>Warlord&#x27;s Drill</b>: +20% štete; +2 oklopa (svaki primljeni udarac manji za 2).<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-tavern">
+  <div class="bld-head"><h3>Tavern</h3><span class="sub"><span class="gold">180 g</span> · zamak Lv1</span></div>
+  <p class="desc">Rogues are hired here. Wounded heroes with gold rest here and pay for it; you keep the tax.</p>
+  <p class="offers">Regrutuje: <a href="#h-rogue">Rogue</a> · Usluge: Tavern Feast</p>
+  
+  <div class="strip"><figure><img src="img/b_tavern_l1.png" alt="Tavern Lv1–2" loading="lazy"><figcaption>Lv1–2</figcaption></figure><figure><img src="img/b_tavern_l2.png" alt="Tavern Lv3–4" loading="lazy"><figcaption>Lv3–4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Lečenje/s</th><th>Porez %</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>180 g</td><td class='num'>35 s · 27 s · 24 s</td><td class='num'>350</td><td class='num'>4</td><td class='num'>6</td><td class='num'>60</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>175 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>500</td><td class='num'>4</td><td class='num'>9</td><td class='num'>75</td><td class='ab'><b>Backstab</b>: 25% šanse da udarac nanese ×3 štete.</td></tr><tr><td>Lv3</td><td class='num'>350 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>700</td><td class='num'>4</td><td class='num'>12</td><td class='num'>90</td><td class='ab'><b>Vanish</b>: Kad bi pao ispod 25% HP, nestaje u senci na 5 s i povlači se na odmor; jednom u 30 s.</td></tr><tr><td>Lv4</td><td class='num'>800 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>900</td><td class='num'>5</td><td class='num'>14</td><td class='num'>90</td><td class='ab'><b>Shadow Guild</b>: +25% štete; +10% šanse da izbegne udarac.<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-guild_ranger">
+  <div class="bld-head"><h3>Rangers&#x27; Guild</h3><span class="sub"><span class="gold">250 g</span> · zamak Lv2</span></div>
+  <p class="desc">Trains rangers: cautious archers who keep their distance and love exploring.</p>
+  <p class="offers">Regrutuje: <a href="#h-ranger">Ranger</a></p>
+  
+  <div class="strip"><figure><img src="img/b_guild_ranger_l1.png" alt="Rangers&#x27; Guild Lv1–2" loading="lazy"><figcaption>Lv1–2</figcaption></figure><figure><img src="img/b_guild_ranger_l2.png" alt="Rangers&#x27; Guild Lv3–4" loading="lazy"><figcaption>Lv3–4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>250 g</td><td class='num'>35 s · 27 s · 24 s</td><td class='num'>350</td><td class='num'>3</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>300 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>500</td><td class='num'>3</td><td class='ab'><b>Eagle Eye</b>: +30 px dometa; +70 px vidokruga u magli.</td></tr><tr><td>Lv3</td><td class='num'>600 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>700</td><td class='num'>4</td><td class='ab'><b>Volley</b>: Gađa do 3 protivnika odjednom.</td></tr><tr><td>Lv4</td><td class='num'>1350 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>900</td><td class='num'>5</td><td class='ab'><b>Hawkeye</b>: +20% štete; uz svaki hitac ispaljuje još 1 strelu na drugog protivnika u dometu.<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-guard_tower">
+  <div class="bld-head"><h3>Guard Tower</h3><span class="sub"><span class="gold">150 g</span> · zamak Lv1</span></div>
+  <p class="desc">Shoots arrows at monsters that come close. Cheap, steady defense.</p>
+  <p class="offers">Svaka sledeća košta +50%</p>
+  
+  <div class="strip"><figure><img src="img/b_guard_tower_l1.png" alt="Guard Tower Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_guard_tower_l2.png" alt="Guard Tower Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_guard_tower_l3.png" alt="Guard Tower Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Šteta</th><th>Domet</th><th>Vid</th><th>Pucanj (s)</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>150 g</td><td class='num'>20 s · 15 s · 14 s</td><td class='num'>300</td><td class='num'>8</td><td class='num'>240</td><td class='num'>300</td><td class='num'>1,5</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>150 g</td><td class='num'>22 s · 17 s · 16 s</td><td class='num'>450</td><td class='num'>13</td><td class='num'>270</td><td class='num'>330</td><td class='num'>1,3</td><td class='ab'></td></tr><tr><td>Lv3</td><td class='num'>300 g</td><td class='num'>45 s · 35 s · 31 s</td><td class='num'>650</td><td class='num'>20</td><td class='num'>300</td><td class='num'>360</td><td class='num'>1,1</td><td class='ab'></td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-marketplace">
+  <div class="bld-head"><h3>Marketplace</h3><span class="sub"><span class="gold">200 g</span> · zamak Lv2</span></div>
+  <p class="desc">Adds income, and heroes buy healing potions here with their own gold.</p>
+  <p class="offers">Napici po nivou: Minor Healing Potion (15 g, +40 HP), Healing Potion (25 g, +60 HP), Greater Healing Potion (40 g, +80 HP) · Usluge: Elixir of Strength, Warding Draught, Fine Luxuries · Najviše 1 po gradu</p>
+  
+  <div class="strip"><figure><img src="img/b_marketplace_l2.png" alt="Marketplace Lv1–3" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Prihod/s</th><th>Napici nivo</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>200 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>350</td><td class='num'>2</td><td class='num'>1</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>200 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>500</td><td class='num'>3</td><td class='num'>2</td><td class='ab'></td></tr><tr><td>Lv3</td><td class='num'>350 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>700</td><td class='num'>4</td><td class='num'>3</td><td class='ab'></td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-blacksmith">
+  <div class="bld-head"><h3>Blacksmith</h3><span class="sub"><span class="gold">250 g</span> · zamak Lv1</span></div>
+  <p class="desc">Forges weapons and armor. Each level unlocks a better tier that heroes buy with their gold.</p>
+  <p class="offers">Prodaje <a href="#heroji">opremu</a> herojima · Najviše 1 po gradu</p>
+  
+  <div class="strip"><figure><img src="img/b_blacksmith_l2.png" alt="Blacksmith Lv1–2" loading="lazy"><figcaption>Lv1–2</figcaption></figure><figure><img src="img/b_blacksmith_l3.png" alt="Blacksmith Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Oprema nivo</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>250 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>400</td><td class='num'>1</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>250 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>550</td><td class='num'>2</td><td class='ab'></td></tr><tr><td>Lv3</td><td class='num'>450 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>750</td><td class='num'>3</td><td class='ab'></td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-monastery">
+  <div class="bld-head"><h3>Monastery</h3><span class="sub"><span class="gold">220 g</span> · zamak Lv2</span></div>
+  <p class="desc">Home of two orders: monks (cheap town defenders who take no gold and soothe wounds) and priestesses (healers who follow your wounded heroes). The first order you recruit stays; the other takes offence and leaves for this map.</p>
+  <p class="offers">Regrutuje: <a href="#h-monk">Monk</a> ili <a href="#h-priestess">Priestess</a> · Usluge: Monastery Blessing · Prvi regrut bira red; drugi red je zaključan do kraja mape</p>
+  
+  <div class="strip"><figure><img src="img/b_monastery_l2.png" alt="Monastery Lv1–2" loading="lazy"><figcaption>Lv1–2</figcaption></figure><figure><img src="img/b_monastery_l3.png" alt="Monastery Lv3–4" loading="lazy"><figcaption>Lv3–4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>220 g</td><td class='num'>35 s · 27 s · 24 s</td><td class='num'>400</td><td class='num'>3</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>275 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>550</td><td class='num'>3</td><td class='ab'><b>Meditation</b>: Aura leči +1 HP/s.<br><b>Blessed Hands</b> (Priestess): Leči ×1,25 više.</td></tr><tr><td>Lv3</td><td class='num'>525 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>750</td><td class='num'>4</td><td class='ab'><b>Iron Fist</b>: +20% štete.</td></tr><tr><td>Lv4</td><td class='num'>1200 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>950</td><td class='num'>5</td><td class='ab'><b>Grandmaster</b>: +20% štete; aura leči +2 HP/s.<br><b>Sainthood</b> (Priestess): Leči ×1,4 više; +2 oklopa (svaki primljeni udarac manji za 2).<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-wizard_tower">
+  <div class="bld-head"><h3>Wizard Tower</h3><span class="sub"><span class="gold">320 g</span> · zamak Lv3</span></div>
+  <p class="desc">Trains mages: fragile casters whose fire bolts burn groups and ignore physical resistance.</p>
+  <p class="offers">Regrutuje: <a href="#h-mage">Mage</a></p>
+  
+  <div class="strip"><figure><img src="img/b_wizard_tower_l2.png" alt="Wizard Tower Lv1–2" loading="lazy"><figcaption>Lv1–2</figcaption></figure><figure><img src="img/b_wizard_tower_l3.png" alt="Wizard Tower Lv3–4" loading="lazy"><figcaption>Lv3–4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>320 g</td><td class='num'>50 s · 38 s · 34 s</td><td class='num'>350</td><td class='num'>1</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>475 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>500</td><td class='num'>2</td><td class='ab'></td></tr><tr><td>Lv3</td><td class='num'>950 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>700</td><td class='num'>2</td><td class='ab'><b>Fire Mastery</b>: +15 px površine vatre; +10% štete.</td></tr><tr><td>Lv4</td><td class='num'>2150 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>900</td><td class='num'>3</td><td class='ab'><b>Circle of Archmagi</b>: +25% štete; svaki 4. hitac je meteor: ×3 štete i ×2 veća površina.<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-guild_knight">
+  <div class="bld-head"><h3>Knights&#x27; Hall</h3><span class="sub"><span class="gold">380 g</span> · zamak Lv3</span></div>
+  <p class="desc">Trains knights: fast, honourable cavalry that charges the enemy and defends your town.</p>
+  <p class="offers">Regrutuje: <a href="#h-knight">Knight</a></p>
+  
+  <div class="strip"><figure><img src="img/b_guild_knight_l1.png" alt="Knights&#x27; Hall Lv1–4" loading="lazy"><figcaption>Lv1–4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>380 g</td><td class='num'>50 s · 38 s · 34 s</td><td class='num'>500</td><td class='num'>1</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>575 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>700</td><td class='num'>2</td><td class='ab'><b>Lance</b>: Juriš nanosi još +0,5 × štete.</td></tr><tr><td>Lv3</td><td class='num'>1150 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>950</td><td class='num'>2</td><td class='ab'><b>Plate Barding</b>: +3 oklopa (svaki primljeni udarac manji za 3).</td></tr><tr><td>Lv4</td><td class='num'>2575 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>1200</td><td class='num'>3</td><td class='ab'><b>Order of the Banner</b>: +20% štete; +3 oklopa (svaki primljeni udarac manji za 3).<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article>
+<article class="card bld" id="b-guild_berserker">
+  <div class="bld-head"><h3>Berserker Lodge</h3><span class="sub"><span class="gold">300 g</span> · zamak Lv3</span></div>
+  <p class="desc">Trains berserkers: they never retreat and hit harder the more they bleed. Boss killers.</p>
+  <p class="offers">Regrutuje: <a href="#h-berserker">Berserker</a></p>
+  
+  <div class="strip"><figure><img src="img/b_guild_berserker_l2.png" alt="Berserker Lodge Lv1–2" loading="lazy"><figcaption>Lv1–2</figcaption></figure><figure><img src="img/b_guild_berserker_l3.png" alt="Berserker Lodge Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure><figure><img src="img/b_guild_berserker_l4.png" alt="Berserker Lodge Lv4" loading="lazy"><figcaption>Lv4</figcaption></figure></div>
+  <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th><th>HP</th><th>Heroja</th><th>Dobija</th></tr></thead>
+  <tbody><tr><td>Lv1</td><td class='num'>300 g</td><td class='num'>50 s · 38 s · 34 s</td><td class='num'>450</td><td class='num'>1</td><td class='ab'></td></tr><tr><td>Lv2</td><td class='num'>450 g</td><td class='num'>30 s · 23 s · 21 s</td><td class='num'>650</td><td class='num'>2</td><td class='ab'><b>War Cry</b>: +15% štete.</td></tr><tr><td>Lv3</td><td class='num'>900 g</td><td class='num'>60 s · 46 s · 41 s</td><td class='num'>900</td><td class='num'>2</td><td class='ab'><b>Blood Rage</b>: Bes raste 50% brže.</td></tr><tr><td>Lv4</td><td class='num'>2025 g</td><td class='num'>120 s · 92 s · 83 s</td><td class='num'>1150</td><td class='num'>3</td><td class='ab'><b>Blood Oath</b>: +15% štete; svako ubistvo mu vraća 10% max HP.<br>Samo na mapama koje dozvoljavaju gildu Lv4 (+1 mesto)</td></tr></tbody></table></div>
+</article></div>
+</section>
+
+<section id="brlogovi" class="sec">
+  <h2>Brlogovi</h2>
+  <p class="muted">Svaki brlog povremeno izbacuje protivnika iz svoje liste (×2 znači dvostruko češće). Uspavani i zapečaćeni brlogovi se bude tek na događaj. Nivo brloga (I–III) zadaje mapa; slika prati nivo.</p>
+  <div class="tbl"><table class="lv lair-lv"><thead><tr><th>Nivo brloga</th><th>HP brloga</th><th>Nivo protivnika</th></tr></thead><tbody>
+  <tr><td>Lv1</td><td class='num'>×1</td><td class='num'>osnovni</td></tr><tr><td>Lv2</td><td class='num'>×1,5</td><td class='num'>+1</td></tr><tr><td>Lv3</td><td class='num'>×2</td><td class='num'>+2</td></tr>
+  </tbody></table></div>
+  <div class="lcards"><article class="card lair">
+  <div class="lair-head"><h3>Wolf Den</h3><div class="chips"><a class="chip c-weak" href="#e-wolf">Wolf</a></div></div>
+  <div class="strip"><figure><img src="img/b_lair.png" alt="Wolf Den Lv1" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Green Valley, Howling Hills, Troll Bridge, Wolfvale, Stonebridge, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Mountain Cave</h3><div class="chips"><a class="chip c-weak" href="#e-bandit">Bandit ×2</a><a class="chip c-weak" href="#e-bandit_archer">Bandit Archer</a><a class="chip c-strong" href="#e-cave_troll">Cave Troll</a></div></div>
+  <div class="strip"><figure><img src="img/b_cave_l1.png" alt="Mountain Cave Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_cave_l2.png" alt="Mountain Cave Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_cave_l3.png" alt="Mountain Cave Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Thornwood, Troll Bridge, Stonebridge, King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Graveyard</h3><div class="chips"><a class="chip c-weak" href="#e-skeleton">Skeleton ×2</a><a class="chip c-weak" href="#e-wraith">Wraith</a></div></div>
+  <div class="strip"><figure><img src="img/b_graveyard_l1.png" alt="Graveyard Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_graveyard_l2.png" alt="Graveyard Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_graveyard_l3.png" alt="Graveyard Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Gallows Hill, King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Sacred Grove</h3><div class="chips"><a class="chip c-med" href="#e-wild_boar">Wild Boar</a><a class="chip c-weak" href="#e-wolf">Wolf ×2</a><a class="chip c-weak" href="#e-forest_spirit">Forest Spirit</a></div></div>
+  <div class="strip"><figure><img src="img/b_sacred_grove_l1.png" alt="Sacred Grove Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_sacred_grove_l2.png" alt="Sacred Grove Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_sacred_grove_l3.png" alt="Sacred Grove Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Howling Hills, Thornwood, Wolfvale, King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>Thornwood, random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Wyvern Roost</h3><div class="chips"><a class="chip c-strong" href="#e-wyvern">Wyvern</a></div></div>
+  <div class="strip"><figure><img src="img/b_wyvern_roost_l1.png" alt="Wyvern Roost Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_wyvern_roost_l2.png" alt="Wyvern Roost Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_wyvern_roost_l3.png" alt="Wyvern Roost Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Troll Bridge, Stonebridge, King&#x27;s Rest</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Swamp</h3><div class="chips"><a class="chip c-med" href="#e-drowner">Drowner</a><a class="chip c-weak" href="#e-bog_hag">Bog Hag</a><a class="chip c-weak" href="#e-giant_leech">Giant Leech ×2</a><a class="chip c-med" href="#e-toad">Giant Toad</a></div></div>
+  <div class="strip"><figure><img src="img/b_swamp_lair_l1.png" alt="Swamp Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_swamp_lair_l2.png" alt="Swamp Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_swamp_lair_l3.png" alt="Swamp Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Gallows Hill, Wolfvale, King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Wolf King&#x27;s Den</h3><div class="chips"><a class="chip c-weak" href="#e-wolf">Wolf ×2</a><a class="chip c-med" href="#e-dire_wolf">Dire Wolf</a><a class="chip c-boss" href="#e-wolf_king">Wolf King</a></div></div>
+  <div class="strip"><figure><img src="img/b_wolf_king_den.png" alt="Wolf King&#x27;s Den Lv1" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>random mape</span></li><li><span class='lv'>Lv2</span><span>Wolfvale, random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Bandit Lord&#x27;s Hold</h3><div class="chips"><a class="chip c-weak" href="#e-bandit">Bandit ×2</a><a class="chip c-weak" href="#e-bandit_archer">Bandit Archer</a><a class="chip c-strong" href="#e-cave_troll">Cave Troll</a><a class="chip c-boss" href="#e-bandit_lord">Bandit Lord</a></div></div>
+  <div class="strip"><figure><img src="img/b_bandit_lord_hold.png" alt="Bandit Lord&#x27;s Hold Lv1" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>random mape</span></li><li><span class='lv'>Lv2</span><span>Stonebridge, random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Bone Abbot&#x27;s Abbey</h3><div class="chips"><a class="chip c-weak" href="#e-skeleton">Skeleton ×2</a><a class="chip c-weak" href="#e-ghoul">Ghoul</a><a class="chip c-weak" href="#e-wraith">Wraith</a><a class="chip c-boss" href="#e-bone_abbot">Bone Abbot</a></div></div>
+  <div class="strip"><figure><img src="img/b_bone_abbot_abbey.png" alt="Bone Abbot&#x27;s Abbey Lv1" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Gallows Hill, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Bog Mother&#x27;s Lair</h3><div class="chips"><a class="chip c-med" href="#e-drowner">Drowner</a><a class="chip c-weak" href="#e-giant_leech">Giant Leech</a><a class="chip c-med" href="#e-toad">Giant Toad</a><a class="chip c-weak" href="#e-bog_hag">Bog Hag</a><a class="chip c-boss" href="#e-bog_mother">Bog Mother</a></div></div>
+  <div class="strip"><figure><img src="img/b_bog_mother_lair_l1.png" alt="Bog Mother&#x27;s Lair Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_bog_mother_lair_l2.png" alt="Bog Mother&#x27;s Lair Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_bog_mother_lair_l3.png" alt="Bog Mother&#x27;s Lair Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Dragon&#x27;s Lair</h3><div class="chips"><a class="chip c-strong" href="#e-wyvern">Wyvern</a><a class="chip c-boss" href="#e-three_headed_dragon">Three-Headed Dragon</a></div></div>
+  <div class="strip"><figure><img src="img/b_dragon_lair.png" alt="Dragon&#x27;s Lair Lv1" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Dire Den</h3><div class="chips"><a class="chip c-weak" href="#e-wolf">Wolf ×2</a><a class="chip c-med" href="#e-dire_wolf">Dire Wolf</a></div></div>
+  <div class="strip"><figure><img src="img/b_lair.png" alt="Dire Den Lv1" loading="lazy"><figcaption>Lv1–3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Howling Hills, King&#x27;s Rest, random mape</span></li><li><span class='lv'>Lv2</span><span>Wolfvale, random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article><article class="card lair">
+  <div class="lair-head"><h3>Troll Cave</h3><div class="chips"><a class="chip c-strong" href="#e-cave_troll">Cave Troll</a><a class="chip c-weak" href="#e-bandit">Bandit ×2</a></div></div>
+  <div class="strip"><figure><img src="img/b_cave_l1.png" alt="Troll Cave Lv1" loading="lazy"><figcaption>Lv1</figcaption></figure><figure><img src="img/b_cave_l2.png" alt="Troll Cave Lv2" loading="lazy"><figcaption>Lv2</figcaption></figure><figure><img src="img/b_cave_l3.png" alt="Troll Cave Lv3" loading="lazy"><figcaption>Lv3</figcaption></figure></div>
+  <ul class="levels"><li><span class='lv'>Lv1</span><span>Troll Bridge, random mape</span></li><li><span class='lv'>Lv2</span><span>Troll Bridge, Stonebridge, random mape</span></li><li><span class='lv'>Lv3</span><span>random mape</span></li></ul>
+</article></div>
+</section>
+<p class="muted small">Predlozi za review (brzine gradnje, sposobnosti bossova) su u posebnom artifact-u: <a href="https://claude.ai/artifact/62piYtkseM8MFdQg4SQDjT" target="_blank" rel="noopener">Golden Banner predlozi</a>. Ono što se odobri ulazi u igru, pa i u ovaj vodič.</p>
+</div>

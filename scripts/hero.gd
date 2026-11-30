@@ -5,9 +5,9 @@ extends Unit
 ## retreat when hurt -> fight back -> best bounty / flag -> shopping -> nearby enemies -> wander.
 ## Warrior: brave melee tank. Rogue: lives for gold, bolts the moment it gets crowded.
 
-enum State { IDLE, FIGHT, BOUNTY, EXPLORE, RETREAT, SHOPPING, REST, DRINK, SUPPORT }
+enum State { IDLE, FIGHT, BOUNTY, EXPLORE, RETREAT, SHOPPING, REST, DRINK, SUPPORT, SCOUT }
 
-const STATE_LABEL := ["Idle", "Fighting", "Hunting a bounty", "Exploring", "Fleeing", "Shopping", "Resting", "Drinking", "Supporting"]
+const STATE_LABEL := ["Idle", "Fighting", "Hunting a bounty", "Exploring", "Fleeing", "Shopping", "Resting", "Drinking", "Supporting", "Scouting"]
 const ROGUE_DRINK_LINES := ["Another round!", "Not my problem.", "Pay me and I'll go.", "Where's my ale?"]
 const ROGUE_FLEE_LINES := ["Not worth it!", "I'm out!", "Too many!", "Run!", "Nope!", "My gold!"]
 const ROGUE_GREED_LINES := ["Gold!", "Mine!", "Easy money.", "Shiny!"]
@@ -72,6 +72,13 @@ var ward: Hero = null
 ## Role cooperation (Config.COOP): heroes on the same bounty, cached; the gathering state for the
 ## current target (rally point, since when it waits there, released).
 var _mates: Array[Hero] = []
+## Monk: the bounty whose party it goes along with (null = none).
+var escort_goal: Entity = null
+## Scouting (Config.SCOUT): the fog-frontier spot it walks to (INF = none) and when it was picked;
+## fog cells and XP it earned scouting (balance logs).
+var _scout_spot: Vector2 = Vector2.INF
+var _scout_at: float = -100.0
+var scout_cells: int = 0
 var _mates_at: float = -100.0
 var _gather_t: Entity = null
 var _gather_rally: Vector2 = Vector2.INF
@@ -330,11 +337,45 @@ func think(delta: float) -> void:
 		engage(t, delta)
 		return
 
+	if def.get("scout", false) and _scout(delta):
+		return
 	state = State.IDLE
 	target = null
 	var castle := _castle()
 	var c := castle.global_position + Vector2(0, 60) if castle else global_position
 	wander(c, Config.HERO_WANDER_RADIUS, delta)
+
+
+## Scouting on its own initiative (heroes with "scout"): with nothing else to do, healthy and no
+## raid on, walk to a fog-frontier spot that suits its level (Kingdom.scout_spot). False when it
+## doesn't scout now (the caller idles).
+func _scout(delta: float) -> bool:
+	var sc: Dictionary = Config.SCOUT
+	var hurt := hp < max_hp * float(sc["return_hp"]) or (state != State.SCOUT and hp < max_hp * float(sc["min_hp"]))
+	if hurt or Game.kingdom.raid_active():
+		_scout_spot = Vector2.INF
+		return false
+	var reached := _scout_spot != Vector2.INF and (global_position.distance_to(_scout_spot) < 60.0 or Game.fog.is_explored(_scout_spot))
+	if _scout_spot == Vector2.INF or reached or Game.elapsed - _scout_at > float(sc["retarget"]):
+		_scout_at = Game.elapsed
+		var tier := 1 + level / int(sc["levels_per_tier"])
+		_scout_spot = Game.kingdom.scout_spot(self, float(sc["base_dist"]) + float(sc["dist_per_level"]) * level, tier)
+	if _scout_spot == Vector2.INF:
+		return false
+	state = State.SCOUT
+	target = null
+	goal = null
+	move_to(_scout_spot, delta)
+	return true
+
+
+## Fog cells it just uncovered itself (Kingdom.update_fog): scouts earn XP for them.
+func on_explored(cells: int) -> void:
+	if not def.get("scout", false):
+		return
+	scout_cells += cells
+	gain_xp(cells * Config.SCOUT_XP_PER_CELL)
+	Game.stats["scout_cells"] = int(Game.stats.get("scout_cells", 0)) + cells
 
 
 # --- Role cooperation on a shared bounty (Config.COOP) ---------------------------------------
@@ -359,8 +400,9 @@ func bounty_mates() -> Array[Hero]:
 		var o := n as Hero
 		if o == self or not o.is_targetable():
 			continue
-		# A healer counts as a mate while she follows one of them.
-		if o.goal == goal or (o.def.get("support", false) and is_instance_valid(o.ward) and o.ward.goal == goal):
+		# A healer counts as a mate while she follows one of them; a monk while it escorts them.
+		if o.goal == goal or (o.def.get("support", false) and is_instance_valid(o.ward) and o.ward.goal == goal) \
+				or (is_instance_valid(o.escort_goal) and o.escort_goal == goal):
 			_mates.append(o)
 	return _mates.duplicate()
 
@@ -544,18 +586,85 @@ func _guard_town(delta: float) -> void:
 				best_d = d
 				foe = m
 	if foe != null:
+		escort_goal = null
 		state = State.FIGHT
 		target = foe
 		engage(foe, delta)
 		return
 	if hp < max_hp * Config.IDLE_REST_BELOW and _rest_place() != null:
+		escort_goal = null
 		_start_rest(false)
 		_go_rest(delta)
+		return
+	if _escort_party(delta):
 		return
 	state = State.IDLE
 	target = null
 	var castle := _castle()
 	wander(castle.global_position + Vector2(0, 60) if castle else global_position, Config.HERO_WANDER_RADIUS, delta)
+
+
+## Monk: go along with a bounty party as melee support (Config.COOP "monk_*"). False when there
+## is no party to join or a raid keeps it in town.
+func _escort_party(delta: float) -> bool:
+	var castle := _castle()
+	var co: Dictionary = Config.COOP
+	if Game.kingdom.raid_active() and castle != null \
+			and global_position.distance_to(castle.global_position) < float(co["monk_town_radius"]):
+		escort_goal = null
+		return false
+	# The party: heroes who hunt the same bounty (enough of them, or one going somewhere dangerous).
+	var parties := {}
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var o := n as Hero
+		if o == self or not o.is_targetable() or not valid(o.goal) or o.goal.bounty <= 0 or o.state != State.BOUNTY:
+			continue
+		if not parties.has(o.goal):
+			parties[o.goal] = []
+		(parties[o.goal] as Array).append(o)
+	var pick: Entity = escort_goal if valid(escort_goal) and parties.has(escort_goal) else null
+	if pick == null:
+		var best_d := INF
+		for g: Entity in parties:
+			var members: Array = parties[g]
+			if members.size() < int(co["monk_party_min"]) and not (members[0] as Hero)._dangerous(g):
+				continue
+			var d := global_position.distance_to((members[0] as Hero).global_position)
+			if d < best_d:
+				best_d = d
+				pick = g
+	escort_goal = pick
+	if pick == null:
+		return false
+	var lead: Hero = null
+	for o: Hero in parties[pick]:
+		if lead == null or _lead_rank(o) > _lead_rank(lead):
+			lead = o
+	ward = lead
+	# Fight what the party fights (near the party), else keep a little behind the lead.
+	var foe: Entity = null
+	var best := INF
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if not m.is_targetable() or not m.visible:
+			continue
+		var d := m.global_position.distance_to(lead.global_position)
+		if d < float(co["monk_assist"]) and d < best:
+			best = d
+			foe = m
+	if foe != null:
+		state = State.FIGHT
+		target = foe
+		engage(foe, delta)
+		return true
+	state = State.SUPPORT
+	target = null
+	var spot := lead.global_position
+	if valid(lead.goal):
+		spot -= (lead.goal.global_position - lead.global_position).normalized() * float(co["monk_behind"])
+	if global_position.distance_to(spot) > 30.0:
+		move_to(spot, delta)
+	return true
 
 
 ## The hero (not herself) with the lowest HP fraction below 95% within max_dist, or null.
@@ -587,9 +696,9 @@ func _heal(h: Hero) -> void:
 		for n in get_tree().get_nodes_in_group("heroes"):
 			var o := n as Hero
 			if o != h and o.is_targetable() and o.global_position.distance_to(h.global_position) < mass:
-				o.hp = minf(o.max_hp, o.hp + amount * 0.6)
+				o.hp = minf(o.max_hp, o.hp + amount * Config.PRAYER_SHARE)
 	if features.has("mend"):
-		hp = minf(max_hp, hp + amount * 0.5)
+		hp = minf(max_hp, hp + amount * Config.MEND_SELF)
 	healed_at[h.get_instance_id()] = Game.elapsed
 	heal_log.append([Game.elapsed, amount, h.get_instance_id()])
 	if heal_log.size() > 40:
@@ -947,7 +1056,7 @@ func refresh_combat_stats() -> void:
 	if not eye.is_empty():
 		attack_range += float(eye["range_bonus"])
 	if features.has("steady_aim"):
-		attack_range += 20.0
+		attack_range += Config.STEADY_AIM_RANGE
 	attack_range += feat_sum("range_bonus")
 	armor = bonus_sum("armor") + Config.ARMOR_PER_EPIC_LEVEL * maxi(0, level - Config.EPIC_FROM_LEVEL + 1)
 
@@ -1127,16 +1236,19 @@ func _find_shopping() -> Building:
 		var market := _nearest_ready("marketplace")
 		if market != null and not next_potion(int(market.stats["potion_tier"])).is_empty():
 			return market
+	# The nearest Blacksmith that has something better for this hero (a town may have two, of
+	# different levels: a near Lv1 one must not hide a farther Lv3 one).
 	var smith: Building = null
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
-		if b.kind == "blacksmith" and b.is_ready() and (smith == null or _closer(b, smith)):
-			smith = b
-	if smith == null:
-		return _service_place()
-	for slot: String in ["weapon", "armor"]:
-		if not next_gear(slot, int(smith.stats["gear_tier"])).is_empty():
-			return smith
+		if b.kind != "blacksmith" or not b.is_ready() or (smith != null and not _closer(b, smith)):
+			continue
+		for slot: String in ["weapon", "armor"]:
+			if not next_gear(slot, int(b.stats["gear_tier"])).is_empty():
+				smith = b
+				break
+	if smith != null:
+		return smith
 	return _service_place()
 
 
@@ -1353,16 +1465,16 @@ func hit(t: Entity) -> void:
 	var d := attack_damage(t)
 	if ranged:
 		# Deadeye: a double-damage shot now and then. Volley: up to N targets.
-		if features.has("deadeye") and randf() < 0.2:
-			d *= 2.0
+		if features.has("deadeye") and randf() < Config.DEADEYE_CHANCE:
+			d *= Config.DEADEYE_MULT
 		var splash := float(def.get("aoe", 0.0))
 		if splash > 0.0:
 			splash += bonus_sum("aoe_bonus")
 		_casts += 1
 		var every := int(bonus_min("meteor_every"))
 		if every > 0 and _casts % every == 0:
-			d *= 3.0
-			splash *= 2.0
+			d *= Config.METEOR_DAMAGE
+			splash *= Config.METEOR_AREA
 		var p := shoot(t, d)
 		p.splash = splash
 		# Multishot / Spark / Chain Fire: more missiles at other foes in range.
@@ -1416,7 +1528,7 @@ func take_damage(amount: float, attacker: Entity) -> void:
 	if features.has("unbreakable"):
 		dodge += Config.UNBREAKABLE_CHANCE
 	if features.has("camouflage") and attacker is Unit and not (attacker as Unit).ranged:
-		dodge += 0.15
+		dodge += Config.CAMOUFLAGE_DODGE
 	dodge += bonus_sum("dodge")
 	if randf() < dodge:
 		Game.float_text(global_position + Vector2(0, -58), "Dodge", Color(0.8, 0.9, 1.0))
@@ -1465,10 +1577,10 @@ func power_profile(foe: Monster) -> Dictionary:
 		dmg += attack_damage(foe)
 	dmg /= 20.0
 	if features.has("deadeye"):
-		dmg *= 1.2
+		dmg *= 1.0 + Config.DEADEYE_CHANCE * (Config.DEADEYE_MULT - 1.0)
 	var every := int(feat_min("meteor_every"))
 	if every > 0:
-		dmg *= 1.0 + 2.0 / every
+		dmg *= 1.0 + (Config.METEOR_DAMAGE - 1.0) / every
 	var extra := feat_sum("targets")
 	if def.get("aoe", 0.0) > 0.0:
 		extra += 3.0 * (1.0 + feat_sum("aoe_bonus") / 40.0)  # a fire bolt splashes a clump
@@ -1491,9 +1603,9 @@ func _saved_by_priestess() -> bool:
 		var p := n as Hero
 		var cd := p.feat_min("revive_cooldown")
 		if p.is_alive() and p != self and cd > 0.0 and Game.elapsed >= p.revive_ready_at \
-				and p.inside == null and p.global_position.distance_to(global_position) < 220.0:
+				and p.inside == null and p.global_position.distance_to(global_position) < Config.MARTYR_RADIUS:
 			p.revive_ready_at = Game.elapsed + cd
-			hp = max_hp * 0.3
+			hp = max_hp * Config.MARTYR_HP
 			Game.float_text(global_position + Vector2(0, -74), "Saved!", Color(1.0, 0.95, 0.6))
 			Game.say("%s pulled %s back from death!" % [p.hero_name, hero_name])
 			return true
@@ -1626,7 +1738,7 @@ func _personality() -> String:
 	if def.get("support", false):
 		parts[0] = "Selfless (hunts no rewards)"
 	if def.get("town_guard", false):
-		parts[0] = "Takes no gold, guards the town"
+		parts[0] = "Takes no gold, guards the town and joins bounty parties"
 	if def.get("rage", 0.0) > 0.0:
 		parts[1] = "Never retreats; rage grows as it bleeds"
 	return "[color=#c9a878]%s[/color]" % ", ".join(parts)

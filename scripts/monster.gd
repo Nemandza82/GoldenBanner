@@ -25,6 +25,8 @@ var carried_gold: int = 0
 ## Where it lives (den door / spawn point; guards walk back there), since when it has its
 ## target, the one that last hurt it, and the plan timer (cadence).
 var home: Vector2 = Vector2(INF, INF)
+## Guard leash radius override (px; <= 0 = Config.MONSTER_LEASH), e.g. a lair burst's.
+var leash: float = -1.0
 ## Game time until which it stays revealed after attacking our side (Config.ATTACKER_REVEAL_*).
 var revealed_until: float = -1.0
 var returning: bool = false
@@ -329,7 +331,7 @@ func _replan(guard: bool, urgent: bool) -> void:
 	var t: Entity = _pick_guard() if guard else _pick_classic()
 	# Hit back at a hero (or worker) that just hurt us, even from outside our aggro (archers).
 	if _hit_now and valid(_avenge) and _avenge.is_targetable() and not (valid(target) and target is Hero):
-		if not guard or _avenge.global_position.distance_to(home) < Config.MONSTER_LEASH * Config.MONSTER_CHASE:
+		if not guard or _avenge.global_position.distance_to(home) < leash_radius() * Config.MONSTER_CHASE:
 			t = _avenge
 			urgent = true
 	if t == target:
@@ -402,6 +404,10 @@ func _pick_classic() -> Entity:
 	return t
 
 
+func leash_radius() -> float:
+	return leash if leash > 0.0 else Config.MONSTER_LEASH
+
+
 ## Guards (bosses, their brood): too far from home -> walk back healing, ignoring everything until
 ## home. Returns true while walking back.
 func _leash(delta: float) -> bool:
@@ -411,7 +417,7 @@ func _leash(delta: float) -> bool:
 		if from_home < 40.0 or move_to(home, delta):
 			returning = false
 		return true
-	if from_home > Config.MONSTER_LEASH * Config.MONSTER_CHASE:
+	if from_home > leash_radius() * Config.MONSTER_CHASE:
 		returning = true
 		target = null
 		_avenge = null
@@ -431,7 +437,7 @@ func _pick_guard() -> Entity:
 			if not e.is_targetable():
 				continue
 			var d := global_position.distance_to(e.global_position) - e.radius
-			if d > reach or e.global_position.distance_to(home) > Config.MONSTER_LEASH:
+			if d > reach or e.global_position.distance_to(home) > leash_radius():
 				continue
 			var sc := _score(group, e) / (1.0 + d / 150.0)
 			if sc > best_score:
@@ -531,7 +537,7 @@ func _think_hidden() -> void:
 			in_lair = true
 			visible = false
 		return
-	hp = minf(max_hp, hp + max_hp * 0.01 * get_process_delta_time())
+	hp = minf(max_hp, hp + max_hp * Config.BOSS_HIDE_HEAL * get_process_delta_time())
 	if Game.elapsed < _hidden_until:
 		return
 	_hidden_until = -1.0

@@ -3,7 +3,9 @@ extends SceneTree
 ## templates, runs the validators, prints a summary and optionally saves pictures and a CSV.
 ##   godot --headless --path . -s res://tools/mapgen_batch.gd -- --template=m_crossroads
 ##     [--size=M] [--seeds=50] [--from=0] [--png=<dir>] [--png-count=6] [--closed] [--csv=<file>]
-##     [--difficulty=normal]
+##     [--difficulty=normal] [--waves]
+## The first seed of every template/size prints its generated wave table summary (units and
+## power per wave, ZoneGen._wave_table); --waves prints the whole table.
 ## --template=all runs every template on each of its sizes. --closed adds the leak check
 ## (slower). Every run also checks determinism (the first seed is generated twice).
 
@@ -78,6 +80,16 @@ func _initialize() -> void:
 					var scale := clampf(1400.0 / size.x, 0.08, 0.4)
 					LayoutPreview.render(layout, scale).save_png("%s/%s_%s_%d.png" % [png_dir, id, sz, s])
 				if k == 0:
+					# The generated wave table (ZoneGen._wave_table): units and power per wave.
+					var st: Dictionary = gen["stats"]
+					if st.has("wave_units"):
+						print("  waves %s %s seed %d  units %s" % [id, sz, s, st["wave_units"]])
+						print("  waves %s %s seed %d  power %s" % [id, sz, s, st["wave_power"]])
+						print("  waves %s %s seed %d  units if every zone woke early %s" % [id, sz, s, st.get("wave_units_all_awake", [])])
+					if args.has("waves") and (layout.data.get("info", {}) as Dictionary).has("waves"):
+						var list: Array = layout.data["info"]["waves"]["list"]
+						for w in list.size():
+							print("    W%d %s" % [w + 1, list[w]])
 					var again := ZoneGen.campaign_layout(id, s) if campaign else ZoneGen.generate(tpl, s, size, {"difficulty": diff})
 					if digest(again) != digest(layout):
 						print("NOT DETERMINISTIC: %s %s seed %d" % [id, sz, s])
@@ -95,7 +107,7 @@ func _initialize() -> void:
 
 func _size(name: String) -> Vector2:
 	# Session.SIZES (an autoload's constant is not reachable from a main-loop script by name).
-	var sizes := {"S": Vector2(2752, 1536), "M": Vector2(4800, 2688), "L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
+	var sizes := {"S": Vector2(3392, 1920), "M": Vector2(4800, 2688), "L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
 	return sizes.get(name, sizes["M"])
 
 

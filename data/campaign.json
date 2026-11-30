@@ -1,5 +1,5 @@
 {
-	"_doc": "Campaign graph for the world map (scripts/campaign.gd). Nodes: id (usually the map id), map = map script id in scripts/maps (a node whose script does not exist yet shows 'Coming soon'), name (optional; default = the map's info 'name'), region, pos = [x, y] as a fraction of the region's map image (0..1; keep x >= ~0.33 so the side card (left, over the western sea) never covers a location at zoom 1, and stay clear of the summary box (top-right) and Back (bottom-right)), description, objective (used when the map info has none), new (optional; default = the map's info 'new'), difficulty (tier label: Easy / Medium / Hard), next = nodes this one leads to (drawn as paths; winning unlocks them), requires = all-of: the node unlocks only when every listed node is won (also list it in those nodes' next for the paths), icon = building sprite drawn at the location, tips = optional messages shown in the first seconds of the map. start = nodes unlocked from the beginning.",
+	"_doc": "Campaign graph for the world map (scripts/campaign.gd). Nodes: id (usually the map id), map = map script id in scripts/maps (a node whose script does not exist yet shows 'Coming soon'), name (optional; default = the map's info 'name'), region, pos = [x, y] as a fraction of the region's map image (0..1; keep x >= ~0.33 so the side card (left, over the western sea) never covers a location at zoom 1, and stay clear of the summary box (top-right) and Back (bottom-right)), (the description, objective and what is NEW come from the map itself: its info() and MapFacts, never from here), difficulty (tier label: Easy / Medium / Hard), next = nodes this one leads to (drawn as paths; winning unlocks them), requires = all-of: the node unlocks only when every listed node is won (also list it in those nodes' next for the paths), icon = building sprite drawn at the location, tips = optional messages shown in the first seconds of the map. start = nodes unlocked from the beginning.",
 	"_doc_regions": "regions: each region has its own painted world map (world_map) and zoom (map_zoom >= 1: above 1 the player pans the map); the world map shows one region at a time (Campaign.current_region). Expansions add a region and its nodes; cross-region next links unlock without drawing a path.",
 	"regions": [
 		{
@@ -16,8 +16,6 @@
 			"map": "green_valley",
 			"region": "old_kingdom",
 			"pos": [0.36, 0.5],
-			"description": "A quiet valley where your first castle stands. Wolves raid the farms from dens hidden in the wilds. Learn to raise a guild, scout with flags and put bounties on the dens.",
-			"new": [],
 			"difficulty": "Easy",
 			"next": ["howling_hills"],
 			"icon": "res://assets/buildings/castle.png",
@@ -32,8 +30,6 @@
 			"map": "howling_hills",
 			"region": "old_kingdom",
 			"pos": [0.45, 0.24],
-			"description": "A hill town under the northern peaks. The howling never stops at night, and the packs grow bolder with every moon.",
-			"new": [],
 			"difficulty": "Easy",
 			"next": ["spider_woods", "troll_bridge"],
 			"icon": "res://assets/buildings/tavern.png"
@@ -43,8 +39,6 @@
 			"map": "spider_woods",
 			"region": "old_kingdom",
 			"pos": [0.46, 0.76],
-			"description": "A dark forest where few paths stay open for long. Forest spirits haunt its sacred groves and bandits hide in its caves; the priestesses of the woods will help, if you build them a temple.",
-			"new": [],
 			"difficulty": "Medium",
 			"next": ["gallows_hill"],
 			"icon": "res://assets/buildings/blacksmith.png"
@@ -54,8 +48,6 @@
 			"map": "troll_bridge",
 			"region": "old_kingdom",
 			"pos": [0.52, 0.47],
-			"description": "The old stone crossing of the great river. Whoever holds the bridge holds the road east; cave trolls lurk under it and a wyvern nests on the cliffs above.",
-			"new": [],
 			"difficulty": "Medium",
 			"next": ["gallows_hill"],
 			"icon": "res://assets/buildings/guard_tower_l2.png"
@@ -66,8 +58,6 @@
 			"name": "Gallows Hill",
 			"region": "old_kingdom",
 			"pos": [0.66, 0.64],
-			"description": "A hill of old gibbets above forgotten graveyards. The Bone Abbot raises the dead from his ruined abbey, and a lone mage in a crooked tower claims he can help, for a price.",
-			"objective": "Destroy the Bone Abbot's abbey and every lair",
 			"new": [
 				"Heroes: Mage (Wizard Tower), Knight (Knights' Hall)",
 				"Mini-boss: the Bone Abbot",
@@ -84,8 +74,6 @@
 			"name": "Wolfvale",
 			"region": "old_kingdom",
 			"pos": [0.82, 0.52],
-			"description": "A vast wild valley ruled by the Wolf King. His packs hunt in every wood, drowners lurk in the lowland swamps, and his den lies somewhere deep in the valley.",
-			"objective": "Slay the Wolf King: destroy his den and every lair",
 			"new": [
 				"Boss: the Wolf King",
 				"Enemies: swamp drowners, giant leeches and toads",
@@ -101,8 +89,6 @@
 			"name": "Stonebridge",
 			"region": "old_kingdom",
 			"pos": [0.72, 0.24],
-			"description": "The Bandit Lord holds the old stone bridges and taxes every traveller with steel. His bandits, archers and trolls hold the caves beyond both rivers, and wyverns nest on the cliffs.",
-			"objective": "Storm the Bandit Lord's hold and clear every lair",
 			"new": [
 				"Boss: the Bandit Lord (flees and returns)",
 				"Caves of bandits, archers and trolls",
@@ -118,8 +104,6 @@
 			"name": "King's Rest",
 			"region": "old_kingdom",
 			"pos": [0.92, 0.32],
-			"description": "The last realm, in the shadow of the mountains, where the old kings sleep. Every threat of the land gathers here: the Bog Mother's brood in the fens, and beyond them the Three-Headed Dragon.",
-			"objective": "Slay the Bog Mother and the Three-Headed Dragon: destroy every lair",
 			"new": [
 				"Finale: every enemy family",
 				"Bosses: the Bog Mother and the Three-Headed Dragon",

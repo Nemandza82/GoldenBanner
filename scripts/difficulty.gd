@@ -62,12 +62,16 @@ static func apply(layout: MapLayout, info: Dictionary, level: int) -> void:
 	info["grace_period"] = float(info.get("grace_period", Config.GRACE_PERIOD)) * float(t["grace"])
 	var raids: Dictionary = (info.get("raids", {}) as Dictionary).duplicate()
 	if not raids.is_empty():
-		raids["min"] = maxi(1, int(round(float(raids.get("min", Config.WAVE_MIN_SIZE)) * float(t["raid_size"]))))
+		raids["min"] = maxi(1, int(round(float(raids.get("min", 4)) * float(t["raid_size"]))))
 		raids["growth"] = float(raids.get("growth", 1)) * float(t["raid_size"])
 		raids["level"] = int(raids.get("level", 1)) + int(t["levels"])
 		raids["first"] = float(raids.get("first", 200.0)) * float(t["raid_time"])
 		raids["interval"] = float(raids.get("interval", 100.0)) * float(t["raid_time"])
 		info["raids"] = raids
+	# An authored wave table: more/fewer monsters and higher levels (its timing is never scaled:
+	# wave frequency is a fun rule, not a balance knob).
+	if info.has("waves"):
+		info["waves"] = ZoneGen.scale_waves(info["waves"], float(t["raid_size"]), int(t["levels"]))
 	for d: Dictionary in layout.dens:
 		d["max_hp"] = float(d.get("max_hp", Config.DEN["max_hp"])) * float(t["den_hp"])
 		d["min_level"] = int(d.get("min_level", Config.DEN["min_level"])) + int(t["levels"])

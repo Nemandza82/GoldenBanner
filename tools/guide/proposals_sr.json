@@ -1,0 +1,446 @@
+{
+ "_comment": "Predlozi sposobnosti bossova za review (NIJE u igri). Ručno pisan tekst, bez heša; build ga ubacuje na kraj vodiča. status: \"postoji\" = već u igri (opis radi konteksta), \"novo\" = predlog. Brojevi su predlog, računati prema trenutnim brojkama bossa u kampanji.",
+ "bosses": [
+  {
+   "boss": "wolf_king",
+   "abilities": [
+    {
+     "name": "Leap",
+     "status": "novo",
+     "trigger": "Na svakih 12 s, ako je strelac ili iscelitelj (Ranger, Mage, Priestess) na 120–300 px od njega. Pre skoka se 0,6 s pogne (vidljiv znak).",
+     "effect": "Skače na tog heroja i udara ×1,5 (oko 41 štete na Lv2), meta je 1 s ošamućena.",
+     "counter": "Tenk drži Kinga uz sebe, strelci stoje iza tenka i van 300 px; posle skoka King je odvojen od čopora, pa ga svi napadaju zajedno. Priestess odmah leči pogođenog."
+    },
+    {
+     "name": "Fear Howl",
+     "status": "novo",
+     "trigger": "Prvi put na 50% HP, posle toga svakih 20 s.",
+     "effect": "Heroji u 150 px od njega 6 s nanose 25% manje štete; heroji ispod 30% HP 3 s beže.",
+     "counter": "Strelci van 150 px ne osećaju urlik; heroji u Rally krugu viteza (Knight) su imuni. Ranjene povući pre 50%."
+    },
+    {
+     "name": "Call of the Pack",
+     "status": "postoji",
+     "trigger": "Na 66% i 33% HP; najviše 6 slugu živih, 10 s između faza.",
+     "effect": "Priziva po 3 vuka svog nivoa pored sebe.",
+     "counter": "Napad po površini (Mage, Warrior Cleave, Berserker Whirlwind) i vukovi prvi, pa King."
+    }
+   ]
+  },
+  {
+   "boss": "bandit_lord",
+   "abilities": [
+    {
+     "name": "Smoke Bomb",
+     "status": "novo",
+     "trigger": "Na 75% i 25% HP, i svakih 25 s kad su 3+ heroja uz njega.",
+     "effect": "Nestaje u dimu na 3 s (ne može se gađati), pomera se do 150 px i prvi udarac posle dima nanosi ×1,5 (oko 49 štete na Lv2). Strelci gube metu.",
+     "counter": "Heroji izbliza ga brzo ponovo nađu; Ranger sa Eagle Eye ga vidi pre ostalih. Ne stajati zbijeni oko njega."
+    },
+    {
+     "name": "Arrow Rain",
+     "status": "novo",
+     "trigger": "Svakih 18 s na najveću grupu heroja (3+ u 80 px); krug se vidi 2 s pre pogotka.",
+     "effect": "3 talasa strela po 12 štete svakom u krugu od 80 px (ukupno 36).",
+     "counter": "Heroji izlaze iz kruga dok traje upozorenje; razbacana družina; Warding Draught (+3 oklopa) skida trećinu."
+    },
+    {
+     "name": "Bribe",
+     "status": "novo",
+     "trigger": "Jednom u 40 s, na pohlepnog heroja (pohlepa 1,6+) koji nosi manje od 100 zlata.",
+     "effect": "Nudi mu 50 zlata; heroj 8 s napušta borbu i odlazi u Tavern.",
+     "counter": "Knight i Monk su imuni (ne uzimaju zlato). Bounty na Lorda veći od mita drži pohlepne u borbi; bogat heroj (100+ zlata) odbija."
+    },
+    {
+     "name": "Krađa i bekstvo",
+     "status": "postoji",
+     "trigger": "Svaki udarac; na 50% HP.",
+     "effect": "Krade 20 zlata po udarcu; na 50% HP beži u utvrdu i posle 90 s vodi napad na grad (bandit ×3, Cave Troll ×2).",
+     "counter": "Ubiti ga pre 50% (jak udar u kratkom roku) ili spremiti odbranu grada za povratak."
+    }
+   ]
+  },
+  {
+   "boss": "bone_abbot",
+   "abilities": [
+    {
+     "name": "Bone Spikes",
+     "status": "novo",
+     "trigger": "Svakih 12 s ispod heroja koji ga napada izbliza (obično tenk); 1 s upozorenja (pukotine u zemlji).",
+     "effect": "Kosti izbijaju u krugu od 50 px: 40 štete i usporenje ×0,6 na 2 s.",
+     "counter": "Tenk izlazi iz kruga na upozorenje; strelci i Mage nisu ugroženi. Priestess drži tenka."
+    },
+    {
+     "name": "Life Drain",
+     "status": "novo",
+     "trigger": "Svakih 25 s na heroja u 120 px; traje 3 s, prekida se ako u tom vremenu primi 80+ štete.",
+     "effect": "12 štete u sekundi koja ignoriše oklop; leči se duplo od nanete štete (do oko 72 HP).",
+     "counter": "Brz udar dok vuče (Mage magija, Berserker, sveta šteta ×1,5) prekida vezu. Meta beži van 120 px."
+    },
+    {
+     "name": "Raise the Fallen",
+     "status": "novo",
+     "trigger": "Kad heroj pogine u 200 px od njega.",
+     "effect": "Posle 2 s ustaje kao kostur nivoa tog heroja i bori se za Abbota 30 s.",
+     "counter": "Priestess sa Martyr / Resurrection sprečava smrt; ranjene povući na vreme; kostur pada brzo od svete štete."
+    },
+    {
+     "name": "Podizanje mrtvih i otpornost",
+     "status": "postoji",
+     "trigger": "Na 75%, 50% i 25% HP; 15 s između faza, najviše 6 slugu.",
+     "effect": "Priziva kosture, ghoule i wraith svog nivoa; prima 40% manje fizičke štete, napada iz daljine i probija oklop.",
+     "counter": "Mage i sveta šteta (Monk, Priestess) za Abbota; ostali čiste sluge."
+    }
+   ]
+  },
+  {
+   "boss": "bog_mother",
+   "abilities": [
+    {
+     "name": "Poison Cloud",
+     "status": "novo",
+     "trigger": "Svakih 15 s na grupu heroja (2+ u 90 px).",
+     "effect": "Oblak od 90 px traje 6 s: 4 štete u sekundi i usporenje ×0,7 svima u njemu.",
+     "counter": "Izaći iz oblaka; strelci gađaju spolja; Priestess sa Prayer of Healing leči celu grupu."
+    },
+    {
+     "name": "Drag",
+     "status": "novo",
+     "trigger": "Svakih 20 s na najdaljeg strelca ili iscelitelja u 250 px.",
+     "effect": "Povlači ga 150 px ka sebi i drži 1,5 s u mestu.",
+     "counter": "Tenk stoji između nje i strelaca; vitez jurišem odvlači pažnju; isceljenje odmah na izvučenog."
+    },
+    {
+     "name": "Pool Heal",
+     "status": "novo",
+     "trigger": "Dok stoji u svom jezeru (120 px oko brloga).",
+     "effect": "Leči 1,5% max HP u sekundi (oko 29 HP/s na Lv3); van jezera nema lečenja.",
+     "counter": "Tenk je izvlači iz jezera (prati ga do granice čuvanja), pa svi udaraju van vode; bez toga treba jak udar od 30+ HP/s samo da se drži."
+    },
+    {
+     "name": "Otrov i leglo",
+     "status": "postoji",
+     "trigger": "Svaki udarac; na 80%, 60%, 40% i 20% HP (najviše 4 sluge, 20 s između faza).",
+     "effect": "Otrov 2 štete u sekundi 4 s; rađa pijavice, žabe, utopljenike i Bog Hag.",
+     "counter": "Napad po površini na leglo; Bog Hag prvi jer leči ostale."
+    }
+   ]
+  },
+  {
+   "boss": "three_headed_dragon",
+   "abilities": [
+    {
+     "name": "Tri glave, tri daha",
+     "status": "novo",
+     "trigger": "Glave se smenjuju na svaki dah; svaka glava ima svoj deo HP-a (trećina, oko 800 na finalu).",
+     "effect": "Vatra: pod gori 5 s u 60 px, 6 štete u sekundi. Otrov: 5 štete u sekundi 6 s. Mraz: usporenje ×0,5 na 3 s. Kad glava padne, nestaje i njen dah.",
+     "counter": "Družina bira glavu: mraz prvi ako je puno heroja izbliza, otrov prvi ako nema iscelitelja. Izlaziti iz vatre."
+    },
+    {
+     "name": "Dive",
+     "status": "novo",
+     "trigger": "Svakih 30 s; 1,5 s se diže u vazduh (izbliza se ne može udariti, strelci i kule mogu).",
+     "effect": "Obrušava se na najudaljeniju grupu heroja (200+ px): ×1,5 štete (42 na finalu) u 80 px i odbacuje ih 60 px.",
+     "counter": "Strelci gađaju dok se diže; družina se ne razvlači; kule oko cilja."
+    },
+    {
+     "name": "Vatreni dah, letenje, gubljenje glava",
+     "status": "postoji",
+     "trigger": "Svaki napad; na 66% i 33% HP.",
+     "effect": "Kupa vatre do 120 px pogađa sve heroje, radnike i zgrade; leti preko reka i zidova (izbliza 50% štete osim odmah posle ugriza); na 66% i 33% gubi glavu i šteta pada na ×0,75 pa ×0,67.",
+     "counter": "Strelci, Mage i kule; heroji izbliza udaraju odmah posle njegovog ugriza."
+    }
+   ]
+  }
+ ],
+ "speed": {
+  "decision": "Usvojeno (2026-11-30): osnovna gilda 35 s, jaka 50 s, kula 20 s, kovačnica/pijaca 30 s sa 1 radnikom; unapređenja, zamak i regrutovanje bez promene.",
+  "classics_note": "Brojevi za Warcraft III, StarCraft II i Age of Empires II su približne vrednosti iz znanja, nisu proverene na internetu (sekunde igre).",
+  "tables": [
+   {
+    "id": "build",
+    "title": "Gradnja",
+    "rows": [
+     {
+      "id": "guild",
+      "what": "Kasarna / gilda (osnovna)",
+      "ours": {
+       "build": [
+        "guild_warrior",
+        "tavern"
+       ]
+      },
+      "wc3": "Barracks 60 s",
+      "sc2": "Barracks 46 s",
+      "aoe2": "Barracks 50 s"
+     },
+     {
+      "id": "elite",
+      "what": "Elitna gilda",
+      "ours": {
+       "build": [
+        "guild_knight",
+        "guild_berserker",
+        "wizard_tower"
+       ]
+      },
+      "wc3": "Arcane Sanctum / Workshop ~60 s",
+      "sc2": "Factory 43 s",
+      "aoe2": "Archery Range 50 s"
+     },
+     {
+      "id": "tower",
+      "what": "Kula",
+      "ours": {
+       "build": [
+        "guard_tower"
+       ]
+      },
+      "wc3": "Scout Tower 30 s",
+      "sc2": "Bunker 29 s",
+      "aoe2": "Watch Tower ~80 s"
+     },
+     {
+      "id": "smith",
+      "what": "Kovačnica / pijaca",
+      "ours": {
+       "build": [
+        "blacksmith",
+        "marketplace"
+       ]
+      },
+      "wc3": "Blacksmith 70 s",
+      "sc2": "Engineering Bay 25 s",
+      "aoe2": "Blacksmith 40 s"
+     },
+     {
+      "id": "house",
+      "what": "Kuća / farma",
+      "ours": {
+       "text": "– (nemamo)"
+      },
+      "wc3": "Farm 35 s",
+      "sc2": "Supply Depot 21 s",
+      "aoe2": "House 25 s"
+     },
+     {
+      "id": "main",
+      "what": "Glavna zgrada",
+      "ours": {
+       "text": "– (postoji od starta)"
+      },
+      "wc3": "Town Hall 180 s",
+      "sc2": "Command Center 71 s",
+      "aoe2": "Town Center 150 s"
+     }
+    ]
+   },
+   {
+    "id": "upgrade",
+    "title": "Unapređenja",
+    "rows": [
+     {
+      "id": "main2",
+      "what": "Glavna zgrada Lv2",
+      "ours": {
+       "upgrade": {
+        "kind": "castle",
+        "level": 2
+       }
+      },
+      "wc3": "Keep 140 s",
+      "sc2": "Orbital Command 25 s",
+      "aoe2": "Feudal Age 130 s"
+     },
+     {
+      "id": "main3",
+      "what": "Glavna zgrada Lv3",
+      "ours": {
+       "upgrade": {
+        "kind": "castle",
+        "level": 3
+       }
+      },
+      "wc3": "Castle 140 s",
+      "sc2": "Lair 57 s",
+      "aoe2": "Castle Age 160 s"
+     },
+     {
+      "id": "bld",
+      "what": "Zgrada Lv2 / Lv3",
+      "ours": {
+       "upgrade_any": [
+        2,
+        3
+       ]
+      },
+      "wc3": "Guard Tower (od Scout Tower) 25 s",
+      "sc2": "Hive 71 s",
+      "aoe2": "Imperial Age 190 s"
+     }
+    ]
+   },
+   {
+    "id": "train",
+    "title": "Regrutovanje",
+    "rows": [
+     {
+      "id": "warrior",
+      "what": "Warrior",
+      "ours": {
+       "train": "warrior"
+      },
+      "wc3": "Footman 20 s",
+      "sc2": "Marine 18 s",
+      "aoe2": "Militia 21 s"
+     },
+     {
+      "id": "rogue",
+      "what": "Rogue",
+      "ours": {
+       "train": "rogue"
+      },
+      "wc3": "Headhunter 20 s",
+      "sc2": "Reaper 32 s",
+      "aoe2": "Scout Cavalry 30 s"
+     },
+     {
+      "id": "ranger",
+      "what": "Ranger",
+      "ours": {
+       "train": "ranger"
+      },
+      "wc3": "Rifleman 26 s",
+      "sc2": "Marauder 21 s",
+      "aoe2": "Archer 35 s"
+     },
+     {
+      "id": "priestess",
+      "what": "Priestess",
+      "ours": {
+       "train": "priestess"
+      },
+      "wc3": "Priest 28 s",
+      "sc2": "Medivac 30 s",
+      "aoe2": "Monk 51 s"
+     },
+     {
+      "id": "monk",
+      "what": "Monk",
+      "ours": {
+       "train": "monk"
+      },
+      "wc3": "Priest 28 s",
+      "sc2": "Medivac 30 s",
+      "aoe2": "Monk 51 s"
+     },
+     {
+      "id": "mage",
+      "what": "Mage",
+      "ours": {
+       "train": "mage"
+      },
+      "wc3": "Sorceress 30 s",
+      "sc2": "Ghost 29 s",
+      "aoe2": "–"
+     },
+     {
+      "id": "knight",
+      "what": "Knight",
+      "ours": {
+       "train": "knight"
+      },
+      "wc3": "Knight 45 s",
+      "sc2": "Thor 43 s",
+      "aoe2": "Knight 30 s"
+     },
+     {
+      "id": "berserker",
+      "what": "Berserker",
+      "ours": {
+       "train": "berserker"
+      },
+      "wc3": "Raider 28 s",
+      "sc2": "Hellion 21 s",
+      "aoe2": "–"
+     },
+     {
+      "id": "worker",
+      "what": "Radnik",
+      "ours": {
+       "text": "– (dolazi sam)"
+      },
+      "wc3": "Peasant 15 s",
+      "sc2": "SCV 12 s",
+      "aoe2": "Villager 25 s"
+     },
+     {
+      "id": "hero",
+      "what": "Heroj (poseban)",
+      "ours": {
+       "text": "–"
+      },
+      "wc3": "Hero 55 s",
+      "sc2": "–",
+      "aoe2": "–"
+     }
+    ]
+   }
+  ],
+  "conclusion": [
+   "Gradnja je kod nas mnogo brža: gilda {build.guild} naspram 46–60 s kod klasika.",
+   "Regrutovanje je kod nas isto ili brže: Warrior {train.warrior}, Knight {train.knight}, naspram 18–21 s i 30–45 s.",
+   "Utisak sporog regrutovanja dolazi samo od toga što zgrade niču skoro odmah, pa je glavna poluga vreme gradnje. Unapređenje zamka ({upgrade.main2}, {upgrade.main3}) je kraće od klasika, ali razumno uz talase na 2 min."
+  ],
+  "proposal": [
+   {
+    "row": "build.guild",
+    "new_1w": [
+     35
+    ]
+   },
+   {
+    "row": "build.elite",
+    "new_1w": [
+     50
+    ]
+   },
+   {
+    "row": "build.tower",
+    "new_1w": [
+     20
+    ]
+   },
+   {
+    "row": "build.smith",
+    "new_1w": [
+     30
+    ]
+   },
+   {
+    "row": "train.warrior",
+    "new": "bez promene (ili osnovni heroji 10–12 s)"
+   },
+   {
+    "row": "upgrade.bld",
+    "new": "bez promene"
+   }
+  ],
+  "effect": "Gradnja postaje odluka (šta stigne da se podigne pre prvog talasa na 2:00), radnici postaju važni, a regrutovanje više ne deluje sporo u odnosu na gradnju."
+ },
+ "waves_in_progress": [
+  "green_valley"
+ ],
+ "wave_notes": {
+  "troll_bridge": "Pravilo karavana: red tabele je ODIGRANI talas. Termin koji je pauziran zbog karavana ne troši red."
+ },
+ "wave_event_proposals": [
+  "Howling Hills: noćni čopor je 6. red tabele; događaj više ne pravi dodatni raid_now.",
+  "Gallows Hill: Night of the Dead je 7. red tabele; događaj više ne pravi dodatni raid_now.",
+  "Gallows Hill: „Wraith svakih 6 min“ je ugrađen u tabelu (talasi 3, 6, 9, 12), pa događaj može da se izbaci.",
+  "Wolfvale: napad punog meseca je 10. red tabele; događaj samo otkriva kraljev brlog, bez dodatnog raid_now.",
+  "King's Rest: „swamp boils“ samo pomera SLEDEĆI talas ranije (advance_wave), ne pravi novi.",
+  "King's Rest: kad zmaj padne na 33%, samo se SLEDEĆI talas pomera ranije, ne pravi se novi.",
+  "Thornwood: pljačka znači da bandit grupe iz tabele dobijaju ponašanje „krađa“ od otkrića pećine; nema dodatnih bandi."
+ ]
+}

@@ -18,10 +18,7 @@ static func info() -> Dictionary:
 		"lair_states": {"grove": "dormant", "elder_grove": "dormant"},
 		"events": [
 			{"id": "outlaws", "when": {"revealed": "bandit_cave"}, "not_before": 360,
-				"do": [{"say": "The outlaws know you are coming.", "style": "banner"}, {"set": "plunder"}]},
-			{"id": "plunder", "when": {"time": {"at": 400, "every": 180}}, "once": false, "if": {"flag": "plunder", "lair_alive": "bandit_cave|bandit_camp"},
-				"do": [{"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "lair:bandit_cave|bandit_camp", "behavior": "raid"}},
-					{"say": "Outlaws gather to plunder: they will ride with the next attack!"}]},
+				"do": [{"say": "The outlaws know you are coming.", "style": "banner"}]},
 			{"id": "grove_chest", "when": {"lairs_destroyed": {"tag": "grove", "count": 1}},
 				"do": [{"say": "A chest lies hidden among the old roots."}, {"reward": {"gold": 150}}]},
 			{"id": "elder", "when": {"lairs_destroyed": {"tag": "bandit_cave|bandit_camp", "count": "all"}},
@@ -34,24 +31,48 @@ static func info() -> Dictionary:
 		"description": ("Forest spirits haunt the sacred groves of these dark woods, unseen until you are close. "
 			+ "Bandits and their archers hide in a cave and wolves hunt between the old trees. "
 			+ "Recruit priestesses at the Monastery: they keep your heroes on their feet."),
-		"objective": "Destroy all monster lairs",
+		"objective": "Destroy the bandit camps, then face what wakes in the old wood",
 		"victory_text": "Light returns to the old woods.",
-		"size": Vector2(3488, 1952), # M (4800x2700 later)
-		"starting_gold": 600,
+		"starting_gold": 800,
 		"max_castle_level": 2,
 		"guild_lv4": false,
 		# Medium: mixed packs (wolves, boars, bandits), small and late.
-		"raids": {"first": 120.0, "interval": 120.0, "min": 4, "growth": 1, "level": 1, "level_growth": 0.5,
-			"pack": ["wolf", "bandit", "wild_boar", "bandit_archer", "dire_wolf", "forest_spirit"], "size_cap": 14},
+		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
+		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+			"list": [
+				{"bandit_cave": [["bandit", 1, 1]], "bandit_camp_1": [["bandit", 1, 1]]},  # wave 1
+				{"bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 1, 1]], "bandit_camp_2": [["bandit_archer", 1, 1]], "grove_near": [["wolf", 1, 1]]},  # wave 2
+				{"bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit", 1, 1]], "grove_near": [["forest_spirit", 1, 1]]},  # wave 3
+				{"bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 1, 1]], "bandit_camp_2": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "grove_near": [["wolf", 1, 1]]},  # wave 4
+				{"bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 1, 1]]},  # wave 5
+				{"bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 1, 1]]},  # wave 6
+				{"bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 2, 2]], "bandit_camp_2": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 2, 1]]},  # wave 7
+				{"bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 2, 2]], "bandit_camp_2": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 2], ["wolf", 1, 1]]},  # wave 8
+				{"bandit_cave": [["bandit", 3, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 2, 2]], "bandit_camp_2": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "grove_near": [["forest_spirit", 1, 2], ["wolf", 2, 1]]},  # wave 9
+				{"bandit_cave": [["bandit", 3, 2], ["bandit_archer", 2, 2]], "bandit_camp_1": [["bandit", 3, 2]], "bandit_camp_2": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "grove_near": [["forest_spirit", 1, 2], ["wild_boar", 1, 1]]},  # wave 10
+				{"bandit_cave": [["bandit", 3, 3], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 3, 2]], "bandit_camp_2": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "grove_near": [["forest_spirit", 1, 2], ["wild_boar", 1, 1], ["wolf", 1, 2]]},  # wave 11
+			],
+			"after_wake": {
+				"grove": [
+					[["wolf", 1, 1]],
+					[["forest_spirit", 1, 1], ["wolf", 1, 1]],
+					[["forest_spirit", 1, 1], ["wild_boar", 1, 1]],
+					[["forest_spirit", 1, 2], ["wolf", 1, 2]],
+					[["forest_spirit", 1, 2], ["wild_boar", 1, 1], ["wolf", 1, 2]],
+				],
+				"elder_grove": [
+					[["forest_spirit", 1, 2], ["wolf", 2, 2]],
+					[["forest_spirit", 2, 2], ["wild_boar", 1, 2]],
+					[["forest_spirit", 2, 2], ["wild_boar", 1, 2], ["wolf", 1, 2]],
+					[["forest_spirit", 2, 3], ["wild_boar", 1, 2], ["wolf", 1, 2]],
+				],
+			},
+		},
 		"grace_period": 60.0,
-		"den_growth_interval": 200.0,
-		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-2 (the Monastery trains Monks or Priestesses).
 		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace"],
 		"new": [
-			{"icon": "res://assets/ui/portrait_priestess.png", "caption": "NEW HERO", "text": "Priestesses heal your heroes: recruit them at the Monastery (the first order you recruit there stays)"},
-			{"icon": "res://assets/ui/icon_sacred_grove.png", "caption": "NEW ENEMY", "text": "Forest spirits: hidden until heroes come close"},
-			{"icon": "res://assets/ui/portrait_bandit.png", "caption": "NEW ENEMIES", "text": "Bandits steal gold; bandit archers shoot from afar"},
+			{"icon": "res://assets/ui/icon_sacred_grove.png", "caption": "NEW ENEMY", "text": "Forest spirits: hidden until heroes come close", "about": ["forest_spirit"]},
 		],
 		"themes": ["spring", "summer", "autumn"], # a green or golden forest, never snowy
 	}

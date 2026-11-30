@@ -1,0 +1,38 @@
+{
+ "first": 120, "interval": 120, "repeat_level_every": 2,
+ "list": [
+  {"dire_den": [["wolf", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "barrow": [["skeleton", 1, 1]]},
+  {"dire_den": [["wolf", 1, 1]], "grove": [["wolf", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "barrow": [["skeleton", 1, 1]], "swamp": [["giant_leech", 1, 1]]},
+  {"dire_den": [["dire_wolf", 1, 1]], "grove": [["forest_spirit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 1], ["ghoul", 1, 1]], "swamp": [["toad", 1, 1]]},
+  {"dire_den": [["wolf", 1, 1], ["dire_wolf", 1, 1]], "grove": [["wild_boar", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 1]], "swamp": [["giant_leech", 1, 1]]},
+  {"dire_den": [["wolf", 2, 1]], "grove": [["forest_spirit", 1, 1], ["wolf", 1, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 1], ["wraith", 1, 1]], "swamp": [["drowner", 1, 1]]},
+  {"dire_den": [["wolf", 1, 2], ["dire_wolf", 1, 1]], "grove": [["wild_boar", 1, 1], ["wolf", 1, 1]], "bandit_cave": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 2, 1]], "swamp": [["giant_leech", 1, 1], ["bog_hag", 1, 1]]},
+  {"dire_den": [["wolf", 2, 2]], "grove": [["forest_spirit", 1, 2], ["wolf", 1, 1]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 2], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 1], ["giant_leech", 1, 1]], "wyvern_roost": [["wyvern", 1, 1]]},
+  {"dire_den": [["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2]], "bandit_cave": [["cave_troll", 1, 1], ["bandit", 1, 2]], "barrow": [["skeleton", 1, 2], ["wraith", 1, 1]], "swamp": [["toad", 1, 2]]},
+  {"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 1]], "grove": [["forest_spirit", 1, 2], ["wolf", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 1]]},
+  {"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2], ["wolf", 1, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 1, 2]], "barrow": [["skeleton", 1, 2], ["ghoul", 1, 2], ["wraith", 1, 2]], "swamp": [["bog_hag", 1, 2], ["giant_leech", 1, 2]], "wyvern_roost": [["wyvern", 1, 1]]},
+  {"dire_den": [["wolf", 1, 2], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 2], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},
+  {"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 2], ["wolf", 1, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 1, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2], ["wraith", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2], ["forest_spirit", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2], ["ghoul", 1, 2]], "swamp": [["bog_hag", 1, 2], ["toad", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wolf", 1, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 2, 2]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 2]]},
+  {"dire_den": [["wolf", 1, 3], ["dire_wolf", 1, 3]], "grove": [["wild_boar", 1, 3], ["wolf", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 3]], "barrow": [["skeleton", 2, 3], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 1, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 3], ["bog_hag", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 2], ["toad", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 3]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 1, 3]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 3], ["bog_hag", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},
+  {"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 3]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 1, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 3]], "swamp": [["drowner", 1, 3], ["giant_leech", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]}
+ ],
+ "after_wake": {
+  "nest": [
+   [["wyvern", 1, 2]],
+   [],
+   [["wyvern", 1, 2]],
+   [],
+   [["wyvern", 1, 3]],
+   [],
+   [["wyvern", 2, 3]]
+  ]
+ },
+ "comment_sr": "Finale L, 40-50 min = 20 talasa. 'swamp' važi za obe močvare (fen_w i ona u zoni Bog Mother). Bog Mother i zmaj čuvaju staništa: bog_mother ne šalje ništa, a gnezdo šalje samo posle buđenja (after_wake, wyvern na svaki drugi talas). Svaka porodica je prisutna od početka, ali sa po 1 jedinkom; trolovi od 8. talasa, wyvern od 7. Ravna, duga krivulja bez potpisnog talasa u tabeli, jer su potpis događaji: 'swamp boils' u 40:00 i talas na 33% zmaja. Ti događaji treba da POZOVU sledeći talas ranije (advance_wave), ne da prave dodatni, da grad ne dobije dupli udar dok je pohod daleko. Napomena za podatke: dire_den nema 'enemies' i lair 'dire_den' ne postoji u Config.LAIRS (danas rađa samo vukove); tabela pretpostavlja vukove + Dire Wolf-a.",
+ "estimate": {"note": "po talasu [jedinki, vučjih ekvivalenata], sve jazbine žive (najgori slučaj)", "waves": [[3, 3.8], [6, 7.3], [8, 11.9], [8, 11.8], [11, 14.6], [12, 17.5], [14, 22.5], [8, 18.0], [14, 23.3], [15, 30.5], [13, 25.9], [15, 29.0], [16, 32.5], [15, 31.2], [14, 30.7], [16, 39.1], [17, 34.7], [15, 38.5], [15, 31.5], [16, 40.0]]}
+}

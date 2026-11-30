@@ -61,6 +61,16 @@ važe vode se u [PLAN.md](PLAN.md).
   <map id>.gd` (samo raspored; `info()` ostaje u `scripts/maps/`). Mape 1-2 fiksne (seed 1000 i
   2002, zakucane zone), 3-5 šabloni M, 6-8 šabloni L. Svih 8: batch 6/6, `--zone-check` OK.
 
+- **Veličina S (2026-11-30, odluka korisnika: S ima pola površine M):** S je sada 53×30 pločica
+  (3392×1920 px, bilo 2752×1536). Veličine se igraču i u dokumentima pišu u pločicama (1 pločica =
+  ćelija zone, 64 px). GV i HH: isti fiksni seed i zakucane zone, sve se srazmerno raširilo; vučje
+  jazbine na GV su na ~1.240-1.420 px od zamka (bilo ~950), Bandit Camp na ~890 px (bilo ~650,
+  traženo 800+); na HH Dire Den ostaje najdalji (~1.540 px). Bot: GV pobeda za ~9 min (bilo ~4),
+  HH pobeda za ~9 min. `s_star`: 3-4 divljine umesto 3, budžet fronta S 5. `MapGen.BASE_SIZE`
+  (2752×1536) ostaje: to je jedinica gustine dekora starog i novog generatora, ne veličina S;
+  isto važi za referentnu širinu bota u `main.gd`. `SKIRMISH_MIN`, `world_map.gd` i podrazumevana
+  veličina u `map_layout.gd` pripadaju starom generatoru (`--skirmish` bez zona) i nisu menjani.
+
 ### Ugovor sa sistemom događaja (agent za mehaniku)
 - **Tagovi jazbina** (`den["tag"]`): GV `wolf_den` x2; HH `wolf_den`, `boar_thicket`, `dire_den`;
   Thornwood `bandit_cave`, `bandit_camp` x2, `grove_near`, `grove` x2, `elder_grove`; Troll Bridge
@@ -147,7 +157,7 @@ Lv3 i koji art za nova mesta.
 | Teren | `scripts/terrain.gd` | crta tlo iz layout-a; biomi groblje/planina/močvara kao krugovi oko jazbina (`BIOME_OF_LAIR`, `BIOME_RADIUS` ~430 px), opcioni dominantni biom (`layout.data["biome"]`); streaming na širini ≥ 6000 px | biomi po zoni, recepti za granice |
 | Boss | `main.gd::_place_boss_lair` | boss jazbina zamenjuje NAJDALJU jazbinu; random: Hard+ = „auto“ boss, Extra Hard + zmaj Lv30 | boss u boss zoni po šablonu |
 | Težina | `scripts/difficulty.gd` | množioci: zlato, grace, HP jazbina, +nivoi, talasi | nivo po zoni (tier), gustina sadržaja |
-| Veličine | `session.gd::SIZES` | S 2752×1536, M 4800×2688, L 9600×5376, XL 14400×8096; `random_settings.generator = "classic"` | `"zones"` + izbor šablona |
+| Veličine | `session.gd::SIZES` | u pločicama (1 pločica = 64 px): S 53×30, M 75×42, L 150×84, XL 225×126; `random_settings.generator = "classic"` | `"zones"` + izbor šablona |
 | Velike mape | `terrain_streamer.gd`, `sim_lod.gd`, `autosave.gd` | streaming prop-ova, uspavljivanje dalekih čudovišta, autosave | (dovoljno za XL) |
 | Pregled | `layout_preview.gd`, `--layout-png` | slika layout-a | zone, kapije, tierovi, mesta |
 
@@ -518,10 +528,10 @@ zamka od 420 px):
 
 | Veličina | Svet (px) | Zone | Tierovi | Oblik | Ispostave | Boss | Cilj trajanja |
 |---|---|---|---|---|---|---|---|
-| S | 2752×1536 | 4-6 | T0-T2 | zvezda | 0 | 1 (Hard+) | 20-40 min |
-| M | 4800×2688 | 7-10 | T0-T3 | zvezda + prsten | 0 | 1 | 1-2 h |
-| L | 9600×5376 | 12-16 | T0-T4 | regioni sa ciklusima | 1 | 1-2 + mini | 3-6 h |
-| XL | 14400×8096 | 20-28 | T0-T5 | 4 regiona + srce | 2-3 | 2-3 + 3-4 mini | 15-20 h |
+| S | 53×30 pločica (3392×1920 px) | 4-6 | T0-T2 | zvezda | 0 | 1 (Hard+) | 20-40 min |
+| M | 75×42 pločica (4800×2688 px) | 7-10 | T0-T3 | zvezda + prsten | 0 | 1 | 1-2 h |
+| L | 150×84 pločica (9600×5376 px) | 12-16 | T0-T4 | regioni sa ciklusima | 1 | 1-2 + mini | 3-6 h |
+| XL | 225×126 pločica (14400×8096 px) | 20-28 | T0-T5 | 4 regiona + srce | 2-3 | 2-3 + 3-4 mini | 15-20 h |
 
 ### 5.1 S: „Zvezda“ (s_star)
 ```

@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Builds "Golden Banner predlozi" (docs/proposals/index.html + img/): proposals for review that
+are NOT in the game. Our current numbers come from the game data (same parser as the guide);
+the proposal text is hand-written in tools/guide/proposals_sr.json.
+
+Run from the repo root:  python tools/guide/build_proposals.py
+Approved proposals go into the game, and from there into the guide (build_guide.py); remove them
+from proposals_sr.json then.
+"""
+from __future__ import annotations
+
+import datetime
+import json
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_guide as G  # noqa: E402  (parses the game data on import)
+
+OUT = G.ROOT / "docs" / "proposals"
+IMG = OUT / "img"
+E, num, C = G.E, G.num, G.C
+DATA = json.loads((G.HERE / "proposals_sr.json").read_text(encoding="utf-8"))
+
+
+def one_worker(base) -> float:
+    """Seconds with one worker on site: base / WORK_RATE[0] (G.worker_times; no fixed divisor)."""
+    return G.worker_times(float(base), 1)[0]
+
+
+def rng(vals) -> str:
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return "–"
+    a, b = min(vals), max(vals)
+    return G.secs(a) if round(a, 1) == round(b, 1) else f"{G.secs(a)[:-2]}–{G.secs(b)}"
+
+
+def ours_vals(spec: dict) -> list[float]:
+    """Our seconds for a table row (one worker for building / upgrades; recruiting has no workers)."""
+    B = C["BUILDINGS"]
+    if "build" in spec:
+        return [one_worker(B[k]["build_time"]) for k in spec["build"] if B.get(k, {}).get("build_time")]
+    if "upgrade" in spec:
+        u = spec["upgrade"]
+        t = G.building_stats(u["kind"], int(u["level"])).get("upgrade_time")
+        return [one_worker(t)] if t else []
+    if "upgrade_any" in spec:
+        out = []
+        for k in C["BUILD_ORDER"]:
+            for lvl in spec["upgrade_any"]:
+                if lvl <= len(B[k]["levels"]):
+                    t = G.building_stats(k, lvl).get("upgrade_time")
+                    if t:
+                        out.append(one_worker(t))
+        return out
+    if "train" in spec:
+        h = C["HEROES"].get(spec["train"])
+        return [float(h["train_time"])] if h else []
+    return []
+
+
+def ours_text(spec: dict) -> str:
+    return E(spec["text"]) if "text" in spec else rng(ours_vals(spec))
+
+
+def more_workers(vals1: list) -> str:
+    """Small "2 radnika … · 3 radnika …" line for one-worker times."""
+    r = [float(x) for x in C["WORK_RATE"]]
+    parts = [f"{k} radnika {rng([v * r[0] / sum(r[:k]) for v in vals1])}" for k in (2, 3) if len(r) >= k]
+    return "<br><small class='muted'>" + " · ".join(parts) + "</small>"
+
+
+COLS = [("wc3", "Warcraft III"), ("sc2", "StarCraft II"), ("aoe2", "Age of Empires II")]
+
+
+def speed_section() -> str:
+    sp = DATA.get("speed")
+    if not sp:
+        return ""
+    rows_by_id = {}
+    tables = []
+    for tbl in sp.get("tables", []):
+        is_build = tbl["id"] != "train"
+        body = ""
+        for r in tbl["rows"]:
+            rows_by_id[f"{tbl['id']}.{r['id']}"] = (r, is_build)
+            vals = ours_vals(r["ours"])
+            cell = f"<b>{ours_text(r['ours'])}</b>" + (more_workers(vals) if is_build and vals else "")
+            body += f"<tr><td>{E(r['what'])}</td><td class='num'>{cell}</td>" + "".join(f"<td>{E(r.get(c, '–'))}</td>" for c, _ in COLS) + "</tr>"
+        mi = "Mi (1 radnik)" if is_build else "Mi"
+        head = f"<th>Šta</th><th>{mi}</th>" + "".join(f"<th>{n}</th>" for _, n in COLS)
+        tables.append(f"<div class='panel'><h3>{E(tbl['title'])}</h3><div class='tbl'><table class='lv cmp'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></div>")
+
+    def fill(text: str) -> str:
+        import re
+        return re.sub(r"\{(\w+\.\w+)\}", lambda m: ours_text(rows_by_id[m.group(1)][0]["ours"]) if m.group(1) in rows_by_id else m.group(0), text)
+    concl = "".join(f"<li>{fill(E(x))}</li>" for x in sp.get("conclusion", []))
+    prop = ""
+    for pr in sp.get("proposal", []):
+        r, is_build = rows_by_id.get(pr["row"], ({"what": pr["row"], "ours": {"text": "?"}}, True))
+        vals = ours_vals(r["ours"])
+        now = f"<b>{ours_text(r['ours'])}</b>" + (more_workers(vals) if is_build and vals else "")
+        if pr.get("new_1w"):
+            newc = f"<b>{rng(pr['new_1w'])}</b>" + more_workers(pr["new_1w"])
+        else:
+            newc = E(pr.get("new", ""))
+        prop += (f"<tr><td>{E(r['what'])}</td><td class='num'>{now}</td>" + "".join(f"<td>{E(r.get(c, '–'))}</td>" for c, _ in COLS)
+                 + f"<td class='new'>{newc}</td></tr>")
+    phead = "<th>Šta</th><th>Mi (1 radnik)</th>" + "".join(f"<th>{n}</th>" for _, n in COLS) + "<th>Predlog (1 radnik)</th>"
+    return f"""
+<section id="brzine" class="sec">
+  <h2>Brzine gradnje, regrutovanja i unapređenja</h2>
+  <p class="muted small">{E(sp.get('classics_note', ''))} Naša vremena se čitaju iz koda; gradnja i unapređenja su za 1 radnika (sitno: 2 i 3 radnika). {G.WORKER_RULE} Regrutovanje ne zavisi od radnika.</p>
+  {''.join(tables)}
+  <div class="panel"><h3>Zaključak</h3><ol class="concl">{concl}</ol></div>
+  <div class="panel prop-box"><h3>Predlog {G.chip('PREDLOG', 'c-prop')}</h3>
+    <div class="tbl"><table class="lv cmp"><thead><tr>{phead}</tr></thead><tbody>{prop}</tbody></table></div>
+    <p>{E(sp.get('effect', ''))}</p>
+    <p class="prop-note"><b>Odluka:</b> {E(sp.get('decision', 'čeka'))}</p></div>
+</section>"""
+
+
+def waves_section() -> str:
+    """Drafts for review: a map without an implemented table shows its draft ("NACRT"); a map whose
+    draft differs from its live table shows it as "IZMENA PREDLOGA"; equal drafts are left out
+    (the live table is in the guide). Maps in "waves_in_progress" show their live table here as
+    "U IZRADI" until the mechanics work is done."""
+    wip = set(DATA.get("waves_in_progress", []))
+    notes = DATA.get("wave_notes", {})
+    live = {mid: info["waves"] for mid, info in G.MAPS if isinstance(info.get("waves"), dict)}
+    order = {m: i for i, (m, _) in enumerate(G.MAPS)}
+    drafts = G.wave_drafts()
+    panels = []
+    for mid in sorted(set(drafts) | (wip & set(live)), key=lambda m: order.get(m, 99)):
+        d = drafts.get(mid)
+        if mid in wip and mid in live:
+            panels.append(G.wave_table(mid, live[mid], G.chip("U IZRADI", "c-prop"), str(live[mid].get("note", "")), True, [notes.get(mid, "")]))
+            continue
+        if mid in live:
+            if G._wave_core(live[mid]) == G._wave_core(d["waves"]):
+                continue
+            tag = G.chip("IZMENA PREDLOGA", "c-prop")
+        else:
+            tag = G.chip("NACRT", "c-prop")
+        panels.append(G.wave_table(mid, d["waves"], tag, d.get("note", ""), True, [notes.get(mid, "")]))
+    if not panels:
+        return ""
+    ev = "".join(f"<li>{E(x)}</li>" for x in DATA.get("wave_event_proposals", []))
+    evbox = (f"<div class='panel prop-box'><h3>Događaji koje tabele čine suvišnim {G.chip('PREDLOG', 'c-prop')}</h3>"
+             f"<ul class='done'>{ev}</ul></div>") if ev else ""
+    return f"""
+<section id="talasi" class="sec">
+  <h2>Tabele talasa (nacrt)</h2>
+  <p class="muted small">{G.WAVE_HELP} Kad se tabela ubaci u igru, prelazi u vodič i nestaje odavde.</p>
+  {evbox}
+  {''.join(panels)}
+</section>"""
+
+
+def decisions_section() -> str:
+    path = G.HERE / "decisions_sr.json"
+    if not path.exists():
+        return ""
+    d = json.loads(path.read_text(encoding="utf-8"))
+    rows = []
+    for i, o in enumerate(d.get("open", []), 1):
+        opts = "".join(f"<li>{E(x)}</li>" for x in o.get("options", []))
+        topic = E(o["topic"]) + (f' <a href="{E(o["link"])}">(detalji)</a>' if o.get("link") else "")
+        rows.append(f"<tr><td class='num'>{i}</td><td>{topic}{f'<ul class=opts>{opts}</ul>' if opts else ''}</td>"
+                    f"<td>{E(o.get('recommendation', '')) or '<span class=muted>–</span>'}</td><td>{E(o.get('status', ''))}</td></tr>")
+    done = "".join(f"<div class='panel'><h3>Odlučeno {E(g['date'])}</h3><ul class='done'>"
+                   + "".join(f"<li>{E(x)}</li>" for x in g.get("items", [])) + "</ul></div>"
+                   for g in d.get("decided", []))
+    return f"""
+<section id="odluke" class="sec">
+  <h2>Otvorene odluke</h2>
+  <div class="panel"><div class="tbl"><table class="lv dec"><thead><tr><th>#</th><th>Tema</th><th>Preporuka</th><th>Status</th></tr></thead>
+  <tbody>{''.join(rows)}</tbody></table></div></div>
+  {done}
+</section>"""
+
+
+def page() -> str:
+    css = (G.HERE / "guide.css").read_text(encoding="utf-8")
+    today = datetime.date.today()
+    G.WARNINGS.clear()
+    bosses = G.proposals_section()
+    return f"""<title>Golden Banner predlozi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+{css}
+.prop-box {{ border: 2px dashed var(--prop); }}
+table.dec td {{ font-size: .9rem; }}
+h4.wake {{ margin: 10px 0 4px; font-size: .9rem; }}
+table.cmp td.new {{ background: var(--prop-soft); }}
+ol.concl {{ margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }}
+ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; display: grid; gap: 2px; }}
+</style>
+<nav class="top"><div class="nav-in">
+  <span class="brand">Golden Banner · predlozi</span>
+  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a>
+</div></nav>
+<div class="wrap">
+<header>
+  <h1>Golden Banner · <span>predlozi za review</span></h1>
+  <div class="meta">Ažurirano {today.day}. {today.month}. {today.year}. Ništa ovde <b>nije u igri</b>. Trenutni brojevi se čitaju iz koda (<code>tools/guide/build_proposals.py</code>), predlozi su u <code>tools/guide/proposals_sr.json</code>. Ono što se odobri ulazi u igru i u vodič.</div>
+</header>
+{decisions_section()}
+{waves_section()}
+{speed_section()}
+{bosses}
+</div>
+"""
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    G.USED_IMAGES.clear()
+    html_text = page()
+    if IMG.exists():
+        shutil.rmtree(IMG)
+    IMG.mkdir(parents=True)
+    for name, src in G.USED_IMAGES.items():
+        shutil.copyfile(src, IMG / name)
+    (OUT / "index.html").write_text(html_text, encoding="utf-8")
+    files = {f"img/{n}": f"docs/proposals/img/{n}" for n in sorted(G.USED_IMAGES)}
+    (OUT / "files.json").write_text(json.dumps(files, indent=1), encoding="utf-8")
+    for w in G.WARNINGS:
+        print("WARNING:", w)
+    print(f"docs/proposals/index.html + {len(G.USED_IMAGES)} images (publish map: docs/proposals/files.json)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

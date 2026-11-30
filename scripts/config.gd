@@ -38,6 +38,12 @@ const BUILD_AREA_OF_VISION := 0.88
 const BUILD_DEN_CLEARANCE := 320.0
 ## Ground gap between two building footprints (px, measured on the isometric diamonds).
 const BUILD_GAP := 50.0
+## Gap between a building's ground props (meta "blockers": wagon, fence) and another's footprint.
+const BUILD_PROP_GAP := 8.0
+## Placement: the drawn sprites of two buildings may overlap at most this share of the back one
+## (Building.silhouette_cover). Above it y-sorting hides the back one or fuses the two side by
+## side (user 2026-11-30: a Tavern next to the Warriors' Guild). tools/check_spacing.gd checks it.
+const BUILD_SPRITE_OVERLAP := 0.03
 ## Terrain dressing on meadows (scripts/terrain.gd): multipliers for the number of single small
 ## details (tufts, flowers, pebbles) and of hand-made looking groups (bushes, thickets, flower
 ## patches). 1.0 = current look, 0.5 = half, 2.0 = double.
@@ -114,8 +120,14 @@ const BOSS_LEVEL_BY_DIFFICULTY := [2, 3, 5, 7, 9]
 ## Random maps by size (docs/MAPGEN-PLAN.md 4.5): bigger maps, stronger bosses (heroes grow more).
 const BOSS_LEVEL_BY_SIZE := {"S": [2, 3, 5, 7, 9], "M": [3, 4, 6, 8, 10], "L": [10, 14, 17, 20, 23], "XL": [18, 22, 25, 28, 30]}
 const XP_SHARE_RADIUS := 450.0
-## Reaching an explore flag.
-const XP_FLAG := 10
+## Reaching an explore flag (about 3 level-1 wolves: a flag is a long, risky walk; only the
+## Chronicle of the fallen: rows shown on the world map / on the result card (highest level
+## first, Campaign.sort_fallen) and the most notable entries kept in the progress file.
+const CHRONICLE_SHOW := 20
+const CHRONICLE_RESULT_SHOW := 6
+const CHRONICLE_KEEP := 100
+## Ranger also earns XP for the fog he uncovers, Config.SCOUT_XP_PER_CELL).
+const XP_FLAG := 30
 ## Expertise by level (like the proficiency bonus +2..+6 at 1/5/9/13/17):
 ## [from level, damage bonus, dodge chance].
 const EXPERTISE := [[1, 0.0, 0.0], [5, 0.15, 0.05], [9, 0.3, 0.1], [13, 0.6, 0.12], [17, 1.0, 0.15]]
@@ -240,6 +252,23 @@ const QUICK_ESCAPE_SPEED := 1.6
 const SNEAK_PER_2_LEVELS := 4.0
 const SLIPPERY_DODGE := 0.5
 const ELUSIVE_DODGE := 0.15
+## Ranger: Steady Aim (+px range), Camouflage (dodge vs melee), Deadeye (chance of a x mult shot).
+const STEADY_AIM_RANGE := 20.0
+const CAMOUFLAGE_DODGE := 0.15
+const DEADEYE_CHANCE := 0.2
+const DEADEYE_MULT := 2.0
+## Priestess: Mend (she heals herself this share of each heal), Prayer of Healing (heroes near the
+## patient get this share), Martyr / Resurrection (saves a hero within MARTYR_RADIUS px, who
+## gets back MARTYR_HP of max HP).
+const MEND_SELF := 0.5
+const PRAYER_SHARE := 0.6
+const MARTYR_RADIUS := 220.0
+const MARTYR_HP := 0.3
+## Mage: a meteor (every "meteor_every"-th cast) hits METEOR_DAMAGE x as hard, METEOR_AREA x wide.
+const METEOR_DAMAGE := 3.0
+const METEOR_AREA := 2.0
+## A fled boss hiding in its lair heals this fraction of max HP per second.
+const BOSS_HIDE_HEAL := 0.01
 ## Resting: an idle hero below this HP fraction walks (calmly) to rest; a resting or fleeing
 ## hero goes back out at its personal rest_until fraction (see HEROES "rest_until").
 const IDLE_REST_BELOW := 0.85
@@ -308,9 +337,10 @@ const WORKER := {
 const WORKERS_BASE := 1
 const WORKER_REPLACE_TIME := 30.0
 ## Construction and upgrades need workers (user decision 2026-11-30): with none on site nothing
-## happens ("Waiting for workers"); the i-th worker on a site adds WORK_RATE[i] x the base speed
-## (diminishing: 1 worker = 2x the old self-build speed, as before with one helper).
-const WORK_RATE := [2.0, 0.6, 0.3, 0.15]
+## happens ("Waiting for workers"); the i-th worker on a site adds WORK_RATE[i] x the speed.
+## 1 worker = exactly the time written in "build_time" / "upgrade_time" (GUILD_UPGRADE "time");
+## more workers add less and less (2 = 1.3x, 3 = 1.45x, 4 = 1.525x as fast).
+const WORK_RATE := [1.0, 0.3, 0.15, 0.075]
 const WORKER_REPAIR_HP := 6.0
 ## Workers keep working with monsters around; they run for the castle only when hit
 ## (user decision). WORKER_FLEE_RADIUS > 0 would also make them flee from a monster that close.
@@ -331,6 +361,7 @@ const ROGUE_CROWD := 2
 
 ## Role cooperation on a shared bounty (docs/MAPGEN-PLAN.md 13.3, user decision 2026-11-30): no
 ## party entity; heroes going for the same bounty ("mates") play their roles. HERO_ROLE per class.
+## - support (Monk): goes along with a bounty party as melee support (its aura heals them);
 ## - healer: heals and follows mates on a bounty first ("healer_mate_bonus" HP fraction), staying
 ##   "healer_behind" px behind the one it follows, and keeps up with that party up to "healer_leash" x
 ##   its follow range (it counts as their mate, so they wait for it at the rally point);
@@ -345,13 +376,18 @@ const ROGUE_CROWD := 2
 ## - retreat together: when the mates' total HP drops under "group_retreat_at", each mate below
 ##   "group_retreat_self" of its own HP falls back too.
 const HERO_ROLE := {"warrior": "tank", "knight": "tank", "berserker": "tank", "ranger": "ranged", "mage": "ranged",
-	"rogue": "rogue", "priestess": "healer", "monk": "healer"}
+	"rogue": "rogue", "priestess": "healer", "monk": "support"}
 const COOP := {
 	"mates_refresh": 0.5, "healer_mate_bonus": 0.25, "healer_behind": 60.0, "healer_leash": 4.0, "tank_aggro": 1.6,
 	"lead_margin": 40.0, "lead_wait_radius": 600.0, "lead_zone": 450.0, "rogue_safe_radius": 150.0,
 	"gather_distance": 1500.0, "rally_back": 650.0, "gather_radius": 250.0, "gather_min_wait": 8.0, "gather_wait": 45.0,
 	"gather_mult": {"knight": 0.6, "berserker": 0.6, "rogue": 1.3, "mage": 1.3},
 	"group_retreat_at": 0.4, "group_retreat_self": 0.7,
+	# Monk (role "support"): with no foe in town it joins the nearest bounty party (at least
+	# "monk_party_min" heroes on one bounty, or one going for a far / dangerous target), walks
+	# "monk_behind" px behind its lead and fights foes within "monk_assist" px of the party; while a
+	# raid is on and it is within "monk_town_radius" px of the castle it stays to defend.
+	"monk_party_min": 2, "monk_behind": 40.0, "monk_assist": 220.0, "monk_town_radius": 900.0,
 }
 
 
@@ -360,11 +396,6 @@ static func hero_role(cls: String) -> String:
 const CROWD_RADIUS := 110.0
 
 # --- Dens / monsters --------------------------------------------------------------
-## A den under attack spawns its next monster within this many seconds.
-const DEN_DEFENSE_SPAWN_DELAY := 3.0
-## Every this many seconds all dens spawn one level higher (up to DEN_GROWTH_CAP).
-const DEN_GROWTH_INTERVAL := 100.0
-const DEN_GROWTH_CAP := 2
 ## Holy damage (Priestess, Monk) against undead monsters (skeleton, ghoul, wraith, Bone Abbot).
 const HOLY_VS_UNDEAD := 1.5
 ## Monster levels 1-30. Up to level 10 each level adds these fractions of the base stats
@@ -372,47 +403,27 @@ const HOLY_VS_UNDEAD := 1.5
 ## "epic_damage" per level (compounding, so a level-M monster keeps pace with a level-M hero),
 ## and the monster gains "armor" per level above 10. XP and gold follow the level.
 const MONSTER_MAX_LEVEL := 30
-## Random maps: how many times the lairs may grow a level over a long game (campaign maps keep
-## their own "den_growth_cap").
-const SKIRMISH_DEN_GROWTH_CAP := 20
 const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
 	"epic_health": 1.2, "epic_damage": 1.17, "armor": 0.6}
 
-## Raid waves (Kingdom._send_wave): each lair sends this share of the monsters mustered at it
-## (rounded up; the rest keep guarding the lair); extra raiders fill the wave up to its size.
-const WAVE_DEN_SHARE := 0.5
-## Size of a wave's weak part when the map's "raids" gives no "min" (muster included; extra
-## raiders fill up to it), growing by "raids" "growth" per weak wave.
-const WAVE_MIN_SIZE := 4
-## All wave timers run on one grid from the map start (multiples of 2 min): weak 2:00 + 2 min,
-## medium 8:00 + 6 min, strong 20:00 + 12 min, so at 20, 32, 44 min all three come together.
-## Creep tiers in raid waves: stronger creeps join the waves later, so heroes level up on the
-## weak ones first. Each tier has its own wave timer: "weak" uses the map's "raids" "first" /
-## "interval"; the others RAID_TIERS (map "raids" "tiers": {"medium": {...}} overrides any key).
-## Timers due within RAID_MERGE s of each other fire as one big wave with a stronger warning.
-## A non-weak tier brings "per_wave" monsters, one more every "grow_waves" of its waves, up to
-## "cap"; its monsters at the lairs stay home and guard until their tier marches. A map may also
-## hold a kind back until a time ("raids" "kind_after": {kind: s}) and move kinds between tiers
-## ("tier_of"). Kinds not
-## listed are "weak"; bosses are "elite" (never in timed waves, only quest events).
+## Coordinated arrival (Kingdom._plan_arrival): each lair group leaves so that all groups of a
+## wave reach the town together. On the way a group ahead of plan by more than
+## WAVE_ARRIVAL_SLACK s slows down (down to WAVE_ARRIVAL_MIN_PACE of its speed); delays from fights
+## are not made up. Within WAVE_ARRIVAL_DONE px of the castle the plan ends.
+const WAVE_ARRIVAL_SLACK := 2.0
+const WAVE_ARRIVAL_MIN_PACE := 0.6
+const WAVE_ARRIVAL_DONE := 300.0
+## Creep tiers (weak / medium / strong; bosses "elite"): the guide and map cards order enemies by
+## them, the wave warning names trolls and wyverns, and the TEMPORARY wave generator (WaveTable,
+## maps without a "waves" table) holds medium and strong kinds back until later waves. Kinds not
+## listed are "weak".
 const CREEP_TIER := {
 	"dire_wolf": "medium", "wild_boar": "medium", "drowner": "medium", "toad": "medium",
 	"cave_troll": "strong", "wyvern": "strong",
 }
-const RAID_TIERS := {
-	"medium": {"first": 480.0, "interval": 360.0, "per_wave": 2, "grow_waves": 2, "cap": 4},
-	"strong": {"first": 1200.0, "interval": 720.0, "per_wave": 1, "grow_waves": 2, "cap": 3},
-}
-const RAID_MERGE := 30.0
-
-
 static func creep_tier(kind: String) -> String:
 	if bool((ENEMIES.get(kind, {}) as Dictionary).get("boss", false)):
 		return "elite"
-	# A map may move a kind to another tier (map "raids" "tier_of": {kind: tier}).
-	var over: Dictionary = (Game.map_value("raids", {}) as Dictionary).get("tier_of", {})
-	if over.has(kind):
-		return str(over[kind])
 	return str(CREEP_TIER.get(kind, "weak"))
 ## Raid pack members only turn on heroes this close (they keep marching on the town).
 const RAIDER_AGGRO := 45.0
@@ -445,9 +456,6 @@ const DEN := {
 	"enemy": "wolf",
 	"max_hp": 400.0,
 	"radius": 58.0,
-	"first_spawn_delay": 15.0,
-	"spawn_interval": 10.0,
-	"max_alive": 6,
 	"gold_reward": 100,
 	"min_level": 1,
 	"max_level": 1,
@@ -612,7 +620,7 @@ const ENEMIES := {
 	},
 	"bog_hag": {
 		"name": "Bog Hag", "plural": "Bog Hags",
-		"description": "Curses heroes (less armor) and mends the swamp's creatures.",
+		"description": "Curses heroes (they take 20% more damage) and mends the swamp's creatures.",
 		"max_hp": 95.0, "damage": 10.0, "attack_range": 100.0, "attack_cooldown": 1.6, "attack_windup": 0.35,
 		"speed": 45.0, "aggro": 170.0, "radius": 11.0, "bar_height": 54.0, "gold_reward": 30,
 		"ranged": true, "projectile": "curse_bolt", "projectile_speed": 220.0,
@@ -692,6 +700,11 @@ const LAIRS := {
 		"placeholder": {"art": "lair", "tint": Color(0.7, 0.8, 0.9)}},
 	"sacred_grove": {"name": "Sacred Grove", "enemies": ["wild_boar", "wolf", "wolf", "forest_spirit"]},
 	"wyvern_roost": {"name": "Wyvern Roost", "enemies": ["wyvern"]},
+	# Trolls with their bandit hangers-on, and the big wolves' den (drawn as a cave / wolf den).
+	"troll_cave": {"name": "Troll Cave", "enemies": ["bandit", "bandit", "cave_troll"],
+		"placeholder": {"art": "cave", "tint": Color(0.75, 0.82, 0.7)}},
+	"dire_den": {"name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"],
+		"placeholder": {"art": "lair", "tint": Color(0.85, 0.8, 0.8)}},
 	"swamp_lair": {"name": "Swamp", "enemies": ["drowner", "bog_hag", "giant_leech", "giant_leech", "toad"]},
 	# Boss lairs: normal spawns plus one boss ("boss") that guards it.
 	"wolf_king_den": {"name": "Wolf King's Den", "enemies": ["wolf", "wolf", "dire_wolf"], "boss": "wolf_king"},
@@ -705,11 +718,20 @@ const LAIRS := {
 const BOSS_LAIR_FOR := {"lair": "wolf_king_den", "sacred_grove": "wolf_king_den", "cave": "bandit_lord_hold",
 	"graveyard": "bone_abbot_abbey", "swamp_lair": "bog_mother_lair", "wyvern_roost": "dragon_lair"}
 const BOSS_LEVEL_EXTRA_HARD := 30
-## Per lair level above 1: extra den HP fraction, extra monster levels, extra max alive.
-const LAIR_LEVEL := {"hp": 0.5, "monster_levels": 1, "max_alive": 1}
+## Per lair level above 1: extra den HP fraction and monster levels (lair XP, MapFacts).
+const LAIR_LEVEL := {"hp": 0.5, "monster_levels": 1}
 
 # --- Fog of war ------------------------------------------------------------------
 const FOG_CELL := 32
+## Scouting (heroes with "scout": the Ranger). XP per fog cell (FOG_CELL px) it uncovers itself:
+## a medium zone (~1.600 x 1.600 px = 2.500 cells) is worth about one lair (XP_DEN 150).
+const SCOUT_XP_PER_CELL := 0.06
+## When idle, healthy (>= "min_hp") and no raid is on, it walks to a fog-frontier spot within
+## "base_dist" + "dist_per_level" x level of the castle, in zones up to tier 1 + level /
+## "levels_per_tier", at least "lair_margin" px beyond a known lair's leash (MONSTER_LEASH); it
+## picks a new spot when there, after "retarget" s, and gives up below "return_hp" HP.
+const SCOUT := {"min_hp": 0.8, "return_hp": 0.6, "base_dist": 1200.0, "dist_per_level": 300.0,
+	"levels_per_tier": 3, "lair_margin": 150.0, "retarget": 25.0, "step": 128.0, "tries": 8}
 const FOG_UPDATE := 0.25
 ## Sight radii (prototype studs x MapGen.STUD).
 const CASTLE_SIGHT := 420.0
@@ -746,8 +768,8 @@ const BUILDINGS := {
 		"actions": ["upgrade"],
 		"levels": [
 			{"max_hp": 1500.0, "income": 3},
-			{"upgrade_cost": 300, "upgrade_time": 90.0, "max_hp": 2000.0, "income": 5, "requires_buildings": [2, 0]},
-			{"upgrade_cost": 600, "upgrade_time": 180.0, "max_hp": 2600.0, "income": 8, "requires_buildings": [4, 1]},
+			{"upgrade_cost": 300, "upgrade_time": 45.0, "max_hp": 2000.0, "income": 5, "requires_buildings": [2, 0]},
+			{"upgrade_cost": 600, "upgrade_time": 90.0, "max_hp": 2600.0, "income": 8, "requires_buildings": [4, 1]},
 		],
 	},
 	"guild_warrior": {
@@ -756,16 +778,16 @@ const BUILDINGS := {
 		"name": "Warriors' Guild",
 		"description": "Trains warriors: sturdy fighters who hunt monsters and defend your buildings.",
 		"cost": 200,
-		"build_time": 8.0,
+		"build_time": 35.0,
 		"radius": 56.0,
 		"recruits": "warrior",
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 400.0},
-			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 600.0, "ability": "shield_wall"},
-			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 850.0, "ability": "cleave"},
+			{"upgrade_cost": 250, "upgrade_time": 30.0, "max_hp": 600.0, "ability": "shield_wall"},
+			{"upgrade_cost": 450, "upgrade_time": 60.0, "max_hp": 850.0, "ability": "cleave"},
 			# Level 4: one more hero slot (slots grow slowly); needs a level-3 castle.
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 1100.0, "ability": "warlord"},
+			{"upgrade_cost": 700, "upgrade_time": 90.0, "max_hp": 1100.0, "ability": "warlord"},
 		],
 	},
 	"tavern": {
@@ -774,15 +796,15 @@ const BUILDINGS := {
 		"name": "Tavern",
 		"description": "Rogues are hired here. Wounded heroes with gold rest here and pay for it; you keep the tax.",
 		"cost": 180,
-		"build_time": 8.0,
+		"build_time": 35.0,
 		"radius": 56.0,
 		"recruits": "rogue",
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 350.0, "heal_rate": 6, "tax": 60},
-			{"upgrade_cost": 220, "upgrade_time": 60.0, "max_hp": 500.0, "heal_rate": 9, "tax": 75, "ability": "backstab"},
-			{"upgrade_cost": 400, "upgrade_time": 120.0, "max_hp": 700.0, "heal_rate": 12, "tax": 90, "ability": "vanish"},
-			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 900.0, "heal_rate": 14, "tax": 90, "ability": "shadow_guild"},
+			{"upgrade_cost": 220, "upgrade_time": 30.0, "max_hp": 500.0, "heal_rate": 9, "tax": 75, "ability": "backstab"},
+			{"upgrade_cost": 400, "upgrade_time": 60.0, "max_hp": 700.0, "heal_rate": 12, "tax": 90, "ability": "vanish"},
+			{"upgrade_cost": 650, "upgrade_time": 90.0, "max_hp": 900.0, "heal_rate": 14, "tax": 90, "ability": "shadow_guild"},
 		],
 	},
 	"blacksmith": {
@@ -791,14 +813,16 @@ const BUILDINGS := {
 		"name": "Blacksmith",
 		"description": "Forges weapons and armor. Each level unlocks a better tier that heroes buy with their gold.",
 		"cost": 250,
-		"build_time": 9.0,
+		"build_time": 30.0,
 		"radius": 50.0,
 		"shop": "gear",
+		# Only one per town (user 2026-11-30). Hero._find_shopping still handles several.
+		"limit": 1,
 		"actions": ["upgrade"],
 		"levels": [
 			{"max_hp": 400.0, "gear_tier": 1},
-			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 550.0, "gear_tier": 2},
-			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 750.0, "gear_tier": 3},
+			{"upgrade_cost": 250, "upgrade_time": 30.0, "max_hp": 550.0, "gear_tier": 2},
+			{"upgrade_cost": 450, "upgrade_time": 60.0, "max_hp": 750.0, "gear_tier": 3},
 		],
 	},
 	"guild_ranger": {
@@ -807,16 +831,16 @@ const BUILDINGS := {
 		"name": "Rangers' Guild",
 		"description": "Trains rangers: cautious archers who keep their distance and love exploring.",
 		"cost": 250,
-		"build_time": 9.0,
+		"build_time": 35.0,
 		"radius": 54.0,
 		"recruits": "ranger",
 		"actions": ["recruit", "upgrade"],
 		"placeholder": {"art": "guild_warrior", "tint": Color(0.7, 0.9, 0.65)},
 		"levels": [
 			{"max_hp": 350.0},
-			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 500.0, "ability": "eagle_eye"},
-			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 700.0, "ability": "volley"},
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "ability": "hawkeye"},
+			{"upgrade_cost": 275, "upgrade_time": 30.0, "max_hp": 500.0, "ability": "eagle_eye"},
+			{"upgrade_cost": 475, "upgrade_time": 60.0, "max_hp": 700.0, "ability": "volley"},
+			{"upgrade_cost": 700, "upgrade_time": 90.0, "max_hp": 900.0, "ability": "hawkeye"},
 		],
 	},
 	"wizard_tower": {
@@ -825,15 +849,15 @@ const BUILDINGS := {
 		"name": "Wizard Tower",
 		"description": "Trains mages: fragile casters whose fire bolts burn groups and ignore physical resistance.",
 		"cost": 320,
-		"build_time": 12.0,
+		"build_time": 50.0,
 		"radius": 48.0,
 		"recruits": "mage",
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 350.0},
-			{"upgrade_cost": 300, "upgrade_time": 60.0, "max_hp": 500.0},
-			{"upgrade_cost": 500, "upgrade_time": 120.0, "max_hp": 700.0, "ability": "fire_mastery"},
-			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 900.0, "ability": "archmagi"},
+			{"upgrade_cost": 300, "upgrade_time": 30.0, "max_hp": 500.0},
+			{"upgrade_cost": 500, "upgrade_time": 60.0, "max_hp": 700.0, "ability": "fire_mastery"},
+			{"upgrade_cost": 750, "upgrade_time": 90.0, "max_hp": 900.0, "ability": "archmagi"},
 		],
 	},
 	"monastery": {
@@ -841,7 +865,7 @@ const BUILDINGS := {
 		"name": "Monastery",
 		"description": "Home of two orders: monks (cheap town defenders who take no gold and soothe wounds) and priestesses (healers who follow your wounded heroes). The first order you recruit stays; the other takes offence and leaves for this map.",
 		"cost": 220,
-		"build_time": 9.0,
+		"build_time": 35.0,
 		"radius": 56.0,
 		"recruits": "monk",
 		## Both orders recruit here until the first recruit decides (Kingdom.monastery_order).
@@ -850,9 +874,9 @@ const BUILDINGS := {
 		## Per level: "ability" for monks, "order_ability" for the other order ("" = none).
 		"levels": [
 			{"max_hp": 400.0},
-			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 550.0, "ability": "meditation", "order_ability": {"priestess": "blessed_hands"}},
-			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 750.0, "ability": "iron_fist", "order_ability": {"priestess": ""}},
-			{"upgrade_cost": 675, "upgrade_time": 180.0, "max_hp": 950.0, "ability": "grandmaster", "order_ability": {"priestess": "sainthood"}},
+			{"upgrade_cost": 250, "upgrade_time": 30.0, "max_hp": 550.0, "ability": "meditation", "order_ability": {"priestess": "blessed_hands"}},
+			{"upgrade_cost": 450, "upgrade_time": 60.0, "max_hp": 750.0, "ability": "iron_fist", "order_ability": {"priestess": ""}},
+			{"upgrade_cost": 675, "upgrade_time": 90.0, "max_hp": 950.0, "ability": "grandmaster", "order_ability": {"priestess": "sainthood"}},
 		],
 	},
 	"guild_knight": {
@@ -860,15 +884,15 @@ const BUILDINGS := {
 		"name": "Knights' Hall",
 		"description": "Trains knights: fast, honourable cavalry that charges the enemy and defends your town.",
 		"cost": 380,
-		"build_time": 14.0,
+		"build_time": 50.0,
 		"radius": 58.0,
 		"recruits": "knight",
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 500.0},
-			{"upgrade_cost": 350, "upgrade_time": 60.0, "max_hp": 700.0, "ability": "lance"},
-			{"upgrade_cost": 550, "upgrade_time": 120.0, "max_hp": 950.0, "ability": "plate"},
-			{"upgrade_cost": 800, "upgrade_time": 180.0, "max_hp": 1200.0, "ability": "order_of_the_banner"},
+			{"upgrade_cost": 350, "upgrade_time": 30.0, "max_hp": 700.0, "ability": "lance"},
+			{"upgrade_cost": 550, "upgrade_time": 60.0, "max_hp": 950.0, "ability": "plate"},
+			{"upgrade_cost": 800, "upgrade_time": 90.0, "max_hp": 1200.0, "ability": "order_of_the_banner"},
 		],
 	},
 	"guild_berserker": {
@@ -876,15 +900,15 @@ const BUILDINGS := {
 		"name": "Berserker Lodge",
 		"description": "Trains berserkers: they never retreat and hit harder the more they bleed. Boss killers.",
 		"cost": 300,
-		"build_time": 11.0,
+		"build_time": 50.0,
 		"radius": 54.0,
 		"recruits": "berserker",
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 450.0},
-			{"upgrade_cost": 300, "upgrade_time": 60.0, "max_hp": 650.0, "ability": "war_cry"},
-			{"upgrade_cost": 500, "upgrade_time": 120.0, "max_hp": 900.0, "ability": "blood_rage"},
-			{"upgrade_cost": 750, "upgrade_time": 180.0, "max_hp": 1150.0, "ability": "blood_oath"},
+			{"upgrade_cost": 300, "upgrade_time": 30.0, "max_hp": 650.0, "ability": "war_cry"},
+			{"upgrade_cost": 500, "upgrade_time": 60.0, "max_hp": 900.0, "ability": "blood_rage"},
+			{"upgrade_cost": 750, "upgrade_time": 90.0, "max_hp": 1150.0, "ability": "blood_oath"},
 		],
 	},
 	"guard_tower": {
@@ -893,7 +917,7 @@ const BUILDINGS := {
 		"name": "Guard Tower",
 		"description": "Shoots arrows at monsters that come close. Cheap, steady defense.",
 		"cost": 150,
-		"build_time": 6.0,
+		"build_time": 20.0,
 		"radius": 30.0,
 		"actions": ["upgrade"],
 		"tower": true,
@@ -902,8 +926,8 @@ const BUILDINGS := {
 		"placeholder": {"art": "blacksmith", "tint": Color(0.75, 0.75, 0.8)},
 		"levels": [
 			{"max_hp": 300.0, "damage": 8.0, "range": 240.0, "sight": 300.0, "cooldown": 1.5},
-			{"upgrade_cost": 150, "upgrade_time": 45.0, "max_hp": 450.0, "damage": 13.0, "range": 270.0, "sight": 330.0, "cooldown": 1.3},
-			{"upgrade_cost": 300, "upgrade_time": 90.0, "max_hp": 650.0, "damage": 20.0, "range": 300.0, "sight": 360.0, "cooldown": 1.1},
+			{"upgrade_cost": 150, "upgrade_time": 22.5, "max_hp": 450.0, "damage": 13.0, "range": 270.0, "sight": 330.0, "cooldown": 1.3},
+			{"upgrade_cost": 300, "upgrade_time": 45.0, "max_hp": 650.0, "damage": 20.0, "range": 300.0, "sight": 360.0, "cooldown": 1.1},
 		],
 	},
 	"marketplace": {
@@ -912,7 +936,7 @@ const BUILDINGS := {
 		"name": "Marketplace",
 		"description": "Adds income, and heroes buy healing potions here with their own gold.",
 		"cost": 200,
-		"build_time": 8.0,
+		"build_time": 30.0,
 		"radius": 54.0,
 		"shop": "potion",
 		# Only one per town (its upgrades add income and goods).
@@ -921,8 +945,8 @@ const BUILDINGS := {
 		"placeholder": {"art": "tavern", "tint": Color(0.95, 0.85, 0.6)},
 		"levels": [
 			{"max_hp": 350.0, "income": 2, "potion_tier": 1},
-			{"upgrade_cost": 200, "upgrade_time": 60.0, "max_hp": 500.0, "income": 3, "potion_tier": 2},
-			{"upgrade_cost": 350, "upgrade_time": 120.0, "max_hp": 700.0, "income": 4, "potion_tier": 3},
+			{"upgrade_cost": 200, "upgrade_time": 30.0, "max_hp": 500.0, "income": 3, "potion_tier": 2},
+			{"upgrade_cost": 350, "upgrade_time": 60.0, "max_hp": 700.0, "income": 4, "potion_tier": 3},
 		],
 	},
 }
@@ -1024,6 +1048,9 @@ const HEROES := {
 		"aggro": 225.0,
 		"greed": 1.0,
 		"explore": 2.0,
+		# Scouts on its own initiative when idle (Hero._scout, Config.SCOUT) and earns XP for the
+		# fog it uncovers itself (SCOUT_XP_PER_CELL).
+		"scout": true,
 		"retreat": 0.4,
 		"hp_per_level": 8.0,
 		# Loot: only when no monster is near the bag.
@@ -1131,12 +1158,13 @@ const HEROES := {
 		"greed_range": [1.0, 1.4], "retreat_range": [0.0, 0.0], "rest_until_range": [0.7, 0.9],
 		"shadow_scale": 1.15,
 	},
-	# Takes no gold (rewards go to the treasury), guards the town instead of hunting rewards,
-	# and heals heroes near it a little ("aura_heal" HP/s within "aura_radius").
+	# Takes no gold (rewards go to the treasury, XP as usual), hunts no rewards itself: it guards
+	# the town and, with nothing to do there, goes along with a bounty party as melee support
+	# (Config.COOP "monk_*"), healing heroes near it a little ("aura_heal" HP/s within "aura_radius").
 	"monk": {
 		"tier": "medium",
 		"name": "Monk",
-		"description": "Cheap town defender: takes no gold, hunts no rewards, soothes heroes around it.",
+		"description": "Takes no gold. Defends the town and goes along with heroes on a bounty, soothing them with its aura.",
 		"cost": 130, "train_time": 14.0,
 		"max_hp": 100.0, "damage": 11.0, "attack_range": 6.0, "attack_cooldown": 0.7, "attack_windup": 0.15,
 		"speed": 66.0, "aggro": 220.0, "greed": 0.0, "explore": 0.0, "retreat": 0.35, "hp_per_level": 9.0,
@@ -1260,7 +1288,7 @@ const HERO_TIER_CAPACITY := {
 ## Level 4 is a late-game investment (the extra slot and the level-4 look).
 const GUILD_UPGRADE := {
 	"cost_mult": [1.0, 2.0, 4.5],
-	"time": [60.0, 120.0, 240.0],
+	"time": [30.0, 60.0, 120.0],
 	"tier_mult": {"basic": 1.0, "medium": 1.2, "strong": 1.5},
 }
 

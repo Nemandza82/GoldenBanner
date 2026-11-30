@@ -42,6 +42,11 @@ read it first, it says where we left off.
   UnitView/EntityOverlay/sprites) so art can be swapped without touching gameplay.
 - Prefer creating nodes in code or text `.tscn` files; never rely on editor-only steps.
 - Static typing everywhere. Values that may hold freed instances go through `is_instance_valid`.
+- FIX THE WHOLE CLASS, NOT THE INSTANCE (user principle 2026-11-30): when a bug or slip is found,
+  first find every other place where the same kind of mistake can happen (other maps, units,
+  buildings, screens, texts) and fix them all. Where it can recur, remove the cause (one source of
+  truth instead of copies) and add an automatic check so it cannot come back. Report what else was
+  found, not only the case the user saw.
 
 ## Structure
 - Autoload `Game` (`game.gd`): treasury, messages, selection, nav grid (AStarGrid2D, 16 px cells).
@@ -73,10 +78,50 @@ read it first, it says where we left off.
   tiles: `tools/art/export_tiles.py` -> `assets/terrain/tiles/`; props: `tools/art/export_props.py`
   -> `assets/terrain/props/` (+ `props.json`); preview without the game:
   `godot --path . -s res://scripts/terrain_preview.gd -- --map=<id> --seed=N "--shots=x,y,zoom,file.png"`.
+## Game guide (keep in sync)
+- The user's guide (maps table, heroes, enemies, buildings with art per level, lairs) is GENERATED:
+  `python tools/guide/build_guide.py` -> `docs/guide/index.html` + `docs/guide/img/` + `docs/guide/files.json`.
+  It parses `config.gd`, map `info()` and campaign `template()` directly (no Godot). Published at
+  https://claude.ai/artifact/WmZV8paUgnX2Kg22xvbYGe: republish with `url` + `file_path` docs/guide/index.html
+  + `files` = the map in files.json.
+- Rebuild and republish after ANY change to heroes, enemies/bosses, buildings, abilities, gear, waves,
+  maps (info/events/objectives/layout) or building/unit art.
+- Text is generated too: objectives and events come from Serbian templates per trigger/action kind
+  (`MapCtx` in the builder). A kind without a template prints `WARNING ... has no template` and falls
+  back to the English data text: add a template. What data can't say goes in `tools/guide/notes_sr.json`
+  (keys `map.<id>`, `hero.<cls>`, `building.<kind>`, `marker.<name>`; ability templates `enemy.<key>`, `enemy.ai.<taste>`, `effect.<key>`, `guild.<key>`, `ability.<feature id>` with `{v}`/`{C:NAME}` placeholders: numbers always come from the data; every enemy/hero/feature/ability key without a template is a build WARNING); each note stores a
+  hash of its data, and the build warns `note may be stale: <key>` when the data changed but the note
+  did not: fix the note (or `--ack <key>` if it is still right). Page style: `tools/guide/guide.css`.
+- Proposals for review (NOT in the game) live in a separate artifact "Golden Banner predlozi":
+  https://claude.ai/artifact/62piYtkseM8MFdQg4SQDjT, built by `python tools/guide/build_proposals.py`
+  -> `docs/proposals/` (publish with `url` + `files` from docs/proposals/files.json). Proposal text:
+  `tools/guide/proposals_sr.json`; open decisions and decisions taken: `tools/guide/decisions_sr.json`
+  (the coordinator updates it after every user decision, then rebuilds and republishes). New proposals
+  go there; approved ones move into the game, and so into the guide (remove them from proposals).
+- Wave tables: drafts are `tools/guide/wave_drafts/<map>.json` (the map info "waves" dict, optionally
+  `{"waves": ..., "note": "..."}`) and show in the PROPOSALS artifact ("NACRT"). Once a map's table is in
+  its info() "waves", it shows in the GUIDE (map section) and leaves the proposals automatically; a
+  draft that differs from the live table shows in the proposals as "IZMENA PREDLOGA". Rebuild and
+  republish both artifacts when a draft or a map's waves change.
+
 ## Run / check
 - Run: `godot --path .` (camera zoom is fixed at 1x by design; no wheel zoom)
 - Parse check: `godot --headless --path . --quit` (look for SCRIPT ERROR). After adding a new
   `class_name` file run `godot --headless --path . --import` once to refresh the class cache.
+- Spacing check (RULE: run it after every new or changed building/lair art, meta, art_levels.json,
+  level count or spacing constant): `godot --headless --path . res://tools/check_spacing.tscn`
+  must print `SPACING CHECK OK`. Building spacing has ONE rule, `Kingdom.spacing_conflict`
+  (ground footprints incl. meta "blockers", doors, and the drawn sprites via
+  `Building.silhouette`, all at every look a kind can reach); placement, the ghost and the bot all
+  go through `Kingdom.placement_error`. Never add a second spacing test elsewhere.
+- Map check (RULE: run it after every change to a map, an enemy, a lair, a boss or an unlock):
+  `godot --headless --path . res://tools/check_maps.tscn` must print `MAP CHECK OK` (exit 1 and
+  `MAP CHECK FAIL` otherwise). It checks every player-facing map text (description, objective,
+  story, events, NEW HERE, tips) against what the map really holds, the "clear every lair" wording
+  against the objectives, and that info() has no stale "size". What a map holds (enemies, lairs,
+  bosses, size in tiles, castle cap, unlocks, what is NEW) comes ONLY from `MapFacts`
+  (`scripts/map_facts.gd`); never write a second list. Info "new" items are flavor only and name
+  what they announce in "about": [ids]; new things without an item get a generated line.
 - Options after `--`: `--map=<green_valley|howling_hills|spider_woods|troll_bridge>`, `--seed=N`,
   `--skirmish`, `--autoplay`, `--speed=N`, `--result-file=<path>`, `--layout-png=<file>` (save the
   layout and quit), `--shot=<file.png> --shot-time=N [--cam=x,y,zoom] [--select=<kind>]`.
