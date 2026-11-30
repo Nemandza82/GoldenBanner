@@ -51,10 +51,15 @@ static func of(map_id: String) -> Dictionary:
 		if str(s.get("kind", "")) == "camp":
 			for k: String in s.get("monsters", []):
 				add.call(k)
-	for w: Dictionary in table:
+	var rows: Array = table.duplicate()
+	for wake_rows: Array in ((info.get("waves", {}) as Dictionary).get("after_wake", {}) as Dictionary).values():
+		for r: Variant in wake_rows:
+			rows.append({"after_wake": r})
+	for w: Dictionary in rows:
 		for key: String in w:
-			for e: Array in w[key]:
-				add.call(str(e[0]))
+			if key != "say":
+				for e: Array in w[key]:
+					add.call(str(e[0]))
 	var elites: Array[Dictionary] = []
 	_scan_spawns(info.get("events", []), add, elites)
 	# Order: weak, medium, strong, bosses (as the guide and the card show them).

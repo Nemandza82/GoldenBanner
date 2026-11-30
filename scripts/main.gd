@@ -321,13 +321,10 @@ func _ready() -> void:
 		Game.map_info["max_castle_level"] = 3
 		Game.map_info["new"] = []
 		if map_id.begins_with("zone:"):
-			# Big maps: bigger waves (the standard wave timing stays) and a fuller purse to start
-			# with (more to scout before the first lairs fall).
+			# Big maps: a fuller purse to start with (more to scout before the first lairs fall);
+			# their waves come from the generated table (ZoneGen).
 			var big: float = {"L": 1.3, "XL": 1.5}.get(ZoneGen.size_name(size), 1.0)
-			if big > 1.0 and Game.map_info.has("raids"):
-				var rd: Dictionary = (Game.map_info["raids"] as Dictionary).duplicate()
-				rd["min"] = 5
-				Game.map_info["raids"] = rd
+			if big > 1.0:
 				Game.map_info["starting_gold"] = int(float(Game.map_info.get("starting_gold", 600)) * (big + 0.1))
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
 	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))

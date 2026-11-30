@@ -1,0 +1,67 @@
+{
+ "walk-S": [
+  "art/wolf_queen/refs/pose-walk-S.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "walk-SE": [
+  "art/wolf_queen/refs/pose-walk-SE.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "walk-E": [
+  "art/wolf_queen/refs/pose-walk-E.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "walk-NE": [
+  "art/wolf_queen/refs/pose-walk-NE.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "walk-N": [
+  "art/wolf_queen/refs/pose-walk-N.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "attack-S": [
+  "art/wolf_queen/refs/pose-attack-S.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "attack-SE": [
+  "art/wolf_queen/refs/pose-attack-SE.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "attack-E": [
+  "art/wolf_queen/refs/pose-attack-E.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "attack-NE": [
+  "art/wolf_queen/refs/pose-attack-NE.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "attack-N": [
+  "art/wolf_queen/refs/pose-attack-N.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "death": [
+  "art/wolf_queen/refs/pose-death-S.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "howl": [
+  "art/wolf_queen/refs/pose-howl-S.png",
+  "art/wolf_queen/refs/turnaround.png",
+  "art/wolf_queen/refs/face.png"
+ ],
+ "portrait": [
+  "assets/ui/portrait_wolf_king.png",
+  "art/wolf_queen/refs/face.png",
+  "art/wolf_queen/refs/hero.png"
+ ]
+}

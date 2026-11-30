@@ -1754,7 +1754,8 @@ func _wave_table() -> void:
 					var kind: String = kinds[int(l["i"]) % kinds.size()]
 					l["i"] = int(l["i"]) + 1
 					var up := 1 if tier_name == "medium" else 2
-					_wave_add(wave, str(l["key"]), kind, mini(int(l["lo"]) + (w - 1) / int(rules["level_every"]), int(l["hi"]) + 1) + up)
+					# At most two levels over the zone's top (a substitute is a tougher weak one, not an epic).
+					_wave_add(wave, str(l["key"]), kind, mini(mini(int(l["lo"]) + (w - 1) / int(rules["level_every"]), int(l["hi"]) + 1) + up, int(l["hi"]) + 2))
 				continue
 			for k in n:
 				var l: Dictionary = from_tier[(k + w) % from_tier.size()]

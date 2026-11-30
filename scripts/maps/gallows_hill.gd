@@ -27,7 +27,7 @@ static func info() -> Dictionary:
 		],
 		"description": ("The dead do not rest on Gallows Hill. The Bone Abbot raises skeletons from the old "
 			+ "graveyards, ghouls hunt the wounded and wraiths hurl cold bolts, while bog hags curse from the "
-			+ "marsh and wolves raid the town. Raise a Wizard Tower: fire burns them all."),
+			+ "marsh. Raise a Wizard Tower: fire burns them all."),
 		"objective": "Destroy the three graveyards, then the Bone Abbot",
 		"victory_text": "The Bone Abbot is dust and the dead sleep again beneath Gallows Hill.",
 		"starting_gold": 800,

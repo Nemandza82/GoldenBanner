@@ -19,7 +19,10 @@ extends RefCounted
 ## - "after_wake": {key: [groups per wave, ...]} for lairs that sleep or are sealed at first: row 0
 ##   is the first wave the lair takes part in after it wakes; past its end it repeats like "list".
 ## - A row may carry "say": a banner shown when that wave sets out ("Night of the Dead!").
-## Maps without "waves" use a TEMPORARY generator (_fallback_group) until their tables exist.
+## - "repeat_from" (1-based, optional): past the end the rows repeat_from..end cycle instead of
+##   only the last row (zone_gen's generated tables use it).
+## Maps without "waves" (only classic --skirmish random maps now: campaign maps have tables, zone
+## maps get a generated one) use the TEMPORARY generator _fallback_group.
 
 ## The wave clock: {first, interval} (seconds), or {} for a map without raids.
 static func timing() -> Dictionary:
@@ -54,12 +57,11 @@ static func group_for(den: Building, idx: int) -> Array:
 		return _fallback_group(den, idx)
 	var w: Dictionary = Game.map_value("waves", {})
 	var list: Array = w["list"]
-	var at := mini(idx, list.size() - 1)
-	var bonus := 0
-	if idx >= list.size():
-		bonus = (idx - list.size() + 1) / maxi(1, int(w.get("repeat_level_every", 2)))
+	var at := _row(idx, list.size(), w)
+	var bonus := _bonus(idx, list.size(), w)
 	var tag := str(den.stats.get("tag", ""))
 	var id := str(den.stats.get("id", ""))
+	var boss_lair := str(den.stats.get("boss", "")) != ""
 	var di := int(den.get_meta("den_index", -1))
 	var markers := _markers()
 	var out: Array = []
@@ -70,19 +72,38 @@ static func group_for(den: Building, idx: int) -> Array:
 			var rows: Array = wake[key]
 			if rows.is_empty():
 				return out
-			var row := idx - int(den.get_meta("first_wave", idx))
-			var b2 := 0
-			if row >= rows.size():
-				b2 = (row - rows.size() + 1) / maxi(1, int(w.get("repeat_level_every", 2)))
-			for e: Array in rows[clampi(row, 0, rows.size() - 1)]:
+			var row := maxi(0, idx - int(den.get_meta("first_wave", idx)))
+			var b2 := _bonus(row, rows.size(), w)
+			for e: Array in rows[_row(row, rows.size(), w)]:
 				out.append([str(e[0]), int(e[1]), int(e[2]) + b2])
 			return out
+	# A boss lair only sends what "after_wake" names for it (a lair the boss replaced keeps the
+	# old table key, with kinds that are not its own any more).
+	if boss_lair:
+		return out
 	var wave: Dictionary = list[at]
 	for key: String in wave:
 		if key != "say" and key_matches(key, id, tag, di, den.global_position, markers):
 			for e: Array in wave[key]:
 				out.append([str(e[0]), int(e[1]), int(e[2]) + bonus])
 	return out
+
+
+## Row of wave `idx` past the end of a list of `size` rows: the last row again, or with
+## "repeat_from" (1-based) the rows repeat_from..end in a cycle.
+static func _row(idx: int, size: int, w: Dictionary) -> int:
+	if idx < size:
+		return idx
+	var from := int(w.get("repeat_from", size)) - 1
+	from = clampi(from, 0, size - 1)
+	return from + (idx - size) % (size - from)
+
+
+## Levels added past the end: +1 every "repeat_level_every" waves beyond the list.
+static func _bonus(idx: int, size: int, w: Dictionary) -> int:
+	if idx < size:
+		return 0
+	return (idx - size + 1) / maxi(1, int(w.get("repeat_level_every", 2)))
 
 
 ## The banner of wave `idx` ("say" on its row), or "".

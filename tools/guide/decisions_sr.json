@@ -11,11 +11,6 @@
    "status": "Korisnik prvo igra TB, pa odlučuje."
   },
   {
-   "topic": "Green Valley, treća jedinica: Pack Leader (elitni Dire Wolf) ili Wild Boar",
-   "recommendation": "Pack Leader.",
-   "status": "Čeka odluku, kao i da li dobija svoj izgled (sprite)."
-  },
-  {
    "topic": "Sposobnosti bossova",
    "recommendation": "Predlozi u sekciji ispod.",
    "status": "Čeka review.",
@@ -39,6 +34,11 @@
    "topic": "Balans talasa: korisnik igra i javlja koji talas je preslab ili prejak",
    "recommendation": "",
    "status": "Čeka igranje."
+  },
+  {
+   "topic": "Random mape: kad se po tajmeru probude duboke zone (tier 2), snaga talasa naglo skoči (M 48→124, XL 99→215 oko 15. talasa)",
+   "recommendation": "Duboki brlogovi ulaze u talase sa nivoom „dno zone“ umesto rasta po talasu.",
+   "status": "Čeka odluku."
   }
  ],
  "decided": [
@@ -70,7 +70,10 @@
     "Green Valley: početno zlato 450 → 550 (urađeno).",
     "Tabele talasa usvojene za sve mape (ugrađuje ih mehanika). Suvišni događaji se izbacuju: noćni čopor, Night of the Dead, pun mesec, swamp boils, wraith na 6 min; zmaj na 33% samo pomera sledeći talas ranije.",
     "Poziv u odbranu kad zamak padne ispod 70%: odbijeno, ne razmatra se više.",
-    "Ograničen koordinisani dolazak: odbijeno, dolazak ostaje potpuno usklađen."
+    "Ograničen koordinisani dolazak: odbijeno, dolazak ostaje potpuno usklađen.",
+    "Random mape dobijaju generisane tabele talasa (zone_gen WAVE_RULES).",
+    "Težina više ne menja učestalost talasa (uklonjeno skaliranje vremena).",
+    "Green Valley, treća jedinica: Wolf Queen, novi boss (koncept „Fearbane Bosses Wolf Queen.png“). Izlazi kad padne poslednji od 3 vučja brloga i to je finale mape; ubiti je je uslov pobede, a opis mape je ne najavljuje (cilj je uništiti 3 brloga). Na mapi 6 Wolf King je osvećuje (priča)."
    ]
   }
  ]

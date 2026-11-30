@@ -26,13 +26,12 @@ const BLURBS: Array[String] = [
 ##   den_hp     den max HP multiplier
 ##   levels     extra monster levels spawned by dens and raids
 ##   raid_size  raid pack size multiplier
-##   raid_time  time to the first raid and between raids
 const TABLE: Array[Dictionary] = [
-	{"gold": 1.3, "grace": 1.4, "den_hp": 0.8, "levels": 0, "raid_size": 0.6, "raid_time": 1.3},
-	{"gold": 1.0, "grace": 1.0, "den_hp": 1.0, "levels": 0, "raid_size": 1.0, "raid_time": 1.0},
-	{"gold": 0.9, "grace": 0.85, "den_hp": 1.25, "levels": 1, "raid_size": 1.3, "raid_time": 0.9},
-	{"gold": 0.8, "grace": 0.7, "den_hp": 1.5, "levels": 2, "raid_size": 1.6, "raid_time": 0.8},
-	{"gold": 0.7, "grace": 0.6, "den_hp": 1.8, "levels": 3, "raid_size": 2.0, "raid_time": 0.7},
+	{"gold": 1.3, "grace": 1.4, "den_hp": 0.8, "levels": 0, "raid_size": 0.6},
+	{"gold": 1.0, "grace": 1.0, "den_hp": 1.0, "levels": 0, "raid_size": 1.0},
+	{"gold": 0.9, "grace": 0.85, "den_hp": 1.25, "levels": 1, "raid_size": 1.3},
+	{"gold": 0.8, "grace": 0.7, "den_hp": 1.5, "levels": 2, "raid_size": 1.6},
+	{"gold": 0.7, "grace": 0.6, "den_hp": 1.8, "levels": 3, "raid_size": 2.0},
 ]
 
 
@@ -65,8 +64,6 @@ static func apply(layout: MapLayout, info: Dictionary, level: int) -> void:
 		raids["min"] = maxi(1, int(round(float(raids.get("min", 4)) * float(t["raid_size"]))))
 		raids["growth"] = float(raids.get("growth", 1)) * float(t["raid_size"])
 		raids["level"] = int(raids.get("level", 1)) + int(t["levels"])
-		raids["first"] = float(raids.get("first", 200.0)) * float(t["raid_time"])
-		raids["interval"] = float(raids.get("interval", 100.0)) * float(t["raid_time"])
 		info["raids"] = raids
 	# An authored wave table: more/fewer monsters and higher levels (its timing is never scaled:
 	# wave frequency is a fun rule, not a balance knob).

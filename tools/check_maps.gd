@@ -21,6 +21,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--map="):
 			only = a.trim_prefix("--map=")
+	_check_lair_kinds()
 	var names := _name_table()
 	for map_id: String in MapGen.CAMPAIGN:
 		if only != "" and map_id != only:
@@ -185,14 +186,21 @@ func _named(text: String, names: Array) -> Array[String]:
 ## would silently never march); a kind the lair's own list does not have only WARNS (a designer
 ## may mix in another kind on purpose, e.g. a dire wolf from a wolf den); an unknown kind FAILS.
 func _check_waves(map_id: String, info: Dictionary) -> void:
-	var list: Array = (info.get("waves", {}) as Dictionary).get("list", [])
+	var list: Array = ((info.get("waves", {}) as Dictionary).get("list", []) as Array).duplicate()
 	if list.is_empty():
 		return
+	# after_wake rows are checked like waves (as {key: group}).
+	var wake: Dictionary = (info.get("waves", {}) as Dictionary).get("after_wake", {})
+	for key: String in wake:
+		for r: Variant in wake[key]:
+			list.append({key: r})
 	var layout := MapGen.generate_map(map_id, MapFacts._seed_of(map_id))
 	var markers: Dictionary = layout.data.get("markers", {})
 	for wi in list.size():
 		var wave: Dictionary = list[wi]
 		for key: String in wave:
+			if key == "say":
+				continue
 			var own: Array[String] = []
 			var hits := 0
 			for di in layout.dens.size():
@@ -209,3 +217,31 @@ func _check_waves(map_id: String, info: Dictionary) -> void:
 					_fail(map_id, "wave %d: \"%s\" sends an unknown kind %s" % [wi + 1, key, kind])
 				elif not own.has(kind):
 					print("  WARNING %s: wave %d: \"%s\" sends %s, not on that lair's own list %s" % [map_id, wi + 1, key, kind, own])
+
+
+## Every lair kind a layout can make must be a Config.LAIRS kind with an enemies list (a kind
+## missing there is built as a plain wolf den, or not as a lair at all): the zone generator's
+## families, every campaign layout's dens and every zone template's generated dens.
+func _check_lair_kinds() -> void:
+	for fam: String in ZoneGen.FAMILIES:
+		_check_lair_kind("ZoneGen family " + fam, str(ZoneGen.FAMILIES[fam].get("lair", "")), ZoneGen.FAMILIES[fam])
+	for map_id: String in MapGen.CAMPAIGN:
+		var layout := MapGen.generate_map(map_id, MapFacts._seed_of(map_id))
+		for d: Dictionary in layout.dens:
+			_check_lair_kind(map_id + " den " + str(d.get("name", "?")), str(d.get("lair", "lair")), d)
+	for path: String in DirAccess.get_files_at("res://scripts/mapgen/templates"):
+		if not path.ends_with(".gd"):
+			continue
+		var tid := "zone:" + path.get_basename()
+		var layout := MapGen.generate_map(tid, 1)
+		if layout == null:
+			continue
+		for d: Dictionary in layout.dens:
+			_check_lair_kind(tid + " den " + str(d.get("name", "?")), str(d.get("lair", "lair")), d)
+
+
+func _check_lair_kind(where: String, lair: String, spec: Dictionary) -> void:
+	if not Config.LAIRS.has(lair):
+		fails.append("%s: lair kind \"%s\" is not in Config.LAIRS" % [where, lair])
+	elif MapFacts.den_enemies(lair, spec).is_empty():
+		fails.append("%s: lair kind \"%s\" has no enemies list" % [where, lair])

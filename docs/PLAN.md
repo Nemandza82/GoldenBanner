@@ -258,6 +258,25 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   ih leči. Zlato i dalje ne uzima (ide u riznicu), XP normalno. Za vreme napada, ako je do 900 px
   od zamka, ostaje da brani.
 
+## Tabele talasa (odluka korisnika 2026-11-30; zamenjuje tier-ove, okupljanje i rast jazbina)
+- Jazbine NEMAJU stražu: zgrada sa HP-om koja između talasa ništa ne rađa. Nema više rasta jazbina
+  (den growth), spawn_interval/max_alive straže, okupljanja (WAVE_DEN_SHARE), tier tajmera ni
+  kind_after. Bossovi i njihove jazbine ostaju kakvi su bili.
+- Talasi dolaze iz tabele u `info()` mape (`"waves"`; format i pravila: docs/WAVE-TABLES.md): za
+  svaki talas i svaku jazbinu [vrsta, broj, nivo]. Ključ je id jazbine, tag (sve jazbine sa tim
+  tagom) ili marker. Posle kraja liste ponavlja se poslednji red, +1 nivo na 2 ponavljanja.
+  `after_wake` za uspavane/zapečaćene jazbine; termin u pauzi (karavan) ne troši red; red može
+  imati `say` (baner).
+- Usklađen dolazak ostaje: sve grupe talasa stižu zajedno, sat u HUD-u pokazuje dolazak.
+- Srušena jazbina odmah pušta svoju grupu NAREDNOG talasa (iz tabele) ka gradu i više ne
+  učestvuje. Panel jazbine pokazuje „Next wave from here: …“.
+- Sve mape kampanje imaju tabele (GV po zadatoj tabeli, 2-8 po nacrtima dizajnera). Random mape
+  za sada koriste PRIVREMENI generator (WaveTable._fallback_group) dok agent za random mape ne
+  napravi generator tabela.
+- Uklonjeni dupli događaji: HH noćni čopor, GH Night of the Dead i utvare na 6 min, WV raid_now
+  punog meseca, Thornwood pljačka. Baneri su prebačeni na redove tabele. KR „swamp boils“ i 33%
+  zmaja sada samo pomeraju sledeći talas ranije (`next_wave_now`).
+
 ## Talasi i težina (pravila korisnika, 2026-11-29 veče)
 - UČESTALOST TALASA JE PRAVILO ZABAVE, NE POLUGA BALANSA. Talasi moraju da dolaze dovoljno često
   da igra bude zanimljiva: rana akcija, stalan ritam, nikad dugi mrtvi periodi. Talasi se NIKAD

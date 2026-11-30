@@ -1,0 +1,3 @@
+Image 1 is an existing UI portrait of our game (style, framing, background, size of the head in the frame, pixel-art rendering). Images 2 and 3 are the concept art of the WOLF QUEEN boss.
+
+Draw the WOLF QUEEN's portrait in EXACTLY the style and framing of image 1: head and shoulders of the grey-white she-wolf, snarling, amber eyes, the spiked golden crown with the red gem, the torn dark red cloak and gold medallions at the shoulders. Same pixel-art rendering, outline, palette and background treatment as image 1. Square image, no text.
