@@ -62,8 +62,8 @@ static func apply(layout: MapLayout, info: Dictionary, level: int) -> void:
 	info["grace_period"] = float(info.get("grace_period", Config.GRACE_PERIOD)) * float(t["grace"])
 	var raids: Dictionary = (info.get("raids", {}) as Dictionary).duplicate()
 	if not raids.is_empty():
-		raids["size"] = maxi(1, int(round(float(raids.get("size", 2)) * float(t["raid_size"]))))
-		raids["growth"] = int(round(float(raids.get("growth", 0)) * float(t["raid_size"])))
+		raids["min"] = maxi(1, int(round(float(raids.get("min", Config.WAVE_MIN_SIZE)) * float(t["raid_size"]))))
+		raids["growth"] = float(raids.get("growth", 1)) * float(t["raid_size"])
 		raids["level"] = int(raids.get("level", 1)) + int(t["levels"])
 		raids["first"] = float(raids.get("first", 200.0)) * float(t["raid_time"])
 		raids["interval"] = float(raids.get("interval", 100.0)) * float(t["raid_time"])

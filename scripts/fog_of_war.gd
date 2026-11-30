@@ -5,7 +5,7 @@ extends RefCounted
 ## Updates are incremental (cost follows the sight areas, not the map size) so XL maps stay cheap.
 
 ## Overlay alpha per cell as a byte (FogView uploads `shade` as an R8 texture).
-const SHADE_UNEXPLORED := 230  # ~0.9
+const SHADE_UNEXPLORED := 255  # opaque: nothing of unexplored land shows (user 2026-11-29)
 const SHADE_REMEMBERED := 115  # ~0.45
 const SHADE_VISIBLE := 0
 

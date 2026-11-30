@@ -25,6 +25,8 @@ var carried_gold: int = 0
 ## Where it lives (den door / spawn point; guards walk back there), since when it has its
 ## target, the one that last hurt it, and the plan timer (cadence).
 var home: Vector2 = Vector2(INF, INF)
+## Game time until which it stays revealed after attacking our side (Config.ATTACKER_REVEAL_*).
+var revealed_until: float = -1.0
 var returning: bool = false
 var _target_since: float = -100.0
 var _target_score: float = 0.0
@@ -448,6 +450,9 @@ func _score(group: String, e: Entity) -> float:
 		s *= 1.0 + float(taste.get("gold", 0.0)) * minf(h.gold / 100.0, 1.0)
 		if h.def.get("damage_type", "physical") == "physical":
 			s *= 1.0 + float(taste.get("no_magic", 0.0))
+		# Tanks draw the guards' attention (role cooperation).
+		if Config.hero_role(h.hero_class) == "tank":
+			s *= float(Config.COOP["tank_aggro"])
 	elif e is Worker:
 		s *= 1.0 + float(taste.get("workers", 0.0))
 	elif e is Building:

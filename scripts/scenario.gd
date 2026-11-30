@@ -339,11 +339,11 @@ func _act(a: Dictionary, ev_id: String) -> void:
 		_spawn(a["spawn"])
 	if a.has("raid_now"):
 		var rn: Dictionary = a["raid_now"]
-		var warn := float(rn.get("warn", 0.0))
+		var warn := float(rn.get("warn", Game.kingdom.RAID_WARNING))
 		if warn > 0.0:
 			Game.say("The monsters are gathering! An attack comes in %d s." % int(warn))
 			var later := rn.duplicate()
-			later["warn"] = 0.0
+			later["warn"] = -1.0
 			pending.append({"at": Game.elapsed + warn, "do": [{"raid_now": later}], "id": ev_id})
 		else:
 			Game.kingdom.wave_from(str(rn.get("from", "all")), int(rn.get("size", 0)))
@@ -444,9 +444,14 @@ func _spawn(sp: Dictionary) -> void:
 			m.set_meta("elite_name", str(el.get("name", "")))
 		if sp.has("id"):
 			m.set_meta("unit_id", str(sp["id"]))
-		m.raider = behavior == "raid" or behavior.begins_with("hunt:")
+		m.raider = behavior.begins_with("hunt:") or (behavior == "raid" and bool(sp.get("now", false)))
 		if behavior == "guard" and home_lair != null:
 			m.guardian = true
+		# "raid": they wait where they appear and march with the next wave (Kingdom._wave), so
+		# scripted bands arrive with the synchronized waves, never one by one ("now": go at once).
+		if behavior == "raid" and not m.raider:
+			m.guardian = true
+			m.set_meta("join_wave", true)
 		if behavior.begins_with("hunt:"):
 			m.set_meta("hunt", behavior.trim_prefix("hunt:"))
 		Game.world.add_child(m)
@@ -574,7 +579,16 @@ func on_caravan_end(cv: Unit, arrived: bool) -> void:
 		say("The caravan is through! The guards are paid%s." % (" and Bertha pays you %dg" % kg if kg > 0 else ""), "message")
 	else:
 		caravan_stats["lost"] += 1
-		say("The caravan has fallen!", "banner")
+		var spare := 99
+		for o: Dictionary in objectives:
+			if str(o.get("kind", "")) == "caravan" and o.has("max_lost"):
+				spare = int(o["max_lost"]) - int(caravan_stats["lost"])
+		if spare == 0:
+			say("A caravan was lost. One more loss and the road is closed!", "banner")
+		elif spare < 0:
+			say("Another caravan has fallen. The road is closed.", "banner")
+		else:
+			say("The caravan has fallen!", "banner")
 
 
 func _fx(kind: String) -> void:

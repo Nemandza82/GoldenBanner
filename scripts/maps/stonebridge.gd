@@ -44,9 +44,9 @@ static func info() -> Dictionary:
 		"boss": "bandit_lord_hold",
 		"boss_den": {"lair_level": 2, "spawn_interval": 18.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den x lair level
 		# Hard: bandit gangs with archers, trolls and wyverns from both banks.
-		"raids": {"first": 330.0, "interval": 160.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.6,
-			"pack": ["bandit", "bandit_archer", "bandit", "wolf", "cave_troll", "bandit", "wyvern"], "size_cap": 11},
-		"grace_period": 170.0,
+		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.6,
+			"pack": ["bandit", "bandit_archer", "bandit", "wolf", "cave_troll", "bandit", "wyvern"], "size_cap": 16},
+		"grace_period": 60.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 2,
 		"buildings": Config.BUILD_ORDER.duplicate(), # everything

@@ -46,20 +46,6 @@
  },
  {
   "pos": [
-   187.8,
-   119.3
-  ],
-  "manual": true,
-  "kind": "lantern",
-  "color": [
-   1.0,
-   0.541,
-   0.102
-  ],
-  "area": 110
- },
- {
-  "pos": [
    153.5,
    131.3
   ],
@@ -151,6 +137,15 @@
   "pos": [
    222.0,
    112.6
+  ],
+  "manual": true,
+  "kind": "window",
+  "off": true
+ },
+ {
+  "pos": [
+   187.8,
+   119.3
   ],
   "manual": true,
   "kind": "window",

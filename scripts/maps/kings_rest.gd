@@ -51,9 +51,9 @@ static func info() -> Dictionary:
 		"boss_dens": {"bog_mother_lair": {"boss_level": 3},
 			"dragon_lair": {"boss_level": 8, "boss_stats": {"max_hp": 2400.0, "damage": 28.0}}},
 		# Finale: mixed raids from every family.
-		"raids": {"first": 480.0, "interval": 200.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.4,
-			"pack": ["wolf", "bandit", "skeleton", "wolf", "ghoul", "giant_leech", "bandit_archer", "wolf"], "size_cap": 8},
-		"grace_period": 180.0,
+		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.4,
+			"pack": ["wolf", "bandit", "skeleton", "wolf", "ghoul", "giant_leech", "bandit_archer", "wolf"], "size_cap": 18},
+		"grace_period": 60.0,
 		"den_growth_interval": 240.0,
 		"den_growth_cap": 1,
 		"buildings": Config.BUILD_ORDER.duplicate(), # everything

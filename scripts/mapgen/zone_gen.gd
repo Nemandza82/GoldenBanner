@@ -189,7 +189,9 @@ static func random_info(template: Dictionary) -> Dictionary:
 		"grace_period": 150.0,
 		"den_growth_interval": 220.0,
 		"den_growth_cap": 1,
-		"raids": {"first": 330.0, "interval": 170.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.3,
+		# The standard wave layer (user rule, like the campaign maps): a wave every 2 minutes from
+		# minute 2. Wave timing is never a balance knob; random maps balance by strength/economy.
+		"raids": {"first": 120.0, "interval": 120.0, "min": 4, "growth": 1, "level": 1, "level_growth": 0.3,
 			"pack": ["wolf", "wolf", "bandit"], "size_cap": 9},
 		"buildings": Config.BUILD_ORDER.duplicate(),
 		"new": [],
@@ -1468,7 +1470,7 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 			if edge_d[i] < need:
 				continue
 			var p := cell_center(i) + Vector2(r.randf_range(-20, 20), r.randf_range(-20, 20))
-			if p.distance_to(layout.town) < den_from_town():
+			if p.distance_to(layout.town) < float(overrides.get("min_town", den_from_town())):
 				continue
 			var ok := true
 			var near_den := INF
@@ -1525,6 +1527,7 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 		spec["tag"] = str(z["lair_tag"])
 	spec.merge(overrides, true)
 	spec.erase("near")
+	spec.erase("min_town")
 	if spec.has("boss_slot"):
 		spec["family"] = "boss"  # never counted with the regular lairs of its family
 	if not spec.has("name"):

@@ -18,7 +18,7 @@ static func info() -> Dictionary:
 		"events": [
 			{"id": "full_moon", "when": {"time": {"at": 1200}},
 				"do": [{"reveal": {"marker": "king_den", "radius": 420}},
-					{"raid_now": {"from": "wolf_den|dire_den|howling_den", "size": 2, "warn": 15}},
+					{"raid_now": {"from": "wolf_den|dire_den|howling_den", "size": 6, "warn": 15}},
 					{"say": "Full moon! The Wolf King howls from his den, and his packs answer.", "style": "banner"}]},
 			{"id": "pack_answers", "when": {"hero_near": {"marker": "king_den", "radius": 450, "min_heroes": 3, "or_bounty_on": "wolf_king"}},
 				"do": [{"rally": {"kinds": ["wolf", "dire_wolf"], "to": "king_den"}},
@@ -37,9 +37,9 @@ static func info() -> Dictionary:
 		"boss": "wolf_king_den",
 		"boss_den": {"lair_level": 2, "spawn_interval": 16.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den x lair level
 		# Hard: more lairs and mixed packs from several sides (a fresh kingdom must still survive).
-		"raids": {"first": 330.0, "interval": 180.0, "size": 2, "growth": 1, "level": 1, "level_growth": 0.5,
-			"pack": ["wolf", "dire_wolf", "wolf", "wild_boar", "giant_leech", "wolf"], "size_cap": 11},
-		"grace_period": 180.0,
+		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.5,
+			"pack": ["wolf", "dire_wolf", "wolf", "wild_boar", "giant_leech", "wolf"], "size_cap": 16},
+		"grace_period": 60.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 2,
 		"buildings": Config.BUILD_ORDER.duplicate(), # everything

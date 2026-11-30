@@ -112,6 +112,13 @@ static func art_key(k: String, lvl: int = 1) -> String:
 	if _art_cache.has(ck):
 		return _art_cache[ck]
 	var key := ""
+	# assets/buildings/art_levels.json: {kind: [art level for level 1, 2, ...]} picks which
+	# <kind>_l<N> look a level shows (shared art = shared meta); kinds not listed use their own level.
+	var levels: Array = _art_levels().get(k, [])
+	if not levels.is_empty():
+		var n := int(levels[clampi(lvl, 1, levels.size()) - 1])
+		if ResourceLoader.exists(ART_DIR + "%s_l%d.png" % [k, n]):
+			lvl = n
 	for l in range(lvl, 0, -1):
 		if ResourceLoader.exists(ART_DIR + "%s_l%d.png" % [k, l]):
 			key = "%s_l%d" % [k, l]
@@ -122,9 +129,26 @@ static func art_key(k: String, lvl: int = 1) -> String:
 	return key
 
 
+static var _art_levels_data: Dictionary = {}
+static var _art_levels_loaded := false
+
+
+## Level-to-art table (assets/buildings/art_levels.json, see art_key).
+static func _art_levels() -> Dictionary:
+	if not _art_levels_loaded:
+		_art_levels_loaded = true
+		var f := FileAccess.open(ART_DIR + "art_levels.json", FileAccess.READ)
+		if f != null:
+			var d: Variant = JSON.parse_string(f.get_as_text())
+			if d is Dictionary:
+				_art_levels_data = d
+	return _art_levels_data
+
+
 ## True when kind `k` has its own art (one look or per level), i.e. no placeholder.
 static func has_art(k: String) -> bool:
-	return ResourceLoader.exists(ART_DIR + k + ".png") or ResourceLoader.exists(ART_DIR + k + "_l1.png")
+	return ResourceLoader.exists(ART_DIR + k + ".png") or ResourceLoader.exists(ART_DIR + k + "_l1.png") \
+			or art_key(k, 1) != Config.art_kind(k)
 
 
 ## Sprite texture of kind `k` at level `lvl` (or of an art key).
@@ -308,9 +332,24 @@ func display_name() -> String:
 	return stats["name"]
 
 
-## Hero class this guild trains, or "".
+## Hero class this guild trains, or "". The Monastery (Config "orders") trains the order chosen
+## by the first recruit on this map (Kingdom.monastery_order), its first order until then.
 func recruits() -> String:
+	if stats.has("orders") and is_instance_valid(Game.kingdom) and Game.kingdom.monastery_order != "":
+		return Game.kingdom.monastery_order
 	return stats.get("recruits", "")
+
+
+## The class a recruit action hires: "recruit_alt" = the Monastery's other order.
+func recruit_class(action: String) -> String:
+	if action == "recruit_alt" and stats.has("orders"):
+		return str((stats["orders"] as Array)[1])
+	return recruits()
+
+
+## True while the Monastery's orders are both still open (nobody recruited there on this map).
+func order_open() -> bool:
+	return stats.has("orders") and is_instance_valid(Game.kingdom) and Game.kingdom.monastery_order == ""
 
 
 func is_ready() -> bool:
@@ -444,7 +483,7 @@ func activity_fraction() -> float:
 ## Panel line for the current activity, or "".
 func activity_text() -> String:
 	if upgrading:
-		return "Upgrading to Lv%d  %d/%d s" % [level + 1, int(upgrade_total - upgrade_left), int(upgrade_total)]
+		return "Upgrading to Lv%d  %d%%%s" % [level + 1, int(100.0 * (1.0 - upgrade_left / maxf(1.0, upgrade_total))), _work_note()]
 	if not train_queue.is_empty():
 		var total := train_time(train_queue[0])
 		var t := "Training %s  %d/%d s" % [Config.HEROES[train_queue[0]]["name"], int(total - train_left), int(total)]
@@ -559,17 +598,30 @@ func _set_lights(on: bool) -> void:
 
 # --- Heroes, monsters ------------------------------------------------------------------
 
-## Construction / upgrade speed: 1 (by itself) plus Config.WORK_BONUS for each worker on site.
+## Construction / upgrade speed: 0 without workers on site, else the sum of Config.WORK_RATE
+## for each working worker (diminishing returns).
 func work_multiplier() -> float:
+	var m := 0.0
+	for i in mini(workers_on_site(), Config.WORK_RATE.size()):
+		m += float(Config.WORK_RATE[i])
+	return m
+
+
+func workers_on_site() -> int:
 	var n := 0
 	for w in get_tree().get_nodes_in_group("workers"):
 		var wk := w as Worker
 		if wk.working and wk.site == self:
 			n += 1
-	var m := 1.0
-	for i in mini(n, Config.WORK_BONUS.size()):
-		m += float(Config.WORK_BONUS[i])
-	return m
+	return n
+
+
+## Panel suffix for a site: who works on it, or that it waits for them.
+func _work_note() -> String:
+	var n := workers_on_site()
+	if n == 0:
+		return "  ·  [color=#ff9a6a]Waiting for workers[/color]"
+	return "  ·  %d worker%s" % [n, "" if n == 1 else "s"]
 
 
 func hero_count() -> int:
@@ -651,7 +703,8 @@ func describe() -> String:
 			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], spawns_text(), monsters().size(), gold_reward,
 			Config.bounty_line(bounty)]
 	if constructing:
-		return "Construction: %d%%" % int(build_progress * 100.0)
+		return "Construction: %d%%%s
+Workers build it; more workers build faster." % [int(build_progress * 100.0), _work_note()]
 	var busy := activity_text()
 	if busy != "":
 		return "[color=#ffd250]%s[/color]
@@ -676,6 +729,15 @@ func _describe_plain() -> String:
 				int(stats["damage"]), int(stats["range"]), int(Config.building_sight(self)), float(stats["cooldown"])]
 	var lines: Array[String] = []
 	var cls := recruits()
+	if stats.has("orders"):
+		if order_open():
+			lines.append("Monks or Priestesses: the first order you recruit stays, the other leaves for this map.")
+		else:
+			var gone := ""
+			for o: String in stats["orders"]:
+				if o != cls:
+					gone = o
+			lines.append("The %s left: you favoured the %s." % [Config.hero_plural(gone), Config.hero_plural(cls)])
 	if cls != "":
 		var training := "" if train_queue.is_empty() else "  (+%d in training)" % train_queue.size()
 		if is_instance_valid(Game.kingdom):
@@ -693,7 +755,7 @@ func _describe_plain() -> String:
 	if kind == "tavern":
 		lines.append("Wounded heroes with gold rest here.\nHealing %d/s  ·  Tax %d%%" % [
 			int(stats["heal_rate"]), int(stats["tax"])])
-	for a in Config.abilities_for(kind, level):
+	for a in Config.abilities_for(kind, level, recruits()):
 		var d: Dictionary = Config.ABILITIES[a]
 		lines.append("[color=#9fd8ff]%s[/color]: %s" % [d["name"], d["description"]])
 	return "\n".join(lines)
@@ -705,6 +767,8 @@ func actions() -> Array[String]:
 	var out: Array[String] = []
 	for a: String in stats["actions"]:
 		out.append(a)
+		if a == "recruit" and order_open():
+			out.append("recruit_alt")
 	if not train_queue.is_empty():
 		out.append("cancel_train")
 	if upgrading:

@@ -41,13 +41,13 @@ static func info() -> Dictionary:
 		# Mini-boss: the farthest den becomes the Bone Abbot's abbey.
 		"boss": "bone_abbot_abbey",
 		"boss_den": {"spawn_interval": 24.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den's
-		"raids": {"first": 280.0, "interval": 160.0, "size": 4, "growth": 1, "level": 1, "level_growth": 0.6,
-			"pack": ["skeleton", "wolf", "ghoul", "wolf", "bog_hag", "wraith"], "size_cap": 10},
-		"grace_period": 140.0,
+		"raids": {"first": 120.0, "interval": 120.0, "min": 5, "growth": 1.5, "level": 1, "level_growth": 0.6,
+			"pack": ["skeleton", "wolf", "ghoul", "wolf", "bog_hag", "wraith"], "size_cap": 16},
+		"grace_period": 60.0,
 		"den_growth_interval": 190.0,
 		"den_growth_cap": 1,
 		# Cumulative unlocks: maps 1-4 + Wizard Tower and Knights' Hall (castle Lv3).
-		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace", "temple",
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace",
 			"guild_berserker", "wizard_tower", "guild_knight"],
 		"new": [
 			{"icon": "res://assets/ui/icon_wizard_tower.png", "caption": "NEW HERO", "text": "Wizard Tower: Mages hurl fire that burns whole packs"},

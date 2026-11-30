@@ -124,6 +124,9 @@ func think(_delta: float) -> void:
 
 ## Applies the attack to t (damage lands at the end of the windup).
 func hit(t: Entity) -> void:
+	# A monster shooting at us shows itself from the shot on, not only when the missile lands.
+	if self is Monster and not t is Monster:
+		(self as Monster).revealed_until = Game.elapsed + Config.ATTACKER_REVEAL_TIME
 	if ranged:
 		shoot(t, attack_damage(t))
 	else:

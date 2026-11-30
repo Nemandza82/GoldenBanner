@@ -1,22 +1,7 @@
 [
  {
   "pos": [
-   89.6,
-   65.5
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.658,
-   0.228
-  ],
-  "energy": 0.75,
-  "area": 25
- },
- {
-  "pos": [
-   155.5,
+   99.3,
    72.6
   ],
   "manual": true,
@@ -27,74 +12,12 @@
    0.228
   ],
   "energy": 0.75,
-  "area": 23
+  "area": 32
  },
  {
   "pos": [
-   165.8,
-   100.9
-  ],
-  "manual": true,
-  "kind": "torch",
-  "color": [
-   1.0,
-   0.658,
-   0.228
-  ],
-  "radius": 78.0,
-  "energy": 0.95,
-  "area": 102
- },
- {
-  "pos": [
-   136.5,
-   112.0
-  ],
-  "manual": true,
-  "kind": "torch",
-  "color": [
-   1.0,
-   0.658,
-   0.228
-  ],
-  "radius": 78.0,
-  "energy": 0.95,
-  "area": 50
- },
- {
-  "pos": [
-   125.0,
-   113.4
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.658,
-   0.228
-  ],
-  "energy": 0.75,
-  "area": 0
- },
- {
-  "pos": [
-   103.6,
-   114.4
-  ],
-  "manual": true,
-  "kind": "window",
-  "color": [
-   1.0,
-   0.658,
-   0.228
-  ],
-  "energy": 0.75,
-  "area": 37
- },
- {
-  "pos": [
-   69.5,
-   115.0
+   172.4,
+   80.5
   ],
   "manual": true,
   "kind": "window",
@@ -108,24 +31,101 @@
  },
  {
   "pos": [
-   196.4,
-   95.4
+   183.8,
+   111.9
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.658,
+   0.228
+  ],
+  "radius": 78.0,
+  "energy": 0.95,
+  "area": 128
+ },
+ {
+  "pos": [
+   151.3,
+   124.1
+  ],
+  "manual": true,
+  "kind": "torch",
+  "color": [
+   1.0,
+   0.658,
+   0.228
+  ],
+  "radius": 78.0,
+  "energy": 0.95,
+  "area": 49
+ },
+ {
+  "pos": [
+   138.6,
+   125.7
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.658,
+   0.228
+  ],
+  "energy": 0.75,
+  "area": 18
+ },
+ {
+  "pos": [
+   114.8,
+   126.8
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.658,
+   0.228
+  ],
+  "energy": 0.75,
+  "area": 57
+ },
+ {
+  "pos": [
+   77.0,
+   127.5
+  ],
+  "manual": true,
+  "kind": "window",
+  "color": [
+   1.0,
+   0.658,
+   0.228
+  ],
+  "energy": 0.75,
+  "area": 26
+ },
+ {
+  "pos": [
+   217.7,
+   105.7
   ],
   "manual": true,
   "off": true
  },
  {
   "pos": [
-   30.1,
-   125.2
+   33.4,
+   138.8
   ],
   "manual": true,
   "off": true
  },
  {
   "pos": [
-   61.7,
-   136.9
+   68.4,
+   151.8
   ],
   "manual": true,
   "off": true

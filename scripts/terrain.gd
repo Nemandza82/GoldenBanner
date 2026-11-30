@@ -374,7 +374,7 @@ func _rasterize() -> void:
 	await _paint_trails()
 	# Roads run onto both bridge ends.
 	for b in layout.bridges:
-		var bd: Vector2 = (b.dir as Vector2).normalized()
+		var bd: Vector2 = bridge_deck(b)["axis"]  # along the drawn deck
 		_paint_line(PackedVector2Array([b.pos - bd * 125.0, b.pos + bd * 125.0]), 36.0, Mat.DIRT, 3.0)
 	# Town: worn ground around the castle (more in front of its door) and clean narrow paths
 	# out to where the roads start. Buildings placed later wear their own spot (wear_ground).
@@ -1294,16 +1294,8 @@ func _dress_base(c: Vector2, radius: float, n: int) -> void:
 ## other lean.
 func _place_bridges() -> void:
 	for b in layout.bridges:
-		var dir: Vector2 = (b.dir as Vector2).normalized()
-		if dir.x < 0.0:
-			dir = -dir
-		var ang := rad_to_deg(atan2(dir.y, dir.x))  # -90 (up) .. 90 (down), right-pointing
-		var cat := "bridge_d"
-		if absf(ang) < 20.0:
-			cat = "bridge_h"
-		elif absf(ang) > 62.0:
-			cat = "bridge_v"
-		var tex := _pick(cat)
+		var info := bridge_deck(b)
+		var tex := _pick(str(info["cat"]))
 		if tex == null:
 			tex = _pick("bridge_d")
 		if tex == null:
@@ -1311,9 +1303,48 @@ func _place_bridges() -> void:
 		var s := Sprite2D.new()
 		s.texture = tex
 		s.position = (b.pos as Vector2).round()
-		s.flip_h = cat != "bridge_h" and ang > 0.0
+		s.flip_h = bool(info["flip"])
 		s.z_index = Z_BRIDGE - Z_DECAL
 		_decals.add_child(s)
+
+
+## The deck of a bridge as drawn: art category, mirror, and the deck's axis (unit, along the
+## walking direction) and half length. Navigation opens exactly this strip, so units walk on the
+## drawn deck and not over the water beside it. Axes measured on the bridge art (bridge_d:
+## lower-left to upper-right at ~26 degrees, bridge_v the same at ~55 degrees, bridge_h level).
+const DECK_AXIS := {"bridge_h": Vector2(1.0, 0.0), "bridge_d": Vector2(175.0, -85.0), "bridge_v": Vector2(109.0, -155.0)}
+const DECK_HALF := {"bridge_h": 100.0, "bridge_d": 97.0, "bridge_v": 95.0}
+
+
+static func bridge_deck(b: Dictionary) -> Dictionary:
+	var dir: Vector2 = (b.dir as Vector2).normalized()
+	if dir.x < 0.0:
+		dir = -dir
+	var ang := rad_to_deg(atan2(dir.y, dir.x))  # -90 (up) .. 90 (down), right-pointing
+	var cat := "bridge_d"
+	if absf(ang) < 20.0:
+		cat = "bridge_h"
+	elif absf(ang) > 62.0:
+		cat = "bridge_v"
+	var flip := cat != "bridge_h" and ang > 0.0
+	var axis: Vector2 = (DECK_AXIS[cat] as Vector2).normalized()
+	if flip:
+		axis.x = -axis.x
+	return {"cat": cat, "flip": flip, "axis": axis, "half": float(DECK_HALF[cat])}
+
+
+## True where a unit would be standing in water (river, pond, bog pool) and not on a bridge deck.
+func on_open_water(p: Vector2) -> bool:
+	var m := mat_at(p)
+	if m != Mat.WATER and m != Mat.BOG_WATER:
+		return false
+	for b in layout.bridges:
+		var d := bridge_deck(b)
+		var c: Vector2 = b.pos
+		var ax: Vector2 = d["axis"]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, c - ax * float(d["half"]), c + ax * float(d["half"]))) < 26.0:
+			return false
+	return true
 
 
 ## Weighted recipe pick: `table` = [[weight, recipe name], ...].
@@ -1896,7 +1927,7 @@ func _build_nav_mask() -> Image:
 	for s in solids:
 		if not s.get("decor", false):
 			_block_diamond(blocked, s, 0.0, nw, nh)
-	var open_line := func(a: Vector2, b: Vector2, half_w: float) -> void:
+	var open_line := func(a: Vector2, b: Vector2, half_w: float, skip: Callable = Callable()) -> void:
 		var d := (b - a).normalized()
 		var n := d.orthogonal()
 		var steps := int(a.distance_to(b) / 4.0) + 1
@@ -1907,16 +1938,22 @@ func _build_nav_mask() -> Image:
 				var p := c + n * o
 				var nx := int((p.x - origin.x) / NAV_CELL)
 				var ny := int((p.y - origin.y) / NAV_CELL)
-				if nx >= 0 and ny >= 0 and nx < nw and ny < nh:
+				if nx >= 0 and ny >= 0 and nx < nw and ny < nh and (not skip.is_valid() or not skip.call(origin + Vector2(nx + 0.5, ny + 0.5) * NAV_CELL)):
 					blocked[ny * nw + nx] = 0
 				o += 6.0
-	# Bridge decks are walkable across the water.
-	for b in layout.bridges:
-		var bd: Vector2 = (b.dir as Vector2).normalized()
-		open_line.call(b.pos - bd * 110.0, b.pos + bd * 110.0, 18.0)
-	# Corridors to dens: walkable but invisible (no trail is drawn, dens stay hidden).
+	# Corridors to dens: walkable but invisible (no trail is drawn, dens stay hidden). They never
+	# open water: a corridor that crosses a river does so on the bridge deck below.
+	var wet := func(p: Vector2) -> bool:
+		var m := mat_at(p)
+		return m == Mat.WATER or m == Mat.BOG_WATER
 	for path in layout.data.get("paths", []):
-		open_line.call(path.from, path.to, float(path.get("width", 60.0)) * 0.35)
+		open_line.call(path.from, path.to, float(path.get("width", 60.0)) * 0.35, wet)
+	# Bridge decks are walkable across the water: exactly the drawn deck (and a bit of bank).
+	for b in layout.bridges:
+		var deck := bridge_deck(b)
+		var ax: Vector2 = deck["axis"]
+		var half: float = float(deck["half"]) + 24.0
+		open_line.call(b.pos - ax * half, b.pos + ax * half, 14.0)
 	var t0 := Time.get_ticks_msec()
 	_add_decor_solids(blocked, nw, nh)
 	var t1 := Time.get_ticks_msec()

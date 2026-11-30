@@ -89,6 +89,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"charge_ready": m._charge_ready,
 			"phases_done": m._phases_done.duplicate(), "hidden_left": m._hidden_until - now if m._hidden_until >= 0.0 else -1.0,
 			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []), "guardian": m.guardian, "camp": m.camp,
+			"join_wave": m.has_meta("join_wave"),
 		})
 	var w_data: Array = []
 	for n in workers:
@@ -129,7 +130,7 @@ static func capture(main: Node2D) -> Dictionary:
 		"scenario": k.scenario.save() if k.scenario != null else {},
 		"kingdom": {"income": k._income, "growth_timer": k._growth_timer, "was_peaceful": k._was_peaceful,
 			"next_raid": k._next_raid, "raids_sent": k._raids_sent, "raid_warned": k._raid_warned,
-			"tier_next": k._tier_next, "tier_waves": k._tier_waves,
+			"tier_next": k._tier_next, "tier_waves": k._tier_waves, "monastery_order": k.monastery_order,
 			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip"),
 			"zones": k.zones.save() if k.zones != null else {}},
 		"fog": Game.fog.explored,
@@ -147,6 +148,12 @@ static func capture(main: Node2D) -> Dictionary:
 static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout) -> Array[Building]:
 	var out: Array[Building] = []
 	for d: Dictionary in data["buildings"]:
+		# Saves from before the Temple merged into the Monastery: a Temple becomes a Monastery of
+		# priestesses.
+		if str(d["kind"]) == "temple":
+			d["kind"] = "monastery"
+			if Game.kingdom != null and Game.kingdom.monastery_order == "":
+				Game.kingdom.monastery_order = "priestess"
 		var b := Building.new()
 		var di := int(d["den_index"])
 		if di >= 0 and di < layout.dens.size():
@@ -267,6 +274,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		m._hidden_until = now + hidden if hidden >= 0.0 else -1.0
 		m.in_lair = bool(d.get("in_lair", false))
 		m.guardian = bool(d.get("guardian", false))
+		if bool(d.get("join_wave", false)):
+			m.set_meta("join_wave", true)
 		m.camp = int(d.get("camp", -1))
 		if not (d.get("return_with", []) as Array).is_empty():
 			m.set_meta("return_with", d["return_with"])
@@ -318,6 +327,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 	k._raid_warned = bool(kd["raid_warned"])
 	k._tier_next = (kd.get("tier_next", {}) as Dictionary).duplicate()
 	k._tier_waves = (kd.get("tier_waves", {}) as Dictionary).duplicate()
+	if str(kd.get("monastery_order", "")) != "":
+		k.monastery_order = str(kd["monastery_order"])
 	k._worker_ready_at = float(kd["worker_ready_at"])
 	if bool(kd["guild_tip"]):
 		k.set_meta("guild_tip", true)

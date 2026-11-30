@@ -178,9 +178,11 @@ LEVEL_KINDS = {
     'guild_warrior_l4': {'width': 250, 'anchor': (1028, 1514), 'door': (1280, 1530), 'foot_src': (800, 400), 'lot': 260},
     # tavern (fixed 2026-11-29 per the level-I rule): l1 = the established tavern at 0.9x, l2/l3 = the
     # former l3/l4, l4 = grand inn generated from the former l4 (painted without smoke)
-    'tavern_l1': {'width': 212, 'anchor': (1100.0, 1440.0), 'door': (1480, 1500), 'foot': (55.8, 27.9), 'lot': 290,
-                  'smoke': {'clear': (103, 0, 158, 28), 'points': [(121.5, 27.0)]},
-                  'blockers': [((-83.7, 8.1), (27.0, 14.4)), ((70.2, -0.9), (11.7, 7.2))]},
+    # l1 at the established size (235): at 0.9x the resampled door lantern merged with its painted
+    # wall glow into one big jagged group that the torch shader animated as a small fire
+    'tavern_l1': {'width': 235, 'anchor': (1100.0, 1440.0), 'door': (1480, 1500), 'foot': (62.0, 31.0), 'lot': 290,
+                  'smoke': {'clear': (115, 0, 175, 31), 'points': [(135, 30)]},
+                  'blockers': [((-93.0, 9.0), (30.0, 16.0)), ((78.0, -1.0), (13.0, 8.0))]},
     'tavern_l2': {'width': 240, 'anchor': (1084, 1425), 'door': (1464, 1485), 'foot_src': (560, 280), 'lot': 290,
                   'smoke': {'points_src': [(1184, 500)]},
                   'blockers_src': [((-797, 50), (246, 120)), ((-101, 275), (130, 70)), ((677, -73), (90, 60))]},

@@ -37,9 +37,9 @@ static func info() -> Dictionary:
 		"max_castle_level": 2,
 		"guild_lv4": false,
 		# Easy, but the packs now raid the town (see Kingdom._update_raids).
-		"raids": {"first": 240.0, "interval": 150.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
+		"raids": {"first": 120.0, "interval": 120.0, "min": 4, "growth": 1, "level": 1, "level_growth": 0.5,
 			"pack": ["wolf", "wolf", "dire_wolf", "wolf", "wild_boar"], "size_cap": 10},
-		"grace_period": 100.0,
+		"grace_period": 60.0,
 		"den_growth_interval": 160.0,
 		"den_growth_cap": 1,
 		# Cumulative unlocks: map 1 + Rangers' Guild, Monastery, Marketplace.
@@ -47,7 +47,7 @@ static func info() -> Dictionary:
 		"new": [
 			{"icon": "res://assets/buildings/castle.png", "caption": "NEW", "text": "Castle Lv2, and raids on your town"},
 			{"icon": "res://assets/ui/portrait_ranger.png", "caption": "NEW HERO", "text": "Rangers' Guild: archers who keep their distance"},
-			{"icon": "res://assets/ui/portrait_monk.png", "caption": "NEW HERO", "text": "Monastery: Monks fight bare-handed and mend themselves"},
+			{"icon": "res://assets/ui/portrait_monk.png", "caption": "NEW HERO", "text": "Monastery: Monks fight bare-handed and mend themselves (the first order you recruit there stays)"},
 			{"icon": "res://assets/ui/icon_marketplace.png", "caption": "NEW BUILDING", "text": "Marketplace: heroes buy healing potions"},
 			{"icon": "res://assets/ui/portrait_dire_wolf.png", "caption": "NEW ENEMIES", "text": "Dire wolves lead the packs; wild boars charge"},
 		],

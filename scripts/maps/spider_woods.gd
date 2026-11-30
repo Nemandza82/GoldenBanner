@@ -1,8 +1,8 @@
 extends RefCounted
 ## Map 3: Thornwood (Medium, M; map id kept: spider_woods). Thick forest; main family: sacred groves (forest spirits,
 ## boars), plus a cave of bandits and bandit archers and a dire wolf den; mixed raids and an
-## elite grove in the farthest corner. Introduces the Temple (Priestess; exclusive with the
-## Monastery: the player chooses). Castle cap Lv2.
+## elite grove in the farthest corner. Introduces the Priestess (the Monastery's second order:
+## the first order recruited there stays). Castle cap Lv2.
 
 
 static func info() -> Dictionary:
@@ -20,7 +20,8 @@ static func info() -> Dictionary:
 			{"id": "outlaws", "when": {"revealed": "bandit_cave"}, "not_before": 360,
 				"do": [{"say": "The outlaws know you are coming.", "style": "banner"}, {"set": "plunder"}]},
 			{"id": "plunder", "when": {"time": {"at": 400, "every": 180}}, "once": false, "if": {"flag": "plunder", "lair_alive": "bandit_cave|bandit_camp"},
-				"do": [{"raid_now": {"from": "bandit_cave|bandit_camp", "size": 2}}, {"say": "Bandits ride out to plunder!"}]},
+				"do": [{"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "lair:bandit_cave|bandit_camp", "behavior": "raid"}},
+					{"say": "Outlaws gather to plunder: they will ride with the next attack!"}]},
 			{"id": "grove_chest", "when": {"lairs_destroyed": {"tag": "grove", "count": 1}},
 				"do": [{"say": "A chest lies hidden among the old roots."}, {"reward": {"gold": 150}}]},
 			{"id": "elder", "when": {"lairs_destroyed": {"tag": "bandit_cave|bandit_camp", "count": "all"}},
@@ -32,7 +33,7 @@ static func info() -> Dictionary:
 		],
 		"description": ("Forest spirits haunt the sacred groves of these dark woods, unseen until you are close. "
 			+ "Bandits and their archers hide in a cave and wolves hunt between the old trees. "
-			+ "Build a Temple: its priestesses keep your heroes on their feet."),
+			+ "Recruit priestesses at the Monastery: they keep your heroes on their feet."),
 		"objective": "Destroy all monster lairs",
 		"victory_text": "Light returns to the old woods.",
 		"size": Vector2(3488, 1952), # M (4800x2700 later)
@@ -40,15 +41,15 @@ static func info() -> Dictionary:
 		"max_castle_level": 2,
 		"guild_lv4": false,
 		# Medium: mixed packs (wolves, boars, bandits), small and late.
-		"raids": {"first": 330.0, "interval": 170.0, "size": 3, "growth": 1, "level": 1, "level_growth": 0.5,
-			"pack": ["wolf", "bandit", "wild_boar", "bandit_archer", "dire_wolf", "forest_spirit"], "size_cap": 8},
-		"grace_period": 170.0,
+		"raids": {"first": 120.0, "interval": 120.0, "min": 4, "growth": 1, "level": 1, "level_growth": 0.5,
+			"pack": ["wolf", "bandit", "wild_boar", "bandit_archer", "dire_wolf", "forest_spirit"], "size_cap": 14},
+		"grace_period": 60.0,
 		"den_growth_interval": 200.0,
 		"den_growth_cap": 1,
-		# Cumulative unlocks: maps 1-2 + Temple (the Temple and the Monastery exclude each other).
-		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace", "temple"],
+		# Cumulative unlocks: maps 1-2 (the Monastery trains Monks or Priestesses).
+		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "guild_ranger", "monastery", "marketplace"],
 		"new": [
-			{"icon": "res://assets/ui/icon_temple.png", "caption": "NEW HERO", "text": "Temple: Priestesses heal your heroes (Temple or Monastery: choose one)"},
+			{"icon": "res://assets/ui/portrait_priestess.png", "caption": "NEW HERO", "text": "Priestesses heal your heroes: recruit them at the Monastery (the first order you recruit there stays)"},
 			{"icon": "res://assets/ui/icon_sacred_grove.png", "caption": "NEW ENEMY", "text": "Forest spirits: hidden until heroes come close"},
 			{"icon": "res://assets/ui/portrait_bandit.png", "caption": "NEW ENEMIES", "text": "Bandits steal gold; bandit archers shoot from afar"},
 		],

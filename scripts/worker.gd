@@ -1,8 +1,8 @@
 class_name Worker
 extends Unit
-## Town worker (NPC, not a hero). Buildings still build and upgrade by themselves; a worker on
-## site speeds that up (Building.work_multiplier) and repairs damaged buildings. Job priority:
-## construction > upgrade > repair, nearest first. Workers don't fight: they run to the castle
+## Town worker (NPC, not a hero). Buildings build and upgrade ONLY while workers work on them
+## (Building.work_multiplier); workers also repair damaged buildings. Workers spread over the open
+## sites: fewest workers first, then construction > upgrade > repair, then nearest. Workers don't fight: they run to the castle
 ## when a monster hits them, and monsters attack them if close.
 
 enum Job { IDLE, BUILD, UPGRADE, REPAIR, FLEE }
@@ -201,11 +201,17 @@ func _site_needs_work() -> bool:
 	return false
 
 
-## Construction > upgrade > repair, nearest first.
+## Spread over the open sites: fewest other workers first, then construction > upgrade > repair,
+## then nearest; the current site gets a small bonus so workers don't flip between equal sites.
 func _pick_job() -> void:
 	var best: Building = null
 	var best_rank := 99
-	var best_d := INF
+	var best_cost := INF
+	var crew := {}
+	for n in get_tree().get_nodes_in_group("workers"):
+		var o := n as Worker
+		if o != self and is_instance_valid(o.site) and not o.sheltered:
+			crew[o.site] = int(crew.get(o.site, 0)) + 1
 	for n in get_tree().get_nodes_in_group("buildings"):
 		var b := n as Building
 		if not b.is_alive():
@@ -219,11 +225,13 @@ func _pick_job() -> void:
 			rank = 2
 		if rank == 99:
 			continue
-		var d := global_position.distance_to(b.global_position)
-		if rank < best_rank or (rank == best_rank and d < best_d):
+		var cost := global_position.distance_to(b.global_position) + 1500.0 * int(crew.get(b, 0)) + 400.0 * rank
+		if b == site:
+			cost -= 300.0
+		if cost < best_cost:
 			best = b
 			best_rank = rank
-			best_d = d
+			best_cost = cost
 	site = best
 	job = [Job.BUILD, Job.UPGRADE, Job.REPAIR][best_rank] if best != null else Job.IDLE
 

@@ -498,10 +498,26 @@ func set_hint(text: String) -> void:
 	_hint.text = text if text != "" else DEFAULT_HINT
 
 
+## The standard wave clock (every map): "Peace: 1:45" before the first wave, "RAID!" while
+## raiders are in the field, "Next raid in 0:30" between waves.
+func _raid_clock() -> String:
+	var k := Game.kingdom
+	if k == null:
+		return ""
+	var left := k.seconds_to_raid()
+	if left == INF:
+		return ""
+	var clock := "%d:%02d" % [int(left) / 60, int(left) % 60]
+	if k.raid_active():
+		return "RAID!  ·  next in %s" % clock
+	if k._raids_sent == 0:
+		return "Peace: %s  ·  Build your kingdom!" % clock
+	return "Next raid in %s" % clock
+
+
 func refresh(heroes: int, capacity: int, dens_left: int, dens_found: int) -> void:
 	_refresh_build_buttons()
 	_gold_label.text = "Gold: %d" % Game.gold
 	_heroes_label.text = "Heroes: %d/%d" % [heroes, capacity]
 	_objective.text = "%s  ·  %s  (%d left, %d found)" % [_map_name(), _objective_text(), dens_left, dens_found]
-	var grace := int(ceilf(Game.grace_remaining()))
-	_grace.text = "Peaceful time: %ds  ·  Build your kingdom!" % grace if grace > 0 and not overlay.visible else ""
+	_grace.text = "" if overlay.visible else _raid_clock()

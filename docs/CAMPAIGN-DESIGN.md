@@ -140,7 +140,7 @@ Ranije se zvala Spider Woods.
 2. Bandit Cave otkrivena, `not_before` 6:00 (grace + 3 min) → „The outlaws know you are coming“. Od tada svakih ~3 min dve bande krenu u pljačku.
 3. Poslednji bandit logor pao → preživeli banditi beže u šumu. Elitni gaj prelazi u `awake`, a iz njega izlazi **Elder Spirit** (elitni Forest Spirit, B10). Jednom napada grad, pa se vraća u gaj. Ovde se dodaje cilj iz koraka 2.
 
-**Uči:** Temple ili Monastery (isključivi, igrač bira jedan), lečenje u borbi, uspavane jazbine i izbor fronta.
+**Uči:** Monastery sa dva reda (Monk ili Priestess: prvi regrutovani ostaje, drugi odlazi), lečenje u borbi, uspavane jazbine i izbor fronta.
 
 **Krivulja:** istraživanje → pljačke → Elder Spirit. Traje 20-25 min.
 
@@ -369,7 +369,7 @@ Kasnije, ne za demo: `castle_level`, `built`, `event_done`.
   - tag opatije ≠ `graveyard`;
   - `--probe-events` za svaku mapu proverava da se svaki cilj može ispuniti.
 - **Mapa 5:** Mage stiže oko 12-18 min, a Night of the Dead je u 14:00. Bot treba da izmeri.
-- **Monastery:** u `config.gd` je Lv2, a u PLAN-u Lv3. Treba uskladiti PLAN (posao glavne sesije). Temple i Monastery se isključuju, pa „sve heroje na teškim mapama“ znači da su svi dostupni, a igrač bira jedan od ta dva.
+- **Monastery (Lv2):** Temple je spojen u Monastery (2026-11-30). Monastery regrutuje Monke i Priestesse, a prva regrutovana klasa na mapi odlučuje. Zato „svi heroji na teškim mapama“ znači da su oba reda dostupna, a igrač bira jedan.
 - **Imena u kodu:** `spider_woods.gd` i PLAN tabele još pišu „Spider Woods“. Preimenovanje radi agent za mehaniku.
 - **Raspodela za deljeni bounty** (krug i vreme učešća) još nije potvrđena. Mapa 6 se na nju oslanja.
 

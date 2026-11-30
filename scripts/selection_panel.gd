@@ -15,7 +15,7 @@ const PORTRAITS := {
 }
 const FLAG_TEX := preload("res://assets/ui/bounty_flag.png")
 ## Keyboard shortcut per action (also shown on the button).
-const HOTKEYS := {"recruit": KEY_R, "upgrade": KEY_U, "bounty": KEY_B}
+const HOTKEYS := {"recruit": KEY_R, "recruit_alt": KEY_T, "upgrade": KEY_U, "bounty": KEY_B}
 
 var target: Entity = null
 ## Index into Config.BOUNTY_AMOUNTS; kept between selections.
@@ -400,10 +400,13 @@ func refresh() -> void:
 		var cost := k.action_cost(e, a, reward_amount())
 		var blocked := k.action_blocked(e, a)
 		var bld := e as Building
-		if a == "recruit":
-			var hero_def: Dictionary = Config.HEROES[bld.recruits()]
+		if a == "recruit" or a == "recruit_alt":
+			var rc := bld.recruit_class(a)
+			var hero_def: Dictionary = Config.HEROES[rc]
 			title = "Recruit %s" % hero_def["name"]
-			desc = "%s Trains for %d s." % [hero_def["description"], int(Building.train_time(bld.recruits()))]
+			desc = "%s Trains for %d s." % [hero_def["description"], int(Building.train_time(rc))]
+			if bld.order_open():
+				desc += "\nThe first order you recruit here stays; the other leaves for this map."
 		elif a == "upgrade":
 			if cost < 0:
 				title = "Upgrade"

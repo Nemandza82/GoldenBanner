@@ -59,6 +59,33 @@ var _time_limit: float = AUTOPLAY_TIME_LIMIT
 var _soak: bool = false
 var _probe_react: bool = false
 var _probe_waves: bool = false
+## --wave-timeline: no player, the town cannot fall; the log lists every wave (Kingdom WAVE lines)
+## at the map's real timing until --time-limit.
+var _wave_timeline: bool = false
+var _wave_timeline_on: bool = false
+## --probe-monastery: the first recruit at a Monastery picks its order; the other one leaves.
+var _probe_monastery: bool = false
+## --probe-coop: a warrior, a ranger, a rogue and a priestess on one far lair bounty: logs who
+## leads, the gathering, the arrival spread and whom the priestess heals.
+var _probe_coop: bool = false
+## Autoplay: which Monastery order the bot recruits first (random per run, both paths get tested).
+var _bot_alt_order: bool = randf() < 0.5
+var _trickle_next: float = 0.0
+
+
+## Balance logs: a monster near the town that is not part of a wave (or a quest hunter) is a
+## trickle; print each once ("TRICKLE ..."; the wave timeline expects none).
+func _trickle_check() -> void:
+	if Game.elapsed < _trickle_next or not is_instance_valid(castle):
+		return
+	_trickle_next = Game.elapsed + 1.0
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if m.raider or m.has_meta("trickle") or not m.is_alive() or m.global_position.distance_to(castle.global_position) > 600.0:
+			continue
+		m.set_meta("trickle", true)
+		print("TRICKLE t=%d %s den=%s guardian=%s boss=%s home=%d px" % [int(Game.elapsed), m.enemy_kind,
+			is_instance_valid(m.den), m.guardian, m.is_boss(), int(m.home.distance_to(castle.global_position)) if m.home.x != INF else -1])
 var _probe_caravan: String = ""
 var _soak_next: float = 300.0
 const SOAK_GROWTH := 150.0
@@ -120,6 +147,13 @@ func _ready() -> void:
 				_probe_caravan = "run"
 		elif a == "--probe-waves":
 			_probe_waves = true
+		elif a == "--probe-coop":
+			_probe_coop = true
+		elif a == "--probe-monastery":
+			_probe_monastery = true
+		elif a == "--wave-timeline":
+			_wave_timeline = true
+			_wave_timeline_on = true
 		elif a == "--probe-react":
 			_probe_react = true
 		elif a == "--terrain-sync":
@@ -156,6 +190,8 @@ func _ready() -> void:
 			_select = a.trim_prefix("--select=")
 		elif a.begins_with("--daylight="):
 			Lighting.set_daylight(float(a.trim_prefix("--daylight=")))
+		elif a == "--probe-water":
+			_probe_water = true
 		elif a == "--zone-check":
 			_zone_check = true
 		elif a.begins_with("--layout-png="):
@@ -276,16 +312,14 @@ func _ready() -> void:
 		# Zone maps: the lairs already climb by zone tier; time adds only a little on top.
 		if map_id.begins_with("zone:"):
 			Game.map_info["den_growth_cap"] = {"S": 2, "M": 3, "L": 5, "XL": 8}.get(ZoneGen.size_name(size), 3)
-			# Big maps start calmer: the land is wide and the lairs far apart.
-			var slow: float = {"L": 1.3, "XL": 1.5}.get(ZoneGen.size_name(size), 1.0)
-			if slow > 1.0 and Game.map_info.has("raids"):
+			# Big maps: bigger waves (the standard wave timing stays) and a fuller purse to start
+			# with (more to scout before the first lairs fall).
+			var big: float = {"L": 1.3, "XL": 1.5}.get(ZoneGen.size_name(size), 1.0)
+			if big > 1.0 and Game.map_info.has("raids"):
 				var rd: Dictionary = (Game.map_info["raids"] as Dictionary).duplicate()
-				rd["first"] = float(rd.get("first", 330.0)) * slow
-				rd["interval"] = float(rd.get("interval", 170.0)) * slow
+				rd["min"] = 5
 				Game.map_info["raids"] = rd
-				Game.map_info["grace_period"] = float(Game.map_info.get("grace_period", 150.0)) * slow
-				# More to scout before the first lairs fall: a fuller purse to start with.
-				Game.map_info["starting_gold"] = int(float(Game.map_info.get("starting_gold", 600)) * (slow + 0.1))
+				Game.map_info["starting_gold"] = int(float(Game.map_info.get("starting_gold", 600)) * (big + 0.1))
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
 	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))
 	_place_boss_lair(layout)
@@ -388,6 +422,7 @@ func _ready() -> void:
 	add_child(hud)
 	_menus = GameMenus.new().setup(hud, self) # [Session]
 	add_child(_menus)
+	hud.add_child(Minimap.new().setup(_terrain, camera)) # top-right corner (scripts/ui/minimap.gd)
 	# Fill the top bar now (the world is paused behind the intro card).
 	hud.refresh(0, kingdom.hero_capacity(), kingdom.dens_left(), kingdom.dens_found())
 	camera.overscroll = hud.ui_margins()
@@ -439,6 +474,11 @@ func _ready() -> void:
 ## Loading screen step: status + bar, then one frame so it is drawn (main.gd _ready yields).
 ## Also prints how long the previous step took (load timing in the console).
 var _loading: LoadingScreen = null
+## --probe-water: count units standing in water off the bridge decks (printed at --time-limit).
+var _probe_water := false
+var _water_t := 0.0
+var _water_hits := 0
+var _water_end := INF
 ## --zone-check: check the built terrain's navigation against the zones, then quit.
 var _zone_check: bool = false
 ## --template=<id>: play a zone map of this template (direct test start).
@@ -579,6 +619,8 @@ func _process(delta: float) -> void:
 	if camera == null or hud == null:
 		return  # still loading (main.gd _ready yields between build steps)
 	_clock += delta
+	if (_autoplay or _wave_timeline_on) and kingdom != null and kingdom.started:
+		_trickle_check()
 	camera.overscroll = hud.ui_margins()
 	_update_ghost()
 
@@ -769,6 +811,22 @@ func _snapshot() -> String:
 
 
 func _test_hooks(delta: float) -> void:
+	# --probe-water: report every unit standing in water off a bridge deck (twice a second).
+	if _probe_water and _terrain != null:
+		_water_t -= delta
+		if _water_t <= 0.0:
+			_water_t = 0.5
+			for g: String in ["heroes", "workers", "monsters", "caravans"]:
+				for n in get_tree().get_nodes_in_group(g):
+					var u := n as Node2D
+					var flier := u is Monster and (u as Monster).is_flying()
+					if not flier and _terrain.on_open_water(u.global_position):
+						_water_hits += 1
+						if _water_hits <= 12:
+							print("WATER %s %s at %s t=%d" % [g, u.name, u.global_position, int(Game.elapsed)])
+			if Game.elapsed >= _time_limit - 1.0 and _water_end == INF:
+				print("PROBE WATER hits=%d bridges=%d" % [_water_hits, Game.layout.bridges.size()])
+				_water_end = Game.elapsed
 	if _suspend_at >= 0.0 and Game.elapsed >= _suspend_at:
 		_suspend_at = -1.0
 		suspend()
@@ -818,6 +876,26 @@ func _test_hooks(delta: float) -> void:
 		var mode := _probe_caravan
 		_probe_caravan = ""
 		_run_caravan_probe(mode)
+	if _probe_coop and kingdom.started:
+		_probe_coop = false
+		_run_coop_probe()
+	if _probe_monastery and kingdom.started:
+		_probe_monastery = false
+		Game.gold = 9000
+		var mo := Building.new().setup("monastery")
+		mo.position = _free_spot("monastery")
+		add_child(mo)
+		var before := mo.actions()
+		var r := kingdom.try_action(mo, "recruit_alt", 0)
+		print("PROBE monastery: before=%s -> %s | order=%s after=%s queue=%s | desc: %s" % [before, r, kingdom.monastery_order,
+			mo.actions(), mo.train_queue, mo.describe().replace("
+", " / ").left(220)])
+		get_tree().quit()
+	if _wave_timeline and kingdom.started:
+		_wave_timeline = false
+		for n in get_tree().get_nodes_in_group("buildings"):
+			(n as Building).max_hp = 1e9
+			(n as Building).hp = 1e9
 	if _probe_waves and kingdom.started:
 		_probe_waves = false
 		_run_waves_probe()
@@ -1157,7 +1235,7 @@ func _run_door_probe(delta: float) -> void:
 
 
 func _find_for_select(what: String) -> Entity:
-	var groups := {"hero": "heroes", "monster": "monsters", "den": "lairs", "worker": "workers"}
+	var groups := {"hero": "heroes", "monster": "monsters", "den": "lairs", "worker": "workers", "caravan": "caravans"}
 	if groups.has(what):
 		for n in get_tree().get_nodes_in_group(groups[what]):
 			var e := n as Entity
@@ -1209,7 +1287,6 @@ func _autoplay_tick() -> void:
 	var hero_buildings: Array[Building] = _buildings_of("guild_warrior")
 	hero_buildings.append_array(_buildings_of("tavern"))
 	hero_buildings.append_array(_buildings_of("guild_ranger"))
-	hero_buildings.append_array(_buildings_of("temple"))
 	hero_buildings.append_array(_buildings_of("wizard_tower"))
 	hero_buildings.append_array(_buildings_of("monastery"))
 	hero_buildings.append_array(_buildings_of("guild_knight"))
@@ -1219,8 +1296,8 @@ func _autoplay_tick() -> void:
 		if not g.is_ready() or g.hero_count() + g.train_queue.size() < g.hero_capacity():
 			all_full = false
 	var want := ""
-	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7, "temple": 6, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
-	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith", "temple", "wizard_tower", "guild_berserker", "guild_knight"]:
+	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7, "monastery": 6, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
+	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith", "monastery", "wizard_tower", "guild_berserker", "guild_knight"]:
 		if unlocked.has(kind) and _buildings_of(kind).is_empty() and heroes >= int(wanted[kind]):
 			want = kind
 			break
@@ -1240,10 +1317,14 @@ func _autoplay_tick() -> void:
 	var guilds := hero_buildings.duplicate()
 	guilds.sort_custom(func(x: Building, y: Building) -> bool: return x.hero_count() < y.hero_count())
 	for g: Building in guilds:
-		if g.is_ready() and kingdom.action_blocked(g, "recruit") == "":
-			var cost := kingdom.action_cost(g, "recruit", 0)
+		# The Monastery: the bot picks an order by the seed (both paths get tested).
+		var act := "recruit_alt" if g.order_open() and _bot_alt_order else "recruit"
+		if g.is_ready() and kingdom.action_blocked(g, act) == "":
+			var cost := kingdom.action_cost(g, act, 0)
 			if Game.gold >= cost:
-				kingdom.try_action(g, "recruit", 0)
+				if g.stats.has("orders"):
+					print("BOT recruit %s at %s t=%d" % [g.recruit_class(act), g.kind, int(Game.elapsed)])
+				kingdom.try_action(g, act, 0)
 				break
 	# Gold above what we are saving for may go to upgrades, bounties and flags.
 	var spare := func() -> int: return Game.gold - saving
@@ -1655,6 +1736,62 @@ func _run_boss_save_probe(phase: String) -> void:
 ## --probe-caravan[=save|check]: Troll Bridge caravans on both routes with a guard bounty and
 ## escorting heroes (no waves). "save" suspends mid-route (--suspend-file), "check" (with
 ## --resume-file) verifies the caravan continues and arrives.
+func _run_coop_probe() -> void:
+	Game.gold = 9000
+	kingdom.raids_paused_until = INF
+	for n in get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var far: Building = null
+	for n in get_tree().get_nodes_in_group("lairs"):
+		var b := n as Building
+		if b.lair_state != "sealed" and (far == null or b.global_position.distance_to(castle.global_position) > far.global_position.distance_to(castle.global_position)):
+			far = b
+	var g := _instant_guild()
+	var team: Array[Hero] = []
+	for cls: String in ["ranger", "rogue", "priestess", "warrior"]:
+		var h := kingdom.spawn_hero(cls, g)
+		while h.level < 5:
+			h._level_up()
+		h.gold = 0
+		team.append(h)
+	far.discovered = true
+	Game.fog.reveal(far.global_position, 300.0)
+	kingdom.try_action(far, "bounty", 400)
+	print("PROBE coop: lair %s at %d px" % [far.display_name(), int(far.global_position.distance_to(castle.global_position))])
+	var arrived := {}
+	var heals := {}
+	var t0 := Game.elapsed
+	var next_log := t0
+	while Game.elapsed - t0 < 400.0 and is_instance_valid(far) and far.is_alive():
+		for h in team:
+			if is_instance_valid(h) and not arrived.has(h.hero_class) and h.global_position.distance_to(far.global_position) < 300.0:
+				arrived[h.hero_class] = Game.elapsed - t0
+				if h.hero_class == "warrior":
+					h.hp = h.max_hp * 0.5  # a wounded tank: whom does the priestess heal?
+		if Game.elapsed >= next_log:
+			next_log += 10.0
+			var parts: Array[String] = []
+			for h in team:
+				if is_instance_valid(h):
+					parts.append("%s %d px %s%s" % [h.hero_class, int(h.global_position.distance_to(far.global_position)), Hero.STATE_LABEL[h.state],
+						" (gather)" if h._gather_t == far and not h._gather_free and h._gather_since >= 0.0 else ""])
+			print("PROBE coop t=%d: %s" % [int(Game.elapsed - t0), ", ".join(parts)])
+		await get_tree().process_frame
+	var pr := team[2]
+	if is_instance_valid(pr):
+		for e: Array in pr.heal_log:
+			var who := instance_from_id(int(e[2]))
+			if who is Hero:
+				var on := (who as Hero).goal == far
+				heals["mates" if on else "others"] = float(heals.get("mates" if on else "others", 0.0)) + float(e[1])
+	var times: Array = arrived.values()
+	var spread: float = (float(times.max()) - float(times.min())) if times.size() > 1 else -1.0
+	print("PROBE coop result: arrival order %s, spread %.0f s, lair %s, priestess healed %s" % [arrived, spread,
+		"destroyed" if not (is_instance_valid(far) and far.is_alive()) else "standing", heals])
+	get_tree().quit()
+
+
 func _run_caravan_probe(mode: String) -> void:
 	Game.gold = 9000
 	kingdom.raids_paused_until = INF
@@ -1669,6 +1806,18 @@ func _run_caravan_probe(mode: String) -> void:
 		while Game.elapsed - t1 < 400.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) < 1:
 			await get_tree().process_frame
 		print("PROBE caravan after resume: %s -> %s" % [scen.caravan_stats, "PASS" if int(scen.caravan_stats["arrived"]) >= 1 else "FAIL"])
+		get_tree().quit()
+		return
+	if mode == "lose":
+		# Two caravans fall one after the other: the map must go on after the first (max_lost 1).
+		for i in 2:
+			scen._act({"caravan": {"routes": ["route_a"], "reward": 100, "id": "lose_%d" % i}}, "probe")
+			var cv := get_tree().get_nodes_in_group("caravans").back() as Caravan
+			cv.take_damage(1e9, null)
+			var t := Game.elapsed
+			while Game.elapsed - t < 2.0:
+				await get_tree().process_frame
+			print("PROBE caravan lose %d: stats=%s over=%s" % [i + 1, scen.caravan_stats, Game.over])
 		get_tree().quit()
 		return
 	var g := _instant_guild()
@@ -1956,9 +2105,9 @@ func _run_roster2_probe() -> void:
 	dr.take_damage(dr.max_hp * 0.4, null)
 	out.append("dragon L28 hp=%d dmg=%.0f armor=%.0f breath hit %d/3, after a head %.0f" % [int(dr.max_hp), dmg0, dr.armor, burned, dr.damage])
 	print("PROBE roster2: " + "; ".join(out))
-	print("PROBE capacity: " + ", ".join(["temple", "wizard_tower", "guild_knight", "guild_berserker", "monastery", "tavern"].map(
+	print("PROBE capacity: " + ", ".join(["wizard_tower", "guild_knight", "guild_berserker", "monastery", "tavern"].map(
 		func(k: String) -> String: return "%s %s" % [k, str(range(1, 5).map(func(l: int) -> int: return int(Config.building_stats(k, l)["hero_capacity"])))])))
-	for k: String in ["guild_warrior", "tavern", "guild_ranger", "temple", "monastery", "guild_berserker", "guild_knight", "wizard_tower"]:
+	for k: String in ["guild_warrior", "tavern", "guild_ranger", "monastery", "guild_berserker", "guild_knight", "wizard_tower"]:
 		print("PROBE guild %s: build %dg, upgrades %s" % [k, int(Config.BUILDINGS[k]["cost"]), str(range(1, 4).map(
 			func(l: int) -> String: return "Lv%d %dg/%ds" % [l + 1, Config.upgrade_cost(k, l), int(Config.building_stats(k, l + 1)["upgrade_time"])]))])
 	print("PROBE upgrade text: " + Config.describe_upgrade("wizard_tower", 1).replace("\n", " | "))

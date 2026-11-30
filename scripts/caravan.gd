@@ -31,6 +31,7 @@ func setup(points: PackedVector2Array, pay: int, hp_max: float) -> Caravan:
 
 
 func _ready() -> void:
+	# Group "caravans": how the fog, the bounty AI and the minimap find caravans.
 	add_to_group("caravans")
 	super()
 	hp = max_hp

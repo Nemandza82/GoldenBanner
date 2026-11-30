@@ -75,6 +75,9 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   ostao doslovni `
 ` u uslovu i igra nije mogla da se parsira; ispravljeno u jedan red, logika
   ista. Agent za mehaniku neka proveri da je to ono što je hteo.
+- Minimapa (2026-11-29, agent za generator): `scripts/ui/minimap.gd`, gore desno u HUD-u
+  (jedan red u `main.gd` posle HUD-a). Teren iz materijala terena, magla iz `Game.fog`, oznake
+  5 puta u sekundi; klik/vučenje pomera kameru; karavan (grupe `caravans`/`caravan`) pulsira.
 - QA agent: zaustavljen; ponovo ga pokrenuti kad teren i mehanika završe (samo prijavljuje, ne menja).
 - Glavna sesija: koordinacija, `CLAUDE.md`, `docs/PLAN.md`.
 
@@ -129,7 +132,7 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   neprijatelja kao podaci, vrednost heroja (hronika palih, plen po ličnosti, Rite of Return),
   spasavanje na mapama 8 i 14 sme da oslobodi heroje (quest).
 - Zamak ima 3 nivoa (kao StarCraft tier 1/2/3): Lv1 Keep (Warriors' Guild, Tavern, Guard Tower,
-  Blacksmith), Lv2 Castle (Marketplace, Rangers' Guild, Temple ili Monastery),
+  Blacksmith), Lv2 Castle (Marketplace, Rangers' Guild, Monastery),
   Lv3 Stronghold (Wizard Tower, Knights' Hall, Berserker Lodge, druga gilda). Gilda Lv4 (+1 mesto) je skupa
   nadogradnja same gilde, ne zavisi od zamka. Nivo zgrade ≤ nivo zamka (Lv4 gilde izuzetak).
 - Heroji: Outrider je IZBAČEN (preklapa se sa Rangerom); na njegovom mestu u konceptima je Rogue.
@@ -137,11 +140,18 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   boss stanište Bog Mother iz „Fearbane Swamp and Bog Mother’s Lair.png“. Staništa sa 4 stadijuma:
   I-III su nivoi staništa, IV je „boss“ verzija samo na boss mapama.
 - Korisnik pravi nove koncepte (zgrade novih heroja, staništa wyverna/šume, staništa bossova): čekati.
-- Worker (gradski NPC): zgrade se grade/nadograđuju same, worker ubrzava i popravlja; zamak daje
-  2 + 1 po nivou; beže od čudovišta, ginu, zamak šalje novog.
+- Worker (gradski NPC): zgrade se grade/nadograđuju SAMO radom workera (bez workera nema napretka;
+  izmena korisnika 2026-11-30), više workera = brže, workeri se dele na sva gradilišta i popravke;
+  zamak daje 2 + 1 po nivou; beže tek kad ih udare, ginu, zamak šalje novog.
+  Brzina: 1 worker = 2× stare brzine samogradnje, 2 = 2,6×, 3 = 2,9× (Config.WORK_RATE); deljenje:
+  gradilište sa najmanje workera, pa gradnja > nadogradnja > popravka, pa najbliže.
+- Zgrade NE prikazuju „Lv N“ bedž (probano i uklonjeno 2026-11-30 po želji korisnika); nivo se vidi u
+  panelu, heroji zadržavaju bedž.
 - Save/Load: profili kampanje (Continue/New/Load) + „Save & Quit“ usred mape (jedan suspend slot
   po profilu i jedan za random mapu, briše se pri nastavku). Bez klasičnog save/load usred mape.
-- Temple i Monastery su međusobno isključivi po partiji (opšte pravilo exclusive_with).
+- Temple je spojen u Monastery (odluka korisnika 2026-11-30): Monastery (zamak Lv2) regrutuje i
+  Monke i Priestesse; PRVA regrutovana klasa na mapi odlučuje, drugi red se uvredi i odlazi do
+  kraja mape (poruka u igri, izbor se čuva u save-u). Pravilo exclusive_with više ništa ne koristi.
 - Kampanjske mape: raspored se generiše po šablonu mape sa novim seed-om pri svakom startu.
 - Bossovi čuvaju svoja staništa i moraju se naći i ubiti. Izuzetak: Bandit Lord na 50% HP beži u
   uporište i posle 90 s se vraća sa bandom u napad na grad (odluka korisnika: ostaje tako).
@@ -161,6 +171,9 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   - Bounty „čuvaj“ postoji SAMO za karavan (korisnik 2026-11-29): heroji prate karavan i biju
     napadače dok ne izađe sa mape, nagrada se deli čuvarima. Nema čuvanja zgrada, workera ni
     heroja. Karavan: više prolaza (npr. 3, svakih 10-15 min), svaki put ga treba odbraniti.
+- Standard na SVAKOJ mapi, bez obzira na cilj (korisnik 2026-11-29): brojač mira i odbrojavanje
+  do sledećeg talasa u HUD-u, sinhronizovani talasi u stalnom ritmu (prvi ~2 min), bez curenja
+  pojedinačnih kripova. Cilj mape igrač rešava POD pritiskom talasa; događaji idu povrh standarda.
 - Talasi po jačini kripova (opšte pravilo, korisnik 2026-11-29): jači kripovi ulaze u talase
   kasnije, da heroji napreduju na slabijim. Svaki rang ima svoj ritam (hipoteza: slabi na 2 min,
   srednji na 6 min, najjači na 24 min); kad se tajmeri poklope, dolaze svi zajedno (veliki talas).
@@ -175,8 +188,10 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   3. Wolf King NE napada grad za pun mesec (bossovi čuvaju stanište);
   4. priču nose kratke kartice i poruke, pripovedač Reeve Aldwin;
   5. Spider Woods -> Thornwood.
-- Družine: zajednička isplata bountija je odobrena; detalji (učesnik 20 s / 600 px, podela pola
-  jednako pola po doprinosu) i saradnja uloga (MAPGEN-PLAN odeljak 13) čekaju potvrdu korisnika.
+- Družine: zajednička isplata bountija (učesnik 20 s / 600 px, pola jednako pola po doprinosu) i
+  saradnja uloga (MAPGEN-PLAN odeljak 13) ODOBRENE 2026-11-30.
+- Monastery (spojen sa Temple): cena 220 / 250 / 450 / 675 ostaje (sredina stare dve, korisnik
+  prepustio odluku 2026-11-30).
 
 ## Velike random mape i nivoi (odobren plan, 2026-11-29)
 - Cilj: random L/XL mape za 15-20 h igre (po uzoru na HoMM3). Redosled faza: 1 -> 2 -> 3 -> 4.
@@ -196,7 +211,7 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 |---|---|---|---|---|---|---|
 | 1 | Green Valley | lako | S | osnovna petlja (guild, tavern, blacksmith, tower, radnici, zastavice) | vukovi | Lv1 |
 | 2 | Howling Hills | lako | S | zamak Lv2, Marketplace, Rangers' Guild, talasi | Dire Wolf | Lv2 |
-| 3 | Spider Woods | srednje | M | Temple, Priestess | Wild Boar, Sacred Grove | Lv2 |
+| 3 | Spider Woods | srednje | M | Priestess (u Monastery-ju) | Wild Boar, Sacred Grove | Lv2 |
 | 4 | Troll Bridge | srednje | M | reka/mostovi, kule, zamak Lv3, druga gilda | Cave Troll, banditi | Lv3 |
 | 5 | Gallows Hill | srednje | M | Wizard Tower, Mage | Skeleton, Ghoul, Wraith | Lv3 |
 | 6 | Wolfvale | teško | L | prvi boss, istraživanje | Wolf King, Dire Wolf | Lv3 |
@@ -209,7 +224,7 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   |---|---|---|---|---|
   | 1 | Green Valley | Warrior, Rogue | Wolf | - |
   | 2 | Howling Hills | Ranger, Monk | Dire Wolf, Wild Boar | - |
-  | 3 | Spider Woods | Priestess (Temple ili Monastery) | Forest Spirit, Bandit, Bandit Archer | - |
+  | 3 | Spider Woods | Priestess (Monastery: prvi regrutovani red ostaje) | Forest Spirit, Bandit, Bandit Archer | - |
   | 4 | Troll Bridge | Berserker | Cave Troll, Wyvern | - |
   | 5 | Gallows Hill | Mage, Knight | Skeleton, Ghoul, Wraith, Bog Hag | Bone Abbot (mini) |
   | 6 | Wolfvale | svi | šuma + močvara (Drowner, Leech, Toad) | Wolf King |
@@ -225,6 +240,40 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Gilda Lv4: +1 mesto I nešto jako (najjača sposobnost klase / bonus herojima gilde).
 - Odvod zlata za heroje: oprema u 5-6 nivoa sa nelinearnim cenama (prati nivoe 1-20), potrošna
   roba (napici, svitci), usluge (blagoslov, trening, gozba); porez vraća deo kraljevstvu.
+
+## Saradnja heroja na istoj nagradi (odobreno 2026-11-30, MAPGEN-PLAN 13.3)
+- Bez formalne družine: „saborci“ su heroji sa istim ciljem (bounty). Uloge (Config.HERO_ROLE):
+  healer (Priestess) leči i prati prvo saborce na nagradi, drži se iza; tenk (Warrior, Knight,
+  Berserker) ide prvi, čuvari jazbina/bossovi ga radije napadaju; daljinski (Ranger, Mage) i Rogue
+  čekaju da tenk uđe prvi; Rogue ne beži od gužve dok je tenk saborac blizu.
+- Daleka/opasna meta (jazbina 1.500+ px od zamka, boss): saborci se okupe na tački ~650 px pre
+  mete i kreću zajedno (najmanje 8 s, najviše 45 s × ličnost klase). Povlače se zajedno kad
+  zbir HP-a saboraca padne ispod 40%. Brojevi u Config.COOP.
+- Monk ostaje čuvar grada (ne ide na nagrade), leči aurom u blizini.
+
+## Talasi i težina (pravila korisnika, 2026-11-29 veče)
+- UČESTALOST TALASA JE PRAVILO ZABAVE, NE POLUGA BALANSA. Talasi moraju da dolaze dovoljno često
+  da igra bude zanimljiva: rana akcija, stalan ritam, nikad dugi mrtvi periodi. Talasi se NIKAD
+  ne proređuju niti pomeraju kasnije radi težine. Težina se podešava drugim polugama: snaga talasa
+  (veličina, sastav, tier, nivo), statovi heroja i kripova, cene (zgrade, regrutacija, oprema,
+  usluge) i ekonomija (prihod, cena bounty-ja).
+- Ritam (sve mape, fiksna mreža od starta mape): slabi od 2:00 na 2 min, srednji od 8:00 na 6 min,
+  jaki (trol, wyvern) od 20:00 na 12 min; na 20, 32, 44 min sva tri se spajaju u veliki talas.
+  Najava 12 s. (Probana mreža od 1 min 2026-11-30: korisniku prečesto, vraćeno na 2 min.) Karavani su DODATNA napetost, ne pauza (najviše ~60 s
+  zatišja dok karavan kreće).
+- Tierovi kripova (Config.CREEP_TIER / RAID_TIERS): jači kripovi ulaze u talase kasnije, da heroji
+  prvo napreduju na slabijima. Svaki tier ima svoj tajmer: slabi (vukovi, banditi, kosturi...)
+  prema mapi (`raids.first/interval`), srednji (strašni vuk, vepar, davitelj, krastača), jaki
+  (trol, wyvern); elitni/bossovi nikad u talasima po tajmeru (samo događaji). Tajmeri koji se
+  poklope (u roku od 30 s) spajaju se u jedan veliki
+  talas sa jačim upozorenjem. Jazbine jakih kripova drže svoje kod kuće (čuvaju jazbinu) dok
+  njihov tier ne krene. Mapa može da menja sve preko `raids.tiers`.
+- Veličina talasa: `raids.min` (prvi talas, uključujući okupljene iz jazbina; ostatak dopune
+  dodatni napadači raspoređeni po više jazbina, pa talas dolazi sa više strana) + `growth` po
+  slabom talasu, do `size_cap`. Srednje mape: prvi talas 5, +1,5 po talasu.
+- Trol i wyvern ostaju jaki (Report 2: trol 300/18, oklop 3, regen 5; wyvern 220/16); dozvoljeno
+  je ±10% ako krivulja to traži.
+- Karavan otkriva maglu oko sebe kao heroj (CARAVAN_SIGHT 220), grupa „caravans“ (za minimapu).
 
 ## Faza 2 i 3 (2026-11-29)
 - Faza 2 (velike mape) GOTOVA: streaming terena i objekata, magla, uspavljivanje dalekih čudovišta,

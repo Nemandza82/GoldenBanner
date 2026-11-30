@@ -69,6 +69,14 @@ var _last_target: Entity = null
 ## was last healed (instance id -> Game.elapsed; healed heroes share their kill rewards).
 var _heal_ready_at: float = 0.0
 var ward: Hero = null
+## Role cooperation (Config.COOP): heroes on the same bounty, cached; the gathering state for the
+## current target (rally point, since when it waits there, released).
+var _mates: Array[Hero] = []
+var _mates_at: float = -100.0
+var _gather_t: Entity = null
+var _gather_rally: Vector2 = Vector2.INF
+var _gather_since: float = -1.0
+var _gather_free: bool = false
 var healed_at: Dictionary = {}
 ## Recent heals given: [time, amount, hero instance id] (shared payouts).
 var heal_log: Array = []
@@ -176,7 +184,7 @@ func refresh_abilities() -> void:
 	abilities.clear()
 	if not is_instance_valid(home):
 		return
-	for a in Config.abilities_for(home.kind, home.level):
+	for a in Config.abilities_for(home.kind, home.level, hero_class):
 		abilities[a] = Config.ABILITIES[a]
 	if is_inside_tree():
 		refresh_combat_stats()
@@ -229,9 +237,11 @@ func think(delta: float) -> void:
 			if is_rogue():
 				quip(ROGUE_FLEE_LINES.pick_random())
 			_start_rest(true)
-		elif is_rogue() and _crowd() >= Config.ROGUE_CROWD and not _near(rest):
+		elif is_rogue() and _crowd() >= Config.ROGUE_CROWD and not _near(rest) and not _tank_close():
 			quip(ROGUE_FLEE_LINES.pick_random())
 			_start_rest(true)
+		elif hp < max_hp * float(Config.COOP["group_retreat_self"]) and _group_hp() < float(Config.COOP["group_retreat_at"]):
+			_start_rest(true)  # the bounty mates fall back together
 	if state == State.RETREAT:
 		_go_rest(delta)
 		return
@@ -314,6 +324,8 @@ func think(delta: float) -> void:
 		if t != _last_target and t.bounty > 0 and is_rogue():
 			quip(ROGUE_GREED_LINES.pick_random())
 		_last_target = t
+		if t.bounty > 0 and _coop_hold(t, delta):
+			return
 		target = t
 		engage(t, delta)
 		return
@@ -325,6 +337,115 @@ func think(delta: float) -> void:
 	wander(c, Config.HERO_WANDER_RADIUS, delta)
 
 
+# --- Role cooperation on a shared bounty (Config.COOP) ---------------------------------------
+
+func role() -> String:
+	return Config.hero_role(hero_class)
+
+
+## Heroes going for the same bounty as this one (refreshed every COOP "mates_refresh" s).
+func bounty_mates() -> Array[Hero]:
+	if Game.elapsed - _mates_at < float(Config.COOP["mates_refresh"]):
+		var live: Array[Hero] = []
+		for m in _mates:
+			if is_instance_valid(m) and m.is_targetable():
+				live.append(m)
+		return live
+	_mates_at = Game.elapsed
+	_mates.clear()
+	if not valid(goal) or goal.bounty <= 0:
+		return _mates
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var o := n as Hero
+		if o == self or not o.is_targetable():
+			continue
+		# A healer counts as a mate while she follows one of them.
+		if o.goal == goal or (o.def.get("support", false) and is_instance_valid(o.ward) and o.ward.goal == goal):
+			_mates.append(o)
+	return _mates.duplicate()
+
+
+## A tank mate within COOP "rogue_safe_radius" (a rogue stands its ground then).
+func _tank_close() -> bool:
+	for m in bounty_mates():
+		if m.role() == "tank" and m.global_position.distance_to(global_position) < float(Config.COOP["rogue_safe_radius"]):
+			return true
+	return false
+
+
+## Total HP fraction of this hero and its bounty mates (1.0 without mates).
+func _group_hp() -> float:
+	var mates := bounty_mates()
+	if mates.is_empty():
+		return 1.0
+	var have := hp
+	var full := max_hp
+	for m in mates:
+		have += m.hp
+		full += m.max_hp
+	return have / maxf(1.0, full)
+
+
+## A far or dangerous bounty: a boss (or its lair), or a lair far from the castle.
+func _dangerous(t: Entity) -> bool:
+	if t is Monster and (t as Monster).is_boss():
+		return true
+	if t is Building and (t as Building).is_den():
+		var b := t as Building
+		var castle := _castle()
+		if b.living_boss() != null:
+			return true
+		return castle != null and b.global_position.distance_to(castle.global_position) > float(Config.COOP["gather_distance"])
+	return false
+
+
+## Cooperation before engaging bounty `t`: gather at a rally point before a far / dangerous one,
+## then (ranged, rogue) let a tank mate go first. True while holding back (this frame handled).
+func _coop_hold(t: Entity, delta: float) -> bool:
+	if t != _gather_t:
+		_gather_t = t
+		_gather_since = -1.0
+		_gather_free = false
+		_gather_rally = Vector2.INF
+	var mates := bounty_mates()
+	var back := float(Config.COOP["rally_back"])
+	if not _gather_free and _dangerous(t):
+		if _gather_rally == Vector2.INF:
+			var castle := _castle()
+			var from := castle.global_position if castle != null else global_position
+			_gather_rally = Game.nearest_open_point(t.global_position - (t.global_position - from).normalized() * back)
+		var to_t := global_position.distance_to(t.global_position)
+		if to_t > back + 60.0 and global_position.distance_to(_gather_rally) > 40.0:
+			move_to(_gather_rally, delta)
+			return true
+		if _gather_since < 0.0:
+			_gather_since = Game.elapsed
+		var waited := Game.elapsed - _gather_since
+		var ready := true
+		for m in mates:
+			if m.global_position.distance_to(_gather_rally) > float(Config.COOP["gather_radius"]) and m.global_position.distance_to(t.global_position) > back:
+				ready = false
+		var most := float(Config.COOP["gather_wait"]) * float((Config.COOP["gather_mult"] as Dictionary).get(hero_class, 1.0))
+		if (ready and waited >= float(Config.COOP["gather_min_wait"])) or waited >= most or Game.elapsed - _last_hurt < 1.0:
+			_gather_free = true
+			for m in mates:
+				if m._gather_t == t:
+					m._gather_free = true  # set off together
+		else:
+			facing = (t.global_position - global_position).normalized()
+			return true
+	# Ranged heroes and rogues let a tank mate close in first.
+	if role() == "ranged" or role() == "rogue":
+		var my_d := global_position.distance_to(t.global_position)
+		if my_d < float(Config.COOP["lead_zone"]) and Game.elapsed - _last_hurt > 2.0:
+			for m in mates:
+				if m.role() == "tank" and m.global_position.distance_to(global_position) < float(Config.COOP["lead_wait_radius"]) \
+						and m.global_position.distance_to(t.global_position) > my_d - float(Config.COOP["lead_margin"]):
+					facing = (t.global_position - global_position).normalized()
+					return true
+	return false
+
+
 ## Support AI (priestess): heal the most wounded hero in reach, otherwise follow the heroes who
 ## are fighting; fight back only when something is on her. Never hunts rewards.
 func _support(delta: float) -> void:
@@ -334,7 +455,7 @@ func _support(delta: float) -> void:
 		return
 	goal = null
 	var foe := nearest_in_group("monsters", Config.SELF_DEFENSE_RANGE, true)
-	var patient := _most_wounded(float(def["follow_range"]))
+	var patient := _most_wounded(float(def["follow_range"]), true)
 	if patient != null:
 		ward = patient
 		state = State.SUPPORT
@@ -355,20 +476,28 @@ func _support(delta: float) -> void:
 		target = foe
 		engage(foe, delta)
 		return
-	# Nobody hurt: stay with a hero who is out fighting (the nearest), a little behind.
+	# Nobody hurt: stay with a hero who is out fighting (the nearest), a little behind. She keeps
+	# following the party she is with on a bounty even when it gets ahead of her.
 	var lead: Hero = null
+	if is_instance_valid(ward) and ward.is_targetable() and ward.state == State.BOUNTY 			and global_position.distance_to(ward.global_position) < float(def["follow_range"]) * float(Config.COOP["healer_leash"]):
+		lead = ward
 	for n in get_tree().get_nodes_in_group("heroes"):
 		var h := n as Hero
-		if h == self or h.def.get("support", false) or not h.is_targetable():
+		if h == self or h.def.get("support", false) or not h.is_targetable() or (lead != null and lead == ward):
 			continue
 		if h.state in [State.FIGHT, State.BOUNTY, State.EXPLORE] and global_position.distance_to(h.global_position) < float(def["follow_range"]):
-			if lead == null or _closer(h, lead):
+			# Heroes on a bounty first (a tank among them best), then the nearest.
+			if lead == null or _lead_rank(h) > _lead_rank(lead) or (_lead_rank(h) == _lead_rank(lead) and _closer(h, lead)):
 				lead = h
 	if lead != null:
 		ward = lead
 		state = State.SUPPORT
-		if global_position.distance_to(lead.global_position) > 70.0:
-			move_to(lead.global_position, delta)
+		# A little behind the one she follows (away from what it goes for).
+		var spot := lead.global_position
+		if valid(lead.goal):
+			spot -= (lead.goal.global_position - lead.global_position).normalized() * float(Config.COOP["healer_behind"])
+		if global_position.distance_to(spot) > 40.0:
+			move_to(spot, delta)
 		return
 	ward = null
 	if hp < max_hp * Config.IDLE_REST_BELOW and _rest_place() != null:
@@ -379,6 +508,10 @@ func _support(delta: float) -> void:
 	target = null
 	var castle := _castle()
 	wander(castle.global_position + Vector2(0, 60) if castle else global_position, Config.HERO_WANDER_RADIUS, delta)
+
+
+func _lead_rank(h: Hero) -> int:
+	return (2 if h.state == State.BOUNTY else 0) + (1 if h.role() == "tank" else 0)
 
 
 ## The biggest Prayer of Healing radius she has.
@@ -426,7 +559,8 @@ func _guard_town(delta: float) -> void:
 
 
 ## The hero (not herself) with the lowest HP fraction below 95% within max_dist, or null.
-func _most_wounded(max_dist: float) -> Hero:
+## `coop`: heroes out on a bounty count as COOP "healer_mate_bonus" more wounded (healed first).
+func _most_wounded(max_dist: float, coop: bool = false) -> Hero:
 	var best: Hero = null
 	var best_frac := 0.95
 	for n in get_tree().get_nodes_in_group("heroes"):
@@ -434,6 +568,10 @@ func _most_wounded(max_dist: float) -> Hero:
 		if h == self or not h.is_targetable():
 			continue
 		var f := h.hp / h.max_hp
+		if f >= 0.95:
+			continue
+		if coop and h.state == State.BOUNTY:
+			f -= float(Config.COOP["healer_mate_bonus"])
 		if f < best_frac and global_position.distance_to(h.global_position) < max_dist:
 			best_frac = f
 			best = h

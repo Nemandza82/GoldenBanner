@@ -62,6 +62,9 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		return
 	hp -= amount
 	hit_flash = 0.12
+	# A monster that hurts our side shows itself (Kingdom.update_fog lights the spot).
+	if is_instance_valid(attacker) and attacker is Monster and not self is Monster:
+		(attacker as Monster).revealed_until = Game.elapsed + Config.ATTACKER_REVEAL_TIME
 	if attacker is Hero and is_instance_valid(attacker):
 		var id := attacker.get_instance_id()
 		var rec: Array = hits.get(id, [0.0, 0.0])

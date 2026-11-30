@@ -50,7 +50,7 @@ const MAX_CASTLE_LEVEL := 1
 const CASTLE_NAMES := ["Keep", "Castle", "Stronghold"]
 ## Fraction of max HP a freshly placed building starts with.
 const CONSTRUCTION_START_HEALTH := 0.1
-const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "guard_tower", "marketplace", "blacksmith", "temple", "monastery", "wizard_tower", "guild_knight", "guild_berserker"]
+const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "guard_tower", "marketplace", "blacksmith", "monastery", "wizard_tower", "guild_knight", "guild_berserker"]
 ## Recruiting and upgrades take time. A guild trains one hero at a time with up to
 ## RECRUIT_QUEUE_MAX waiting (paid when queued, counted against capacity at once); recruiting
 ## pauses while the guild is being upgraded. Upgrade times are per level ("upgrade_time").
@@ -298,8 +298,8 @@ const REENTER_COOLDOWN := 3.0
 const ENTER_MAX_WAIT := 4.0
 const REST_SWITCH_TIME := 20.0
 ## Town workers: the castle keeps WORKERS_BASE + castle level of them and replaces a dead one
-## after WORKER_REPLACE_TIME. Buildings build/upgrade by themselves; each working worker adds
-## WORK_BONUS[i] to the speed (diminishing). Workers repair WORKER_REPAIR_HP HP/s and run to the
+## after WORKER_REPLACE_TIME. Buildings build/upgrade ONLY while workers work on them (WORK_RATE);
+## workers spread over the open sites (Worker._pick_job). Workers repair WORKER_REPAIR_HP HP/s and run to the
 ## castle when a monster hits them.
 const WORKER := {
 	"name": "Worker", "max_hp": 40.0, "speed": 55.0,
@@ -307,7 +307,10 @@ const WORKER := {
 }
 const WORKERS_BASE := 1
 const WORKER_REPLACE_TIME := 30.0
-const WORK_BONUS := [1.0, 0.5, 0.25, 0.125]
+## Construction and upgrades need workers (user decision 2026-11-30): with none on site nothing
+## happens ("Waiting for workers"); the i-th worker on a site adds WORK_RATE[i] x the base speed
+## (diminishing: 1 worker = 2x the old self-build speed, as before with one helper).
+const WORK_RATE := [2.0, 0.6, 0.3, 0.15]
 const WORKER_REPAIR_HP := 6.0
 ## Workers keep working with monsters around; they run for the castle only when hit
 ## (user decision). WORKER_FLEE_RADIUS > 0 would also make them flee from a monster that close.
@@ -325,6 +328,35 @@ const WORKER_ENTER_MARGIN := 30.0
 const WORKER_AGGRO := 60.0
 ## Rogues bolt when this many monsters are within CROWD_RADIUS.
 const ROGUE_CROWD := 2
+
+## Role cooperation on a shared bounty (docs/MAPGEN-PLAN.md 13.3, user decision 2026-11-30): no
+## party entity; heroes going for the same bounty ("mates") play their roles. HERO_ROLE per class.
+## - healer: heals and follows mates on a bounty first ("healer_mate_bonus" HP fraction), staying
+##   "healer_behind" px behind the one it follows, and keeps up with that party up to "healer_leash" x
+##   its follow range (it counts as their mate, so they wait for it at the rally point);
+## - tank: goes first; guards (lair monsters, bosses) prefer it ("tank_aggro" x their score);
+## - ranged / rogue: wait "lead_margin" px behind a tank mate within "lead_wait_radius" while
+##   closing in on the target (inside "lead_zone" px of it);
+## - rogue: no crowd panic with a tank mate within "rogue_safe_radius";
+## - far / dangerous targets (a lair "gather_distance"+ px from the castle, a boss or its lair):
+##   mates gather at a rally point "rally_back" px short of the target (on the castle side) and set
+##   off when all mates are within "gather_radius" of it, after at least "gather_min_wait" s, at
+##   most "gather_wait" s x the class's "gather_mult";
+## - retreat together: when the mates' total HP drops under "group_retreat_at", each mate below
+##   "group_retreat_self" of its own HP falls back too.
+const HERO_ROLE := {"warrior": "tank", "knight": "tank", "berserker": "tank", "ranger": "ranged", "mage": "ranged",
+	"rogue": "rogue", "priestess": "healer", "monk": "healer"}
+const COOP := {
+	"mates_refresh": 0.5, "healer_mate_bonus": 0.25, "healer_behind": 60.0, "healer_leash": 4.0, "tank_aggro": 1.6,
+	"lead_margin": 40.0, "lead_wait_radius": 600.0, "lead_zone": 450.0, "rogue_safe_radius": 150.0,
+	"gather_distance": 1500.0, "rally_back": 650.0, "gather_radius": 250.0, "gather_min_wait": 8.0, "gather_wait": 45.0,
+	"gather_mult": {"knight": 0.6, "berserker": 0.6, "rogue": 1.3, "mage": 1.3},
+	"group_retreat_at": 0.4, "group_retreat_self": 0.7,
+}
+
+
+static func hero_role(cls: String) -> String:
+	return str(HERO_ROLE.get(cls, "tank"))
 const CROWD_RADIUS := 110.0
 
 # --- Dens / monsters --------------------------------------------------------------
@@ -347,16 +379,21 @@ const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
 	"epic_health": 1.2, "epic_damage": 1.17, "armor": 0.6}
 
 ## Raid waves (Kingdom._send_wave): each lair sends this share of the monsters mustered at it
-## (rounded up; the rest keep guarding the lair), and the map's extra raiders ("raids" "size",
-## "growth", "size_cap") are scaled by WAVE_EXTRA_MULT.
+## (rounded up; the rest keep guarding the lair); extra raiders fill the wave up to its size.
 const WAVE_DEN_SHARE := 0.5
-const WAVE_EXTRA_MULT := 0.5
+## Size of a wave's weak part when the map's "raids" gives no "min" (muster included; extra
+## raiders fill up to it), growing by "raids" "growth" per weak wave.
+const WAVE_MIN_SIZE := 4
+## All wave timers run on one grid from the map start (multiples of 2 min): weak 2:00 + 2 min,
+## medium 8:00 + 6 min, strong 20:00 + 12 min, so at 20, 32, 44 min all three come together.
 ## Creep tiers in raid waves: stronger creeps join the waves later, so heroes level up on the
 ## weak ones first. Each tier has its own wave timer: "weak" uses the map's "raids" "first" /
 ## "interval"; the others RAID_TIERS (map "raids" "tiers": {"medium": {...}} overrides any key).
 ## Timers due within RAID_MERGE s of each other fire as one big wave with a stronger warning.
 ## A non-weak tier brings "per_wave" monsters, one more every "grow_waves" of its waves, up to
-## "cap"; its monsters at the lairs stay home and guard until their tier marches. Kinds not
+## "cap"; its monsters at the lairs stay home and guard until their tier marches. A map may also
+## hold a kind back until a time ("raids" "kind_after": {kind: s}) and move kinds between tiers
+## ("tier_of"). Kinds not
 ## listed are "weak"; bosses are "elite" (never in timed waves, only quest events).
 const CREEP_TIER := {
 	"dire_wolf": "medium", "wild_boar": "medium", "drowner": "medium", "toad": "medium",
@@ -364,14 +401,18 @@ const CREEP_TIER := {
 }
 const RAID_TIERS := {
 	"medium": {"first": 480.0, "interval": 360.0, "per_wave": 2, "grow_waves": 2, "cap": 4},
-	"strong": {"first": 900.0, "interval": 720.0, "per_wave": 1, "grow_waves": 2, "cap": 3},
+	"strong": {"first": 1200.0, "interval": 720.0, "per_wave": 1, "grow_waves": 2, "cap": 3},
 }
-const RAID_MERGE := 60.0
+const RAID_MERGE := 30.0
 
 
 static func creep_tier(kind: String) -> String:
 	if bool((ENEMIES.get(kind, {}) as Dictionary).get("boss", false)):
 		return "elite"
+	# A map may move a kind to another tier (map "raids" "tier_of": {kind: tier}).
+	var over: Dictionary = (Game.map_value("raids", {}) as Dictionary).get("tier_of", {})
+	if over.has(kind):
+		return str(over[kind])
 	return str(CREEP_TIER.get(kind, "weak"))
 ## Raid pack members only turn on heroes this close (they keep marching on the town).
 const RAIDER_AGGRO := 45.0
@@ -684,12 +725,18 @@ static func building_sight(b: Building) -> float:
 
 
 const HERO_SIGHT := 220.0
+## A monster that attacks our units or buildings (incl. ranged shots and casts) stays revealed,
+## with this radius of fog lifted around it, for this long after its last attack.
+const ATTACKER_REVEAL_TIME := 4.0
+const ATTACKER_REVEAL_RADIUS := 90.0
+## A merchant caravan reveals the fog around it like a hero (Kingdom.update_fog).
+const CARAVAN_SIGHT := 220.0
 const FLAG_SIGHT := 84.0
 
 # --- Buildings ----------------------------------------------------------------------
 ## Stats that change with level live in "levels" (index 0 = level 1). A level may grant
 ## its guild's heroes an ability. Optional "exclusive_with": [kinds] makes buildings mutually
-## exclusive per match (building one locks the others, e.g. Temple and Monastery).
+## exclusive per match (building one locks the others).
 const BUILDINGS := {
 	"castle": {
 		"name": "Castle",
@@ -772,24 +819,6 @@ const BUILDINGS := {
 			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 900.0, "ability": "hawkeye"},
 		],
 	},
-	"temple": {
-		## Castle level needed to build it (see CASTLE_NAMES).
-		"castle_level": 2,
-		"name": "Temple",
-		"description": "Trains priestesses: healers who follow your wounded heroes and return loot to the treasury.",
-		"cost": 260,
-		"build_time": 10.0,
-		"radius": 56.0,
-		"recruits": "priestess",
-		"actions": ["recruit", "upgrade"],
-		"exclusive_with": ["monastery"],
-		"levels": [
-			{"max_hp": 400.0},
-			{"upgrade_cost": 275, "upgrade_time": 60.0, "max_hp": 550.0, "ability": "blessed_hands"},
-			{"upgrade_cost": 475, "upgrade_time": 120.0, "max_hp": 750.0},
-			{"upgrade_cost": 700, "upgrade_time": 180.0, "max_hp": 950.0, "ability": "sainthood"},
-		],
-	},
 	"wizard_tower": {
 		## Castle level needed to build it (see CASTLE_NAMES).
 		"castle_level": 3,
@@ -810,18 +839,20 @@ const BUILDINGS := {
 	"monastery": {
 		"castle_level": 2,
 		"name": "Monastery",
-		"description": "Trains monks: cheap defenders of the town who take no gold and soothe wounds around them.",
-		"cost": 200,
+		"description": "Home of two orders: monks (cheap town defenders who take no gold and soothe wounds) and priestesses (healers who follow your wounded heroes). The first order you recruit stays; the other takes offence and leaves for this map.",
+		"cost": 220,
 		"build_time": 9.0,
 		"radius": 56.0,
 		"recruits": "monk",
+		## Both orders recruit here until the first recruit decides (Kingdom.monastery_order).
+		"orders": ["monk", "priestess"],
 		"actions": ["recruit", "upgrade"],
-		"exclusive_with": ["temple"],
+		## Per level: "ability" for monks, "order_ability" for the other order ("" = none).
 		"levels": [
 			{"max_hp": 400.0},
-			{"upgrade_cost": 225, "upgrade_time": 60.0, "max_hp": 550.0, "ability": "meditation"},
-			{"upgrade_cost": 425, "upgrade_time": 120.0, "max_hp": 750.0, "ability": "iron_fist"},
-			{"upgrade_cost": 650, "upgrade_time": 180.0, "max_hp": 950.0, "ability": "grandmaster"},
+			{"upgrade_cost": 250, "upgrade_time": 60.0, "max_hp": 550.0, "ability": "meditation", "order_ability": {"priestess": "blessed_hands"}},
+			{"upgrade_cost": 450, "upgrade_time": 120.0, "max_hp": 750.0, "ability": "iron_fist", "order_ability": {"priestess": ""}},
+			{"upgrade_cost": 675, "upgrade_time": 180.0, "max_hp": 950.0, "ability": "grandmaster", "order_ability": {"priestess": "sainthood"}},
 		],
 	},
 	"guild_knight": {
@@ -1135,7 +1166,7 @@ const ABILITIES := {
 	"blood_rage": {"name": "Blood Rage", "description": "Berserker rage grows 50% more.", "rage_bonus": 0.5},
 	"meditation": {"name": "Meditation", "description": "Monks' aura heals 1 HP/s more.", "aura_heal": 1.0},
 	"iron_fist": {"name": "Iron Fist", "description": "Monks deal 20% more damage.", "dmg_bonus": 0.2},
-	# Temple Lv2 and Wizard Tower Lv3 (were empty upgrades).
+	# Monastery Lv2 (priestesses) and Wizard Tower Lv3 (were empty upgrades).
 	"blessed_hands": {"name": "Blessed Hands", "description": "Priestesses heal 25% more.", "heal_mult": 1.25},
 	"fire_mastery": {"name": "Fire Mastery", "description": "Mage fire bolts burn a 15 px wider area and hit 10% harder.",
 		"aoe_bonus": 15.0, "dmg_bonus": 0.1},
@@ -1196,7 +1227,7 @@ const SERVICES := {
 		"reserve": 3.0, "buff": {"armor": 3.0, "time": 120.0}},
 	"luxuries": {"name": "Fine Luxuries", "where": "marketplace", "min_level": 1, "cost": 60, "cost_per_level": 15,
 		"reserve": 4.0, "who": "greedy", "buff": {"dmg": 0.05, "time": 300.0}},
-	"blessing": {"name": "Temple Blessing", "where": "temple", "min_level": 1, "cost": 25, "cost_per_level": 8,
+	"blessing": {"name": "Monastery Blessing", "where": "monastery", "min_level": 1, "cost": 25, "cost_per_level": 8,
 		"reserve": 3.0, "buff": {"taken": 0.85, "time": 180.0}},
 	"training": {"name": "Guild Training", "where": "home", "min_level": 1, "cost": 40, "cost_per_level": 20,
 		"reserve": 2.5, "xp": 25.0, "cooldown": 240.0},
@@ -1207,6 +1238,7 @@ const SERVICES := {
 # --- Selection-panel actions ----------------------------------------------------------
 const ACTIONS := {
 	"recruit": {"name": "Recruit", "description": "Hire a hero: trained in the guild, walks out when ready."},
+	"recruit_alt": {"name": "Recruit", "description": "Hire a hero of the other order."},
 	"upgrade": {"name": "Upgrade", "description": "Improve this building."},
 	"cancel_train": {"name": "Cancel Training", "description": "Stop the last hero in the queue (full refund)."},
 	"cancel_upgrade": {"name": "Cancel Upgrade", "description": "Stop the upgrade (75% refund)."},
@@ -1277,12 +1309,18 @@ static func upgrade_cost(kind: String, level: int) -> int:
 
 
 ## Abilities a guild at `level` grants its heroes (all levels up to and including it).
-static func abilities_for(kind: String, level: int) -> Array[String]:
+## `cls`: the hero class asking (a Monastery level grants another ability to the other order).
+static func abilities_for(kind: String, level: int, cls: String = "") -> Array[String]:
 	var out: Array[String] = []
 	var levels: Array = BUILDINGS[kind]["levels"]
 	for i in mini(level, levels.size()):
-		if levels[i].has("ability"):
-			out.append(levels[i]["ability"])
+		var lv: Dictionary = levels[i]
+		var alt: Dictionary = lv.get("order_ability", {})
+		if cls != "" and alt.has(cls):
+			if str(alt[cls]) != "":
+				out.append(str(alt[cls]))
+		elif lv.has("ability"):
+			out.append(lv["ability"])
 	return out
 
 
@@ -1312,6 +1350,10 @@ static func describe_upgrade(kind: String, level: int) -> String:
 	if level < levels.size() and levels[level].has("ability"):
 		var a: Dictionary = ABILITIES[levels[level]["ability"]]
 		text += "\nUnlocks %s: %s" % [a["name"], a["description"]]
+		for cls: String in (levels[level].get("order_ability", {}) as Dictionary):
+			var k: String = levels[level]["order_ability"][cls]
+			if k != "":
+				text += "\n%s: %s: %s" % [hero_plural(cls), ABILITIES[k]["name"], ABILITIES[k]["description"]]
 	if kind == "castle":
 		var unl := castle_unlocks(level + 1)
 		text += "\nUnlocks: %s  ·  buildings up to Lv%d" % [", ".join(unl) if not unl.is_empty() else "second guilds", level + 1]

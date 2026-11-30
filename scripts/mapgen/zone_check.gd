@@ -15,7 +15,7 @@ static func validate(g: ZoneGen) -> Array[String]:
 	if float(g.zones[g.start].get("core_depth", 0.0)) < TOWN_DEPTH:
 		errs.append("start zone too thin (%d px)" % int(g.zones[g.start].get("core_depth", 0.0)))
 	for d in layout.dens:
-		if (d["pos"] as Vector2).distance_to(layout.town) < g.den_from_town() * 0.9:
+		if not d.has("near_town") and (d["pos"] as Vector2).distance_to(layout.town) < g.den_from_town() * 0.9:
 			errs.append("lair %s too close to the castle" % d.get("name", ""))
 	for i in g.zones.size():
 		var z := g.zones[i]

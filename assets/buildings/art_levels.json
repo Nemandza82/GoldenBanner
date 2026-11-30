@@ -1,0 +1,12 @@
+{
+ "_comment": "Which <kind>_l<N> art each building level shows: [level 1, level 2, ...]. Kinds not listed show their own level (closest lower file). Read by Building.art_key. User review 2026-11-30.",
+ "guild_warrior": [1, 1, 1, 1],
+ "guild_knight": [1, 1, 1, 1],
+ "guild_ranger": [1, 1, 2, 2],
+ "guild_berserker": [2, 2, 3, 4],
+ "tavern": [1, 1, 2, 2],
+ "blacksmith": [2, 2, 3],
+ "marketplace": [2, 2, 2],
+ "monastery": [2, 2, 3, 3],
+ "wizard_tower": [2, 2, 3, 3]
+}

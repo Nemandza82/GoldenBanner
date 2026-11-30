@@ -32,7 +32,7 @@ FORCE: dict[str, dict[tuple, str]] = {
     'blacksmith_l1': {(97.5, 75.5): 'forge'},
     'blacksmith_l3': {(123.5, 107.3): 'forge', (30.4, 120.3): 'forge'},
     # beer-mug sign glow stays painted (off, like the established tavern); door lanterns: 'door'
-    'tavern_l2': {(222.0, 112.6): 'off'},
+    'tavern_l2': {(222.0, 112.6): 'off', (187.8, 119.3): 'off'},  # jagged painted wall glow by the door
     'tavern_l3': {(241.8, 135.3): 'off'},
     'tavern_l4': {(264.6, 153.1): 'off', (183.9, 175.5): 'door', (222.5, 161.7): 'door'},
     'guild_knight_l4': {(155.0, 9.3): 'off', (179.4, 48.8): 'window', (163.4, 56.8): 'window'},  # gold finial
