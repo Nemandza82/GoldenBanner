@@ -85,6 +85,6 @@ Drugi krug (2026-12-01), popravljeno i provereno (`--probe-elder=fixes`):
   čudovišta po nivou sa igrom (1742 vrednosti, OK).
 - Marketplace ostaje 200 g (povraćaj od postavljanja 130 s, ne dominira; PLAN.md).
 
-Otvoreno:
-- Bot nikad ne podiže zamak na Lv2 (troši zlato na bounty-je), pa ne gradi Marketplace; sa
-  Marketplace-om kao sledećom željom ne stiže ni do Blacksmith-a.
+- Bot (dev): zgradu koju nivo zamka još ne dozvoljava preskače (ranije je blokirala sve sledeće);
+  Blacksmith od 4 heroja; za sledeći nivo zamka štedi pre bounty-ja čim ga igra dozvoljava (Lv2:
+  2 zgrade, Lv3 po pravilu mape), pa Marketplace / Monastery čim se otključaju.

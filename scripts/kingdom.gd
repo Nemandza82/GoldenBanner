@@ -1213,20 +1213,25 @@ func buy_from(hero: Hero, smith: Building) -> void:
 		var item := hero.next_gear(slot, int(smith.stats["gear_tier"]))
 		if item.is_empty():
 			continue
-		var prev_tier: int = hero.gear[slot]
-		var prev: Dictionary = Config.GEAR[slot][prev_tier - 1] if prev_tier > 0 else {}
 		hero.gold -= int(item["cost"])
 		spent += int(item["cost"])
-		hero.gear[slot] = prev_tier + 1
-		if slot == "weapon":
-			hero.damage += float(item["damage"]) - float(prev.get("damage", 0.0))
-		else:
-			var gain := float(item["health"]) - float(prev.get("health", 0.0))
-			hero.max_hp += gain
-			hero.hp += gain
-		Game.float_text(hero.global_position + Vector2(0, -64), item["name"], Color(0.75, 0.85, 1.0))
+		hero.equip(slot, item)
 	if spent > 0:
 		Game.collect_tax(spent, smith.tax_rate())
+
+
+## A Monk (no gold of its own) is equipped by the treasury: the next items for monks the
+## Blacksmith sells and the treasury covers; no tax (it is the kingdom's own gold).
+func treasury_equip(hero: Hero, smith: Building) -> void:
+	if smith.kind != "blacksmith" or not smith.is_ready():
+		return
+	for slot: String in ["weapon", "armor"]:
+		var item := hero.next_gear(slot, int(smith.stats["gear_tier"]), float(Game.gold))
+		if item.is_empty():
+			continue
+		Game.spend(int(item["cost"]))
+		hero.equip(slot, item)
+		Game.say("%s equipped: %s (-%dg)" % [hero.class_label(), item["name"], int(item["cost"])])
 
 
 func claim_flag(flag: ExploreFlag, hero: Hero) -> void:

@@ -411,12 +411,31 @@ func _pick_classic() -> Entity:
 	if t == null:
 		t = nearest_in_group("caravans", aggro * 1.2, true)  # quest caravans are fair game
 	if t == null:
-		t = nearest_in_group("buildings", aggro)
+		t = _best_building(aggro)
 	if t == null:
 		t = nearest_in_group("workers", Config.WORKER_AGGRO, true)
 	if t == null:
-		t = nearest_in_group("buildings", INF)
+		t = _best_building(INF)
 	return t
+
+
+## The building to attack within `reach`: by taste / distance (_score), towers first
+## (Config.MONSTER_TOWER_PRIORITY x, user 2026-12-01: an attack on the town goes for its towers).
+func _best_building(reach: float) -> Entity:
+	var best: Entity = null
+	var best_score := 0.0
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var e := n as Entity
+		if e == null or not e.is_alive() or not e.is_targetable():
+			continue
+		var d := global_position.distance_to(e.global_position) - e.radius
+		if d > reach:
+			continue
+		var sc := _score("buildings", e) / (1.0 + maxf(d, 0.0) / 150.0)
+		if sc > best_score:
+			best_score = sc
+			best = e
+	return best
 
 
 func leash_radius() -> float:
@@ -479,7 +498,7 @@ func _score(group: String, e: Entity) -> float:
 	elif e is Building:
 		s *= 1.0 + float(taste.get("buildings", 0.0))
 		if (e as Building).stats.get("tower", false):
-			s *= 1.0 + float(taste.get("towers", 0.0))
+			s *= Config.MONSTER_TOWER_PRIORITY * (1.0 + float(taste.get("towers", 0.0)))
 	return s
 
 

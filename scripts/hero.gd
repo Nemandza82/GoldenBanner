@@ -577,10 +577,55 @@ func _support(delta: float) -> void:
 		_start_rest(false)
 		_go_rest(delta)
 		return
+	# Nobody needs her: potions, gear and services with her own gold, like any hero.
+	if _idle_shop(delta, false):
+		return
 	state = State.IDLE
 	target = null
 	var castle := _castle()
 	wander(castle.global_position + Vector2(0, 60) if castle else global_position, Config.HERO_WANDER_RADIUS, delta)
+
+
+## Shopping for heroes outside the bounty AI (Priestess, Monk) when idle and healthy: the hero's
+## own gold (_find_shopping), or for a Monk (`treasury`) the next item for monks at a Blacksmith,
+## paid by the kingdom (Kingdom.treasury_equip). True while on the way.
+var _idle_shop_at: float = 0.0
+
+
+func _idle_shop(delta: float, treasury: bool) -> bool:
+	if hp < max_hp * Config.IDLE_REST_BELOW:
+		return false
+	if not (is_instance_valid(_plan_shop) and _plan_shop.is_ready()):
+		_plan_shop = null
+		if Game.elapsed < _idle_shop_at:
+			return false
+		_idle_shop_at = Game.elapsed + 2.0
+		_plan_shop = _treasury_smith() if treasury else _find_shopping()
+		if _plan_shop == null:
+			return false
+	state = State.SHOPPING
+	target = null
+	if move_to(_plan_shop.entrance(), delta) or _near(_plan_shop):
+		if treasury:
+			Game.kingdom.treasury_equip(self, _plan_shop)
+		else:
+			Game.kingdom.buy_from(self, _plan_shop)
+		_plan_shop = null
+	return true
+
+
+## The nearest ready Blacksmith with a better item for this hero that the treasury can pay.
+func _treasury_smith() -> Building:
+	var best: Building = null
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b.kind != "blacksmith" or not b.is_ready() or (best != null and not _closer(b, best)):
+			continue
+		for slot: String in ["weapon", "armor"]:
+			if not next_gear(slot, int(b.stats["gear_tier"]), float(Game.gold)).is_empty():
+				best = b
+				break
+	return best
 
 
 func _lead_rank(h: Hero) -> int:
@@ -628,6 +673,9 @@ func _guard_town(delta: float) -> void:
 		_go_rest(delta)
 		return
 	if _escort_party(delta):
+		return
+	# Idle in town: a better item for monks at the Blacksmith, paid by the treasury.
+	if not Game.kingdom.raid_active() and _idle_shop(delta, true):
 		return
 	state = State.IDLE
 	target = null
@@ -719,7 +767,7 @@ func _most_wounded(max_dist: float, coop: bool = false) -> Hero:
 
 
 func _heal(h: Hero) -> void:
-	var amount := (float(def["heal"]) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * bonus_prod("heal_mult")
+	var amount := (float(def["heal"]) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * bonus_prod("heal_mult") * gear_heal_mult()
 	h.hp = minf(h.max_hp, h.hp + amount)
 	# Prayer of Healing: everyone near the patient; Mend: herself too.
 	var mass := _mass_radius()
@@ -1339,7 +1387,7 @@ func gear_value() -> int:
 	var v := 0
 	for slot: String in ["weapon", "armor"]:
 		for t in int(gear[slot]):
-			v += int(Config.GEAR[slot][t]["cost"])
+			v += int(Config.GEAR_TIERS[slot][t]["cost"])
 	return v
 
 
@@ -1392,15 +1440,41 @@ func next_potion(tier: int) -> Dictionary:
 	return {}
 
 
-## The next gear item in `slot` a smithy of `tier` sells that this hero can afford, or {}.
-func next_gear(slot: String, tier: int) -> Dictionary:
+## The next gear item of this hero's class (Config.gear_item) in `slot` that a smithy of `tier`
+## sells and `purse` covers (the hero's gold; the treasury for a Monk), or {}.
+func next_gear(slot: String, tier: int, purse: float = -1.0) -> Dictionary:
 	var next_tier: int = gear[slot] + 1
-	var items: Array = Config.GEAR[slot]
-	if next_tier <= items.size():
-		var item: Dictionary = items[next_tier - 1]
-		if int(item.get("smith", next_tier)) <= tier and level >= int(item.get("hero_level", 1)) and gold >= int(item["cost"]):
-			return item
+	var item := Config.gear_item(hero_class, slot, next_tier)
+	if item.is_empty():
+		return {}
+	var money := gold if purse < 0.0 else purse
+	if int(item.get("smith", next_tier)) <= tier and level >= int(item.get("hero_level", 1)) and money >= int(item["cost"]):
+		return item
 	return {}
+
+
+## Puts on a bought gear item (the next tier of its slot): its bonus replaces the previous tier's.
+func equip(slot: String, item: Dictionary) -> void:
+	var prev := Config.gear_item(hero_class, slot, int(gear[slot]))
+	gear[slot] = int(gear[slot]) + 1
+	match str(item["effect"]):
+		"damage":
+			damage += float(item["damage"]) - (float(prev.get("damage", 0.0)) if str(prev.get("effect", "")) == "damage" else 0.0)
+		"health":
+			var gain := float(item["health"]) - float(prev.get("health", 0.0))
+			max_hp += gain
+			hp += gain
+	# ("heal": her weapon's tier is read by _heal through gear_heal_mult)
+	var by: Dictionary = Game.stats.get("gear_bought", {})
+	by[hero_class] = int(by.get(hero_class, 0)) + 1
+	Game.stats["gear_bought"] = by
+	Game.float_text(global_position + Vector2(0, -64), str(item["name"]), Color(0.75, 0.85, 1.0))
+
+
+## Heal multiplier of a holy weapon (Config.GEAR_EFFECT "heal"), 1.0 for every other weapon.
+func gear_heal_mult() -> float:
+	var it := Config.gear_item(hero_class, "weapon", int(gear["weapon"]))
+	return 1.0 + float(it.get("heal", 0.0)) if str(it.get("effect", "")) == "heal" else 1.0
 
 
 # --- Buffs and services (gold sinks) ------------------------------------------------------
@@ -1825,9 +1899,8 @@ func gear_text() -> String:
 		var label := "Weapon" if slot == "weapon" else "Armor"
 		var t: int = gear[slot]
 		if t > 0:
-			var it: Dictionary = Config.GEAR[slot][t - 1]
-			var fx := "+%d dmg" % int(it["damage"]) if slot == "weapon" else "+%d HP" % int(it["health"])
-			parts.append("%s: %s (%s)" % [label, it["name"], fx])
+			var it := Config.gear_item(hero_class, slot, t)
+			parts.append("%s: %s (%s)" % [label, it["name"], Config.gear_fx(it)])
 		else:
 			parts.append("%s: %s (base)" % [label, base[slot]])
 	return "\n".join(parts)

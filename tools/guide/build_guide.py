@@ -352,7 +352,7 @@ HERO_PLAIN = {"tier", "name", "description", "cost", "train_time", "max_hp", "da
               "projectile", "projectile_speed", "shadow_scale", "ring_scale", "heal_per_level", "heal_cooldown",
               "heal_range", "aura_radius", "share"}
 HERO_KEYS_TEXT = {"ranged", "aoe", "damage_type", "charge", "rage", "heal", "aura_heal", "support", "town_guard",
-                  "no_gold", "defender", "loot_gold", "kite_distance", "follow_range", "scout"}
+                  "no_gold", "defender", "loot_gold", "kite_distance", "follow_range", "scout", "gear"}
 
 
 def hero_traits(cls: str, h: dict) -> list[str]:
@@ -394,11 +394,11 @@ def hero_traits(cls: str, h: dict) -> list[str]:
     if h.get("aura_heal"):
         t.append(f"aura: {num(h['aura_heal'])} HP/s herojima u {num(h['aura_radius'])} px")
     if h.get("support"):
-        t.append("ne lovi nagrade: prati ranjene i deli njihov plen")
+        t.append("ne lovi nagrade: prati ranjene i deli njihov plen; u kupovinu ide kad niko ne treba lečenje")
     if h.get("town_guard"):
         t.append("čuva grad, ne uzima bounty-je")
     if h.get("no_gold"):
-        t.append("ne uzima zlato, nagrade idu u riznicu")
+        t.append("ne uzima zlato, nagrade idu u riznicu; opremu u kovačnici mu plaća riznica (bez poreza)")
     if h.get("defender"):
         t.append("brani grad od napada")
     if h.get("loot_gold") is False:
@@ -555,7 +555,7 @@ def hero_card(cls: str) -> str:
   <details open><summary>Osobine po nivoima</summary><ul class="levels">{''.join(rows)}</ul></details>
   {f'<details><summary>Sposobnosti od gilde</summary><ul class="levels">{ab_html}</ul></details>' if ab_html else ''}
   {hero_levels_block(cls)}
-  <div class="sub">Početna oprema: {E(gear.get('weapon', '-'))}, {E(gear.get('armor', '-'))}</div>
+  <div class="sub">Oprema: počinje sa {E(gear.get('weapon', '-'))} i {E(gear.get('armor', '-'))}; u kovačnici kupuje {gear_line(cls)}.</div>
 </article>"""
 
 
@@ -581,12 +581,32 @@ def heroes_section() -> str:
 </section>"""
 
 
+def gear_family(cls: str, slot: str) -> str:
+    """Config.gear_family: the class's gear family for a slot (HEROES "gear")."""
+    return HEROES[cls].get("gear", {}).get(slot, "blade" if slot == "weapon" else "heavy")
+
+
+def gear_line(cls: str) -> str:
+    """A class's own Blacksmith items (its weapon and armor family, first .. last tier)."""
+    wf, af = gear_family(cls, "weapon"), gear_family(cls, "armor")
+    w, a = C["GEAR"]["weapon"][wf], C["GEAR"]["armor"][af]
+    heal = " (sveti štapovi: jače lečenje umesto štete)" if C.get("GEAR_EFFECT", {}).get(wf) == "heal" else ""
+    return f"oružje {E(w[0])} … {E(w[-1])}{heal}, oklop {E(a[0])} … {E(a[-1])}"
+
+
 def gear_block() -> str:
+    """Gear: the numbers per tier (the same for every family) and each class's own items."""
     rows = []
-    for i, (w, a) in enumerate(zip(C["GEAR"]["weapon"], C["GEAR"]["armor"])):
-        rows.append(f"<tr><td>{i + 1}</td><td>{E(w['name'])} <span class='muted'>+{num(w['damage'])} štete</span></td>"
-                    f"<td>{E(a['name'])} <span class='muted'>+{num(a['health'])} HP</span></td>"
-                    f"<td class='num'>{num(w['cost'])} g</td><td class='num'>Lv{w['smith']}</td><td class='num'>Lv{w['hero_level']}</td></tr>")
+    for i, (w, a) in enumerate(zip(C["GEAR_TIERS"]["weapon"], C["GEAR_TIERS"]["armor"])):
+        rows.append(f"<tr><td>{i + 1}</td><td>+{num(w['damage'])} štete <span class='muted'>(sveti štap: lečenje +{pct(w['heal'])})</span></td>"
+                    f"<td>+{num(a['health'])} HP</td>"
+                    f"<td class='num'>{num(w['cost'])} g / {num(a['cost'])} g</td><td class='num'>Lv{w['smith']}</td><td class='num'>Lv{w['hero_level']}</td></tr>")
+    fams = []
+    for cls in HEROES:
+        wf, af = gear_family(cls, "weapon"), gear_family(cls, "armor")
+        heal = " <span class='muted'>(leči više, ne udara jače)</span>" if C.get("GEAR_EFFECT", {}).get(wf) == "heal" else ""
+        fams.append(f"<tr><td>{E(HEROES[cls]['name'])}</td><td>{E(', '.join(C['GEAR']['weapon'][wf]))}{heal}</td>"
+                    f"<td>{E(', '.join(C['GEAR']['armor'][af]))}</td></tr>")
     srv = []
     for k, s in C["SERVICES"].items():
         where = "svaka gilda (svoja)" if s["where"] == "home" else BUILDINGS.get(s["where"], {}).get("name", s["where"])
@@ -609,8 +629,9 @@ def gear_block() -> str:
                    f"<td class='num'>{num(s['cost'])} + {num(s['cost_per_level'])}×nivo</td></tr>")
     return f"""
   <div class="two">
-    <div class="panel" id="oprema"><h3>Oprema (Blacksmith)</h3><p class="muted small">Heroj kupuje svojim zlatom kad kovačnica i on dostignu nivo. Oružje i oklop posebno; novi nivo zamenjuje stari.</p>
-      <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Oružje</th><th>Oklop</th><th>Cena</th><th>Kovačnica</th><th>Heroj</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div></div>
+    <div class="panel" id="oprema"><h3>Oprema (Blacksmith)</h3><p class="muted small">Svaka klasa kupuje svoju opremu, svojim zlatom, kad kovačnica i heroj dostignu nivo (Monk nema zlata: plaća riznica, bez poreza). Oružje i oklop posebno; novi nivo zamenjuje stari. Brojke nivoa su iste za sve klase.</p>
+      <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Oružje</th><th>Oklop</th><th>Cena (oružje / oklop)</th><th>Kovačnica</th><th>Heroj</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+      <div class="tbl"><table class="lv"><thead><tr><th>Klasa</th><th>Oružja po nivou</th><th>Oklopi po nivou</th></tr></thead><tbody>{''.join(fams)}</tbody></table></div></div>
     <div class="panel"><h3>Usluge i potrošna roba</h3><p class="muted small">Heroji kupuju sami kad imaju dovoljno zlata; kraljevstvo uzima porez.</p>
       <div class="tbl"><table class="lv"><thead><tr><th>Usluga</th><th>Gde</th><th>Efekat</th><th>Cena</th></tr></thead><tbody>{''.join(srv)}</tbody></table></div></div>
   </div>"""
@@ -1016,7 +1037,7 @@ def enemies_section() -> str:
     <h3>Nivoi protivnika</h3>
     <div class="rule"><b>Do Lv10</b>Svaki nivo dodaje {pct(ml['health'])} osnovnog HP-a, {pct(ml['damage'])} štete i {pct(ml['reward'])} nagrade.</div>
     <div class="rule"><b>Od Lv11 (random mape)</b>HP ×{num(ml['epic_health'])} i šteta ×{num(ml['epic_damage'])} po nivou, +{num(ml['armor'])} oklopa po nivou.</div>
-    <div class="rule"><b>Napad u talasu</b>Protivnik iz talasa ide na grad, ali heroja primećuje na svom dometu („Primećuje“ na kartici) i odmah prelazi na njega; zatim zgradu u blizini, radnika, pa najbližu zgradu.</div>
+    <div class="rule"><b>Napad u talasu</b>Protivnik iz talasa ide na grad, ali heroja primećuje na svom dometu („Primećuje“ na kartici) i odmah prelazi na njega (heroji su uvek pre zgrada); zatim zgradu u blizini, radnika, pa najbližu zgradu. Među zgradama kule su prve (×{num(C.get('MONSTER_TOWER_PRIORITY', 1))}): kula do ~300 px dalje od najbliže zgrade i dalje se bira prva.</div>
     <div class="rule"><b>Nivo u talasima</b>Nivo protivnika u talasu zadaje tabela mape; posle kraja tabele poslednji talas se ponavlja sa +1 nivoom na svaka 2 talasa.</div>
   </div>
   {body}
@@ -1134,9 +1155,20 @@ def shop_block(kind: str) -> str:
                 f"(za heroje koji nemaju zlata za celo lečenje u Taverni).</p>")
     if b.get("shop") == "gear":
         for slot, lbl, key, unit in (("weapon", "Oružje", "damage", "štete"), ("armor", "Oklop", "health", "HP")):
-            for i, it in enumerate(C["GEAR"][slot]):
-                rows.append((f"Lv{it['smith']}", f"{lbl} {i + 1}: {it['name']}", f"{num(it['cost'])} g",
-                             f"+{num(it[key])} {unit}; heroj Lv{it['hero_level']}+"))
+            for i, it in enumerate(C["GEAR_TIERS"][slot]):
+                extra = f" (sveti štap: lečenje +{pct(it['heal'])})" if slot == "weapon" else ""
+                rows.append((f"Lv{it['smith']}", f"{lbl} {i + 1} (po klasi, vidi Oprema)", f"{num(it['cost'])} g",
+                             f"+{num(it[key])} {unit}{extra}; heroj Lv{it['hero_level']}+"))
+    fam_html = ""
+    if b.get("shop") == "gear":
+        fam_rows = ""
+        for slot, lbl in (("weapon", "Oružje"), ("armor", "Oklop")):
+            for fam, names in C["GEAR"][slot].items():
+                users = ", ".join(HEROES[c]["name"] for c in HEROES if gear_family(c, slot) == fam) or "–"
+                eff = " · lečenje" if slot == "weapon" and C.get("GEAR_EFFECT", {}).get(fam) == "heal" else ""
+                fam_rows += f"<tr><td>{lbl}: {E(fam)}{eff}</td><td>{E(users)}</td><td>{E(' · '.join(names))}</td></tr>"
+        fam_html = ("<p class='small'><b>Predmeti po klasi</b> (isti brojevi po nivou, različita imena):</p><div class='tbl'><table class='lv lvl'>"
+                    f"<thead><tr><th>Porodica</th><th>Klase</th><th>Nivo 1 … 6</th></tr></thead><tbody>{fam_rows}</tbody></table></div>")
     if b.get("shop") == "potion":
         for i, pt in enumerate(C["POTIONS"]):
             rows.append((f"Lv{i + 1}", pt["name"], f"{num(pt['cost'])} g",
@@ -1173,7 +1205,7 @@ def shop_block(kind: str) -> str:
     body = "".join(f"<tr><td>{E(a)}</td><td>{E(n)}</td><td class='num'>{E(c)}</td><td>{e}</td></tr>" for a, n, c, e in rows)
     return (f"<details class='lvls'><summary>Šta heroji kupuju ovde (porez kraljevstva {tax_by_level(kind)})</summary>"
             f"<div class='tbl'><table class='lv lvl'><thead><tr><th>Od nivoa</th><th>Šta</th><th>Cena</th><th>Efekat</th></tr></thead>"
-            f"<tbody>{body}</tbody></table></div><p class='muted small'>Heroji plaćaju svojim zlatom; kraljevstvo uzima porez od svake kupovine.</p></details>")
+            f"<tbody>{body}</tbody></table></div>{fam_html}<p class='muted small'>Heroji plaćaju svojim zlatom; kraljevstvo uzima porez od svake kupovine (Monk-u opremu plaća riznica).</p></details>")
 
 
 def economy_rules() -> str:

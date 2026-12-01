@@ -149,6 +149,14 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Sporija gradnja (odobreno 2026-11-30), vreme sa 1 workerom: osnovne gilde (Warriors' Guild,
   Tavern, Rangers' Guild, Monastery) 35 s, jake (Knights' Hall, Wizard Tower, Berserker Lodge) 50 s,
   Guard Tower 20 s, Blacksmith i Marketplace 30 s. Nadogradnje, zamak i regrutacija bez promene.
+- Oprema po klasi (korisnik 2026-12-01): svaka klasa kupuje svoju porodicu oružja i oklopa
+  (Config: `GEAR_TIERS` brojke po nivou, iste za sve; `GEAR` imena po porodici; `HEROES[cls]["gear"]`
+  bira porodice). Oružja: mač (Warrior), koplje (Knight), sekira (Berserker), bodež (Rogue), luk
+  (Ranger), vatreni štap (Mage), sveti štap/buzdovan (Priestess), povezi/štap (Monk); oklopi: teški
+  (Warrior, Knight, Berserker), laki (Rogue, Ranger), odora (Mage, Priestess, Monk). Priestess-in
+  sveti štap NE povećava štetu nego lečenje (+8/16/26/40/60/85% po nivou, `heal` u GEAR_TIERS) i ona
+  kupuje kad niko ne treba lečenje; Monk nema zlata, pa ga u gradu oprema riznica (poruka
+  „Monk equipped: ... (-Ng)“, bez poreza).
 - Cene (2026-12-01): Blacksmith 200 g, nadogradnja gilde Lv4 = 4.0x. Marketplace ostaje 200 g:
   povraćaj se meri od POSTAVLJANJA (ulaganje uključuje gradnju; odluka koordinatora). Lv1 daje
   +2 g/s, pa 200 g vrati za 30 s gradnje + 100 s prihoda = 130 s (porez na napitke nešto manje),

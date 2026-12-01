@@ -115,9 +115,13 @@ func _autoplay_tick() -> void:
 		if not g.is_ready() or g.hero_count() + g.train_queue.size() < g.hero_capacity():
 			all_full = false
 	var want := ""
-	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "guild_ranger": 5, "marketplace": 6, "blacksmith": 7, "monastery": 6, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
-	for kind: String in ["guild_warrior", "tavern", "guard_tower", "guild_ranger", "marketplace", "blacksmith", "monastery", "wizard_tower", "guild_berserker", "guild_knight"]:
-		if unlocked.has(kind) and m._buildings_of(kind).is_empty() and heroes >= int(wanted[kind]):
+	# (Blacksmith from 4 heroes: with one guild of 4 the old 7 was never reached, so bot heroes
+	# never bought gear; Marketplace and Monastery as soon as the castle allows them.)
+	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "blacksmith": 4, "guild_ranger": 5, "marketplace": 4, "monastery": 5, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
+	for kind: String in ["guild_warrior", "tavern", "blacksmith", "guard_tower", "guild_ranger", "monastery", "marketplace", "wizard_tower", "guild_berserker", "guild_knight"]:
+		# (A building the castle level does not allow yet is skipped, not waited for: it used to
+		# block every later one, e.g. no Blacksmith while the Rangers' Guild waited for castle Lv2.)
+		if unlocked.has(kind) and m._buildings_of(kind).is_empty() and heroes >= int(wanted[kind]) 				and m.kingdom.build_blocked(kind) == "":
 			want = kind
 			break
 	if want == "" and all_full and not hero_buildings.is_empty() and heroes < AUTOPLAY_ARMY:
@@ -133,7 +137,22 @@ func _autoplay_tick() -> void:
 				print("BOT build %s at %d s: %s" % [want, int(Game.elapsed), built])
 		else:
 			# Only hero buildings are worth saving for; towers and shops come from spare gold.
+			# (Saving for shops too was tried: HH lost with 18 fallen, the bounties starved.)
 			saving = cost if m.kingdom.is_guild(want) else 0
+	# 1b. The castle: as soon as the game allows its next level (Lv2: 2 buildings; Lv3 where the
+	#     map allows it, by its own requirement), the bot saves for it before bounties and builds
+	#     it when the gold is there (it opens the Marketplace, Monastery, second guilds, Lv3 gear).
+	var castle_saving := 0
+	if is_instance_valid(m.castle) and not m.castle.upgrading and m.kingdom.action_blocked(m.castle, "upgrade") == "":
+		var ccost := m.kingdom.action_cost(m.castle, "upgrade", 0)
+		if ccost > 0:
+			if Game.gold >= ccost + saving and m.kingdom.seconds_to_raid() > 20.0:
+				m.kingdom.try_action(m.castle, "upgrade", 0)
+				if OS.get_cmdline_user_args().has("--bot-debug"):
+					print("BOT castle upgrade to Lv%d at %d s" % [m.castle.level + 1, int(Game.elapsed)])
+			else:
+				castle_saving = ccost
+				saving += ccost
 	# 2. Recruit into the emptiest hero building while there is room (always first priority).
 	var guilds := hero_buildings.duplicate()
 	guilds.sort_custom(func(x: Building, y: Building) -> bool: return x.hero_count() < y.hero_count())
@@ -169,8 +188,8 @@ func _autoplay_tick() -> void:
 	#    gets a small one only when gold is plentiful.
 	for n in m.get_tree().get_nodes_in_group("lairs"):
 		var d := n as Building
-		# With a decent army, den bounties come before saving for more buildings.
-		var budget := Game.gold if heroes >= 5 else int(spare.call())
+		# With a decent army, den bounties come before saving for more buildings (not before the castle).
+		var budget := Game.gold - castle_saving if heroes >= 5 else int(spare.call())
 		if d.discovered and d.bounty < 400 and heroes >= 3 and budget >= 120:
 			m.kingdom.try_action(d, "bounty", 100 if budget >= 250 else 50)
 			break
@@ -486,7 +505,7 @@ func _result_stats() -> String:
 		int(hp * 100.0), m.kingdom.dens_left(), m.get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
 		Game.stats["income"], Game.stats["taxes"], Game.gold] + (" zones_woken=%d zones_cleared=%d" % [
-		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if m.kingdom.zones != null else "") + _scout_stats() + _market_line()
+		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if m.kingdom.zones != null else "") + _scout_stats() + _market_line() + " gear_bought=%s" % str(Game.stats.get("gear_bought", {}))
 
 
 ## Scouting (rangers): fog cells they uncovered and the XP it gave, per living scout.

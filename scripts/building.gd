@@ -814,7 +814,8 @@ func _describe_plain() -> String:
 				t += "\n" + Game.kingdom.workers_text()
 			return t
 		"blacksmith":
-			return "Heroes buy weapons and armor here with their own gold.\n" + Config.shop_list(kind, int(stats["gear_tier"]))
+			return ("Heroes buy weapons and armor for their class here with their own gold (Monks: the treasury pays).\n"
+				+ Config.shop_list(kind, int(stats["gear_tier"])))
 		"marketplace":
 			return "Earns %d gold per second. Heroes buy healing potions here.\n" % int(stats["income"]) \
 					+ Config.shop_list(kind, int(stats["potion_tier"]))

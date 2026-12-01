@@ -476,6 +476,9 @@ const MONSTER_CHASE := 1.5
 const MONSTER_LEASH_REGEN := 0.25
 ## How much a kind wants a target group (x its "ai" tastes, / distance): used to compare targets.
 const MONSTER_TARGET_WEIGHT := {"heroes": 3.0, "buildings": 2.0, "workers": 1.0}
+## Towers first among buildings: a tower scores this many times a plain building (one up to
+## ~300 px farther than the nearest building is still picked first; heroes come before any).
+const MONSTER_TOWER_PRIORITY := 3.0
 
 # --- Decision cadence (stops frame-by-frame flip-flopping) ---------------------------------
 ## Units re-plan (pick a target / bounty / job) every *_PLAN_INTERVAL s, each with its own random
@@ -1040,6 +1043,7 @@ const LEVEL_STATS := [
 ## greed / explore scale how attractive bounties / explore flags are (1 = normal).
 const HEROES := {
 	"warrior": {
+		"gear": {"weapon": "blade", "armor": "heavy"},
 		"tier": "basic",
 		"name": "Warrior",
 		"description": "Sturdy melee fighter.",
@@ -1069,6 +1073,7 @@ const HEROES := {
 		"rest_until_range": [0.8, 0.95],
 	},
 	"rogue": {
+		"gear": {"weapon": "dagger", "armor": "light"},
 		"tier": "basic",
 		"name": "Rogue",
 		"description": "Deadly and greedy: lives for bounties, bolts when it gets crowded.",
@@ -1093,6 +1098,7 @@ const HEROES := {
 		"rest_until_range": [0.9, 1.0],
 	},
 	"ranger": {
+		"gear": {"weapon": "bow", "armor": "light"},
 		"tier": "medium",
 		"name": "Ranger",
 		"description": "Cautious archer: keeps its distance, picks easy targets, loves exploring.",
@@ -1126,6 +1132,7 @@ const HEROES := {
 	# Support: does not hunt rewards; follows and heals the most wounded hero, shares its rewards
 	# ("share"), and returns looted gold to the treasury ("loot_mode": "return").
 	"priestess": {
+		"gear": {"weapon": "holy_staff", "armor": "robe"},
 		"tier": "medium",
 		"name": "Priestess",
 		"description": "Healer: follows your wounded heroes and mends them; hunts no rewards of her own.",
@@ -1159,6 +1166,7 @@ const HEROES := {
 	},
 	# Fragile caster: fire bolts that burn a small area and ignore physical resistance.
 	"mage": {
+		"gear": {"weapon": "fire_staff", "armor": "robe"},
 		"tier": "strong",
 		"name": "Mage",
 		"description": "Fragile caster: fire bolts burn groups and ignore physical resistance (wraiths!).",
@@ -1191,6 +1199,7 @@ const HEROES := {
 	# Honour: fast cavalry that charges ("charge": first blow after a run-up), defends the town,
 	# never touches loot gold ("loot_gold": false).
 	"knight": {
+		"gear": {"weapon": "lance", "armor": "heavy"},
 		"tier": "strong",
 		"name": "Knight",
 		"description": "Mounted elite: charges into battle, defends your town, too proud for loot gold.",
@@ -1205,6 +1214,7 @@ const HEROES := {
 	},
 	# Never retreats; deals more damage the more wounded it is ("rage": +x at 0 HP).
 	"berserker": {
+		"gear": {"weapon": "axe", "armor": "heavy"},
 		"tier": "strong",
 		"name": "Berserker",
 		"description": "Never retreats and hits harder the more it bleeds. The boss killer.",
@@ -1221,9 +1231,10 @@ const HEROES := {
 	# the town and, with nothing to do there, goes along with a bounty party as melee support
 	# (Config.COOP "monk_*"), healing heroes near it a little ("aura_heal" HP/s within "aura_radius").
 	"monk": {
+		"gear": {"weapon": "fist", "armor": "robe"},
 		"tier": "medium",
 		"name": "Monk",
-		"description": "Takes no gold. Defends the town and goes along with heroes on a bounty, soothing them with its aura.",
+		"description": "Takes no gold (the treasury pays for its gear). Defends the town and goes along with heroes on a bounty, soothing them with its aura.",
 		"cost": 130, "train_time": 14.0,
 		"max_hp": 100.0, "damage": 11.0, "attack_range": 6.0, "attack_cooldown": 0.7, "attack_windup": 0.15,
 		"speed": 66.0, "aggro": 220.0, "greed": 0.0, "explore": 0.0, "retreat": 0.35, "hp_per_level": 9.0,
@@ -1279,28 +1290,82 @@ const BASE_GEAR := {
 	"berserker": {"weapon": "Great Axe", "armor": "Bear Pelt"},
 	"monk": {"weapon": "Bare Fists", "armor": "Habit"},
 }
-## Blacksmith gear: a hero buys tier N (weapon and armor separately) once the smithy reaches
-## level N. Bonuses replace the previous tier's.
-## Tiers follow hero levels 1-20 with nonlinear prices (a late-game gold sink): tier N needs the
-## Blacksmith at "smith" level and the hero at "hero_level". Bonuses replace the previous tier's.
-const GEAR := {
+## Blacksmith gear (user 2026-12-01: every class buys gear that fits it). The NUMBERS of a tier
+## are the same for every family (GEAR_TIERS); only the item names differ (GEAR, by family), and
+## each class picks a weapon and an armor family (HEROES "gear"). Tier N needs the Blacksmith at
+## "smith" level and the hero at "hero_level"; a tier's bonus replaces the previous one's.
+## Tiers follow hero levels 1-20 with nonlinear prices (a late-game gold sink).
+## Weapon effect by family (GEAR_EFFECT): "damage" adds the tier's "damage" to the hero's;
+## "heal" (holy staves: the Priestess) multiplies her heals by 1 + the tier's "heal" instead.
+const GEAR_TIERS := {
 	"weapon": [
-		{"name": "Iron Sword", "cost": 40, "damage": 3.0, "smith": 1, "hero_level": 1},
-		{"name": "Steel Sword", "cost": 100, "damage": 6.0, "smith": 1, "hero_level": 3},
-		{"name": "Runed Blade", "cost": 250, "damage": 10.0, "smith": 2, "hero_level": 5},
-		{"name": "Masterwork Blade", "cost": 600, "damage": 16.0, "smith": 2, "hero_level": 8},
-		{"name": "Dragonsteel Blade", "cost": 1500, "damage": 26.0, "smith": 3, "hero_level": 12},
-		{"name": "Kingsbane", "cost": 3500, "damage": 40.0, "smith": 3, "hero_level": 16},
+		{"cost": 40, "damage": 3.0, "heal": 0.08, "smith": 1, "hero_level": 1},
+		{"cost": 100, "damage": 6.0, "heal": 0.16, "smith": 1, "hero_level": 3},
+		{"cost": 250, "damage": 10.0, "heal": 0.26, "smith": 2, "hero_level": 5},
+		{"cost": 600, "damage": 16.0, "heal": 0.4, "smith": 2, "hero_level": 8},
+		{"cost": 1500, "damage": 26.0, "heal": 0.6, "smith": 3, "hero_level": 12},
+		{"cost": 3500, "damage": 40.0, "heal": 0.85, "smith": 3, "hero_level": 16},
 	],
 	"armor": [
-		{"name": "Leather Armor", "cost": 40, "health": 15.0, "smith": 1, "hero_level": 1},
-		{"name": "Chain Mail", "cost": 100, "health": 35.0, "smith": 1, "hero_level": 3},
-		{"name": "Plate Armor", "cost": 250, "health": 60.0, "smith": 2, "hero_level": 5},
-		{"name": "Masterwork Plate", "cost": 600, "health": 110.0, "smith": 2, "hero_level": 8},
-		{"name": "Dragonscale Mail", "cost": 1500, "health": 200.0, "smith": 3, "hero_level": 12},
-		{"name": "Aegis of Kings", "cost": 3500, "health": 350.0, "smith": 3, "hero_level": 16},
+		{"cost": 40, "health": 15.0, "smith": 1, "hero_level": 1},
+		{"cost": 100, "health": 35.0, "smith": 1, "hero_level": 3},
+		{"cost": 250, "health": 60.0, "smith": 2, "hero_level": 5},
+		{"cost": 600, "health": 110.0, "smith": 2, "hero_level": 8},
+		{"cost": 1500, "health": 200.0, "smith": 3, "hero_level": 12},
+		{"cost": 3500, "health": 350.0, "smith": 3, "hero_level": 16},
 	],
 }
+## Item names per family, one per tier.
+const GEAR := {
+	"weapon": {
+		"blade": ["Iron Sword", "Steel Sword", "Runed Blade", "Masterwork Blade", "Dragonsteel Blade", "Kingsbane"],
+		"lance": ["Iron Lance", "Steel Lance", "Runed Lance", "Masterwork Lance", "Dragonsteel Lance", "Sunsteel Lance"],
+		"axe": ["Iron Axe", "Steel Axe", "Runed Axe", "Masterwork Axe", "Dragonsteel Axe", "Bloodmoon Axe"],
+		"dagger": ["Iron Dagger", "Steel Dagger", "Runed Dagger", "Masterwork Dagger", "Dragonsteel Dagger", "Nightfang"],
+		"bow": ["Short Bow", "Yew Longbow", "Runed Bow", "Masterwork Longbow", "Dragonbone Bow", "Stormstring"],
+		"fire_staff": ["Ember Wand", "Cinder Staff", "Runed Staff", "Flame Staff", "Dragonfire Staff", "Ashfall Staff"],
+		"holy_staff": ["Blessed Rod", "Silver Mace", "Runed Holy Staff", "Masterwork Mace", "Sunsilver Staff", "Lightkeeper Staff"],
+		"fist": ["Cloth Wraps", "Iron Wraps", "Oak Quarterstaff", "Ironwood Staff", "Runed Quarterstaff", "Stillwater Staff"],
+	},
+	"armor": {
+		"heavy": ["Leather Armor", "Chain Mail", "Plate Armor", "Masterwork Plate", "Dragonscale Mail", "Aegis of Kings"],
+		"light": ["Leather Jerkin", "Studded Leather", "Brigandine", "Masterwork Leather", "Dragonhide Armor", "Shadowweave Coat"],
+		"robe": ["Quilted Robe", "Warded Robe", "Runed Robe", "Masterwork Robe", "Dragonsilk Robe", "Starweave Robe"],
+	},
+}
+## What a weapon family's tier gives (default "damage").
+const GEAR_EFFECT := {"holy_staff": "heal"}
+
+
+## A class's gear family for `slot` (HEROES "gear").
+static func gear_family(cls: String, slot: String) -> String:
+	return str((HEROES[cls].get("gear", {}) as Dictionary).get(slot, "blade" if slot == "weapon" else "heavy"))
+
+
+## Tier `tier` (1..) of `slot` for class `cls`: the tier's numbers plus "name", "family" and
+## "effect" ("damage" / "heal" / "health"); {} past the last tier.
+static func gear_item(cls: String, slot: String, tier: int) -> Dictionary:
+	var tiers: Array = GEAR_TIERS[slot]
+	if tier < 1 or tier > tiers.size():
+		return {}
+	var fam := gear_family(cls, slot)
+	var it: Dictionary = (tiers[tier - 1] as Dictionary).duplicate()
+	it["name"] = str(GEAR[slot][fam][tier - 1])
+	it["family"] = fam
+	it["effect"] = "health" if slot == "armor" else str(GEAR_EFFECT.get(fam, "damage"))
+	return it
+
+
+## A gear item's bonus as text: "+6 dmg", "heals +16%", "+35 HP".
+static func gear_fx(it: Dictionary) -> String:
+	match str(it.get("effect", "")):
+		"heal":
+			return "heals +%d%%" % roundi(float(it["heal"]) * 100.0)
+		"health":
+			return "+%d HP" % int(it["health"])
+	return "+%d dmg" % int(it["damage"])
+
+
 ## Consumables and services heroes buy again and again (a gold sink; the kingdom taxes them at
 ## the building's "tax", else SHOP_TAX). "where": building kind (and its level "min_level");
 ## cost = cost + cost_per_level x hero level; a hero buys when its gold is at least
@@ -1476,16 +1541,25 @@ static func bounty_line(bounty: int) -> String:
 static func shop_list(kind: String, tier: int) -> String:
 	var lines: Array[String] = []
 	if kind == "blacksmith":
-		for t in GEAR["weapon"].size():
-			var w: Dictionary = GEAR["weapon"][t]
-			var a: Dictionary = GEAR["armor"][t]
-			var row := "T%d: %s %dg (+%d dmg), %s %dg (+%d HP), hero Lv%d+" % [
-				t + 1, w["name"], int(w["cost"]), int(w["damage"]), a["name"], int(a["cost"]), int(a["health"]), int(w.get("hero_level", 1))]
+		for t in GEAR_TIERS["weapon"].size():
+			var w: Dictionary = GEAR_TIERS["weapon"][t]
+			var ar: Dictionary = GEAR_TIERS["armor"][t]
 			var need := int(w.get("smith", t + 1))
 			if need > tier + 1:
 				continue
+			var weapons: Array[String] = []
+			for fam: String in GEAR["weapon"]:
+				weapons.append(str(GEAR["weapon"][fam][t]))
+			var armors: Array[String] = []
+			for fam: String in GEAR["armor"]:
+				armors.append(str(GEAR["armor"][fam][t]))
+			var row := "T%d, hero Lv%d+: weapon %dg (+%d dmg; holy: heals +%d%%), armor %dg (+%d HP)" % [t + 1,
+				int(w.get("hero_level", 1)), int(w["cost"]), int(w["damage"]), roundi(float(w["heal"]) * 100.0), int(ar["cost"]), int(ar["health"])]
+			# Item names (per class family) only for the shop's newest tiers and the next one.
+			if need >= tier:
+				row += "\n[color=#9a9488][font_size=12]  %s  ·  %s[/font_size][/color]" % [", ".join(weapons), ", ".join(armors)]
 			if need > tier:
-				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, int(w.get("smith", t + 1))]
+				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, need]
 			lines.append(row)
 	elif kind == "marketplace":
 		for t in POTIONS.size():

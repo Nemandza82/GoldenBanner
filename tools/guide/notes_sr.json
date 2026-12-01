@@ -22,7 +22,7 @@
  "enemy.armor": {
   "text": "Oklop {v}: svaki udarac heroja je manji za {v} (uvek prolazi bar {C:MIN_DAMAGE_FRACTION%} udarca).",
   "text_hash": "718161cc093c",
-  "data_hash": "f62d133911a4"
+  "data_hash": "f207f148a962"
  },
  "enemy.regen": {
   "text": "Regeneracija: stalno vraća {v} HP u sekundi, i usred borbe.",
@@ -145,14 +145,14 @@
   "data_hash": "208b53e75995"
  },
  "enemy.ai.buildings": {
-  "text": "Dok čuva svoj brlog, radije napada zgrade u dometu nego heroje (u talasu napada kao i ostali: heroja kog primeti, pa zgradu u blizini, pa radnika, pa najbližu zgradu).",
-  "text_hash": "4af7ea6bd8bd",
-  "data_hash": "1d8ae3715b97"
+  "text": "Dok čuva svoj brlog, radije napada zgrade u dometu nego heroje (u talasu napada kao i ostali: heroja kog primeti, pa zgradu u blizini (kule prve), pa radnika, pa najbližu zgradu).",
+  "text_hash": "5e3afef7b2bd",
+  "data_hash": "224d4657e845"
  },
  "enemy.ai.towers": {
-  "text": "Posebno cilja kule.",
-  "text_hash": "475262ccb552",
-  "data_hash": "2faae244da99"
+  "text": "Posebno cilja kule (kule su i inače prve među zgradama, ×{C:MONSTER_TOWER_PRIORITY}).",
+  "text_hash": "e203fe186dcd",
+  "data_hash": "ad8752bd20b3"
  },
  "enemy.ai.workers": {
   "text": "Radije napada radnike.",
@@ -177,7 +177,7 @@
  "effect.armor": {
   "text": "+{v} oklopa (svaki primljeni udarac manji za {v})",
   "text_hash": "f1d2eff764ba",
-  "data_hash": "83a7d948b440"
+  "data_hash": "2903ab71e91a"
  },
  "effect.dodge": {
   "text": "+{v%} šanse da izbegne udarac",
@@ -212,7 +212,7 @@
  "effect.heal_mult": {
   "text": "leči ×{v} više",
   "text_hash": "d3cc366ede26",
-  "data_hash": "285b62882a40"
+  "data_hash": "e00900086497"
  },
  "effect.mass_heal": {
   "text": "isceljenje pogađa i sve heroje u {v} px od pacijenta (za {C:PRAYER_SHARE%} iznosa)",

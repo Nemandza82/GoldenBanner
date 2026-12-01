@@ -537,6 +537,10 @@ func _run_elder_probe(phase: String) -> void:
 				m.kingdom._burst_queue.size(), "PASS" if q0 > 0 and _burst_count() == out0 + q0 and m.kingdom._burst_queue.is_empty() else "FAIL"])
 		m.get_tree().quit()
 		return
+	if phase == "gear":
+		await _gear_probe()
+		m.get_tree().quit()
+		return
 	if phase == "fixes":
 		await _fixes_probe()
 		m.get_tree().quit()
@@ -767,6 +771,50 @@ func _fixes_probe() -> void:
 		"PASS" if not a1 and a2 and a3 else "FAIL"])
 	var ok_spot := m.castle.entrance() + Vector2(0, 200)
 	print("PROBE fixes flag near the castle: '%s'" % k.try_place_flag(Game.nearest_open_point(ok_spot)))
+
+
+## Class gear: a Lv3 Blacksmith; the Priestess heals a wounded Warrior first, then shops with her
+## own gold (holy staff: heals more); the Monk is equipped by the treasury.
+func _gear_probe() -> void:
+	var k := m.kingdom
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	k.raids_paused_until = INF
+	var smith := Building.new().setup("blacksmith")
+	smith.position = m._free_spot("blacksmith")
+	m.add_child(smith)
+	smith.constructing = false
+	while smith.level < 3:
+		smith.level += 1
+	smith.stats = Config.building_stats("blacksmith", 3)
+	smith.stats["gear_tier"] = 3
+	var warrior := k.spawn_hero("warrior", m.castle)
+	var pri := k.spawn_hero("priestess", m.castle)
+	var monk := k.spawn_hero("monk", m.castle)
+	for h: Hero in [warrior, pri, monk]:
+		while h.level < 6:
+			h._level_up()
+	warrior.hp = warrior.max_hp * 0.9  # (a patient for her: below 95%, above the 85% rest line)
+	warrior.gold = 0
+	pri.gold = 400
+	Game.gold = 500
+	var heal0 := pri.gear_heal_mult()
+	var healed_at := -1.0
+	var shop_at := -1.0
+	var t0 := Game.elapsed
+	while Game.elapsed - t0 < 90.0:
+		if healed_at < 0.0 and warrior.hp >= warrior.max_hp * 0.99:
+			healed_at = Game.elapsed - t0
+		if shop_at < 0.0 and int(pri.gear["weapon"]) > 0:
+			shop_at = Game.elapsed - t0
+		await m.get_tree().process_frame
+	print("PROBE gear priestess: warrior healed at %.0f s, first item at %.0f s, gear %s, gold 400 -> %d, heal x%.2f -> x%.2f | %s" % [
+		healed_at, shop_at, pri.gear, int(pri.gold), heal0, pri.gear_heal_mult(), pri.gear_text().replace("\n", " / ")])
+	print("PROBE gear monk: gear %s, treasury 500 -> %d | %s" % [monk.gear, Game.gold, monk.gear_text().replace("\n", " / ")])
+	print("PROBE gear warrior: %s" % warrior.gear_text().replace("\n", " / "))
+	print("PROBE gear bought=%s -> %s" % [Game.stats.get("gear_bought", {}),
+		"PASS" if int(pri.gear["weapon"]) > 0 and int(monk.gear["weapon"]) + int(monk.gear["armor"]) > 0 and healed_at >= 0.0 and (shop_at < 0.0 or shop_at >= healed_at) else "FAIL"])
 
 
 func _burst_count() -> int:
