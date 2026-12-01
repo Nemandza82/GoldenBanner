@@ -366,20 +366,14 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 	_overlay_title.text = "VICTORY!" if won else "DEFEAT"
 	_overlay_title.add_theme_color_override("font_color", GOLD if won else Color(0.9, 0.32, 0.27))
 	_overlay_sub.text = "%s  ·  %s" % [_map_name(), _objective_text()]
-	var fallen: Array = st.get("fallen", [])
-	if not fallen.is_empty():
-		text += "\n\nThe fallen:"
-		# Highest level first, at most CHRONICLE_RESULT_SHOW lines (+ how many more).
-		var shown := Campaign.sort_fallen(fallen)
-		var more := maxi(0, shown.size() - Config.CHRONICLE_RESULT_SHOW)
-		for f: Dictionary in shown.slice(0, Config.CHRONICLE_RESULT_SHOW):
-			text += "\n%s the %s, level %d, %d kills (fell at %s)" % [
-				f["name"], f["class"], int(f["level"]), int(f["kills"]), Config.mmss(float(f["time"]))]
-		if more > 0:
-			text += "\n...and %d more" % more
 	_overlay_text.text = text
 	for c in _overlay_extra.get_children():
 		c.queue_free()
+	# The map's strongest hero (highest level, then kills), alive or fallen, with its portrait.
+	var best: Dictionary = Game.kingdom.strongest_hero() if is_instance_valid(Game.kingdom) else {}
+	if not best.is_empty():
+		_intro_item(str(best["portrait"]), "STRONGEST HERO" + ("  ·  FALLEN" if bool(best.get("fallen", false)) else ""),
+			"%s the %s\nLevel %d  ·  %d kills" % [best["name"], best["class"], int(best["level"]), int(best["kills"])])
 	_mode_button.visible = false
 	if won:
 		_overlay_button.text = "Next Map" if has_next else "Play Again"

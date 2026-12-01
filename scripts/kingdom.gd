@@ -1220,18 +1220,17 @@ func buy_from(hero: Hero, smith: Building) -> void:
 		Game.collect_tax(spent, smith.tax_rate())
 
 
-## A Monk (no gold of its own) is equipped by the treasury: the next items for monks the
-## Blacksmith sells and the treasury covers; no tax (it is the kingdom's own gold).
+## A Monk (no gold of its own) gets the next items for monks the Blacksmith sells for free
+## (user 2026-12-01).
 func treasury_equip(hero: Hero, smith: Building) -> void:
 	if smith.kind != "blacksmith" or not smith.is_ready():
 		return
 	for slot: String in ["weapon", "armor"]:
-		var item := hero.next_gear(slot, int(smith.stats["gear_tier"]), float(Game.gold))
+		var item := hero.next_gear(slot, int(smith.stats["gear_tier"]), INF)
 		if item.is_empty():
 			continue
-		Game.spend(int(item["cost"]))
 		hero.equip(slot, item)
-		Game.say("%s equipped: %s (-%dg)" % [hero.class_label(), item["name"], int(item["cost"])])
+		Game.say("%s equipped: %s (free)" % [hero.class_label(), item["name"]])
 
 
 func claim_flag(flag: ExploreFlag, hero: Hero) -> void:
@@ -1477,7 +1476,7 @@ func on_upgraded(b: Building) -> void:
 
 
 ## Returns true when it already told the player (so the building skips its own message).
-## A hero died: loot bag, grave marker and an entry in the chronicle of the fallen.
+## A hero died: loot bag and grave marker; it still counts for the map's strongest hero.
 func _hero_fell(h: Hero) -> void:
 	var pos := h.global_position
 	var bag_gold := int(h.gold) + int(h.gear_value() * Config.LOOT_GEAR_SHARE)
@@ -1493,15 +1492,35 @@ func _hero_fell(h: Hero) -> void:
 	grave.position = pos
 	grave.hero_name = h.hero_name
 	world.add_child(grave)
-	var entry := {
-		"name": h.hero_name, "class": h.class_label(), "level": h.level, "kills": h.kills,
-		"map": str(Game.map_value("name", "")), "time": int(Game.elapsed),
-		"hero_class": h.hero_class, "portrait": h.portrait_path() if h.portrait_path() != "" else "res://assets/ui/portrait_%s.png" % h.hero_class,
-	}
-	var fallen: Array = Game.stats.get("fallen", [])
-	fallen.append(entry)
-	Game.stats["fallen"] = fallen
-	Campaign.add_fallen(entry)
+	var entry := hero_entry(h)
+	entry["fallen"] = true
+	var best: Dictionary = Game.stats.get("best_fallen", {})
+	if best.is_empty() or _stronger(entry, best):
+		Game.stats["best_fallen"] = entry
+
+
+## A hero for the result card: name, class, level, kills, portrait.
+static func hero_entry(h: Hero) -> Dictionary:
+	var pic := h.portrait_path()
+	return {"name": h.hero_name, "class": h.class_label(), "hero_class": h.hero_class, "level": h.level, "kills": h.kills,
+		"portrait": pic if pic != "" else "res://assets/ui/portrait_%s.png" % h.hero_class, "fallen": false}
+
+
+## Highest level first, then most kills.
+static func _stronger(a: Dictionary, b: Dictionary) -> bool:
+	if int(a["level"]) != int(b["level"]):
+		return int(a["level"]) > int(b["level"])
+	return int(a["kills"]) > int(b["kills"])
+
+
+## The strongest hero of the map (highest level, ties by kills), alive or fallen; {} if none.
+func strongest_hero() -> Dictionary:
+	var best: Dictionary = Game.stats.get("best_fallen", {})
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var e := hero_entry(n as Hero)
+		if best.is_empty() or _stronger(e, best):
+			best = e
+	return best
 
 
 ## A hero picks up a loot bag: gold (and any reward on it), potions if it has room.

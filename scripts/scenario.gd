@@ -525,7 +525,7 @@ func _objective_set(id: String, verb: String) -> void:
 	objectives_changed.emit()
 
 
-## reward {gold, hero: {kind, name, level, portrait, at}, chronicle}
+## reward {gold, hero: {kind, name, level, portrait, at}}
 func _reward(r: Dictionary) -> void:
 	if r.has("gold"):
 		Game.add_gold(int(r["gold"]))

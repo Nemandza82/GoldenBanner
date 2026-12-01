@@ -65,7 +65,7 @@ Bot za autoplay mora da razume ciljeve pre balansa: bounty na karavan, bounty na
 
 ## 1. Luk kampanje
 
-**Ton:** mračni srednji vek, mala i umorna granična zemlja, indie. Priča stoji u 2-3 rečenice na kartici pre i posle mape, u porukama tokom igre i u Chronicle-u. Poruke javlja pripovedač **Reeve Aldwin**.
+**Ton:** mračni srednji vek, mala i umorna granična zemlja, indie. Priča stoji u 2-3 rečenice na kartici pre i posle mape, i u porukama tokom igre. Poruke javlja pripovedač **Reeve Aldwin**.
 
 **Nit:** stari kralj je pokopan u King's Rest. Otkad je umro, granica se raspada: vukovi silaze sa brda, banditi drže mostove, mrtvi ustaju. Igrač je novi gospodar koji pod Zlatnim stegom vraća zemlju. Polako se otkriva da sve bude jedan uzrok: pod kraljevim grobom spava troglavi zmaj, Bog Mother ga hrani, a Bone Abbot mu služi.
 
@@ -89,7 +89,7 @@ Oznake: **T** je trenutak (min:s), **→** znači okidač → akcija. Brojke su 
 
 **Cilj:** uništi obe vučje jazbine. Klasičan cilj, jer je ovo tutorijal.
 
-**Opciono:** „No hero lost“, zvezdica u Chronicle-u.
+**Opciono:** „No hero lost“, zvezdica na kartici rezultata.
 
 **Potpis:** prvi talas kao posledica igračeve akcije.
 
@@ -107,7 +107,7 @@ Oznake: **T** je trenutak (min:s), **→** znači okidač → akcija. Brojke su 
 
 **Cilj, dve pobede (bilo koja):**
 - (a) preživi 18:00;
-- (b) uništi sve jazbine pre toga (brža pobeda, sa bonusom u Chronicle-u).
+- (b) uništi sve jazbine pre toga (brža pobeda, sa bonusom na kartici rezultata).
 
 **Potpis:** **noćni čopor**, jedan veliki talas sa svih strana.
 
@@ -131,7 +131,7 @@ Ranije se zvala Spider Woods.
 1. Uništi sve bandit logore (Bandit Cave i 2 manja logora).
 2. Kad padne poslednji, u HUD-u se pojavljuje novi cilj: **ubij Elder Spirit-a**. Pobeda je tek kad on padne, pa pobeda i vrhunac nisu isti trenutak.
 
-**Opciono:** uspavani gajevi (`dormant`). Bounty na gaj ga budi i otvara drugi front. Nagrada je škrinja kod gaja i zapis u Chronicle-u. Ovo je pravi izbor igrača, jer heroji uspavane gajeve sami ne napadaju.
+**Opciono:** uspavani gajevi (`dormant`). Bounty na gaj ga budi i otvara drugi front. Nagrada je škrinja kod gaja. Ovo je pravi izbor igrača, jer heroji uspavane gajeve sami ne napadaju.
 
 **Potpis:** **pljačka**. Bande ne dolaze sa svih strana: dolaze po dve, kradu zlato od heroja i beže nazad u logor. Bandit koji padne vraća ukradeno.
 
@@ -225,7 +225,7 @@ Razmak je ~10 min, a ne 12, da mapa ostane u 18-28 min (privremeno, glavna sesij
 
 **Cilj:** **ubij Bandit Lord-a** (privremeno, glavna sesija). Bossovi su obavezni, pa zlato nije put do pobede.
 
-**Bonus:** imaj 6000 zlata u riznici u trenutku pobede. Daje zvezdicu u Chronicle-u i nagradu za sledeću mapu, na primer +200 početnog zlata.
+**Bonus:** imaj 6000 zlata u riznici u trenutku pobede. Daje zvezdicu na kartici rezultata i nagradu za sledeću mapu, na primer +200 početnog zlata.
 
 **Potpis:** **mostovi**. Toll Cave-ovi drže mostove, a oslobođen most donosi putarinu.
 
@@ -309,7 +309,7 @@ Kasnije, ne za demo: `castle_level`, `built`, `event_done`.
 | `set_lair` | `id` ili `tag`, `state` (`awake` / `dormant` / `sealed`) |
 | `spawn_boss` | `lair`, `boss_level` |
 | `objective` | `add` / `done` / `fail`, `id` |
-| `reward` | `gold`, `hero` (`kind`, `name`, `level`), `chronicle` |
+| `reward` | `gold`, `hero` (`kind`, `name`, `level`) |
 | `caravan` | `run` (broj), `route`, `reward`; karavan javlja `arrived` / `killed` |
 | `pause_raids` | `until` (`event` / s) |
 | `fx` | `dragon_shadow`, `bells` (samo izgled) |

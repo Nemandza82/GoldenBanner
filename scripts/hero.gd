@@ -213,12 +213,11 @@ func think(delta: float) -> void:
 		_second_wind_used = false
 		_undying_used = false
 	# Monk aura: heroes close by heal a little every second.
-	var aura := float(def.get("aura_heal", 0.0))
-	if aura > 0.0:
+	if float(def.get("aura_heal", 0.0)) > 0.0:
 		_aura_tick += delta
 		if _aura_tick >= 1.0:
 			_aura_tick -= 1.0
-			aura += bonus_sum("aura_heal")
+			var aura := aura_heal()
 			var healed := false
 			for n in get_tree().get_nodes_in_group("heroes"):
 				var o := n as Hero
@@ -588,7 +587,7 @@ func _support(delta: float) -> void:
 
 ## Shopping for heroes outside the bounty AI (Priestess, Monk) when idle and healthy: the hero's
 ## own gold (_find_shopping), or for a Monk (`treasury`) the next item for monks at a Blacksmith,
-## paid by the kingdom (Kingdom.treasury_equip). True while on the way.
+## free (Kingdom.treasury_equip; user 2026-12-01). True while on the way.
 var _idle_shop_at: float = 0.0
 
 
@@ -614,7 +613,7 @@ func _idle_shop(delta: float, treasury: bool) -> bool:
 	return true
 
 
-## The nearest ready Blacksmith with a better item for this hero that the treasury can pay.
+## The nearest ready Blacksmith with a better item for this hero (a Monk's gear is free).
 func _treasury_smith() -> Building:
 	var best: Building = null
 	for n in get_tree().get_nodes_in_group("buildings"):
@@ -622,7 +621,7 @@ func _treasury_smith() -> Building:
 		if b.kind != "blacksmith" or not b.is_ready() or (best != null and not _closer(b, best)):
 			continue
 		for slot: String in ["weapon", "armor"]:
-			if not next_gear(slot, int(b.stats["gear_tier"]), float(Game.gold)).is_empty():
+			if not next_gear(slot, int(b.stats["gear_tier"]), INF).is_empty():
 				best = b
 				break
 	return best
@@ -674,7 +673,7 @@ func _guard_town(delta: float) -> void:
 		return
 	if _escort_party(delta):
 		return
-	# Idle in town: a better item for monks at the Blacksmith, paid by the treasury.
+	# Idle in town: a better item for monks at the Blacksmith, free.
 	if not Game.kingdom.raid_active() and _idle_shop(delta, true):
 		return
 	state = State.IDLE
@@ -766,8 +765,18 @@ func _most_wounded(max_dist: float, coop: bool = false) -> Hero:
 	return best
 
 
+## One heal of a healer (Priestess): base + per level, features, guild, holy weapon.
+func heal_amount() -> float:
+	return (float(def.get("heal", 0.0)) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * bonus_prod("heal_mult") * gear_heal_mult()
+
+
+## HP per second the Monk's aura gives heroes close by.
+func aura_heal() -> float:
+	return float(def.get("aura_heal", 0.0)) + bonus_sum("aura_heal")
+
+
 func _heal(h: Hero) -> void:
-	var amount := (float(def["heal"]) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * bonus_prod("heal_mult") * gear_heal_mult()
+	var amount := heal_amount()
 	h.hp = minf(h.max_hp, h.hp + amount)
 	# Prayer of Healing: everyone near the patient; Mend: herself too.
 	var mass := _mass_radius()
@@ -1441,7 +1450,7 @@ func next_potion(tier: int) -> Dictionary:
 
 
 ## The next gear item of this hero's class (Config.gear_item) in `slot` that a smithy of `tier`
-## sells and `purse` covers (the hero's gold; the treasury for a Monk), or {}.
+## sells and `purse` covers (the hero's gold; INF for a Monk, whose gear is free), or {}.
 func next_gear(slot: String, tier: int, purse: float = -1.0) -> Dictionary:
 	var next_tier: int = gear[slot] + 1
 	var item := Config.gear_item(hero_class, slot, next_tier)
@@ -1560,8 +1569,14 @@ func quip(text: String) -> void:
 
 # --- Combat -----------------------------------------------------------------------------
 
+## A blow before situational bonuses (rage, Rally, charge, sneak attack, backstab): damage with
+## expertise, guild / feature bonuses and service buffs. The panel shows this number.
+func base_hit() -> float:
+	return damage * (1.0 + float(_expertise()[1]) + bonus_sum("dmg_bonus") + buff_sum("dmg"))
+
+
 func attack_damage(t: Entity) -> float:
-	var d := damage * (1.0 + float(_expertise()[1]) + bonus_sum("dmg_bonus") + buff_sum("dmg"))
+	var d := base_hit()
 	# Berserker rage: more damage the more wounded (+rage x missing HP fraction).
 	var rage: float = def.get("rage", 0.0)
 	if rage > 0.0:
@@ -1659,14 +1674,9 @@ func hit(t: Entity) -> void:
 					left -= 1
 
 
-func take_damage(amount: float, attacker: Entity) -> void:
-	if not is_alive() or is_vanished():
-		return
-	var pierce := attacker is Monster and (attacker as Monster).ignores_armor()
-	var shield: Dictionary = abilities.get("shield_wall", {})
-	if not shield.is_empty() and not pierce:
-		amount *= float(shield["damage_taken"])
-	# Personal features and expertise.
+## Chance to dodge a blow from `attacker` (null: the chance against any foe, for the panel):
+## expertise, features, guild abilities.
+func dodge_chance(attacker: Entity = null) -> float:
 	var dodge := float(_expertise()[2])
 	if features.has("elusive"):
 		dodge += Config.ELUSIVE_DODGE
@@ -1676,8 +1686,22 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		dodge += Config.UNBREAKABLE_CHANCE
 	if features.has("camouflage") and attacker is Unit and not (attacker as Unit).ranged:
 		dodge += Config.CAMOUFLAGE_DODGE
-	dodge += bonus_sum("dodge")
-	if randf() < dodge:
+	return dodge + bonus_sum("dodge")
+
+
+## Armor right now: base, features, a curse, service buffs.
+func armor_now() -> float:
+	return current_armor() + buff_sum("armor")
+
+
+func take_damage(amount: float, attacker: Entity) -> void:
+	if not is_alive() or is_vanished():
+		return
+	var pierce := attacker is Monster and (attacker as Monster).ignores_armor()
+	var shield: Dictionary = abilities.get("shield_wall", {})
+	if not shield.is_empty() and not pierce:
+		amount *= float(shield["damage_taken"])
+	if randf() < dodge_chance(attacker):
 		Game.float_text(global_position + Vector2(0, -58), "Dodge", Color(0.8, 0.9, 1.0))
 		return
 	if features.has("tough") and not pierce:
@@ -1685,7 +1709,7 @@ func take_damage(amount: float, attacker: Entity) -> void:
 	if Game.elapsed < vuln_until:
 		amount *= 1.0 + vuln_mult
 	amount *= buff_prod("taken")
-	var arm := current_armor() + buff_sum("armor")
+	var arm := armor_now()
 	if not pierce and arm > 0.0:
 		amount = Unit.after_armor(amount, arm)
 	# Berserker's Undying: once per fight a killing blow leaves it at 1 HP.
@@ -1734,12 +1758,7 @@ func power_profile(foe: Monster) -> Dictionary:
 	for cl: Dictionary in [abilities.get("cleave", {}), features.get("great_cleave", {}).get("cleave", {})]:
 		if not cl.is_empty():
 			extra += float(cl.get("targets", 2)) * float(cl["fraction"])
-	var dodge := float(_expertise()[2]) + feat_sum("dodge")
-	if features.has("elusive"):
-		dodge += Config.ELUSIVE_DODGE
-	if features.has("unbreakable"):
-		dodge += Config.UNBREAKABLE_CHANCE
-	var taken := 1.0 - minf(dodge, 0.75)
+	var taken := 1.0 - minf(dodge_chance(foe), 0.75)
 	if features.has("tough"):
 		taken *= Config.TOUGH_DAMAGE_TAKEN
 	return {"hp": max_hp, "hit": dmg, "rate": 1.0 / attack_cooldown, "extra": extra, "taken": taken, "armor": armor}
@@ -1923,31 +1942,86 @@ func status_text() -> String:
 	return STATE_LABEL[state]
 
 
+## The hero card (selection panel): every number read from the live hero (after level, features,
+## guild abilities, gear and buffs), grouped: stats in two columns, then gear, buffs, abilities,
+## personality. Long descriptions are tooltips ([hint]).
 func describe() -> String:
-	var lines: Array[String] = [
-		"Status: %s" % status_text(),
-		"Level %d  ·  Kills %d  ·  Damage %d" % [level, kills, int(damage * (1.0 + float(_expertise()[1])))],
-		"XP %d / %d" % [int(xp), int(xp_needed(level + 1))] if level < Config.HERO_MAX_LEVEL else "Max level",
-		"Carrying %dg" % int(gold),
-		_personality(),
-	]
+	var lines: Array[String] = ["Status: %s" % status_text()]
+	if level < Config.HERO_MAX_LEVEL:
+		var need := xp_needed(level + 1)
+		lines.append("Level %d  ·  XP %d / %d (%d to go)" % [level, int(xp), int(need), maxi(0, int(need - xp))])
+	else:
+		lines.append("Level %d (max)" % level)
+	var cells: Array[String] = []
+	var weapon := Config.gear_item(hero_class, "weapon", int(gear["weapon"]))
+	var gear_dmg := float(weapon.get("damage", 0.0)) if str(weapon.get("effect", "")) == "damage" else 0.0
+	cells.append("Damage %d%s" % [roundi(base_hit()), (" (+%d gear)" % int(gear_dmg)) if gear_dmg > 0.0 else ""])
+	cells.append("Attacks %.2f/s" % (1.0 / maxf(attack_cooldown, 0.01)))
+	cells.append("Range %d" % int(attack_range))
+	cells.append("Armor %s" % _num(armor_now()))
+	cells.append("Dodge %d%%" % roundi(dodge_chance() * 100.0))
+	cells.append("Speed %d" % int(speed))
+	cells.append("Notices %d px" % int(float(def.get("aggro", 0.0))))
+	cells.append("%s damage" % str(def.get("damage_type", "physical")).capitalize())
+	var resist: Dictionary = def.get("resist", {})
+	for kind: String in resist:
+		cells.append("Resists %s %d%%" % [kind, roundi(float(resist[kind]) * 100.0)])
+	if float(def.get("heal", 0.0)) > 0.0:
+		var gh := gear_heal_mult() - 1.0
+		cells.append("Heals %d / %.1fs%s" % [roundi(heal_amount()), float(def["heal_cooldown"]), (" (+%d%% gear)" % roundi(gh * 100.0)) if gh > 0.0 else ""])
+	if aura_heal() > 0.0:
+		cells.append("Aura %s HP/s, %d px" % [_num(aura_heal()), int(float(def.get("aura_radius", 0.0)))])
+	cells.append("Gold %d" % int(gold) if not def.get("no_gold", false) else "No gold")
+	cells.append("Kills %d" % kills)
+	var table := "[font_size=13][table=2]"
+	for c in cells:
+		table += "[cell]%s   [/cell]" % c
+	lines.append(table + "[/table][/font_size]")
 	lines.append(gear_text())
 	if potions > 0:
 		lines.append("Potions: %d (heals %d)" % [potions, int(potion_heal)])
+	var active: Array[String] = []
+	for id: String in buffs:
+		var b: Dictionary = buffs[id]
+		var left := float(b["until"]) - Game.elapsed
+		if left <= 0.0:
+			continue
+		var fx: Array[String] = []
+		if float(b.get("dmg", 0.0)) != 0.0:
+			fx.append("+%d%% dmg" % roundi(float(b["dmg"]) * 100.0))
+		if float(b.get("armor", 0.0)) != 0.0:
+			fx.append("+%s armor" % _num(float(b["armor"])))
+		if b.has("taken") and float(b["taken"]) != 1.0:
+			fx.append("-%d%% damage taken" % roundi((1.0 - float(b["taken"])) * 100.0))
+		var bname := str((Config.SERVICES.get(id, {}) as Dictionary).get("name", id))
+		active.append("%s %s (%ds)" % [bname, " ".join(fx), int(ceilf(left))])
+	if not active.is_empty():
+		lines.append("[color=#ffd27a]Buffs: %s[/color]" % ", ".join(active))
 	var names: Array[String] = []
 	for a: String in abilities:
-		names.append(abilities[a]["name"])
+		names.append("[hint=%s]%s[/hint]" % [_hint_text(str(abilities[a].get("description", ""))), abilities[a]["name"]])
 	if not names.is_empty():
-		lines.append("[color=#9fd8ff]%s[/color]" % ", ".join(names))
+		lines.append("[color=#9fd8ff]Guild: %s[/color]" % ", ".join(names))
 	var fnames: Array[String] = []
 	for f: String in features:
-		fnames.append(features[f]["name"])
+		fnames.append("[hint=%s]%s[/hint]" % [_hint_text(str(features[f].get("description", ""))), features[f]["name"]])
 	if not fnames.is_empty():
 		lines.append("[color=#b6e39c]%s[/color]" % ", ".join(fnames))
+	lines.append(_personality())
 	var nxt := next_milestone()
 	if nxt != "":
 		lines.append("[color=#aaaab9]Next: %s[/color]" % nxt)
 	if min_bounty() > 0:
 		lines.append("[color=#e0b070]Veteran: ignores bounties under %dg[/color]" % min_bounty())
-	lines.append("[color=#aaaab9]%s[/color]" % def["description"])
+	lines.append("[color=#aaaab9][hint=%s]About the %s[/hint][/color]" % [_hint_text(str(def["description"])), class_label()])
 	return "\n".join(lines)
+
+
+## A number without a needless ".0".
+static func _num(v: float) -> String:
+	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
+
+
+## Text safe inside a [hint=...] tag.
+static func _hint_text(t: String) -> String:
+	return t.replace("[", "(").replace("]", ")").replace("\n", " ")

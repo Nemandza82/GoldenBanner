@@ -129,7 +129,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 ## Dizajn: odluke (ideje koje čekaju su u docs/DESIGN-BACKLOG.md)
 - NIŠTA iz backlog-a se ne ubacuje dok se korisnik i glavna sesija ne dogovore stavku po stavku.
 - Odobreno do sada: zamak otključava zgrade (dva sloja: kampanja „šta“, zamak „kada“), uloge
-  neprijatelja kao podaci, vrednost heroja (hronika palih, plen po ličnosti, Rite of Return),
+  neprijatelja kao podaci, vrednost heroja (plen po ličnosti, Rite of Return; hronika palih je
+  uklonjena 2026-12-01, kartica rezultata umesto nje prikazuje najjačeg heroja mape),
   spasavanje na mapama 8 i 14 sme da oslobodi heroje (quest).
 - Zamak ima 3 nivoa (kao StarCraft tier 1/2/3): Lv1 Keep (Warriors' Guild, Tavern, Guard Tower,
   Blacksmith), Lv2 Castle (Marketplace, Rangers' Guild, Monastery),
@@ -155,8 +156,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   (Ranger), vatreni štap (Mage), sveti štap/buzdovan (Priestess), povezi/štap (Monk); oklopi: teški
   (Warrior, Knight, Berserker), laki (Rogue, Ranger), odora (Mage, Priestess, Monk). Priestess-in
   sveti štap NE povećava štetu nego lečenje (+8/16/26/40/60/85% po nivou, `heal` u GEAR_TIERS) i ona
-  kupuje kad niko ne treba lečenje; Monk nema zlata, pa ga u gradu oprema riznica (poruka
-  „Monk equipped: ... (-Ng)“, bez poreza).
+  kupuje kad niko ne treba lečenje; Monk nema zlata, pa opremu u kovačnici dobija
+  besplatno (odluka 2026-12-01; poruka „Monk equipped: ... (free)“).
 - Cene (2026-12-01): Blacksmith 200 g, nadogradnja gilde Lv4 = 4.0x. Marketplace ostaje 200 g:
   povraćaj se meri od POSTAVLJANJA (ulaganje uključuje gradnju; odluka koordinatora). Lv1 daje
   +2 g/s, pa 200 g vrati za 30 s gradnje + 100 s prihoda = 130 s (porez na napitke nešto manje),

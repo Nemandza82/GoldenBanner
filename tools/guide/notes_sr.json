@@ -97,12 +97,12 @@
  "enemy.flying": {
   "text": "Leti preko reka i zidova. Udarci izbliza mu nanose samo {e.flying_melee_taken%} štete, osim u prvih {e.land_time} s posle njegovog ugriza; strele, magija i kule ga pogađaju normalno.",
   "text_hash": "864aa0f34ead",
-  "data_hash": "86008ac931ac"
+  "data_hash": "e6c4c8946c9f"
  },
  "enemy.breath": {
   "text": "Vatreni dah: svaki napad je kupa vatre do {v.range} px ispred njega koja pogađa sve heroje, radnike i zgrade u njoj.",
   "text_hash": "582bcd87e4aa",
-  "data_hash": "0b4b237774f9"
+  "data_hash": "0d16dd5116d7"
  },
  "enemy.ranged": {
   "text": "Napada iz daljine (domet {e.attack_range} px); dok puca, otkriva se kroz maglu.",

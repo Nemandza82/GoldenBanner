@@ -251,6 +251,7 @@ static func save() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.load(progress_path) # keep other sections (and the legacy [campaign] keys)
+	_drop_retired(cfg)
 	if slot > 0:
 		cfg.set_value("profile", "last_played", int(Time.get_unix_time_from_system()))
 	if cfg.has_section("nodes"):
@@ -390,8 +391,16 @@ static func touch() -> void:
 		return
 	var cfg := ConfigFile.new()
 	cfg.load(progress_path)
+	_drop_retired(cfg)
 	cfg.set_value("profile", "last_played", int(Time.get_unix_time_from_system()))
 	cfg.save(progress_path)
+
+
+## Sections of retired features that old profiles may still hold: dropped on the next save
+## (the Chronicle of the Fallen, removed 2026-12-01).
+static func _drop_retired(cfg: ConfigFile) -> void:
+	if cfg.has_section("chronicle"):
+		cfg.erase_section("chronicle")
 
 
 ## "Nov 29, 2026  14:05" in local time (0 -> "never").
@@ -495,38 +504,3 @@ static func _read_progress(cfg: ConfigFile) -> Dictionary:
 				break
 	return progress
 
-
-## Chronicle of the fallen (all maps): [{name, class, level, kills, map, time}], newest last.
-static func fallen() -> Array:
-	_ensure()
-	var cfg := ConfigFile.new()
-	if cfg.load(progress_path) != OK:
-		return []
-	return cfg.get_value("chronicle", "fallen", [])
-
-
-## The fallen sorted for display: highest level first, then most kills (one rule for every list
-## that shows fallen heroes: the world map chronicle and the result card).
-static func sort_fallen(list: Array) -> Array:
-	var out := list.duplicate()
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if int(a.get("level", 1)) != int(b.get("level", 1)):
-			return int(a.get("level", 1)) > int(b.get("level", 1))
-		return int(a.get("kills", 0)) > int(b.get("kills", 0)))
-	return out
-
-
-static func add_fallen(entry: Dictionary) -> void:
-	_ensure()
-	if read_only:
-		return
-	var cfg := ConfigFile.new()
-	cfg.load(progress_path)
-	var list: Array = cfg.get_value("chronicle", "fallen", [])
-	list.append(entry)
-	# Bounded: keep the newest CHRONICLE_KEEP (the list shows them sorted by level). Keeping the
-	# "most notable" instead silently dropped every new low-level hero once the list was full.
-	if list.size() > Config.CHRONICLE_KEEP:
-		list = list.slice(list.size() - Config.CHRONICLE_KEEP)
-	cfg.set_value("chronicle", "fallen", list)
-	cfg.save(progress_path)

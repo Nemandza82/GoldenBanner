@@ -537,6 +537,32 @@ func _run_elder_probe(phase: String) -> void:
 				m.kingdom._burst_queue.size(), "PASS" if q0 > 0 and _burst_count() == out0 + q0 and m.kingdom._burst_queue.is_empty() else "FAIL"])
 		m.get_tree().quit()
 		return
+	if phase.begins_with("result"):
+		# (--probe-elder=result:<file.png>: the result card with the map's strongest hero, here a
+		# fallen Lv7 Warrior, next to a living Lv4 Rogue; saved as a screenshot.)
+		var k := m.kingdom
+		var w := k.spawn_hero("warrior", m.castle)
+		var r := k.spawn_hero("rogue", m.castle)
+		for i in 6:
+			w._level_up()
+		for i in 3:
+			r._level_up()
+		w.kills = 23
+		r.kills = 9
+		w.hp = 0.0
+		w._on_killed(null)
+		await m.get_tree().create_timer(0.5).timeout
+		var best := k.strongest_hero()
+		print("PROBE result strongest: %s" % best)
+		k.finish(true)
+		await m.get_tree().create_timer(1.5).timeout
+		var file := phase.trim_prefix("result").trim_prefix(":")
+		if file != "":
+			m.get_viewport().get_texture().get_image().save_png(file)
+			print("PROBE result shot: " + file)
+		print("PROBE result -> %s" % ("PASS" if str(best.get("name", "")) == w.hero_name and bool(best.get("fallen", false)) else "FAIL"))
+		m.get_tree().quit()
+		return
 	if phase == "gear":
 		await _gear_probe()
 		m.get_tree().quit()
@@ -774,7 +800,7 @@ func _fixes_probe() -> void:
 
 
 ## Class gear: a Lv3 Blacksmith; the Priestess heals a wounded Warrior first, then shops with her
-## own gold (holy staff: heals more); the Monk is equipped by the treasury.
+## own gold (holy staff: heals more); the Monk gets its gear free.
 func _gear_probe() -> void:
 	var k := m.kingdom
 	for n in m.get_tree().get_nodes_in_group("buildings"):
@@ -811,7 +837,7 @@ func _gear_probe() -> void:
 		await m.get_tree().process_frame
 	print("PROBE gear priestess: warrior healed at %.0f s, first item at %.0f s, gear %s, gold 400 -> %d, heal x%.2f -> x%.2f | %s" % [
 		healed_at, shop_at, pri.gear, int(pri.gold), heal0, pri.gear_heal_mult(), pri.gear_text().replace("\n", " / ")])
-	print("PROBE gear monk: gear %s, treasury 500 -> %d | %s" % [monk.gear, Game.gold, monk.gear_text().replace("\n", " / ")])
+	print("PROBE gear monk: gear %s, treasury 500 -> %d (free gear: income only) | %s" % [monk.gear, Game.gold, monk.gear_text().replace("\n", " / ")])
 	print("PROBE gear warrior: %s" % warrior.gear_text().replace("\n", " / "))
 	print("PROBE gear bought=%s -> %s" % [Game.stats.get("gear_bought", {}),
 		"PASS" if int(pri.gear["weapon"]) > 0 and int(monk.gear["weapon"]) + int(monk.gear["armor"]) > 0 and healed_at >= 0.0 and (shop_at < 0.0 or shop_at >= healed_at) else "FAIL"])

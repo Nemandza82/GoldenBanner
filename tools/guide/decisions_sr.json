@@ -87,7 +87,8 @@
     "Pijaca ostaje 200 g: povrat od postavljanja je oko 130 s, pa nije uvek najbolji prvi potez.",
     "Svaka random partija ima svoj autosave, a kampanja čuva nedovršenu partiju po mapi: urađeno.",
     "Bug audit završen (docs/BUG-AUDIT.md); otvoren je samo bot koji ne diže zamak na Lv2.",
-    "Prihod zamka 3 / 4 / 5 g/s (bilo 3 / 5 / 8; moguće 3 / 3 / 3 posle testa): zamak je uglavnom tehnologija, zlato raste preko pijace i poreza (kao Majesty)."
+    "Prihod zamka 3 / 4 / 5 g/s (bilo 3 / 5 / 8; moguće 3 / 3 / 3 posle testa): zamak je uglavnom tehnologija, zlato raste preko pijace i poreza (kao Majesty).",
+    "Monk dobija opremu besplatno (2026-12-01)."
    ]
   },
   {
@@ -112,7 +113,7 @@
     "Talasi po napisanim tabelama za svaku mapu i svaki brlog (opšte pravilo): brlogovi nemaju stražu; u vreme talasa svaki živ brlog šalje svoju grupu iz tabele; srušen brlog odmah oslobađa svoju grupu za sledeći talas; kad tabela istekne, ponavlja se poslednji talas sa +1 nivoom na svaka 2 talasa. Koordinisani dolazak ostaje.",
     "Green Valley dobija prvu tabelu (7 talasa: prvo vukovi, Dire Wolf od 3. talasa).",
     "Random mape: tabele pravi generator (radi poseban agent).",
-    "Hronika palih: sortirana po nivou, prikazuje 20 (6 na kartici rezultata), čuva 100.",
+    "Hronika palih: ukinuta (odluka 2026-12-01). Kartica rezultata mape prikazuje samo najjačeg heroja (portret, nivo, ubistva, oznaka ako je pao).",
     "Bot i merenja balansa nikad ništa ne menjaju sami, samo predlažu.",
     "Sporija gradnja: urađeno.",
     "Green Valley: početno zlato 450 → 550 (urađeno).",

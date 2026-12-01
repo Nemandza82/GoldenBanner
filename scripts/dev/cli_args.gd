@@ -108,8 +108,7 @@ static func parse(m: Main) -> Dictionary:
 			# A zone map from this template (scripts/mapgen/templates/), as a random map.
 			m._template_arg = a.trim_prefix("--template=")
 			Game.skirmish = true
-	# Bot, probe and headless runs never write the player's progress or chronicle (they used
-	# to fill the chronicle of the fallen with bot heroes, user 2026-12-01).
+	# Bot, probe and headless runs never write the player's progress.
 	if m._autoplay or DisplayServer.get_name() == "headless":
 		Campaign.disable_saving()
 	return {"seed": seed_value, "map": map_arg}

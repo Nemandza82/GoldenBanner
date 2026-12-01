@@ -126,11 +126,6 @@ const BOSS_SIZE_SUMMON_LEVEL := {"S": 4, "M": 7, "L": 11, "XL": 15}
 const BOSS_DIFFICULTY_MULT := {"hp": [0.75, 1.0, 1.2, 1.4, 1.6], "damage": [0.85, 1.0, 1.1, 1.2, 1.3]}
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag (about 3 level-1 wolves: a flag is a long, risky walk; only the
-## Chronicle of the fallen: rows shown on the world map / on the result card (highest level
-## first, Campaign.sort_fallen) and the most notable entries kept in the progress file.
-const CHRONICLE_SHOW := 20
-const CHRONICLE_RESULT_SHOW := 6
-const CHRONICLE_KEEP := 100
 ## Ranger also earns XP for the fog he uncovers, Config.SCOUT_XP_PER_CELL).
 const XP_FLAG := 30
 ## Expertise by level (like the proficiency bonus +2..+6 at 1/5/9/13/17):
@@ -1234,7 +1229,7 @@ const HEROES := {
 		"gear": {"weapon": "fist", "armor": "robe"},
 		"tier": "medium",
 		"name": "Monk",
-		"description": "Takes no gold (the treasury pays for its gear). Defends the town and goes along with heroes on a bounty, soothing them with its aura.",
+		"description": "Takes no gold; gets its gear free at the Blacksmith. Defends the town and goes along with heroes on a bounty, soothing them with its aura.",
 		"cost": 130, "train_time": 14.0,
 		"max_hp": 100.0, "damage": 11.0, "attack_range": 6.0, "attack_cooldown": 0.7, "attack_windup": 0.15,
 		"speed": 66.0, "aggro": 220.0, "greed": 0.0, "explore": 0.0, "retreat": 0.35, "hp_per_level": 9.0,

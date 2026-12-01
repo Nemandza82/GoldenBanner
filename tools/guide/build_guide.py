@@ -398,7 +398,7 @@ def hero_traits(cls: str, h: dict) -> list[str]:
     if h.get("town_guard"):
         t.append("čuva grad, ne uzima bounty-je")
     if h.get("no_gold"):
-        t.append("ne uzima zlato, nagrade idu u riznicu; opremu u kovačnici mu plaća riznica (bez poreza)")
+        t.append("ne uzima zlato, nagrade idu u riznicu; opremu u kovačnici dobija besplatno")
     if h.get("defender"):
         t.append("brani grad od napada")
     if h.get("loot_gold") is False:
@@ -629,7 +629,7 @@ def gear_block() -> str:
                    f"<td class='num'>{num(s['cost'])} + {num(s['cost_per_level'])}×nivo</td></tr>")
     return f"""
   <div class="two">
-    <div class="panel" id="oprema"><h3>Oprema (Blacksmith)</h3><p class="muted small">Svaka klasa kupuje svoju opremu, svojim zlatom, kad kovačnica i heroj dostignu nivo (Monk nema zlata: plaća riznica, bez poreza). Oružje i oklop posebno; novi nivo zamenjuje stari. Brojke nivoa su iste za sve klase.</p>
+    <div class="panel" id="oprema"><h3>Oprema (Blacksmith)</h3><p class="muted small">Svaka klasa kupuje svoju opremu, svojim zlatom, kad kovačnica i heroj dostignu nivo (Monk nema zlata: dobija je besplatno). Oružje i oklop posebno; novi nivo zamenjuje stari. Brojke nivoa su iste za sve klase.</p>
       <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Oružje</th><th>Oklop</th><th>Cena (oružje / oklop)</th><th>Kovačnica</th><th>Heroj</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
       <div class="tbl"><table class="lv"><thead><tr><th>Klasa</th><th>Oružja po nivou</th><th>Oklopi po nivou</th></tr></thead><tbody>{''.join(fams)}</tbody></table></div></div>
     <div class="panel"><h3>Usluge i potrošna roba</h3><p class="muted small">Heroji kupuju sami kad imaju dovoljno zlata; kraljevstvo uzima porez.</p>
@@ -1205,7 +1205,7 @@ def shop_block(kind: str) -> str:
     body = "".join(f"<tr><td>{E(a)}</td><td>{E(n)}</td><td class='num'>{E(c)}</td><td>{e}</td></tr>" for a, n, c, e in rows)
     return (f"<details class='lvls'><summary>Šta heroji kupuju ovde (porez kraljevstva {tax_by_level(kind)})</summary>"
             f"<div class='tbl'><table class='lv lvl'><thead><tr><th>Od nivoa</th><th>Šta</th><th>Cena</th><th>Efekat</th></tr></thead>"
-            f"<tbody>{body}</tbody></table></div>{fam_html}<p class='muted small'>Heroji plaćaju svojim zlatom; kraljevstvo uzima porez od svake kupovine (Monk-u opremu plaća riznica).</p></details>")
+            f"<tbody>{body}</tbody></table></div>{fam_html}<p class='muted small'>Heroji plaćaju svojim zlatom; kraljevstvo uzima porez od svake kupovine (Monk opremu dobija besplatno).</p></details>")
 
 
 def economy_rules() -> str:

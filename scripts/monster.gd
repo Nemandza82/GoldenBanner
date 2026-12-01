@@ -290,9 +290,84 @@ func subtitle() -> String:
 	return "Boss" if is_boss() else "Enemy  ·  Level %d" % level
 
 
+## The monster card (selection panel): live numbers (level, armor after curses, speed) in two
+## columns, its abilities from the data, then the reward and the bounty.
 func describe() -> String:
-	return "%s\nDamage %d\nKill reward (to the hero): %dg\n%s" % [
-		def["description"], int(damage), gold_reward, Config.bounty_line(bounty)]
+	var cells: Array[String] = []
+	cells.append("Damage %d" % roundi(damage))
+	cells.append("Attacks %.2f/s" % (1.0 / maxf(attack_cooldown, 0.01)))
+	cells.append("Range %d" % int(attack_range))
+	cells.append("Armor %s" % Hero._num(current_armor()))
+	cells.append("Speed %d" % int(speed))
+	cells.append("Notices %d px" % int(float(def.get("aggro", 0.0))))
+	var resist: Dictionary = def.get("resist", {})
+	for kind: String in resist:
+		cells.append("Resists %s %d%%" % [kind, roundi(float(resist[kind]) * 100.0)])
+	var table := "[font_size=13][table=2]"
+	for c in cells:
+		table += "[cell]%s   [/cell]" % c
+	table += "[/table][/font_size]"
+	var lines: Array[String] = [str(def["description"]), table]
+	var ab := ability_lines()
+	if not ab.is_empty():
+		lines.append("[color=#e0a070]%s[/color]" % "\n".join(ab))
+	lines.append("Kill reward (to the hero): %dg" % gold_reward)
+	lines.append(Config.bounty_line(bounty))
+	return "\n".join(lines)
+
+
+## What this kind can do, in short lines with the numbers from its Config entry.
+func ability_lines() -> Array[String]:
+	var out: Array[String] = []
+	if def.get("ranged", false):
+		out.append("Shoots from afar")
+	if def.get("flying", false):
+		out.append("Flies: melee blows mostly miss (x%s damage)" % Hero._num(float(def.get("flying_melee_taken", 1.0))))
+	if float(def.get("stealth", 0.0)) > 0.0:
+		out.append("Hidden until a hero comes within %d px" % int(float(def["stealth"])))
+	if def.get("undead", false):
+		out.append("Undead: holy damage burns it")
+	if def.get("ignores_armor", false):
+		out.append("Ignores armor")
+	if def.get("prefers_heroes", false):
+		out.append("Hunts heroes first")
+	if float(def.get("regen", 0.0)) > 0.0:
+		out.append("Regenerates %s HP/s" % Hero._num(float(def["regen"])))
+	if float(def.get("lifesteal", 0.0)) > 0.0:
+		out.append("Drains %d%% of its damage as life" % roundi(float(def["lifesteal"]) * 100.0))
+	if int(def.get("steal_gold", 0)) > 0:
+		out.append("Steals %dg per hit" % int(def["steal_gold"]))
+	var dot: Dictionary = def.get("dot", {})
+	if not dot.is_empty():
+		out.append("Poisons: %s dmg/s for %ds" % [Hero._num(float(dot["dps"])), int(float(dot["time"]))])
+	var slow: Dictionary = def.get("slow", {})
+	if not slow.is_empty():
+		out.append("Slows to %d%% for %ds" % [roundi(float(slow["mult"]) * 100.0), int(float(slow["time"]))])
+	if float(def.get("pull", 0.0)) > 0.0:
+		out.append("Pulls its prey %d px" % int(float(def["pull"])))
+	var curse: Dictionary = def.get("curse", {})
+	if not curse.is_empty():
+		out.append("Curses: +%d%% damage taken for %ds" % [roundi(float(curse.get("vuln", 0.0)) * 100.0), int(float(curse["time"]))])
+	var mend: Dictionary = def.get("heals_allies", {})
+	if not mend.is_empty():
+		out.append("Heals monsters within %d px: %d HP every %ds" % [int(float(mend["radius"])), int(float(mend["amount"])), int(float(mend["every"]))])
+	var lead: Dictionary = def.get("pack_leader", {})
+	if not lead.is_empty():
+		out.append("Pack leader: its pack hits %d%% harder" % roundi(float(lead["bonus"]) * 100.0))
+	var charge: Dictionary = def.get("charge", {})
+	if not charge.is_empty():
+		out.append("Charges: first blow x%s" % Hero._num(float(charge["damage"])))
+	if not (def.get("breath", {}) as Dictionary).is_empty():
+		out.append("Breathes fire over %d px" % int(float(def["breath"]["range"])))
+	var summons := 0
+	for p: Dictionary in def.get("phases", []):
+		if p.has("summon"):
+			summons += 1
+		if p.get("flee", false):
+			out.append("Flees to its lair at %d%% HP, returns later" % roundi(float(p["at"]) * 100.0))
+	if summons > 0:
+		out.append("Calls allies %d time%s as it is wounded" % [summons, "" if summons == 1 else "s"])
+	return out
 
 
 func actions() -> Array[String]:

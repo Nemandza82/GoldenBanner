@@ -2,10 +2,9 @@ extends Control
 ## Campaign world map: the painted map with the locations of data/campaign.json (Campaign)
 ## joined by paths. Locked locations are dimmed with a lock, conquered ones fly a golden banner.
 ## Clicking a location opens its card: status and best result, description, objective, what is
-## new, enemies (portraits), map size and castle level, how-to-play tips; the
-## details scroll, Play stays pinned at the bottom with the "Chronicle of the Fallen" link under
-## it (an overlay listing the heroes lost on that map, or on all maps). Clicking the location
-## again, clicking empty land or Esc closes the card. Play starts the game directly.
+## new, enemies (portraits), map size and castle level, how-to-play tips; the details scroll,
+## Play stays pinned at the bottom. Clicking the location again, clicking empty land or Esc
+## closes the card. Play starts the game directly.
 
 const CARD_WIDTH := 370.0
 const CAPTION := Color(0.75, 0.6, 0.45)
@@ -17,11 +16,6 @@ var _card_name: Label
 var _card_sub: Label
 var _body: VBoxContainer
 var _play: Button
-var _chron_link: LinkButton
-var _chronicle: Control
-var _chron_list: VBoxContainer
-var _chron_all: CheckButton
-var _chron_map: String = ""
 var _selected: String = ""
 
 
@@ -53,16 +47,12 @@ func _ready() -> void:
 	_focus_selected.call_deferred()
 	if Session.ui_args.has("ui-play"):
 		get_tree().create_timer(1.0).timeout.connect(_on_play)
-	if Session.ui_args.has("ui-chronicle"):
-		_show_chronicle.call_deferred()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
-		if _chronicle != null and _chronicle.visible:
-			_chronicle.visible = false
-		elif _selected != "":
+		if _selected != "":
 			_deselect()
 		else:
 			Session.go_campaign_menu()
@@ -143,7 +133,7 @@ func _build_card() -> void:
 	var d := UiTheme.divider(CARD_WIDTH - 60.0)
 	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(d)
-	# The details scroll; Play and the chronicle link stay pinned at the bottom.
+	# The details scroll; Play stays pinned at the bottom.
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -156,17 +146,6 @@ func _build_card() -> void:
 	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_play.pressed.connect(_on_play)
 	v.add_child(_play)
-	_chron_link = LinkButton.new()
-	_chron_link.underline = LinkButton.UNDERLINE_MODE_ALWAYS
-	_chron_link.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_chron_link.focus_mode = Control.FOCUS_NONE
-	_chron_link.add_theme_font_size_override("font_size", 15)
-	_chron_link.add_theme_color_override("font_color", UiTheme.GOLD)
-	_chron_link.add_theme_color_override("font_hover_color", UiTheme.GOLD_BRIGHT.lightened(0.25))
-	_chron_link.add_theme_color_override("font_pressed_color", UiTheme.GOLD_BRIGHT)
-	_chron_link.add_theme_color_override("font_disabled_color", UiTheme.MUTED)
-	_chron_link.pressed.connect(_show_chronicle)
-	v.add_child(_chron_link)
 
 
 func _select(id: String) -> void:
@@ -255,11 +234,6 @@ func _select(id: String) -> void:
 	if not sus.is_empty():
 		_play.text = "Resume (in progress)"
 		_play.disabled = false
-	# Chronicle link: the heroes who fell on this map.
-	_chron_map = map_name
-	var lost := _fallen_on(map_name).size()
-	_chron_link.text = "Chronicle of the Fallen (%d)" % lost
-	_chron_link.tooltip_text = "Heroes lost in %s (all maps inside)" % map_name
 
 
 func _caption(text: String) -> void:
@@ -301,101 +275,6 @@ func _first_existing(paths: Array) -> String:
 		if ResourceLoader.exists(p):
 			return p
 	return ""
-
-
-func _fallen_on(map_name: String) -> Array:
-	return Campaign.fallen().filter(func(f: Dictionary) -> bool: return str(f.get("map", "")) == map_name)
-
-
-## Overlay with the fallen heroes of the selected map ("All maps" shows every map), newest
-## first; Close or Esc hides it.
-func _show_chronicle() -> void:
-	if _chronicle == null:
-		_build_chronicle()
-	_chron_all.set_pressed_no_signal(_chron_map == "")
-	_fill_chronicle()
-	_chronicle.visible = true
-
-
-func _build_chronicle() -> void:
-	var shade := ColorRect.new()
-	shade.color = Color(0.01, 0.01, 0.012, 0.72)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_STOP
-	_chronicle = shade
-	add_child(shade)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.add_child(center)
-	var card := PanelContainer.new()
-	center.add_child(card)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	v.custom_minimum_size = Vector2(620, 0)
-	card.add_child(v)
-	var title := UiTheme.label("CHRONICLE OF THE FALLEN", 30, UiTheme.GOLD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var d := UiTheme.divider(380)
-	d.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(d)
-	_chron_all = CheckButton.new()
-	_chron_all.text = "All maps"
-	_chron_all.focus_mode = Control.FOCUS_NONE
-	_chron_all.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_chron_all.add_theme_color_override("font_color", UiTheme.GOLD)
-	_chron_all.add_theme_color_override("font_hover_color", UiTheme.GOLD_BRIGHT)
-	_chron_all.add_theme_color_override("font_pressed_color", UiTheme.GOLD_BRIGHT)
-	_chron_all.toggled.connect(func(_on: bool) -> void: _fill_chronicle())
-	v.add_child(_chron_all)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(600, minf(400.0, size.y - 280.0))
-	v.add_child(scroll)
-	_chron_list = VBoxContainer.new()
-	_chron_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_chron_list.add_theme_constant_override("separation", 6)
-	scroll.add_child(_chron_list)
-	var close := UiTheme.button("Close", 20, Vector2(180, 46))
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close.pressed.connect(func() -> void: _chronicle.visible = false)
-	v.add_child(close)
-
-
-func _fill_chronicle() -> void:
-	for c in _chron_list.get_children():
-		c.queue_free()
-	var all := _chron_all.button_pressed or _chron_map == ""
-	var fallen: Array = Campaign.fallen() if all else _fallen_on(_chron_map)
-	if fallen.is_empty():
-		var none := UiTheme.label("No hero has fallen %s yet." % ("" if all else "in " + _chron_map), 17, UiTheme.MUTED)
-		none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_chron_list.add_child(none)
-	# Highest level first, at most CHRONICLE_SHOW rows (+ how many more).
-	var shown := Campaign.sort_fallen(fallen)
-	var more := maxi(0, shown.size() - Config.CHRONICLE_SHOW)
-	shown = shown.slice(0, Config.CHRONICLE_SHOW)
-	for f: Dictionary in shown:
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 10)
-		# The hero's own face (stored in the entry), if there is one.
-		var pic_path := str(f.get("portrait", ""))
-		if pic_path != "" and ResourceLoader.exists(pic_path):
-			var pic := TextureRect.new()
-			pic.texture = load(pic_path)
-			pic.custom_minimum_size = Vector2(44, 48)
-			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			line.add_child(pic)
-		var row := VBoxContainer.new()
-		row.add_theme_constant_override("separation", 0)
-		row.add_child(UiTheme.label("%s the %s" % [f.get("name", "?"), str(f.get("class", "?")).capitalize()], 19, UiTheme.GOLD_BRIGHT))
-		row.add_child(UiTheme.label("Level %d  ·  %d kills  ·  fell in %s" % [int(f.get("level", 1)), int(f.get("kills", 0)),
-			f.get("map", "?")], 15, UiTheme.MUTED))
-		line.add_child(row)
-		_chron_list.add_child(line)
-	if more > 0:
-		_chron_list.add_child(UiTheme.label("...and %d more" % more, 15, UiTheme.MUTED))
 
 
 func _focus_selected() -> void:
