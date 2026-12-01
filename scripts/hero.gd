@@ -870,19 +870,26 @@ func _castle() -> Building:
 
 ## Where a hurt hero rests: the nearest finished tavern if it can pay, otherwise the castle.
 func _rest_place() -> Building:
-	if is_instance_valid(_rest_alt) and _rest_alt.is_ready() and Game.elapsed < _rest_alt_until \
-			and (_rest_alt.kind != "tavern" or gold >= Config.TAVERN_MIN_GOLD):
+	if is_instance_valid(_rest_alt) and _rest_alt.is_ready() and Game.elapsed < _rest_alt_until 			and (_rest_alt.kind != "tavern" or can_pay_tavern(_rest_alt)):
 		return _rest_alt
-	if gold >= Config.TAVERN_MIN_GOLD:
-		var best: Building = null
-		for n in get_tree().get_nodes_in_group("buildings"):
-			var b := n as Building
-			if b.kind == "tavern" and b.is_ready():
-				if best == null or _closer(b, best):
-					best = b
-		if best != null:
-			return best
-	return _castle()
+	# The nearest tavern if the hero can pay for the whole heal there (it heals faster), else the
+	# castle, where healing is free (user 2026-12-01). A hero that still runs dry inside a tavern
+	# rests on at the castle's free rate (_rest_inside).
+	var t := _tavern()
+	if t != null and can_pay_tavern(t):
+		return t
+	var c := _castle()
+	return c if c != null else t
+
+
+## Gold for a full heal in tavern `t` (its heal_rate, Config.TAVERN_GOLD_PER_SECOND).
+func tavern_heal_cost(t: Building) -> float:
+	var secs := maxf(0.0, max_hp - hp) / maxf(1.0, float(t.stats.get("heal_rate", 1.0)))
+	return secs * Config.TAVERN_GOLD_PER_SECOND
+
+
+func can_pay_tavern(t: Building) -> bool:
+	return gold > 0.0 and gold >= tavern_heal_cost(t)
 
 
 func _tavern() -> Building:
@@ -903,8 +910,8 @@ func _near(b: Building) -> bool:
 
 
 ## Walks to the rest place and heals there (tavern: pays; castle: free). A monster that catches
-## the hero (in melee, attacking it, and at least as fast, or the hero is already home) gets
-## fought off first. Ends at the hero's personal rest_until HP.
+## the hero on the way (in melee, attacking it, and at least as fast) gets fought off first; at the
+## door a hurt hero goes in at once. Inside it heals to full (see _rest_inside).
 func _go_rest(delta: float) -> void:
 	var rest := _rest_place()
 	if rest == null:
@@ -916,6 +923,12 @@ func _go_rest(delta: float) -> void:
 		_melee_threat_at = Game.elapsed
 	var flee_mult: float = Config.QUICK_ESCAPE_SPEED if features.has("quick_escape") else Config.FLEE_SPEED_MULT
 	var flee_speed := speed * (flee_mult if state == State.RETREAT else 1.0)
+	# A hurt hero at the door ducks inside at once, monsters or not (the building is the refuge;
+	# it used to stand at the door fighting and die, user 2026-12-01). It stays until healed
+	# a third of the way up (_leave_early_at), so it does not flicker in and out.
+	if arrived and _needs_refuge():
+		_enter(rest)
+		return
 	if biter != null and (arrived or biter.speed >= flee_speed):
 		target = biter
 		engage(biter, delta)
@@ -945,6 +958,9 @@ func _go_rest(delta: float) -> void:
 		if global_position.distance_to(rest.entrance()) > 120.0:
 			_door_wait_since = -1.0
 		return
+	if _needs_refuge():
+		_enter(rest)
+		return
 	# Only go in once nothing has been at our throat for a moment and not right after leaving;
 	# meanwhile wait at the door (fighting back is handled above).
 	if Game.elapsed - _melee_threat_at >= Config.ENTER_CALM \
@@ -963,7 +979,7 @@ func _other_rest(current: Building) -> Building:
 		var c := _castle()
 		return c if c != current else null
 	var t := _tavern()
-	return t if t != null and gold >= Config.TAVERN_MIN_GOLD else null
+	return t if t != null and can_pay_tavern(t) else null
 
 
 ## Is any monster in melee range of this hero (attacking us or not)?
@@ -1013,7 +1029,7 @@ func _rest_inside(delta: float) -> void:
 	if state == State.DRINK:
 		var spend := minf(gold, Config.ROGUE_DRINK_GOLD_PER_SECOND * delta)
 		gold -= spend
-		Game.collect_tax(spend, float(b.stats.get("tax", 50)))
+		Game.collect_tax(spend, b.tax_rate())
 		hp = minf(max_hp, hp + Config.REGEN_PER_SECOND * delta)
 		var stayed := Game.elapsed - _entered_at >= Config.MIN_STAY
 		var tempting := stayed and fmod(Game.elapsed, 1.0) < delta and _find_bounty() != null
@@ -1025,20 +1041,38 @@ func _rest_inside(delta: float) -> void:
 					quip("Pay me and I'll go." if tempting else "Out of coin...")
 			leave_building()
 		return
-	if b.kind == "tavern":
-		if gold <= 0.0:
-			leave_building()  # broke: go rest at the castle instead
-			return
+	# Broke in the tavern: rest on at the castle's free rate instead of walking out hurt (it used
+	# to throw the hero out into the monsters at the door, user 2026-12-01).
+	if b.kind == "tavern" and gold > 0.0:
 		Game.kingdom.rest_at_tavern(self, b, delta)
 	else:
 		hp = minf(max_hp, hp + Config.HERO_HEAL_PER_SECOND * delta)
-	if hp >= max_hp * rest_until:
+	# Full HP when nothing calls; at the personal rest_until only for a raid or a bounty (user
+	# 2026-12-01: heroes walked out at 90% with nothing to do).
+	if hp >= max_hp:
 		leave_building()
 		return
-	# Something worth doing outside? Leave early only if not badly hurt.
-	if Game.elapsed - _entered_at >= Config.MIN_STAY and hp >= max_hp * retreat_at and fmod(Game.elapsed, 1.0) < delta:
-		if (not is_rogue() and _raider_near(Config.DEFEND_RANGE) != null) or _find_bounty() != null:
+	# Something worth doing outside? A raid on the town calls the hero out once healed a third of
+	# the way from the flee line to rest_until (just above the flee line it went straight back into the
+	# raid at the door and died, user 2026-12-01); a bounty waits for the personal rest_until.
+	if Game.elapsed - _entered_at >= Config.MIN_STAY and fmod(Game.elapsed, 1.0) < delta:
+		var raid := not is_rogue() and hp >= max_hp * _leave_early_at() and _raider_near(Config.DEFEND_RANGE) != null
+		if raid or (hp >= max_hp * rest_until and _find_bounty() != null):
 			leave_building()
+
+
+## Hurt enough to go in at once, monsters at the door or not: below the leave-early line, and not
+## right after leaving (unless below the flee line), so it does not flicker at the door.
+func _needs_refuge() -> bool:
+	if hp >= max_hp * _leave_early_at():
+		return false
+	return hp < max_hp * retreat_at or Game.elapsed - _left_at >= Config.REENTER_COOLDOWN
+
+
+## HP fraction from which a raid on the town calls a resting hero out: a third of the way from
+## retreat_at to rest_until (flee 30%, bounties at 90% -> 50%; user 2026-12-01).
+func _leave_early_at() -> float:
+	return retreat_at + (rest_until - retreat_at) / 3.0
 
 
 ## Ranger kiting: backs away from the nearest monster inside kite distance. Returns true when it
@@ -1771,7 +1805,7 @@ func _personality() -> String:
 	var g := "Greedy" if greed >= 1.6 else ("Dutiful" if greed < 1.0 else "Fair")
 	parts.append("%s (bounties x%.1f)" % [g, greed])
 	var brave := "Brave" if retreat_at < 0.3 else ("Cautious" if retreat_at >= 0.45 else "Steady")
-	parts.append("%s: flees below %d%% HP, rests to %d%%" % [brave, int(retreat_at * 100.0), int(rest_until * 100.0)])
+	parts.append("%s: flees below %d%% HP, back to bounties at %d%%" % [brave, int(retreat_at * 100.0), int(rest_until * 100.0)])
 	if is_rogue():
 		parts.append("bolts when %d+ monsters are near" % Config.ROGUE_CROWD)
 	if def.get("support", false):
@@ -1804,7 +1838,7 @@ func status_text() -> String:
 	if inside != null and state == State.DRINK:
 		return "Drinking at the %s" % inside.display_name()
 	if inside != null:
-		return "Resting in the %s  %d%% -> %d%%" % [inside.display_name(), int(hp / max_hp * 100.0), int(rest_until * 100.0)]
+		return "Resting in the %s  %d%% -> 100%%" % [inside.display_name(), int(hp / max_hp * 100.0)]
 	if state == State.SUPPORT and is_instance_valid(ward):
 		return ("Healing %s" if ward.hp < ward.max_hp * 0.95 else "Following %s") % ward.hero_name
 	if state == State.REST or state == State.RETREAT:

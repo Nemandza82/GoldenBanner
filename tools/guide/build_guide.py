@@ -516,8 +516,10 @@ def hero_card(cls: str) -> str:
         ("Udarac", f"svake {num(h['attack_cooldown'])} s"),
         ("Domet", "blizina" if melee else f"{num(h['attack_range'])} px"),
         ("Brzina", num(h["speed"])),
+        ("Primećuje", f"{num(h['aggro'])} px"),
         ("Pohlepa", greed),
         ("Beži", retreat),
+        ("Nazad na bounty", (lambda r: f"od {pct(r[0])}–{pct(r[1])} HP" if r and max(r) > 0 else "–")(h.get("rest_until_range"))),
         ("Obuka", f"{num(h['train_time'])} s"),
     ]
     feats = C["HERO_FEATURES"].get(cls, {})
@@ -571,6 +573,7 @@ def heroes_section() -> str:
     <div class="rule"><b>Epski nivoi {C['EPIC_FROM_LEVEL']}–{C['HERO_MAX_LEVEL']}</b>HP po nivou ×{num(C['EPIC_HP_MULT'])}, šteta +{pct(C['EPIC_DAMAGE_GROWTH'])} osnovne, +{num(C['ARMOR_PER_EPIC_LEVEL'])} oklopa po nivou. Za Lv20 treba {num(xp[-1])} XP.</div>
     <div class="rule"><b>Svi heroji</b>Trening na Lv{"/".join(str(x) for x in C['STAT_BOOST_LEVELS'])}: +{pct(C['STAT_BOOST'])} HP (hrabri) ili štete (pohlepni). Iskustvo: {"; ".join(f"Lv{e[0]} +{pct(e[1])} štete, {pct(e[2])} izbegavanja" for e in C['EXPERTISE'] if e[0] > 1)}.</div>
     <div class="rule"><b>XP</b>{num(C['XP_PER_MONSTER_LEVEL'])} × nivo protivnika (manje od slabijih). Srušen brlog: {num(C['XP_DEN'])} × nivo brloga svima u blizini; boss: svoj fiksni XP (na kartici bossa).</div>
+    <div class="rule"><b>Odmor</b>Heroj ispod praga bekstva („Beži“) ide na odmor: u najbližu Tavernu ako ima zlata za CELO lečenje tamo (Taverna naplaćuje {num(C['TAVERN_GOLD_PER_SECOND'])} g/s), inače u zamak, gde je odmor besplatan ({num(C['HERO_HEAL_PER_SECOND'])} HP/s). Ulazi odmah, i kad su protivnici na vratima. Kad ništa ne zove, leči se do punog HP-a. Talas blizu grada ga izvlači ranije (osim Rogue-a) kad pređe trećinu puta od praga bekstva do praga „Nazad na bounty“ (npr. 30% i 90% daju 50%); bounty ga izvlači tek na pragu „Nazad na bounty“.</div>
     <div class="rule"><b>Bounty je družinski</b>Pola nagrade se deli jednako, pola po učinku (lečenje se računa ×{num(C['HEAL_CREDIT'])}). Ostali u blizini dobijaju {pct(C['SHARE_XP'])} XP.</div>
   </div>
   <div class="cards">{''.join(hero_card(c) for c in order)}</div>
@@ -937,7 +940,7 @@ def headline(kind: str) -> tuple[list, str]:
             stats.append(("Oklop", num(e["armor"])))
         stats += [("Udarac", f"{num(e['attack_cooldown'])} s"),
                   ("Domet", "blizina" if float(e["attack_range"]) <= 12 else f"{num(e['attack_range'])} px"),
-                  ("Brzina", num(e["speed"])), ("Zlato", num(e["gold_reward"])), ("XP", num(e.get("xp", 0)))]
+                  ("Brzina", num(e["speed"])), ("Primećuje", f"{num(e['aggro'])} px"), ("Zlato", num(e["gold_reward"])), ("XP", num(e.get("xp", 0)))]
         return stats, "fiksno, kao u kampanji; random mape po tabeli ispod"
     camp = []
     if camp:
@@ -955,7 +958,7 @@ def headline(kind: str) -> tuple[list, str]:
     arm = [monster_full(kind, l)["armor"] for l in lvls]
     stats = [("HP", span(hps)), ("Šteta", span(dms, lambda v: num(round(v, 1)))), ("Udarac", f"{num(e['attack_cooldown'])} s"),
              ("Domet", "blizina" if float(e["attack_range"]) <= 12 else f"{num(e['attack_range'])} px"),
-             ("Brzina", num(e["speed"])), ("Zlato", span(golds, num))]
+             ("Brzina", num(e["speed"])), ("Primećuje", f"{num(e['aggro'])} px"), ("Zlato", span(golds, num))]
     if max(arm) > 0:
         stats.insert(2, ("Oklop", span(arm, lambda v: num(round(v, 1)))))
     return stats, label
@@ -1013,6 +1016,7 @@ def enemies_section() -> str:
     <h3>Nivoi protivnika</h3>
     <div class="rule"><b>Do Lv10</b>Svaki nivo dodaje {pct(ml['health'])} osnovnog HP-a, {pct(ml['damage'])} štete i {pct(ml['reward'])} nagrade.</div>
     <div class="rule"><b>Od Lv11 (random mape)</b>HP ×{num(ml['epic_health'])} i šteta ×{num(ml['epic_damage'])} po nivou, +{num(ml['armor'])} oklopa po nivou.</div>
+    <div class="rule"><b>Napad u talasu</b>Protivnik iz talasa ide na grad, ali heroja primećuje na svom dometu („Primećuje“ na kartici) i odmah prelazi na njega; zatim zgradu u blizini, radnika, pa najbližu zgradu.</div>
     <div class="rule"><b>Nivo u talasima</b>Nivo protivnika u talasu zadaje tabela mape; posle kraja tabele poslednji talas se ponavlja sa +1 nivoom na svaka 2 talasa.</div>
   </div>
   {body}
@@ -1092,16 +1096,97 @@ def building_card(kind: str) -> str:
         meta.append(f'<span class="gold">{num(b["cost"])} g</span>')
     if req:
         meta.append(f"zamak Lv{req}")
+    first = next((MAP_NAME[m] for m, i in MAPS if kind in i.get("buildings", [])), None)
+    if kind != "castle":
+        meta.append(f"u kampanji od: {first}" if first else "nije u kampanji")
+    if b.get("build_time"):
+        meta.append(f"gradnja {workers_text(b['build_time'])} (1 · 2 · 3 radnika)")
     return f"""
 <article class="card bld" id="b-{kind}">
   <div class="bld-head"><h3>{E(b['name'])}</h3><span class="sub">{' · '.join(meta)}</span></div>
   <p class="desc">{E(b.get('description', ''))}</p>
   {f'<p class="offers">{" · ".join(offers)}</p>' if offers else ''}
   {f'<p class="note">{E(n)}</p>' if (n := note(f"building.{kind}", b)) else ''}
+  {shop_block(kind)}
   <div class="strip">{''.join(imgs)}</div>
   <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Cena</th><th>Vreme (1 · 2 · 3 radnika)</th>{head}<th>Dobija</th></tr></thead>
   <tbody>{''.join(rows)}</tbody></table></div>
 </article>"""
+
+
+def tax_by_level(kind: str) -> str:
+    """The kingdom's tax on hero spending in this building per level (Building.tax_rate: the level's
+    "tax", else Config.SHOP_TAX)."""
+    n = len(BUILDINGS[kind]["levels"])
+    vals = [building_stats(kind, l).get("tax", C["SHOP_TAX"]) for l in range(1, n + 1)]
+    if len(set(vals)) == 1:
+        return f"{num(vals[0])}%"
+    return " · ".join(f"Lv{i + 1} {num(v)}%" for i, v in enumerate(vals))
+
+
+def shop_block(kind: str) -> str:
+    """What heroes buy here (gear, potions, services, rest, drinks), with prices, the building level
+    that unlocks each and the kingdom's tax. Data: GEAR, POTIONS, SERVICES, building levels."""
+    b = BUILDINGS[kind]
+    rows = []
+    if kind == "castle":
+        return (f"<p class='small'><b>Odmor u zamku:</b> besplatan, {num(C['HERO_HEAL_PER_SECOND'])} HP/s "
+                f"(za heroje koji nemaju zlata za celo lečenje u Taverni).</p>")
+    if b.get("shop") == "gear":
+        for slot, lbl, key, unit in (("weapon", "Oružje", "damage", "štete"), ("armor", "Oklop", "health", "HP")):
+            for i, it in enumerate(C["GEAR"][slot]):
+                rows.append((f"Lv{it['smith']}", f"{lbl} {i + 1}: {it['name']}", f"{num(it['cost'])} g",
+                             f"+{num(it[key])} {unit}; heroj Lv{it['hero_level']}+"))
+    if b.get("shop") == "potion":
+        for i, pt in enumerate(C["POTIONS"]):
+            rows.append((f"Lv{i + 1}", pt["name"], f"{num(pt['cost'])} g",
+                         f"+{num(pt['heal'])} HP; nosi {C['POTION_MAX']}, pije ispod {pct(C['POTION_USE_AT'])} HP"))
+    for sid, sv in C["SERVICES"].items():
+        if sv["where"] == kind or (sv["where"] == "home" and b.get("recruits")):
+            eff = []
+            bf = sv.get("buff", {})
+            if bf.get("dmg"):
+                eff.append(f"+{pct(bf['dmg'])} štete")
+            if bf.get("armor"):
+                eff.append(f"+{num(bf['armor'])} oklopa")
+            if bf.get("taken"):
+                eff.append(f"−{pct(1 - bf['taken'])} primljene štete")
+            if bf.get("time"):
+                eff.append(f"{num(bf['time'])} s")
+            if sv.get("heal"):
+                eff.insert(0, "puno lečenje")
+            if sv.get("xp"):
+                eff.append(f"{num(sv['xp'])} XP × nivo, jednom u {num(sv['cooldown'])} s")
+            if sv.get("who") == "greedy":
+                eff.append("samo pohlepni")
+            rows.append((f"Lv{sv['min_level']}", sv["name"] + (" (svoja gilda)" if sv["where"] == "home" else ""),
+                         f"{num(sv['cost'])} + {num(sv['cost_per_level'])} × nivo heroja", ", ".join(eff)))
+    if kind == "tavern":
+        rates = " · ".join(f"Lv{l}: {num(building_stats(kind, l)['heal_rate'])} HP/s" for l in range(1, len(b["levels"]) + 1))
+        rows.append(("Lv1", "Odmor", f"{num(C['TAVERN_GOLD_PER_SECOND'])} g/s",
+                     f"leči {rates}; heroj dolazi samo ako može da plati celo lečenje"))
+        drinkers = ", ".join(f"{HEROES[c]['name']}" for c, h in HEROES.items() if float(h.get("drink_chance", 0)) > 0)
+        rows.append(("Lv1", "Piće", f"{num(C['ROGUE_DRINK_GOLD_PER_SECOND'])} g/s",
+                     f"svraćaju kad su slobodni ({E(drinkers)}; Rogue najčešće), najmanje {num(C['ROGUE_DRINK_MIN_GOLD'])} g"))
+    if not rows:
+        return ""
+    body = "".join(f"<tr><td>{E(a)}</td><td>{E(n)}</td><td class='num'>{E(c)}</td><td>{e}</td></tr>" for a, n, c, e in rows)
+    return (f"<details class='lvls'><summary>Šta heroji kupuju ovde (porez kraljevstva {tax_by_level(kind)})</summary>"
+            f"<div class='tbl'><table class='lv lvl'><thead><tr><th>Od nivoa</th><th>Šta</th><th>Cena</th><th>Efekat</th></tr></thead>"
+            f"<tbody>{body}</tbody></table></div><p class='muted small'>Heroji plaćaju svojim zlatom; kraljevstvo uzima porez od svake kupovine.</p></details>")
+
+
+def economy_rules() -> str:
+    cast = BUILDINGS["castle"]["levels"]
+    inc = " / ".join(num(l.get("income", 0)) for l in cast)
+    mk = BUILDINGS.get("marketplace", {}).get("levels", [])
+    mki = " / ".join(num(l.get("income", 0)) for l in mk)
+    return f"""<div class="rules">
+    <h3>Ekonomija</h3>
+    <div class="rule"><b>Riznica dobija</b>Prihod zamka {inc} g/s (Lv1/2/3) i pijace {mki} g/s; porez na svaku kupovinu heroja (oprema, napici, usluge, odmor i piće u Taverni; porez zgrade, inače {num(C['SHOP_TAX'])}%); {num(C['KILL_REWARD_KINGDOM'])} g za svakog ubijenog protivnika; nagrade iz događaja mape i karavana; bounty koji niko nije uzeo se vraća; Monk predaje svoje nagrade riznici, a Priestess i zlato koje pokupi.</div>
+    <div class="rule"><b>Heroji dobijaju</b>Zlato za ubistvo (nagrada protivnika na kartici) i deo bounty-ja (družinski); sanduke i ruševine koje nađu; zastavicu za istraživanje ({num(C['EXPLORE_FLAG_REWARD'])} g, plaća je igrač); nagradu za čuvanje karavana; vreće palih heroja (njihovo zlato, napici i {pct(C['LOOT_GEAR_SHARE'])} cene opreme); zlato koje je bandit ukrao, kad ga ubiju.</div>
+    <div class="rule"><b>Gde heroji troše</b>Oprema u kovačnici, napici i usluge na pijaci, blagoslov u manastiru, trening u svojoj gildi, odmor i piće u Taverni (tabele „Šta heroji kupuju ovde“ na zgradama).</div>
+  </div>"""
 
 
 def buildings_section() -> str:
@@ -1116,6 +1201,7 @@ def buildings_section() -> str:
     <div class="rule"><b>Druga gilda</b>Od zamka Lv{C['SECOND_GUILD_CASTLE_LEVEL']}, za ×{num(C['SECOND_GUILD_COST_MULT'])} cenu.</div>
     <div class="rule"><b>Slike</b>Prikazana je slika koju igra stvarno koristi za taj nivo (<code>assets/buildings/art_levels.json</code>).</div>
   </div>
+  {economy_rules()}
   <div class="bcards">{''.join(building_card(k) for k in order)}</div>
 </section>"""
 
@@ -1770,7 +1856,7 @@ def map_rows() -> str:
         r = raids
         wt = info.get("waves") if isinstance(info.get("waves"), dict) else None
         if wt:
-            waves = wave_summary(wt)
+            waves = wave_summary(wt, info)
         elif r:
             waves = f"min {num(r.get('min', 4))} · +{num(r.get('growth', 1))} · max {num(r.get('size_cap', 999))} (privremeno)"
         else:
@@ -1797,7 +1883,17 @@ def map_rows() -> str:
             lim += ", gilde do <b>Lv4</b>"
         if cmax >= C["SECOND_GUILD_CASTLE_LEVEL"]:
             lim += "; druga gilda moguća"
-        start = (f'<span class="gold">{num(info.get("starting_gold", 0))} g</span> start<div class="lim">{lim}</div>'
+        wt0 = info.get("waves") if isinstance(info.get("waves"), dict) else {}
+        timing = []
+        if info.get("grace_period") is not None:
+            timing.append(f"mirno vreme {num(info['grace_period'])} s")
+        if wt0:
+            timing.append(f"prvi talas {mins(wt0.get('first', 120))}")
+        if info.get("lair_hp_mult"):
+            timing.append(f"HP brlogova ×{num(info['lair_hp_mult'])}")
+        start = (f'Početno zlato <span class="gold">{num(info.get("starting_gold", 0))} g</span>'
+                 + (f'<div class="new">{E(", ".join(timing))}</div>' if timing else "")
+                 + f'<div class="lim">{lim}</div>'
                  f'<div class="new">{E(btxt)}</div><div class="new">Heroji: {E(", ".join(heroes))}</div>')
         rows.append(f"""
 <tr>
@@ -1908,12 +2004,46 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
         n = sum(1 for d in ctx.dens if d["tag"] == key)
         return n if n > 1 else 1
 
+    states = info.get("lair_states", {}) if info else {}
+
+    def col_state(key: str) -> tuple[str, float | None, str]:
+        """(state, wake time in s or None, wake condition text) of a column: the lair_states entry of
+        the key (a tag or an id), and the event that sets it awake (Scenario set_lair)."""
+        st = states.get(key, "")
+        if not st and ctx is not None:
+            for d in ctx.dens:
+                if key in (d.get("id"), d.get("tag")) and states.get(d["tag"]):
+                    st = states[d["tag"]]
+        if not st:
+            return "", None, ""
+        tags = {key} | ({d["tag"] for d in ctx.dens if key in (d.get("id"), d.get("tag"))} if ctx else set())
+        for ev in info.get("events", []):
+            for a in ev.get("do", []):
+                sl = a.get("set_lair") if isinstance(a, dict) else None
+                if isinstance(sl, dict) and sl.get("state") == "awake" and sl.get("id") in tags:
+                    w = ev.get("when", {})
+                    if "time" in w and not w["time"].get("every"):
+                        return st, float(w["time"].get("at", 0)), mins(w["time"].get("at", 0))
+                    cond = ev.get("when", {})
+                    flag = (ev.get("if") or {}).get("flag")
+                    if flag and flag in ctx.flags:
+                        cond = ctx.flags[flag].get("when", {})
+                    return st, None, ctx.trigger(cond) if ctx else ""
+        return st, None, ""
+
     def label(key: str) -> str:
         if ctx is None:
             return E(key)
         name = ctx.names_for(key)
         n = senders(key)
-        return f"{E(name)}{f' (svaki od {n})' if n > 1 else ''}<br><small class='muted mono'>{E(key)}</small>"
+        st, wt, cond = col_state(key)
+        tag = ""
+        if st == "dormant":
+            tag = f"spava do {cond} ili dok ga ne napadneš" if cond else "spava dok ga ne napadneš"
+        elif st == "sealed":
+            tag = f"zapečaćen ({cond}); ne može da se napadne" if cond else "zapečaćen; ne može da se napadne"
+        return (f"{E(name)}{f' (svaki od {n})' if n > 1 else ''}<br><small class='muted mono'>{E(key)}</small>"
+                + (f"<br><small class='asleep-note'>{E(tag)}</small>" if tag else ""))
     est = (w.get("estimate") or {}).get("waves", []) if isinstance(w.get("estimate"), dict) else []
     first, step = float(w.get("first", 120)), float(w.get("interval", 120))
     rows = ""
@@ -1921,9 +2051,12 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
         cells, total, power = "", 0, 0.0
         for lair in lairs:
             txt, n, pw = _group_text(wave.get(lair, []), mid)
-            cells += f"<td>{txt}</td>"
-            total += n * senders(lair)
-            power += pw * senders(lair)
+            st, wt, _c = col_state(lair)
+            asleep = (st == "dormant" and wt is not None and first + i * step <= wt) or (st == "sealed")  # a wave at the wake second goes out first
+            cells += f"<td class='asleep'>{txt}</td>" if asleep and txt != "–" else f"<td>{txt}</td>"
+            if not asleep:  # a lair that does not send yet adds nothing to the wave
+                total += n * senders(lair)
+                power += pw * senders(lair)
         e = est[i] if i < len(est) else None
         ecell = f"<td class='num'>{num(e[1])}</td>" if est else ""
         say = f"<br><small class='banner'>„{E(wave['say'])}“</small>" if wave.get("say") else ""
@@ -1955,14 +2088,27 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
 WAVE_META_KEYS = {"say", "note", "comment_sr"}
 
 
-def wave_summary(w: dict) -> str:
-    """Short text for the map table's "Talasi" column."""
+def wave_summary(w: dict, info: dict | None = None) -> str:
+    """Short text for the map table's "Talasi" column (sleeping / sealed lair columns left out until
+    the event that wakes them; an early attack can wake them sooner)."""
     lst = w.get("list", [])
     if not lst:
         return "–"
+    info = info or {}
+    states = info.get("lair_states", {})
+    wake = {}
+    for ev in info.get("events", []):
+        for a in ev.get("do", []):
+            sl = a.get("set_lair") if isinstance(a, dict) else None
+            t = ev.get("when", {}).get("time", {})
+            if isinstance(sl, dict) and sl.get("state") == "awake" and t and not t.get("every"):
+                wake[sl.get("id")] = float(t.get("at", 0))
+    first, step = float(w.get("first", 120)), float(w.get("interval", 120))
     sizes = []
-    for wave in lst:
-        sizes.append(sum(int(c) for k, g in wave.items() if k not in WAVE_META_KEYS for _, c, _ in g))
+    for i, wave in enumerate(lst):
+        t = first + i * step
+        sizes.append(sum(int(c) for k, g in wave.items() if k not in WAVE_META_KEYS
+                         and not (k in states and (states[k] == "sealed" or t <= wake.get(k, 1e9))) for _, c, _ in g))
     peak = max(range(len(sizes)), key=lambda i: sizes[i])
     return (f"{len(lst)} talasa po tabeli, od {mins(w.get('first', 120))} svakih {num(float(w.get('interval', 120)) / 60)} min; "
             f"prvi {sizes[0]}, najveći {peak + 1}. ({sizes[peak]})")

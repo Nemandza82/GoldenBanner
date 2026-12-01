@@ -15,10 +15,11 @@ const BOUNTY_AMOUNTS: Array[int] = [25, 50, 100, 200, 400]
 const DEFAULT_BOUNTY_INDEX := 1
 ## Explore flags are planted from the build bar with this reward.
 const EXPLORE_FLAG_REWARD := 50
-## Share (%) of what heroes spend at the blacksmith that the kingdom keeps.
+## Share (%) of what heroes spend in a building that the kingdom keeps, unless the level sets
+## its own "tax" (Tavern); Building.tax_rate.
 const SHOP_TAX := 50
-## Wounded heroes with at least this much gold rest at a tavern and pay per second.
-const TAVERN_MIN_GOLD := 10
+## What a hero pays per second while healing in a tavern (it goes there only if it can pay the
+## whole heal, else the castle heals it free: Hero.can_pay_tavern).
 const TAVERN_GOLD_PER_SECOND := 1.5
 
 # --- Map / building ---------------------------------------------------------------
@@ -42,7 +43,7 @@ const BUILD_DEN_CLEARANCE := 320.0
 ## of it along y). A base is the drawn ground outline incl. props (Building.base_of), so side by
 ## side the sprites never touch, while in depth the front roof may cover the back base.
 ## tools/check_spacing.gd checks it after any change.
-const BUILD_GAP := 16.0
+const BUILD_GAP := 32.0
 ## Terrain dressing on meadows (scripts/terrain.gd): multipliers for the number of single small
 ## details (tufts, flowers, pebbles) and of hand-made looking groups (bushes, thickets, flower
 ## patches). 1.0 = current look, 0.5 = half, 2.0 = double.
@@ -465,8 +466,6 @@ static func creep_tier(kind: String) -> String:
 	if bool((ENEMIES.get(kind, {}) as Dictionary).get("boss", false)):
 		return "elite"
 	return str(CREEP_TIER.get(kind, "weak"))
-## Raid pack members only turn on heroes this close (they keep marching on the town).
-const RAIDER_AGGRO := 45.0
 
 ## Monster targeting (classic): heroes it notices > a building close by > a worker, else it
 ## marches on the nearest building. Bosses and their summoned brood ("guardian") instead guard
@@ -824,10 +823,12 @@ const BUILDINGS := {
 		"cost": 0,
 		"radius": 64.0,
 		"actions": ["upgrade"],
+		# Income 3 / 4 / 5 (user 2026-12-01): the castle is mostly tech; gold grows through the
+		# Marketplace and the taxes on what heroes buy (like Majesty). Maybe 3 / 3 / 3 after a test.
 		"levels": [
 			{"max_hp": 1500.0, "income": 3},
-			{"upgrade_cost": 300, "upgrade_time": 45.0, "max_hp": 2000.0, "income": 5, "requires_buildings": [2, 0]},
-			{"upgrade_cost": 600, "upgrade_time": 90.0, "max_hp": 2600.0, "income": 8, "requires_buildings": [4, 1]},
+			{"upgrade_cost": 300, "upgrade_time": 45.0, "max_hp": 2000.0, "income": 4, "requires_buildings": [2, 0]},
+			{"upgrade_cost": 600, "upgrade_time": 90.0, "max_hp": 2600.0, "income": 5, "requires_buildings": [4, 1]},
 		],
 	},
 	"guild_warrior": {
@@ -1470,8 +1471,8 @@ static func bounty_line(bounty: int) -> String:
 	return "[color=#ffd250]Bounty: %dg[/color]" % bounty if bounty > 0 else "Bounty: none (add a reward below)"
 
 
-## Shop item list for the panel (BBCode): items up to `tier` are for sale, higher tiers are
-## shown greyed with the shop level they need.
+## Shop item list for the panel (BBCode): items up to `tier` are for sale; only the NEXT level's
+## items are shown greyed with the shop level they need (not every later tier, user 2026-12-01).
 static func shop_list(kind: String, tier: int) -> String:
 	var lines: Array[String] = []
 	if kind == "blacksmith":
@@ -1480,13 +1481,18 @@ static func shop_list(kind: String, tier: int) -> String:
 			var a: Dictionary = GEAR["armor"][t]
 			var row := "T%d: %s %dg (+%d dmg), %s %dg (+%d HP), hero Lv%d+" % [
 				t + 1, w["name"], int(w["cost"]), int(w["damage"]), a["name"], int(a["cost"]), int(a["health"]), int(w.get("hero_level", 1))]
-			if int(w.get("smith", t + 1)) > tier:
+			var need := int(w.get("smith", t + 1))
+			if need > tier + 1:
+				continue
+			if need > tier:
 				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, int(w.get("smith", t + 1))]
 			lines.append(row)
 	elif kind == "marketplace":
 		for t in POTIONS.size():
 			var p: Dictionary = POTIONS[t]
 			var row := "%s %dg (heals %d)" % [p["name"], int(p["cost"]), int(p["heal"])]
+			if t + 1 > tier + 1:
+				continue
 			if t + 1 > tier:
 				row = "[color=#77736b]%s  (Marketplace Lv%d)[/color]" % [row, t + 1]
 			lines.append(row)
@@ -1495,6 +1501,8 @@ static func shop_list(kind: String, tier: int) -> String:
 		var sv: Dictionary = SERVICES[id]
 		if sv["where"] == kind:
 			var row := "%s %d+%dg/hero lvl" % [sv["name"], int(sv["cost"]), int(sv.get("cost_per_level", 0))]
+			if int(sv.get("min_level", 1)) > tier + 1:
+				continue
 			if int(sv.get("min_level", 1)) > tier:
 				row = "[color=#77736b]%s  (Lv%d)[/color]" % [row, int(sv.get("min_level", 1))]
 			lines.append(row)

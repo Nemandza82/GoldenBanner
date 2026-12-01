@@ -218,7 +218,7 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 | # | Mapa | Težina | Veličina | Novo | Neprijatelji | Zamak |
 |---|---|---|---|---|---|---|
 | 1 | Green Valley | lako | S | osnovna petlja (guild, tavern, blacksmith, tower, radnici, zastavice) | vukovi | Lv1 |
-| 2 | Howling Hills | lako | S | zamak Lv2, Marketplace, Rangers' Guild, talasi | Dire Wolf | Lv2 |
+| 2 | Howling Hills | lako | M | zamak Lv2, Marketplace, Rangers' Guild, talasi | Dire Wolf | Lv2 |
 | 3 | Spider Woods | srednje | M | Priestess (u Monastery-ju) | Wild Boar, Sacred Grove | Lv2 |
 | 4 | Troll Bridge | srednje | M | reka/mostovi, kule, zamak Lv3, druga gilda | Cave Troll, banditi | Lv3 |
 | 5 | Gallows Hill | srednje | M | Wizard Tower, Mage | Skeleton, Ghoul, Wraith | Lv3 |

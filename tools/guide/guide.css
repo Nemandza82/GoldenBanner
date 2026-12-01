@@ -210,3 +210,6 @@ details.lvls > summary { margin-top: 4px; }
 table.lvl { font-size: .78rem; }
 table.lvl td, table.lvl th { padding: 4px 5px; }
 table.lvl td.small { min-width: 11em; }
+
+table.cmp td.asleep { opacity: .45; font-style: italic; }
+small.asleep-note { color: var(--gold); font-style: italic; }

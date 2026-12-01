@@ -110,8 +110,8 @@
   "data_hash": "4b854efcac15"
  },
  "enemy.prefers_heroes": {
-  "text": "Lovac na heroje: primećuje ih na duplo većoj udaljenosti i van talasa bira heroje pre zgrada.",
-  "text_hash": "2198965a2b24",
+  "text": "Lovac na heroje: van talasa primećuje heroje na duplo većoj udaljenosti i bira ih pre zgrada; u talasu primećuje kao i ostali.",
+  "text_hash": "4a7a2e593467",
   "data_hash": "63e3b6a98116"
  },
  "enemy.boss": {
@@ -147,7 +147,7 @@
  "enemy.ai.buildings": {
   "text": "Dok čuva svoj brlog, radije napada zgrade u dometu nego heroje (u talasu napada kao i ostali: heroja kog primeti, pa zgradu u blizini, pa radnika, pa najbližu zgradu).",
   "text_hash": "4af7ea6bd8bd",
-  "data_hash": "29c37b7d2866"
+  "data_hash": "1d8ae3715b97"
  },
  "enemy.ai.towers": {
   "text": "Posebno cilja kule.",

@@ -45,6 +45,15 @@
    "topic": "Talasi HH i 3–8 paušalno pojačani",
    "recommendation": "Dizajner ih je podesio prema GV kao uporištu.",
    "status": "Korisnik testira."
+  },
+  {
+   "topic": "Talasi posle buđenja (Thornwood gajevi, Wolfvale Drowned Fen, Gallows Hill opatija, King's Rest gnezdo)",
+   "options": [
+    "A) kao HH: jazbina postaje kolona glavne tabele i šalje grupu TEKUĆEG talasa kad se probudi (redovi usklađeni sa talasom; menja balans na 5–6 mapa)",
+    "B) igra ostaje, a u artifact-u samo jedna tabela sa „posle buđenja: red n“"
+   ],
+   "recommendation": "",
+   "status": "Korisnik: ostaje kako jeste dok ne smisli (2026-12-01)."
   }
  ],
  "decided": [
@@ -77,7 +86,8 @@
     "Svaka random partija ima svoj autosave slot (najviše oko 5 nedovršenih, najstarija se briše); kampanja čuva nedovršenu partiju po mapi. Nova partija nikad ne briše staru.",
     "Pijaca ostaje 200 g: povrat od postavljanja je oko 130 s, pa nije uvek najbolji prvi potez.",
     "Svaka random partija ima svoj autosave, a kampanja čuva nedovršenu partiju po mapi: urađeno.",
-    "Bug audit završen (docs/BUG-AUDIT.md); otvoren je samo bot koji ne diže zamak na Lv2."
+    "Bug audit završen (docs/BUG-AUDIT.md); otvoren je samo bot koji ne diže zamak na Lv2.",
+    "Prihod zamka 3 / 4 / 5 g/s (bilo 3 / 5 / 8; moguće 3 / 3 / 3 posle testa): zamak je uglavnom tehnologija, zlato raste preko pijace i poreza (kao Majesty)."
    ]
   },
   {

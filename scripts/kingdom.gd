@@ -460,7 +460,8 @@ func _arrival_messages() -> void:
 		_arrival_warned = true
 		_warn_wave(_arrival_note)
 	if Game.elapsed >= _arrival_at:
-		Game.say("RAID! %d monsters attack from %s!" % [last_wave_size, _sides_text()])
+		var what := "Wave %d: " % _raids_sent if last_wave_timed() else ""
+		Game.say("RAID! %s%d monsters attack from %s!" % [what, last_wave_size, _sides_text()])
 		_arrival_at = -1.0
 
 
@@ -1188,11 +1189,11 @@ func rest_at_tavern(hero: Hero, tavern: Building, delta: float) -> void:
 	if spend <= 0.0:
 		return
 	hero.gold -= spend
-	Game.collect_tax(spend, float(tavern.stats["tax"]))
+	Game.collect_tax(spend, tavern.tax_rate())
 	hero.hp = minf(hero.max_hp, hero.hp + float(tavern.stats["heal_rate"]) * delta)
 
 
-## The hero buys every gear upgrade it can afford; the kingdom keeps SHOP_TAX %.
+## The hero buys every gear upgrade it can afford; the kingdom keeps the shop's tax (Building.tax_rate).
 func buy_from(hero: Hero, smith: Building) -> void:
 	_buy_services(hero, smith)
 	if smith.stats.get("shop", "") == "":
@@ -1204,7 +1205,7 @@ func buy_from(hero: Hero, smith: Building) -> void:
 			hero.gold -= int(p["cost"])
 			hero.potions += 1
 			hero.potion_heal = float(p["heal"])
-			Game.collect_tax(int(p["cost"]), Config.SHOP_TAX)
+			Game.collect_tax(int(p["cost"]), smith.tax_rate())
 			Game.stats["potion_spent"] = int(Game.stats.get("potion_spent", 0)) + int(p["cost"])
 			Game.float_text(hero.global_position + Vector2(0, -64), p["name"], Color(0.75, 1.0, 0.8))
 		return
@@ -1225,7 +1226,7 @@ func buy_from(hero: Hero, smith: Building) -> void:
 			hero.hp += gain
 		Game.float_text(hero.global_position + Vector2(0, -64), item["name"], Color(0.75, 0.85, 1.0))
 	if spent > 0:
-		Game.collect_tax(spent, Config.SHOP_TAX)
+		Game.collect_tax(spent, smith.tax_rate())
 
 
 func claim_flag(flag: ExploreFlag, hero: Hero) -> void:
@@ -1378,7 +1379,7 @@ func _buy_services(hero: Hero, b: Building) -> void:
 			continue
 		var cost := hero.service_cost(id)
 		hero.gold -= cost
-		Game.collect_tax(cost, float(b.stats.get("tax", Config.SHOP_TAX)))
+		Game.collect_tax(cost, b.tax_rate())
 		Game.stats["services"] = int(Game.stats.get("services", 0)) + 1
 		hero.use_service(id)
 
@@ -1555,6 +1556,12 @@ func waves_sent() -> int:
 
 
 ## True while a planned wave is on its way and has not reached the town yet.
+## True when the last wave sent was a timed one from the wave table (its number is waves_sent()),
+## not a scripted raid (events) that has no number.
+func last_wave_timed() -> bool:
+	return _timed_serial == _wave_serial
+
+
 func raid_arriving() -> bool:
 	return _arrival_at > Game.elapsed
 

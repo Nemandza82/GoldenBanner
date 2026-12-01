@@ -259,7 +259,7 @@ static func sprite_offset(tex: Texture2D) -> Vector2:
 # smaller nav footprint (a Tavern's base is its walls plus the wagon and terrace beside it; with
 # the nav footprint alone a Tavern could stand inside the Warriors' Guild's drawn walls). The base
 # is a box around the anchor: as wide as the drawn walls and props at ground level, from the
-# hidden back corner to the lowest drawn pixel. It is the union over EVERY look the kind can reach, so an
+# hidden back corner (the walls' foot, meta "foot") to the lowest drawn pixel. It is the union over EVERY look the kind can reach, so an
 # upgrade never grows into a neighbour. Kingdom.spacing_conflict keeps bases Config.BUILD_GAP
 # apart; tools/check_spacing.gd checks that this keeps side-by-side sprites apart.
 
@@ -334,8 +334,9 @@ static func base_of(k: String) -> Vector4:
 			if foot >= 0 and foot + 1 - anchor.y >= -(BASE_BAND + BASE_SLOPE * absf(x + 0.5 - anchor.x)):
 				lft = maxf(lft, anchor.x - x)
 				rgt = maxf(rgt, x + 1 - anchor.x)
-	# The back corner is hidden behind the walls: an iso base is half as deep as it is wide.
-	back = maxf(back, (lft + rgt) * 0.25)
+	# The back corner is hidden behind the walls: it comes from the walls' foot (meta "foot") and
+	# the blockers above, not from the drawn width (props like a wagon widened the guess and
+	# pushed the next building far forward, user 2026-12-01).
 	var out := Vector4(lft, back, rgt, front)
 	_base_cache[k] = out
 	return out
@@ -409,6 +410,12 @@ func _block_nav(solid: bool) -> void:
 
 static func label_for(k: String) -> String:
 	return Config.DEN["name"] if k == "lair" else Config.BUILDINGS[k]["name"]
+
+
+## The kingdom's share (%) of what heroes spend here: the level's "tax", else Config.SHOP_TAX.
+## The one source for every purchase (gear, potions, services, tavern rest and drinks).
+func tax_rate() -> float:
+	return float(stats.get("tax", Config.SHOP_TAX))
 
 
 func is_den() -> bool:

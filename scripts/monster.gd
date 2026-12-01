@@ -346,6 +346,9 @@ func _replan(guard: bool, urgent: bool) -> void:
 			urgent = true
 	if t == target:
 		return
+	# Heroes come first: a hero in reach pulls us off a building or a worker at once.
+	if t is Hero and not (valid(target) and target is Hero):
+		urgent = true
 	var keep := valid(target) and target.is_targetable() and not urgent and not Unit.cadence_off \
 			and Game.elapsed - _target_since < Config.MONSTER_STICKY \
 			and _pref(t) < _pref(target) * Config.MONSTER_SWITCH_FACTOR
@@ -398,8 +401,10 @@ func _pick_classic() -> Entity:
 					q = n as Hero
 		if q != null and q.is_targetable():
 			return q
-	var aggro: float = Config.RAIDER_AGGRO if raider else def["aggro"]
-	# Hero hunters (bandits, wraiths) notice heroes from much farther away.
+	# Raiders too: heroes first, at the kind's own aggro (with a short raider reach they walked
+	# past heroes and hit buildings, and the heroes cut them down from behind; user 2026-12-01).
+	var aggro: float = def["aggro"]
+	# Hero hunters (bandits, wraiths) notice heroes from much farther away (not on a raid).
 	if def.get("prefers_heroes", false) and not raider:
 		aggro *= 2.0
 	var t := nearest_in_group("heroes", aggro, true)

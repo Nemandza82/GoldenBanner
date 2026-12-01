@@ -316,7 +316,10 @@ def costs_section() -> str:
             val, norm = v, v / ref
         nv = num(round(norm, 2)) if isinstance(norm, (int, float)) else E(str(norm or "–"))
         vv = num(round(val, 1)) if isinstance(val, (int, float)) else E(str(val or ""))
-        return f"<b>{nv}</b><br><small class='muted'>{E(r.get('ours_label', ''))}{(' · ' + vv) if vv else ''}</small>"
+        lbl = r.get("ours_label", "")
+        if v is not None and ":" in lbl:
+            lbl = lbl.split(":")[0]  # the label's own numbers are a snapshot; the live value follows
+        return f"<b>{nv}</b><br><small class='muted'>{E(lbl)}{(' · ' + vv) if vv else ''}</small>"
 
     def classic_cell(c) -> str:
         if not c:
@@ -347,7 +350,7 @@ def costs_section() -> str:
   <p class="muted small">{E(d.get('method_sr', ''))} Naše vrednosti se čitaju iz Config-a pri svakom build-u (Warriors' Guild sada {num(ref)} g). Oznaka † = broj nije potvrđen izvorom.</p>
   <details><summary>Kako su resursi preračunati</summary><p class="small">{E(d.get('conversion_sr', ''))}</p></details>
   {tables}
-  <div class="panel"><h3>Zaključci</h3><ol class="concl">{concl}</ol></div>
+  <div class="panel"><h3>Zaključci</h3><p class="muted small">Zaključci i predlozi su tekst istraživanja od 2026-12-01 (tada zamak 3 / 5 / 8 g/s); brojke u tabelama iznad su uvek sveže iz koda.</p><ol class="concl">{concl}</ol></div>
   <div class="panel prop-box"><h3>Predlozi {G.chip('PREDLOG', 'c-prop')}</h3><ol class="concl">{props}</ol></div>
   <div class="panel"><h3>Izvori</h3><ul class="done">{srcs}</ul></div>
 </section>"""

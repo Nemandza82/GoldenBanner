@@ -37,26 +37,21 @@ static func info() -> Dictionary:
 		# Easy, but the packs now raid the town (see Kingdom._update_raids).
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+			# ~120% of Green Valley per wave in wolf equivalents (user 2026-12-01: the old ~140%
+			# first waves were too strong). Boars from wave 2. The Dire Den sleeps until 8:00 (or
+			# until attacked) and then sends its column of the CURRENT wave, about as strong as each
+			# other lair's group (no after_wake rows: they counted from the wake and fell out of step).
 			"list": [
-				{"wolf_den": [["wolf", 4, 1]], "boar_thicket": [["wild_boar", 1, 1], ["wolf", 1, 1]]},  # wave 1
-				{"wolf_den": [["wolf", 3, 1], ["dire_wolf", 1, 1]], "boar_thicket": [["wild_boar", 1, 1], ["wolf", 1, 1]]},  # wave 2
-				{"wolf_den": [["wolf", 4, 1], ["dire_wolf", 1, 1]], "boar_thicket": [["wild_boar", 2, 1], ["wolf", 1, 1]]},  # wave 3
-				{"wolf_den": [["wolf", 4, 2], ["dire_wolf", 1, 1]], "boar_thicket": [["wild_boar", 2, 1], ["wolf", 2, 2]]},  # wave 4
-				{"wolf_den": [["wolf", 4, 2], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 2], ["wolf", 1, 2]]},  # wave 5
-				{"wolf_den": [["wolf", 5, 2], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 2], ["wolf", 2, 2]], "say": "The night pack is coming!"},  # wave 6
-				{"wolf_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 2], ["wolf", 1, 2]]},  # wave 7
-				{"wolf_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 3], ["wolf", 2, 3]]},  # wave 8
-				{"wolf_den": [["wolf", 5, 3], ["dire_wolf", 1, 3]], "boar_thicket": [["wild_boar", 2, 3], ["wolf", 2, 3]]},  # wave 9
+				{"wolf_den": [["wolf", 4, 1]], "boar_thicket": [["wolf", 2, 1]], "dire_den": [["wolf", 2, 1]]},  # wave 1
+				{"wolf_den": [["wolf", 4, 1]], "boar_thicket": [["wild_boar", 1, 1], ["wolf", 1, 1]], "dire_den": [["wolf", 1, 1], ["dire_wolf", 1, 1]]},  # wave 2
+				{"wolf_den": [["wolf", 3, 1], ["dire_wolf", 1, 1]], "boar_thicket": [["wild_boar", 1, 1], ["wolf", 2, 1]], "dire_den": [["wolf", 2, 1], ["dire_wolf", 1, 1]]},  # wave 3
+				{"wolf_den": [["wolf", 4, 2], ["dire_wolf", 1, 1]], "boar_thicket": [["wild_boar", 2, 1], ["wolf", 2, 1]], "dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 1]]},  # wave 4
+				{"wolf_den": [["wolf", 3, 2], ["dire_wolf", 1, 1]], "boar_thicket": [["wild_boar", 1, 2], ["wolf", 2, 1]], "dire_den": [["wolf", 3, 1], ["dire_wolf", 1, 1]]},  # wave 5
+				{"wolf_den": [["wolf", 4, 2], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 1], ["wolf", 2, 2]], "dire_den": [["wolf", 3, 2], ["dire_wolf", 1, 2]], "say": "The night pack is coming!"},  # wave 6
+				{"wolf_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 2], ["wolf", 1, 2]], "dire_den": [["wolf", 3, 2], ["dire_wolf", 1, 2]]},  # wave 7
+				{"wolf_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "boar_thicket": [["wild_boar", 2, 2], ["wolf", 2, 2]], "dire_den": [["wolf", 3, 2], ["dire_wolf", 1, 3]]},  # wave 8
+				{"wolf_den": [["wolf", 5, 3], ["dire_wolf", 1, 3]], "boar_thicket": [["wild_boar", 2, 3], ["wolf", 2, 3]], "dire_den": [["wolf", 3, 3], ["dire_wolf", 1, 3]]},  # wave 9
 			],
-			"after_wake": {
-				"dire_den": [
-					[["wolf", 2, 2], ["dire_wolf", 1, 1]],
-					[["wolf", 3, 2], ["dire_wolf", 2, 2]],
-					[["wolf", 2, 2], ["dire_wolf", 1, 2]],
-					[["wolf", 3, 2], ["dire_wolf", 2, 2]],
-					[["wolf", 3, 3], ["dire_wolf", 2, 2]],
-				],
-			},
 		},
 		"grace_period": 60.0,
 		# Cumulative unlocks: map 1 + Rangers' Guild, Monastery, Marketplace.

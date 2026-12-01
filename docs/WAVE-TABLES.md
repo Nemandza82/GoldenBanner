@@ -75,7 +75,7 @@ Osnova je format iz `info()`: `{"first":120,"interval":120,"repeat_level_every":
 ## Krivulje (vučji ekvivalenti po talasu, sve jazbine žive)
 | Mapa | Talasi | 10 min (talas 5) | Vrhunac |
 |---|---|---|---|
-| Howling Hills | 9 | 8 jedinki / 10 | talas 6, noćni čopor: 12 / 17 |
+| Howling Hills | 9 | 11 jedinki / 16 | talas 9: 14 / 30; noćni čopor (talas 6): 13 / 22. Dire Den spava do 8:00, pa su talasi 1-3 bez njega: 6 / 6, 6 / 7,3, 7 / 9,5 (oko 120% GV) |
 | Thornwood | 11 | 9 / 11 | talasi 10-11: 13 / 21-23 |
 | Troll Bridge | 10 odigranih | 9 / 12 (oko 14 min) | posle ture 2 (talas 8): 11 / 21, talas 10: 14 / 26 |
 | Gallows Hill | 14 | 7 / 10 | Night of the Dead (talas 7): 11 / 20, kraj: 13 / 23 |
@@ -92,7 +92,7 @@ Komentar po mapi je u `comment_sr` svakog JSON-a.
 Srednje, 25-35 min = 14 talasa. graveyard_1 = Old Graveyard (kosturi + ghoul), _2 = srednje groblje (kosturi + wraith), _3 = Crypt of Whispers (ghoul + wraith); redosled _n proveriti prema redosledu postavljanja. Wraith-ovi dolaze u talasima 3, 6, 9 i 12 (svakih 6 min), pa događaj 'Wraith svakih 6 min' može da se izbaci. Potpisni Night of the Dead je 7. talas (14:00) i najjači je u prvoj polovini; posle njega dolazi namerni pad (8), da igrač stigne do groblja. Hag's Marsh ostaje na Lv1 (uvod za Bog Hag). Opatija šalje tek kad se otpečati (after_wake); njen prvi red zamenjuje raid_now iz događaja 5.
 
 ### howling_hills
-Lako, 18 min = 9 talasa (8 se stvarno odigra pre pobede u 18:00). Na početku samo Wolf Den i Boar Thicket: vepar ulazi od 2. talasa (savet u 4:00). Dire Den spava do 8:00, pa šalje od 5. talasa (10:00). Vrhunac je potpisni noćni čopor u 6. talasu (12:00): sve tri jazbine odjednom. Posle njega sledi kratak predah (7), pa talas sa Dire Wolf-om na čelu u 16:00 (8). Taj talas zamenjuje spawn iz događaja 4; spawn na ivici ostaje samo kao rezerva ako je Dire Den pao.
+Lako, 18 min = 9 talasa (8 se stvarno odigra pre pobede u 18:00). Tabela je prepravljena 2026-12-01 na oko 120% Green Valley-ja po talasu u vučjim ekvivalentima (stari prvi talasi, oko 140%, bili su prejaki). Vepar ulazi od 2. talasa. Dire Den je sada kolona glavne liste, bez after_wake redova: spava do 8:00 (ili dok ga heroji ne napadnu), a posle buđenja šalje svoju kolonu TEKUĆEG talasa, otprilike koliko i grupa svake druge jazbine (after_wake redovi su brojali od buđenja i ispadali iz koraka). Vrhunac je potpisni noćni čopor u 6. talasu (12:00), kad šalju sve tri jazbine.
 
 ### kings_rest
 Finale L, 40-50 min = 20 talasa. 'swamp' važi za obe močvare (fen_w i ona u zoni Bog Mother). Bog Mother i zmaj čuvaju staništa: bog_mother ne šalje ništa, a gnezdo šalje samo posle buđenja (after_wake, wyvern na svaki drugi talas). Svaka porodica je prisutna od početka, ali sa po 1 jedinkom; trolovi od 8. talasa, wyvern od 7. Ravna, duga krivulja bez potpisnog talasa u tabeli, jer su potpis događaji: 'swamp boils' u 40:00 i talas na 33% zmaja. Ti događaji treba da POZOVU sledeći talas ranije (advance_wave), ne da prave dodatni, da grad ne dobije dupli udar dok je pohod daleko. Napomena za podatke: dire_den nema 'enemies' i lair 'dire_den' ne postoji u Config.LAIRS (danas rađa samo vukove); tabela pretpostavlja vukove + Dire Wolf-a.

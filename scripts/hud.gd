@@ -466,8 +466,8 @@ func set_hint(text: String) -> void:
 	_hint.text = text if text != "" else DEFAULT_HINT
 
 
-## The standard wave clock (every map): "Peace: 1:45" before the first wave, "RAID!" while
-## raiders are in the field, "Next raid in 0:30" between waves.
+## The standard wave clock (every map): "Peace: 1:45" before the first wave, "WAVE 3!" while
+## raiders are in the field, "Wave 4 in 0:30" between waves.
 func _raid_clock() -> String:
 	var k := Game.kingdom
 	if k == null:
@@ -476,13 +476,17 @@ func _raid_clock() -> String:
 	if left == INF:
 		return ""
 	var clock := Config.mmss(left)
+	# Wave numbers match the map's wave table (guide: wave 1, 2, ...), so the player can tell
+	# which wave was easy or hard (user 2026-12-01).
+	var n := k.waves_sent()
+	var this := "Wave %d" % n if k.last_wave_timed() else "Raid"
 	if k.raid_arriving():
-		return "Raid reaches the town in %s" % clock
+		return "%s reaches the town in %s" % [this, clock]
 	if k.raid_active():
-		return "RAID!  ·  next in %s" % clock
-	if k.waves_sent() == 0:
+		return "%s!  ·  wave %d in %s" % [this.to_upper(), n + 1, clock]
+	if n == 0:
 		return "Peace: %s  ·  Build your kingdom!" % clock
-	return "Next raid in %s" % clock
+	return "Wave %d in %s" % [n + 1, clock]
 
 
 func refresh(heroes: int, capacity: int, dens_left: int, dens_found: int) -> void:
