@@ -23,7 +23,7 @@ SPEC = [
     ('units/wraith/*', 'h', 46, 66), ('units/cave_troll/*', 'h', 60, 80), ('units/projectiles/fire_breath*', 'w', 40, 56), ('units/projectiles/*', 'w', 10, 20),
     ('units/worker/*', 'h', 44, 58), ('units/priestess/*', 'h', 50, 64), ('units/mage/*', 'h', 50, 64),
     ('units/dire_wolf/*', 'h', 46, 64), ('units/wild_boar/*', 'h', 36, 54), ('units/ghoul/*', 'h', 40, 56),
-    ('units/wolf_king/*', 'h', 70, 96), ('units/bandit_lord/*', 'h', 62, 80),
+    ('units/wolf_king/*', 'h', 70, 96), ('units/wolf_queen/*', 'h', 70, 110), ('units/bandit_lord/*', 'h', 62, 80),
     # content 6
     ('units/knight/*', 'h', 76, 94), ('units/berserker/*', 'h', 54, 68), ('units/monk/*', 'h', 54, 68),
     ('units/bandit_archer/*', 'h', 46, 60), ('units/bog_hag/*', 'h', 44, 60), ('units/forest_spirit/*', 'h', 58, 72),

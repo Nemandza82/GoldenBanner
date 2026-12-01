@@ -54,14 +54,21 @@ read it first, it says where we left off.
   `user://progress.cfg`), `fog_of_war.gd` + `fog_view.gd`.
 - Entities: `entity.gd` -> `unit.gd` -> `hero.gd` (AI priorities, personalities), `monster.gd`;
   `building.gd` (castle, guilds, tavern, blacksmith, dens; construction, upgrades); `explore_flag.gd`.
-- Maps: `map_layout.gd` (`MapLayout`, pure data contract), `map_gen.gd` (`MapGen`, port of MapKit,
-  seeded), `scripts/maps/*.gd` (one `generate(kit)` + per-map data: unlocks, starting_heroes,
-  reveal_dens, den growth, grace period).
+- Maps: `map_layout.gd` (`MapLayout`, pure data contract); every layout comes from the zone
+  generator (`scripts/mapgen/zone_gen.gd`, templates in `scripts/mapgen/templates/`, campaign
+  layouts in `scripts/mapgen/campaign/`); `map_gen.gd` (`MapGen`: CAMPAIGN, map_info,
+  generate_map and the layout kit ZoneGen uses); `scripts/maps/*.gd` hold only `info()` (unlocks,
+  objectives, events, the wave table "waves", grace period). Waves: `wave_table.gd` (`WaveTable`,
+  docs/WAVE-TABLES.md); lair names in map data: `lair_selector.gd` (`LairSelector`).
 - World presentation: `world_map.gd` (`WorldMap.build(root, layout)` -> `Terrain`), `terrain.gd` +
   `terrain.gdshader` (tiles + props + nav from the layout, `wear_ground()`), `cast_shadow.gd`
   (`CastShadow.attach`, shadows fall up-left), `building_lights.gd` (`BuildingLights.attach`),
   `lighting.gd` (`Lighting.set_daylight(t)`).
-- `main.gd`: setup from layout, fixed 1x camera, input, placement, autoplay bot; `hud.gd` (top bar,
+- `main.gd` (`Main`): setup from layout, fixed 1x camera, input, placement. Dev only, split out
+  (docs/CODE-AUDIT.md D1): `scripts/dev/cli_args.gd` (`DevCli`, the `--` options of direct starts),
+  `dev/autoplay_bot.gd` (`DevBot`, `--autoplay` + result lines), `dev/probes.gd` (`DevProbes`,
+  `--probe-*`, `--shot`, `--wave-timeline`), `dev/power_sim.gd` (`DevPowerSim`, power/roster tables);
+  they hold `m: Main`. `hud.gd` (top bar,
   build bar bottom-left), `selection_panel.gd` (details + actions bottom-right), `unit_view.gd`
   (8-direction sprites), `entity_overlay.gd`, `ground_ring.gd`, `build_ring.gd`.
 
@@ -123,7 +130,11 @@ read it first, it says where we left off.
   (`scripts/map_facts.gd`); never write a second list. Info "new" items are flavor only and name
   what they announce in "about": [ids]; new things without an item get a generated line.
 - Options after `--`: `--map=<green_valley|howling_hills|spider_woods|troll_bridge>`, `--seed=N`,
-  `--skirmish`, `--autoplay`, `--speed=N`, `--result-file=<path>`, `--layout-png=<file>` (save the
+  `--skirmish` (a random zone map; `--size=S|M|L|XL`, `--template=<id>`), `--autoplay`, `--speed=N`,
+  `--time-limit=<s>`, `--wave-timeline` (waves per lair, town can't fall), `--result-file=<path>`, `--layout-png=<file>` (save the
   layout and quit), `--shot=<file.png> --shot-time=N [--cam=x,y,zoom] [--select=<kind>]`.
 - Headless balance run: `godot --headless --path . --quit-after 16000 -- --autoplay --speed=6 --map=<id> --seed=N`
   (keep at most 3 Godot processes in parallel, each with a timeout).
+- Windows build: `powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1` -> `build/windows/GoldenBanner.exe`
+  + `build/installer/GoldenBanner-Setup-<ver>.exe` (preset `export_presets.cfg`, Inno script `installer/golden_banner.iss`;
+  scripts export as text so `DirAccess` listing of `.gd` templates keeps working; non-resource `*.json` via include_filter).

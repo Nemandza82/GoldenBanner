@@ -9,8 +9,8 @@ FACING = {
     'S': 'facing SOUTH, toward the viewer (front view: we see her face, crown and chest; the body is foreshortened behind the head)',
     'SE': 'facing diagonally toward the LOWER RIGHT (south-east), top-down three-quarter view: face and crown turned to the lower right, chest and front legs nearest the viewer, rump and tail further away at the upper left; NOT a side profile',
     'E': 'facing EAST (side profile, head to the RIGHT)',
-    'NE': 'facing diagonally toward the UPPER RIGHT (north-east), seen from behind three-quarter: we see her back, the red cloak, rump and tail nearest the viewer at the lower left, the head and crown turned away to the upper right; NOT a side profile',
-    'N': 'facing NORTH, away from the viewer (back view: we see her rump, tail, the red cloak over her back and the back of the crown)',
+    'NE': 'walking AWAY from the viewer diagonally toward the UPPER RIGHT (north-east), seen from BEHIND in three-quarter view: her rump, tail and the red cloak over her back are nearest the viewer at the lower left, her head and the back of the crown are further away at the upper right, we do NOT see her eyes or face (only the back of the head, the ears and one cheek edge); the body is foreshortened along the diagonal, as tall as it is wide; NOT a side profile, NOT facing the viewer',
+    'N': 'walking straight AWAY from the viewer toward the top of the image (NORTH, back view exactly like the rightmost figure of image 2): we see her rump and tail at the bottom, the red cloak covering her back, the back of her head with the ears and the back of the crown at the top; NO face, NO eyes visible; the body is foreshortened, narrow and tall, NOT a side profile',
 }
 QUEEN = ("The WOLF QUEEN (copy her design from images 2 and 3): a huge, regal and savage she-wolf, as big and heavy as the wolf in image 1, "
          "shaggy GREY-WHITE fur (light silver-grey with white tips and darker grey shading, NOT dark), amber eyes, a snarling mouth with big fangs, "
@@ -30,7 +30,8 @@ ANIM = {
 }
 SINGLE = {
     'death': ("Create a sprite sheet with TWO rows of 4 frames (like image 1 shows one row: copy its poses). Row 1 faces SOUTH toward the viewer, row 2 faces EAST (side view, head right). "
-              "A DEATH animation: frame 1 hit, rearing back with a howl of pain, head thrown up; frame 2 legs buckling, collapsing; frame 3 falling heavily onto her side, "
+              "She stays a four-legged wolf on all fours the whole time (never standing upright on her hind legs). "
+              "A DEATH animation: frame 1 hit, flinching with all four paws on the ground, head thrown up in a howl of pain; frame 2 legs buckling, collapsing; frame 3 falling heavily onto her side, "
               "the golden crown slipping off; frame 4 lying dead on her side, legs stretched out, eyes closed, the crown fallen right next to her head, the red cloak spread under her."),
     'howl': ("Create a sprite sheet with TWO rows of 4 frames (like image 1 shows one row: copy its poses). Row 1 faces SOUTH toward the viewer in every frame, "
              "row 2 faces EAST (side view, head right) in every frame. A HOWL (summoning the pack): frame 1 stops, plants her legs, lowers her head; frame 2 raises her head; "
@@ -40,12 +41,14 @@ jobs = {}
 for anim, body in ANIM.items():
     for d, face in FACING.items():
         k = f'{anim}-{d}'
+        if d in ('N', 'NE'):
+            face += '. Image 4 is her back view from the concept'
         txt = (f"Image 1 is one row of 4 frames of a big wolf boss ({anim.upper()}), {face}. Copy its facing direction, camera angle, poses, size and spacing exactly; ignore its colors and design.\n"
                f"Images 2 and 3 are the concept art of the WOLF QUEEN boss (turnaround and face).\n\n"
-               f"Draw ONE row of 4 frames: the Wolf Queen, {face} in EVERY frame, exactly the facing and camera angle of image 1: {body}\n"
+               f"Draw ONE single horizontal row of 4 sprites side by side (not a grid): the Wolf Queen, {face} in EVERY frame, exactly the facing and camera angle of image 1: {body}\n"
                f"{QUEEN}\n{STYLE}\n")
         open(f'{D}/prompts/{k}.txt', 'w').write(txt)
-        jobs[k] = [f'{D}/refs/pose-{anim}-{d}.png', f'{D}/refs/turnaround.png', f'{D}/refs/face.png']
+        jobs[k] = [f'{D}/refs/pose-{anim}-{d}.png', f'{D}/refs/turnaround.png', f'{D}/refs/face.png'] +             ([f'{D}/refs/back.png'] if d in ('N', 'NE') else [])
 for k, body in SINGLE.items():
     txt = (f"Image 1 is one row of 4 frames of a big wolf boss ({k.upper()}, facing south): copy its poses, camera and size; ignore its colors and design. "
            f"Images 2 and 3 are the concept art of the WOLF QUEEN boss (turnaround and face).\n\n{body}\n{QUEEN}\n{STYLE}\n")

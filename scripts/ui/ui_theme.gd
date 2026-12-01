@@ -49,6 +49,52 @@ static func make() -> Theme:
 	return t
 
 
+## The in-game HUD's theme (smaller font and margins than the menus' make()).
+static func make_hud() -> Theme:
+	var t := Theme.new()
+	t.default_font = FONT
+	t.default_font_size = 17
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.07, 0.065, 0.06, 0.92)
+	bg.border_color = BORDER
+	bg.set_border_width_all(2)
+	bg.set_corner_radius_all(4)
+	bg.set_content_margin_all(10)
+	bg.shadow_color = Color(0, 0, 0, 0.5)
+	bg.shadow_size = 4
+	t.set_stylebox("panel", "PanelContainer", bg)
+	var btn := StyleBoxFlat.new()
+	btn.bg_color = Color(0.13, 0.11, 0.09)
+	btn.border_color = BORDER
+	btn.set_border_width_all(2)
+	btn.set_corner_radius_all(3)
+	btn.set_content_margin_all(7)
+	var hover := btn.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.22, 0.17, 0.11)
+	hover.border_color = GOLD
+	var pressed := btn.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.3, 0.22, 0.12)
+	pressed.border_color = GOLD
+	var disabled := btn.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.09, 0.085, 0.08)
+	disabled.border_color = Color(0.25, 0.22, 0.18)
+	t.set_stylebox("normal", "Button", btn)
+	t.set_stylebox("hover", "Button", hover)
+	t.set_stylebox("pressed", "Button", pressed)
+	t.set_stylebox("disabled", "Button", disabled)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", GOLD)
+	t.set_color("font_hover_color", "Button", Color(1, 0.9, 0.65))
+	t.set_color("font_pressed_color", "Button", Color(1, 0.9, 0.65))
+	t.set_color("font_disabled_color", "Button", Color(0.5, 0.46, 0.4))
+	# Greyed icons on unavailable (e.g. castle-locked) buttons.
+	t.set_color("icon_disabled_color", "Button", Color(0.35, 0.35, 0.35, 0.8))
+	t.set_color("font_color", "Label", TEXT)
+	t.set_color("font_outline_color", "Label", Color.BLACK)
+	t.set_constant("outline_size", "Label", 4)
+	return t
+
+
 static func panel_box() -> StyleBoxFlat:
 	var bg := _box(PANEL_BG, BORDER, 2, 16)
 	bg.shadow_color = Color(0, 0, 0, 0.55)

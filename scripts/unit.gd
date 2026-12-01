@@ -206,7 +206,6 @@ func gap_to(t: Entity) -> float:
 	return global_position.distance_to(t.global_position) - t.radius - radius
 
 
-## Moves toward point along the nav grid; returns true when arrived.
 ## Moves toward point along the nav grid; returns true when arrived. A point inside a blocked
 ## cell (a building's footprint, a rock) is replaced by the nearest walkable spot, and a unit
 ## that makes no progress for STUCK_TIME re-plans its path (or counts as arrived when close).
@@ -254,11 +253,18 @@ func _step_toward(next: Vector2, delta: float) -> void:
 
 func _separation() -> Vector2:
 	var push := Vector2.ZERO
-	for n in get_tree().get_nodes_in_group("units"):
+	# Neighbours from a spatial hash built once per frame (audit F1: was all units x all units).
+	var grid := _sep_grid(get_tree())
+	var c := Vector2i((global_position / SEP_CELL).floor())
+	var near: Array = []
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			near.append_array(grid.get(c + Vector2i(dx, dy), []))
+	for n in near:
 		if n == self:
 			continue
 		var u := n as Unit
-		if not u.visible:
+		if not is_instance_valid(u) or not u.visible:
 			continue  # inside a building (or hidden in the fog)
 		var d := global_position - u.global_position
 		var min_d := radius + u.radius
@@ -266,6 +272,26 @@ func _separation() -> Vector2:
 		if l < min_d and l > 0.01:
 			push += d / l * (1.0 - l / min_d)
 	return push
+
+
+## Spatial hash for _separation: cell size above the largest two unit radii, so the 3x3 cells
+## around a unit hold every unit that can touch it.
+const SEP_CELL := 96.0
+static var _sep_frame: int = -1
+static var _sep_cells: Dictionary = {}
+
+
+static func _sep_grid(tree: SceneTree) -> Dictionary:
+	var frame := Engine.get_process_frames()
+	if frame != _sep_frame:
+		_sep_frame = frame
+		_sep_cells = {}
+		for n in tree.get_nodes_in_group("units"):
+			var c := Vector2i(((n as Node2D).global_position / SEP_CELL).floor())
+			if not _sep_cells.has(c):
+				_sep_cells[c] = []
+			(_sep_cells[c] as Array).append(n)
+	return _sep_cells
 
 
 func engage(t: Entity, delta: float) -> void:

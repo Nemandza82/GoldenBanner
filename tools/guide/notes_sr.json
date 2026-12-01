@@ -117,7 +117,7 @@
  "enemy.boss": {
   "text": "Boss: čuva svoj brlog. Bori se do {C:MONSTER_LEASH} px od njega, juri najdalje ×{C:MONSTER_CHASE} toga, pa se vraća i usput leči {C:MONSTER_LEASH_REGEN%} max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.",
   "text_hash": "d17720d1c3c6",
-  "data_hash": "8dfc5ae8237e"
+  "data_hash": "691b72c19cbe"
  },
  "enemy.summon_cap": {
   "text": "Najviše {v} prizvanih slugu živih odjednom.",
@@ -374,5 +374,10 @@
   "text": "izviđa sam od sebe: kad nema nagradu ni posao, ima bar {a.min_hp%} HP i nije u toku napad na grad, ide do ivice magle najviše {a.base_dist} + {a.dist_per_level} px po nivou od zamka, u zone do tier-a 1 + nivo/{a.levels_per_tier}, i drži se bar {a.keep_off} px od poznatih brlogova; novu tačku bira kad stigne ili posle {a.retarget} s, a vraća se kad HP padne ispod {a.return_hp%} ili krene napad. Za svako polje magle ({a.fog_cell} px) koje sam otkrije dobija {a.xp_cell} XP: srednja zona (~{a.zone_cells} polja) donese oko {a.zone_xp} XP, koliko i jedan brlog ({a.xp_den} XP)",
   "text_hash": "02e63f02590e",
   "data_hash": "beced1a817cd"
+ },
+ "enemy.boss_event": {
+  "text": "Boss bez brloga: izlazi kroz događaj na mapi (vidi događaje mape) i kreće u napad; ubiti ga je deo cilja mape.",
+  "text_hash": "f11d2224246f",
+  "data_hash": "a0465c2193a5"
  }
 }

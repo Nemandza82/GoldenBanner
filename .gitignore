@@ -16,3 +16,6 @@ docs/guide/img/
 docs/guide/files.json
 docs/proposals/img/
 docs/proposals/files.json
+
+# Export / installer output (tools/build_installer.ps1)
+build/

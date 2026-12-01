@@ -17,12 +17,14 @@
  "walk-NE": [
   "art/wolf_queen/refs/pose-walk-NE.png",
   "art/wolf_queen/refs/turnaround.png",
-  "art/wolf_queen/refs/face.png"
+  "art/wolf_queen/refs/face.png",
+  "art/wolf_queen/refs/back.png"
  ],
  "walk-N": [
   "art/wolf_queen/refs/pose-walk-N.png",
   "art/wolf_queen/refs/turnaround.png",
-  "art/wolf_queen/refs/face.png"
+  "art/wolf_queen/refs/face.png",
+  "art/wolf_queen/refs/back.png"
  ],
  "attack-S": [
   "art/wolf_queen/refs/pose-attack-S.png",
@@ -42,12 +44,14 @@
  "attack-NE": [
   "art/wolf_queen/refs/pose-attack-NE.png",
   "art/wolf_queen/refs/turnaround.png",
-  "art/wolf_queen/refs/face.png"
+  "art/wolf_queen/refs/face.png",
+  "art/wolf_queen/refs/back.png"
  ],
  "attack-N": [
   "art/wolf_queen/refs/pose-attack-N.png",
   "art/wolf_queen/refs/turnaround.png",
-  "art/wolf_queen/refs/face.png"
+  "art/wolf_queen/refs/face.png",
+  "art/wolf_queen/refs/back.png"
  ],
  "death": [
   "art/wolf_queen/refs/pose-death-S.png",

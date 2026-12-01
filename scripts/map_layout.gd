@@ -15,7 +15,8 @@ var town: Vector2 = Vector2.ZERO
 ## Protected build area around the castle (kept free of obstacles).
 var build_radius: float = 490.0
 ## {pos: Vector2, kind: String (enemy kind, e.g. "wolf", "goblin"), plus den overrides:
-##  name, max_hp, spawn_interval, max_alive, min_level, max_level, first_spawn_delay}
+##  name, max_hp, min_level, max_level, lair_level, id, tag, enemies} (lairs spawn nothing between
+##  waves: what they send is the map's wave table, WaveTable)
 var dens: Array[Dictionary] = []
 ## {points: PackedVector2Array, width: float}
 var roads: Array[Dictionary] = []

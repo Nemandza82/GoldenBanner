@@ -196,18 +196,18 @@ func _check_waves(map_id: String, info: Dictionary) -> void:
 			list.append({key: r})
 	var layout := MapGen.generate_map(map_id, MapFacts._seed_of(map_id))
 	var markers: Dictionary = layout.data.get("markers", {})
+	var entries := LairSelector.entries_of_layout(layout)
 	for wi in list.size():
 		var wave: Dictionary = list[wi]
 		for key: String in wave:
 			if key == "say":
 				continue
 			var own: Array[String] = []
-			var hits := 0
-			for di in layout.dens.size():
+			var hit := LairSelector.select(key, entries, markers)
+			var hits := hit.size()
+			for di in hit:
 				var d: Dictionary = layout.dens[di]
-				if WaveTable.key_matches(key, str(d.get("id", "")), str(d.get("tag", "")), di, d["pos"], markers):
-					hits += 1
-					own.append_array(MapFacts.den_enemies(str(d.get("lair", "lair")), d))
+				own.append_array(MapFacts.den_enemies(str(d.get("lair", "lair")), d))
 			if hits == 0:
 				_fail(map_id, "wave %d: \"%s\" names no lair of the layout" % [wi + 1, key])
 				continue

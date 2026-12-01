@@ -454,3 +454,6 @@ $S art/v6/three_headed_dragon-attack-E.png  --min-h 150 --isolate --out assets/u
 $S art/v7/three_headed_dragon-attack-NE.png --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 5.35 --cell 256,224 --despeckle 8 --register x --pick "attack_NE:0-3"
 $S art/v6/three_headed_dragon-attack-N.png  --grid 4,1 --isolate --out assets/units/three_headed_dragon --scale 6.8 --cell 256,224 --despeckle 8 --register x --pick "attack_N:0-3"
 $S art/v6/three_headed_dragon-death.png --min-h 150 --isolate --out assets/units/three_headed_dragon --scale 3.3 --cell 256,224 --pick "death_S:0-3;death_E:4-7"
+
+# ---- Wolf Queen (2026-11-30, art/wolf_queen/) ----
+OUT=assets/units/wolf_queen sh art/wolf_queen/export.sh

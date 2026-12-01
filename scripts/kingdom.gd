@@ -20,7 +20,7 @@ var last_alert_pos: Vector2 = Vector2(INF, INF)
 ## Building instance id -> game time of its last alert (throttled per building).
 var _alert_times: Dictionary = {}
 const ALERT_INTERVAL := 15.0
-## Raid waves (map info "raids"): game time of the next raid and how many came so far.
+## Raid waves (map info "waves", WaveTable): game time of the next wave and how many came so far.
 var _next_raid: float = -1.0
 var _raids_sent: int = 0
 ## The Monastery's order on this map: "" until the first recruit there, then that class (the
@@ -285,11 +285,7 @@ func _plan_arrival(plan: Array) -> float:
 	var goal := castle.entrance()
 	var longest := 0.0
 	for e: Dictionary in plan:
-		var speed := INF
-		for m: Monster in e["members"]:
-			speed = minf(speed, m.speed)
-		for u: Array in e["pack"]:
-			speed = minf(speed, float(Config.ENEMIES[u[0]]["speed"]))
+		var speed := WaveTable.group_speed(e["pack"], e["members"])
 		var from: Vector2 = e["from"]
 		var path_len := _path_length(from, goal)
 		e["speed"] = maxf(1.0, speed)
@@ -352,12 +348,17 @@ func _launch_due() -> void:
 
 
 func _set_marching(m: Monster, march: Dictionary) -> void:
+	_make_raider(m, float(march["speed"]))
+	m.set_meta("march", march)
+	m.set_meta("wave", _raids_sent)
+
+
+## Turns `m` into a raider marching on the town at `speed` (waves, quest raids, lair bursts).
+func _make_raider(m: Monster, speed: float) -> void:
 	m.remove_meta("join_wave")
 	m.guardian = false
 	m.raider = true
-	m.speed = float(march["speed"])
-	m.set_meta("march", march)
-	m.set_meta("wave", _raids_sent)
+	m.speed = speed
 	m.set_meta("wave_sent", Game.elapsed)
 
 
@@ -418,17 +419,11 @@ func _travel_estimate() -> float:
 		for n in get_tree().get_nodes_in_group("lairs"):
 			var b := n as Building
 			if b.is_alive() and b.lair_state == "awake" and den_awake(b):
-				var speed := INF
-				for u: Array in WaveTable.units(WaveTable.group_for(b, _raids_sent)):
-					speed = minf(speed, float(Config.ENEMIES[u[0]]["speed"]))
+				var speed := WaveTable.group_speed(WaveTable.units(WaveTable.group_for(b, _raids_sent)))
 				if speed == INF:
 					continue
 				_estimate = maxf(_estimate, _path_length(b.door(), goal) / speed)
 	return _estimate
-
-
-
-
 
 
 ## "the north, the east and the south-west": where the lairs are, as seen from the castle.
@@ -510,10 +505,20 @@ func workers_text() -> String:
 
 ## Is a raid pack in the field right now?
 func raid_active() -> bool:
-	for n in get_tree().get_nodes_in_group("monsters"):
-		if (n as Monster).raider:
-			return true
-	return false
+	# Asked by every hero every frame: scan the monsters once per frame (audit F2).
+	var frame := Engine.get_process_frames()
+	if frame != _raid_frame:
+		_raid_frame = frame
+		_raid_now = false
+		for n in get_tree().get_nodes_in_group("monsters"):
+			if (n as Monster).raider:
+				_raid_now = true
+				break
+	return _raid_now
+
+
+var _raid_frame: int = -1
+var _raid_now: bool = false
 
 
 ## Seconds until the next raid wave (INF when this map has none).
@@ -527,24 +532,6 @@ func seconds_to_raid() -> float:
 	if _arrival_at >= 0.0 and _arrival_at > Game.elapsed:
 		return _arrival_at - Game.elapsed
 	return maxf(0.0, t + _travel_estimate() - Game.elapsed)
-
-
-## "wolves and bandits" for a pack.
-func _pack_names(pack: Array[String]) -> String:
-	var names: Array[String] = []
-	for k in pack:
-		var n := Config.plural(k).to_lower()
-		if not names.has(n):
-			names.append(n)
-	return " and ".join(names)
-
-
-## The den the next raid comes from (stable until it is sent).
-func _raid_den() -> Building:
-	var dens := get_tree().get_nodes_in_group("lairs")
-	if dens.is_empty():
-		return null
-	return dens[_raids_sent % dens.size()] as Building
 
 
 ## Compass direction of a point as seen from the castle ("north", "south-east", ...).
@@ -783,21 +770,8 @@ func scout_spot(hero: Hero, max_dist: float, max_tier: int) -> Vector2:
 		if o != hero and o._scout_spot != Vector2.INF:
 			taken.append(o._scout_spot)
 	var cands: Array = []
-	var y := r.position.y
-	while y < r.end.y:
-		var x := r.position.x
-		while x < r.end.x:
-			var p := Vector2(x, y)
-			x += step
-			if p.distance_to(c) > max_dist or Game.fog.is_explored(p) or not Game.is_open(Game.cell_of(p)):
-				continue
-			var edge := false
-			for o: Vector2 in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
-				if Game.fog.is_explored(p + o) and Game.is_open(Game.cell_of(p + o)):
-					edge = true
-					break
-			if not edge:
-				continue
+	for p in Game.frontier_points(r, step):
+		if p.distance_to(c) <= max_dist:
 			if zones != null and zones.active():
 				var zi := zones.zone_at(p)
 				if zi >= 0 and (zones.state[zi] == ZoneState.DORMANT or int(zones.layout.zones[zi].get("tier", 1)) > max_tier):
@@ -813,7 +787,6 @@ func scout_spot(hero: Hero, max_dist: float, max_tier: int) -> Vector2:
 					break
 			if not bad:
 				cands.append([p.distance_to(c) + 0.5 * p.distance_to(hero.global_position), p])
-		y += step
 	cands.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
 	for i in mini(cands.size(), int(sc["tries"])):
 		var q: Vector2 = cands[i][1]
@@ -838,9 +811,7 @@ func _lair_burst(den: Building) -> void:
 	if units.is_empty():
 		return
 	var ruin := den.door()
-	var slowest := INF
-	for u: Array in units:
-		slowest = minf(slowest, float(Config.ENEMIES[u[0]]["speed"]))
+	var slowest := WaveTable.group_speed(units)
 	Game.say("The lair collapses: %d monsters pour out of the %s and march on your town!" % [units.size(), _direction(ruin)])
 	print("BURST t=%d %s: %s" % [int(Game.elapsed), den.display_name(), WaveTable.describe(burst_group(den))])
 	var n := units.size()
@@ -854,19 +825,12 @@ func _lair_burst(den: Building) -> void:
 			var m := Monster.new().setup(str(u[0]), int(u[1]), null)
 			m.position = Game.nearest_open_point(ruin + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
 			world.add_child(m)
-			_burst_raider(m, slowest)
+			_make_raider(m, minf(m.speed, slowest))
+			m.set_meta("burst", true)
 		if b < bursts - 1:
 			await get_tree().create_timer(1.5, false).timeout
 			if Game.over:
 				return
-
-
-func _burst_raider(m: Monster, speed: float) -> void:
-	m.raider = true
-	m.guardian = false
-	m.speed = minf(m.speed, speed)
-	m.set_meta("burst", true)
-	m.set_meta("wave_sent", Game.elapsed)
 
 
 ## The first recruit at a Monastery picks its order for the map; the other one leaves.
@@ -947,10 +911,6 @@ func in_build_radius(pos: Vector2) -> bool:
 		if BuildRing.inside(pos, a[0], float(a[1]), float(a[2])):
 			return true
 	return false
-
-
-func build_radius() -> float:
-	return Game.layout.build_radius if Game.layout != null else 490.0
 
 
 ## Highest castle level on this map (map info "max_castle_level").
@@ -1311,24 +1271,6 @@ func _pay_participants(target: Entity, killer: Hero, pot: int) -> void:
 	Game.stats["shared_kills"] = int(Game.stats.get("shared_kills", 0)) + (1 if n_part > 1 else 0)
 
 
-## Support heroes (priestess) who healed `hero` in the last 20 s close by take their "share"
-## of its kill reward (out of the hero's purse) and half the XP.
-func _share_with_healers(hero: Hero, amount: int, target: Entity) -> void:
-	for n in get_tree().get_nodes_in_group("heroes"):
-		var p := n as Hero
-		if p == hero or not p.is_alive() or not p.def.get("support", false):
-			continue
-		var at: float = p.healed_at.get(hero.get_instance_id(), -100.0)
-		if Game.elapsed - at > 20.0 or p.global_position.distance_to(hero.global_position) > Config.XP_SHARE_RADIUS:
-			continue
-		var cut := int(amount * float(p.def.get("share", 0.25)))
-		cut = mini(cut, int(hero.gold))
-		hero.gold -= cut
-		p.gold += cut
-		if target is Monster:
-			p.gain_xp(p.xp_for_kill((target as Monster).level) * 0.5)
-
-
 ## Services and consumables this building offers that the hero wants (Config.SERVICES).
 func _buy_services(hero: Hero, b: Building) -> void:
 	for id: String in Config.SERVICES:
@@ -1505,3 +1447,74 @@ func finish(won: bool) -> void:
 	Game.over = true
 	var text: String = Game.map_value("victory_text", Config.VICTORY_TEXT) if won 			else Game.map_value("defeat_text", Config.DEFEAT_TEXT)
 	finished.emit(won, text)
+
+
+# --- Read-only views for the HUD, quests and saves ---------------------------------------------
+
+## How many waves came so far.
+func waves_sent() -> int:
+	return _raids_sent
+
+
+## True while a planned wave is on its way and has not reached the town yet.
+func raid_arriving() -> bool:
+	return _arrival_at > Game.elapsed
+
+
+## "north-east" etc.: where `p` lies as seen from the castle.
+func direction_of(p: Vector2) -> String:
+	return _direction(p)
+
+
+## A restored monster that waits for its wave group's departure (SaveGame).
+func add_waiting(m: Monster) -> void:
+	if not _waiting.has(m):
+		_waiting.append(m)
+
+
+# --- Save / load (SaveGame) ------------------------------------------------------------------
+
+## The kingdom's state for a save; times relative to `now`, buildings as indexes into
+## `buildings` (the save's building list).
+func save_state(buildings: Array, now: float) -> Dictionary:
+	return {"income": _income, "was_peaceful": _was_peaceful,
+		"next_raid": _next_raid, "raids_sent": _raids_sent,
+		"monastery_order": monastery_order, "last_wave_size": last_wave_size,
+		"pending_packs": _pending_packs.map(func(p: Dictionary) -> Dictionary: return {"den": buildings.find(p["den"]) if is_instance_valid(p["den"]) else -1,
+			"units": p["units"], "march": SaveGame._march_save(p["march"], now)}),
+		"arrival_left": _arrival_at - now if _arrival_at >= 0.0 else -1.0, "arrival_warned": _arrival_warned,
+		"arrival_note": _arrival_note, "last_travel": _last_travel,
+		"paused_left": raids_paused_until - now if raids_paused_until >= 0.0 else -1.0,
+		"worker_ready_at": _worker_ready_at, "guild_tip": has_meta("guild_tip"),
+		"zones": zones.save() if zones != null else {}}
+
+
+## Restores save_state's dictionary; `at` maps a building index to the restored Building.
+func load_state(kd: Dictionary, at: Callable, now: float) -> void:
+	_income = float(kd["income"])
+	_was_peaceful = bool(kd["was_peaceful"])
+	_next_raid = float(kd["next_raid"])
+	_raids_sent = int(kd["raids_sent"])
+	# (Older saves also carry "tier_next" / "tier_waves" / "raid_warned" / "growth_timer": gone.)
+	last_wave_size = int(kd.get("last_wave_size", -1))
+	for p: Dictionary in kd.get("pending_packs", []):
+		var den: Building = at.call(int(p["den"]))
+		if den != null:
+			var units: Array = p.get("units", [])
+			if p.has("kinds"):  # older saves: one level for the group
+				units = (p["kinds"] as Array).map(func(x: String) -> Array: return [x, int(p["lvl"])])
+			_pending_packs.append({"den": den, "units": units, "march": SaveGame._march_load(p["march"], now)})
+	_arrival_at = now + float(kd["arrival_left"]) if float(kd.get("arrival_left", -1.0)) >= 0.0 else -1.0
+	_arrival_warned = bool(kd.get("arrival_warned", false))
+	_arrival_note = (kd.get("arrival_note", {}) as Dictionary).duplicate()
+	_last_travel = float(kd.get("last_travel", -1.0))
+	# A wave pause (caravans) survives Save & Quit; INF ("until an event") stays INF.
+	var paused := float(kd.get("paused_left", -1.0))
+	raids_paused_until = (INF if is_inf(paused) else now + paused) if paused >= 0.0 else -1.0
+	if str(kd.get("monastery_order", "")) != "":
+		monastery_order = str(kd["monastery_order"])
+	_worker_ready_at = float(kd["worker_ready_at"])
+	if bool(kd["guild_tip"]):
+		set_meta("guild_tip", true)
+	if zones != null and kd.has("zones"):
+		zones.restore(kd["zones"])

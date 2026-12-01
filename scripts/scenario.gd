@@ -87,7 +87,7 @@ func _count_tags() -> void:
 # --- Places ---------------------------------------------------------------------------------
 
 func markers() -> Dictionary:
-	return Game.layout.data.get("markers", {}) if Game.layout != null else {}
+	return LairSelector.markers()
 
 
 ## World position of a marker (or a lair id), INF if unknown.
@@ -107,29 +107,9 @@ func marker_pos(name: String) -> Vector2:
 
 ## Lairs selected by tag ("graveyard"), tagged index ("graveyard_2"), "lair:<i>" or a marker
 ## standing on a lair. Includes every state (sealed too).
+## The lairs `sel` names (LairSelector: "*", "a|b", id, tag, "lair:<i>", marker).
 func lairs(sel: String) -> Array[Building]:
-	var out: Array[Building] = []
-	var all: Array[Building] = []
-	for n in get_tree().get_nodes_in_group("lairs"):
-		all.append(n as Building)
-	if sel == "*":
-		return all
-	if sel.contains("|"):
-		for part in sel.split("|"):
-			for b in lairs(part):
-				if not out.has(b):
-					out.append(b)
-		return out
-	for b in all:
-		if str(b.stats.get("tag", "")) == sel or str(b.stats.get("id", "")) == sel or "lair:%d" % int(b.get_meta("den_index", -1)) == sel:
-			out.append(b)
-	if out.is_empty():
-		var m: Variant = markers().get(sel)
-		if m is Vector2:
-			for b in all:
-				if b.global_position.distance_to(m) < 160.0:
-					out.append(b)
-	return out
+	return LairSelector.lairs(sel, get_tree())
 
 
 func _alive_lairs(sel: String) -> int:
@@ -404,7 +384,7 @@ func say(text: String, style: String = "message", from_marker: String = "") -> v
 	if from_marker != "":
 		var pos := marker_pos(from_marker)
 		if pos != Vector2.INF:
-			text = text.replace("{dir}", Game.kingdom._direction(pos))
+			text = text.replace("{dir}", Game.kingdom.direction_of(pos))
 	var hud: Node = Game.world.get("hud") if is_instance_valid(Game.world) else null
 	if style == "banner" and hud != null and hud.has_method("banner"):
 		hud.call("banner", text, NARRATOR)
@@ -429,6 +409,10 @@ func _spawn(sp: Dictionary) -> void:
 				home_lair = b
 				pos = b.door()
 				break
+	elif at == "last_ruin":
+		# Where the last lair fell (a boss rising from the ruins).
+		if not destroyed.is_empty():
+			pos = (destroyed.back() as Dictionary).get("pos", Vector2.INF)
 	elif at != "edge":
 		pos = marker_pos(at)
 	if pos == Vector2.INF:
@@ -488,7 +472,7 @@ func _spawn_boss(sb: Dictionary) -> void:
 		var pos := marker_pos(key)
 		if pos == Vector2.INF:
 			pos = _edge_spot()
-		var spec := {"pos": pos, "lair": str(sb["kind"]), "tag": key, "max_alive": 2}
+		var spec := {"pos": pos, "lair": str(sb["kind"]), "tag": key}
 		b = Building.new().setup(str(sb["kind"]), spec)
 		b.position = Game.nearest_open_point(pos)
 		b.set_meta("den_index", -1)
@@ -612,7 +596,7 @@ func on_killed(target: Entity) -> void:
 			kills[str(m.get_meta("unit_id"))] = int(kills.get(str(m.get_meta("unit_id")), 0)) + 1
 	elif target is Building and (target as Building).is_den():
 		var b := target as Building
-		destroyed.append({"tag": str(b.stats.get("tag", "")), "den_index": int(b.get_meta("den_index", -1))})
+		destroyed.append({"tag": str(b.stats.get("tag", "")), "den_index": int(b.get_meta("den_index", -1)), "pos": b.door()})
 
 
 # --- Objectives --------------------------------------------------------------------------------
@@ -640,7 +624,7 @@ func progress(o: Dictionary) -> Array:
 			return [n > 0, ""]
 		"survive":
 			var left := maxf(0.0, float(o["time"]) - Game.elapsed)
-			return [left <= 0.0, "%d:%02d" % [int(left) / 60, int(left) % 60]]
+			return [left <= 0.0, Config.mmss(left)]
 		"gold":
 			return [Game.gold >= int(o["amount"]), "%d/%d" % [mini(Game.gold, int(o["amount"])), int(o["amount"])]]
 		"caravan":

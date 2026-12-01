@@ -258,6 +258,20 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   ih leči. Zlato i dalje ne uzima (ide u riznicu), XP normalno. Za vreme napada, ako je do 900 px
   od zamka, ostaje da brani.
 
+## Audit koda (2026-12-01, docs/CODE-AUDIT.md)
+- main.gd je podeljen: razvojni deo je u scripts/dev/ (cli_args, autoplay_bot, probes, power_sim),
+  main.gd zadržava pokretanje mape, kameru, unos i postavljanje zgrada.
+- Spojeno na jedno mesto: ivica magle (Game.frontier_points), imenovanje jazbina (LairSelector),
+  brzina grupe i pravljenje raider-a, Kingdom.save_state/load_state, NAV_CELL (Config), tema HUD-a
+  (UiTheme.make_hud), format vremena m:ss (Config.mmss).
+- Ispravljeno: pauza talasa (karavan) preživi Save & Quit; _bounty_score i _find_bounty računaju
+  istu sklonost (karavani); --probe-waves uklonjen (zamena: --wave-timeline); Begin u UI testovima
+  više ne pokreće igru dvaput; jedan fallback početnog zlata; direktan start bez Session-a ne
+  upisuje napredak.
+- Performanse: razmicanje jedinica preko prostorne mreže (bilo n²), raid_active jednom po frejmu.
+- Obrisano: sav sigurno mrtav kod iz audita, klasični generator i stara raids logika (privremeni
+  generator talasa više nije potreban: sve mape imaju tabele).
+
 ## Tabele talasa (odluka korisnika 2026-11-30; zamenjuje tier-ove, okupljanje i rast jazbina)
 - Jazbine NEMAJU stražu: zgrada sa HP-om koja između talasa ništa ne rađa. Nema više rasta jazbina
   (den growth), spawn_interval/max_alive straže, okupljanja (WAVE_DEN_SHARE), tier tajmera ni
@@ -320,8 +334,8 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   (raspored) na zonama: mape 1-2 fiksne, 3-5 M, 6-8 L, ugovor tagova i markera za događaje u
   MAPGEN-PLAN.md. Balans random M/L/XL još nije fer za bota (detalji na vrhu MAPGEN-PLAN.md).
 - Faza 3 stanje (ranije): M0 i M1 gotovi, M2/M3/M4/M6 delom.
-  Random mapa iz menija podrazumevano koristi zone („Regions“); `--skirmish` iz komandne linije
-  i dalje klasičan generator, osim uz `--generator=zones` ili `--template=<id>`.
+  Random mapa uvek ide kroz generator zona (i iz menija i uz `--skirmish`); klasični generator
+  i opcija „Classic“ su uklonjeni (odluka korisnika 2026-12-01).
   Privremeni odgovori na 8 pitanja Faze 3 i predlog družina: MAPGEN-PLAN.md, odeljci 11 i 13.
 
 ## Logika kripova

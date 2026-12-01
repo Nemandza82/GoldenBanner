@@ -8,9 +8,8 @@ extends RefCounted
 ## Map info:
 ##   "waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
 ##             "list": [{"wolf_den_1": [["wolf", 2, 1]], "wolf_den_2": [...]}, ...]}
-## - A key names lairs: a lair id (layout den "id", e.g. "wolf_den_a"), a lair tag (EVERY lair
-##   with that tag sends the group: "graveyard" x3), "lair:<i>" (layout den index), or a marker
-##   (the lair next to it).
+## - A key names lairs by LairSelector: a lair id (layout den "id", e.g. "wolf_den_a"), a tag
+##   (EVERY lair with that tag sends the group: "graveyard" x3), "lair:<i>", "a|b", or a marker.
 ## - An entry is [kind, count, level].
 ## - Past the end of the list the last wave repeats, all levels +1 every "repeat_level_every"
 ##   repeats (default 2).
@@ -21,54 +20,40 @@ extends RefCounted
 ## - A row may carry "say": a banner shown when that wave sets out ("Night of the Dead!").
 ## - "repeat_from" (1-based, optional): past the end the rows repeat_from..end cycle instead of
 ##   only the last row (zone_gen's generated tables use it).
-## Maps without "waves" (only classic --skirmish random maps now: campaign maps have tables, zone
-## maps get a generated one) use the TEMPORARY generator _fallback_group.
+## Every map has a table: campaign maps author theirs, zone maps get a generated one (ZoneGen),
+## and the classic --skirmish start plays a campaign layout with its table.
 
-## The wave clock: {first, interval} (seconds), or {} for a map without raids.
+## The wave clock: {first, interval} (seconds), or {} for a map without a wave table.
 static func timing() -> Dictionary:
 	var w: Dictionary = Game.map_value("waves", {})
-	if not w.is_empty():
-		return {"first": float(w.get("first", 120.0)), "interval": float(w.get("interval", 120.0))}
-	var r: Dictionary = Game.map_value("raids", {})
-	if r.is_empty():
+	if w.is_empty():
 		return {}
-	return {"first": float(r.get("first", 120.0)), "interval": float(r.get("interval", 120.0))}
+	return {"first": float(w.get("first", 120.0)), "interval": float(w.get("interval", 120.0))}
 
 
 static func has_table() -> bool:
 	return not (Game.map_value("waves", {}).get("list", []) as Array).is_empty()
 
 
-## Does table key `key` name the lair with this id, tag, layout den index and position?
-static func key_matches(key: String, id: String, tag: String, den_index: int, pos: Vector2, markers: Dictionary) -> bool:
-	if key == id or key == tag or key == "lair:%d" % den_index:
-		return true
-	var m: Variant = markers.get(key)
-	return m is Vector2 and (m as Vector2).distance_to(pos) < 160.0
-
-
-static func _markers() -> Dictionary:
-	return Game.layout.data.get("markers", {}) if Game.layout != null else {}
+## Does table key `key` name `den` (LairSelector, over all lairs of the game)?
+static func _names(key: String, den: Building) -> bool:
+	return LairSelector.lairs(key, den.get_tree()).has(den)
 
 
 ## What `den` sends in wave `idx` (0-based): [[kind, count, level], ...] (empty = nothing).
 static func group_for(den: Building, idx: int) -> Array:
 	if not has_table():
-		return _fallback_group(den, idx)
+		return []
 	var w: Dictionary = Game.map_value("waves", {})
 	var list: Array = w["list"]
 	var at := _row(idx, list.size(), w)
 	var bonus := _bonus(idx, list.size(), w)
-	var tag := str(den.stats.get("tag", ""))
-	var id := str(den.stats.get("id", ""))
 	var boss_lair := str(den.stats.get("boss", "")) != ""
-	var di := int(den.get_meta("den_index", -1))
-	var markers := _markers()
 	var out: Array = []
 	# A lair that woke later: its own rows, counted from the first wave it took part in.
 	var wake: Dictionary = w.get("after_wake", {})
 	for key: String in wake:
-		if key_matches(key, id, tag, di, den.global_position, markers):
+		if _names(key, den):
 			var rows: Array = wake[key]
 			if rows.is_empty():
 				return out
@@ -83,7 +68,7 @@ static func group_for(den: Building, idx: int) -> Array:
 		return out
 	var wave: Dictionary = list[at]
 	for key: String in wave:
-		if key != "say" and key_matches(key, id, tag, di, den.global_position, markers):
+		if key != "say" and _names(key, den):
 			for e: Array in wave[key]:
 				out.append([str(e[0]), int(e[1]), int(e[2]) + bonus])
 	return out
@@ -135,39 +120,12 @@ static func units(group: Array) -> Array:
 	return out
 
 
-# --- TEMPORARY fallback (maps without a "waves" table; random maps until the table generator) --
-
-## TEMPORARY: a group from the map's old "raids" numbers: the wave's size ("min" + "growth" per
-## wave, up to "size_cap") shared out over the living lairs, kinds from the lair's own list in
-## its ratio (medium kinds from FALLBACK_MEDIUM_FROM s, strong from FALLBACK_STRONG_FROM s,
-## bosses never), level "level" + "level_growth" per wave (at least the lair's min_level).
-const FALLBACK_MEDIUM_FROM := 480.0
-const FALLBACK_STRONG_FROM := 1200.0
-
-static func _fallback_group(den: Building, idx: int) -> Array:
-	var r: Dictionary = Game.map_value("raids", {})
-	if r.is_empty() or Game.kingdom == null:
-		return []
-	var senders: Array[Building] = Game.kingdom.wave_lairs()
-	var pos := senders.find(den)
-	if pos < 0:
-		return []
-	var total := mini(int(r.get("min", 4)) + roundi(float(r.get("growth", 1)) * idx), int(r.get("size_cap", 999)))
-	var n := total / senders.size() + (1 if pos < total % senders.size() else 0)
-	var t := float(r.get("first", 120.0)) + float(r.get("interval", 120.0)) * idx
-	var allowed: Array[String] = []
-	for k: String in den.stats.get("enemies", []):
-		var tier := Config.creep_tier(k)
-		if Config.ENEMIES.has(k) and (tier == "weak" or (tier == "medium" and t >= FALLBACK_MEDIUM_FROM) or (tier == "strong" and t >= FALLBACK_STRONG_FROM)):
-			allowed.append(k)
-	if allowed.is_empty():
-		return []
-	var lvl := maxi(int(r.get("level", 1)) + int(float(r.get("level_growth", 0.0)) * idx), int(den.stats.get("min_level", 1)))
-	var counts := {}
-	for i in n:
-		var k := allowed[(idx * 7 + i) % allowed.size()]
-		counts[k] = int(counts.get(k, 0)) + 1
-	var out: Array = []
-	for k: String in counts:
-		out.append([k, int(counts[k]), lvl])
-	return out
+## A group's marching speed: its slowest member (base speeds of `units` [[kind, level]] and the
+## current speed of `members`), at least 1. Waves, quest raids and lair bursts march at it.
+static func group_speed(units: Array, members: Array = []) -> float:
+	var speed := INF
+	for m: Monster in members:
+		speed = minf(speed, m.speed)
+	for u: Array in units:
+		speed = minf(speed, float(Config.ENEMIES[u[0]]["speed"]))
+	return maxf(1.0, speed) if speed != INF else INF

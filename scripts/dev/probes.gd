@@ -1,0 +1,722 @@
+class_name DevProbes
+extends RefCounted
+## Command-line test probes (--probe-*, --shot, --select, ...): set up a situation, log what happened, quit.
+## Dev only: split out of main.gd (docs/CODE-AUDIT.md D1); `m` is the running Main.
+
+var m: Main
+
+
+
+func _init(main: Main) -> void:
+	m = main
+
+
+
+func _test_hooks(delta: float) -> void:
+	# --probe-water: report every unit standing in water off a bridge deck (twice a second).
+	if m._probe_water and m._terrain != null:
+		m._water_t -= delta
+		if m._water_t <= 0.0:
+			m._water_t = 0.5
+			for g: String in ["heroes", "workers", "monsters", "caravans"]:
+				for n in m.get_tree().get_nodes_in_group(g):
+					var u := n as Node2D
+					var flier := u is Monster and (u as Monster).is_flying()
+					if not flier and m._terrain.on_open_water(u.global_position):
+						m._water_hits += 1
+						if m._water_hits <= 12:
+							print("WATER %s %s at %s t=%d" % [g, u.name, u.global_position, int(Game.elapsed)])
+			if Game.elapsed >= m._time_limit - 1.0 and m._water_end == INF:
+				print("PROBE WATER hits=%d bridges=%d" % [m._water_hits, Game.layout.bridges.size()])
+				m._water_end = Game.elapsed
+	if m._suspend_at >= 0.0 and Game.elapsed >= m._suspend_at:
+		m._suspend_at = -1.0
+		m.suspend()
+		m.get_tree().quit()
+		return
+	if m._open_roster and m._shot_path != "" and m._clock >= m._shot_time - 1.0:
+		m._open_roster = false
+		m.hud.roster.toggle()
+	if m._probe_door:
+		_run_door_probe(delta)
+	if m._probe_orphans:
+		m._probe_orphans = false
+		_run_orphan_probe()
+	if m._probe_flee and m.kingdom.started:
+		m._probe_flee = false
+		_run_flee_probe()
+	if m._enter_dir != "" and m.kingdom.started:
+		var d := m._enter_dir
+		m._enter_dir = ""
+		_run_enter_probe(d)
+	if m._probe_boss != "" and m.kingdom.started:
+		var phase := m._probe_boss
+		m._probe_boss = ""
+		_run_boss_save_probe(phase)
+	if not m._showcase.is_empty() and m.kingdom.started:
+		var spot := m.castle.global_position + Vector2(-(m._showcase.size() - 1) * 45.0, 230)
+		for i in m._showcase.size():
+			var k := m._showcase[i]
+			var u: Unit
+			if Config.HEROES.has(k):
+				u = m.kingdom.spawn_hero(k, m.castle)
+			else:
+				u = Monster.new().setup(k, 1, null)
+				m.add_child(u)
+			u.global_position = spot + Vector2(i * 90.0, (i % 2) * 30.0)
+			u.facing = Vector2(1, 1).normalized()
+			u.process_mode = Node.PROCESS_MODE_DISABLED
+		m.kingdom.update_fog()
+		for n in m.get_tree().get_nodes_in_group("monsters"):
+			(n as Node2D).visible = true
+		m.camera.look_at_point(spot + Vector2((m._showcase.size() - 1) * 45.0, -20))
+		m._showcase = PackedStringArray()
+	if m._probe_names and m.kingdom.started:
+		m._probe_names = false
+		_run_names_probe()
+	if m._probe_caravan != "" and m.kingdom.started:
+		var mode := m._probe_caravan
+		m._probe_caravan = ""
+		_run_caravan_probe(mode)
+	if m._probe_scout and m.kingdom.started:
+		m._probe_scout = false
+		_run_scout_probe()
+	if m._probe_coop and m.kingdom.started:
+		m._probe_coop = false
+		_run_coop_probe()
+	if m._probe_monastery and m.kingdom.started:
+		m._probe_monastery = false
+		Game.gold = 9000
+		var mo := Building.new().setup("monastery")
+		mo.position = m._free_spot("monastery")
+		m.add_child(mo)
+		var before := mo.actions()
+		var r := m.kingdom.try_action(mo, "recruit_alt", 0)
+		print("PROBE monastery: before=%s -> %s | order=%s after=%s queue=%s | desc: %s" % [before, r, m.kingdom.monastery_order,
+			mo.actions(), mo.train_queue, mo.describe().replace("\n", " / ").left(220)])
+		m.get_tree().quit()
+	if m._wave_timeline and m.kingdom.started:
+		m._wave_timeline = false
+		for n in m.get_tree().get_nodes_in_group("buildings"):
+			(n as Building).max_hp = 1e9
+			(n as Building).hp = 1e9
+	if m._probe_react and m.kingdom.started:
+		m._probe_react = false
+		_run_react_probe()
+	if m._probe_roster2 and m.kingdom.started:
+		m._probe_roster2 = false
+		m.power._run_roster2_probe()
+	if m._probe_power and m.kingdom.started:
+		m._probe_power = false
+		m.power._run_power_probe()
+	if m._probe_roster and m.kingdom.started:
+		m._probe_roster = false
+		m.power._run_roster_probe()
+	if m._probe_area and m.kingdom.started:
+		m._probe_area = false
+		_run_area_probe()
+	if m._probe_features and m.kingdom.started:
+		m._probe_features = false
+		_run_feature_probe()
+	if m._autoplay and not Game.over:
+		m._auto_next -= delta
+		if m._auto_next <= 0.0:
+			m._auto_next = DevBot.AUTOPLAY_TICK
+			m.bot._autoplay_tick()
+	# --select=<what>[+inside]: "+inside" waits (past --shot-time) until a hero is inside it.
+	var wait_inside := m._select.ends_with("+inside")
+	if m._select != "" and m._shot_path != "" and m._clock >= m._shot_time - 0.5:
+		var e := _find_for_select(m._select.trim_suffix("+inside"))
+		if e != null and (not wait_inside or m.kingdom.heroes_inside(e as Building).size() > 0):
+			Game.selected = e
+			m.camera.position = e.global_position + Vector2(120, 40)
+			m.camera.clamp_to_world()
+			m._select = ""
+			m._shot_time = m._clock + 0.4
+	if m._shot_path != "" and m._clock >= m._shot_time and not (wait_inside and m._select != ""):
+		var img := m.get_viewport().get_texture().get_image()
+		img.save_png(m._shot_path)
+		print("screenshot saved: ", m._shot_path)
+		m._shot_path = ""
+		m.get_tree().quit()
+
+
+## Builds a guild, gives it 4 warriors + 2 more (6 heroes of the class), destroys it, rebuilds it:
+## the new guild must take 4, the other 2 wait without a guild and recruiting must be blocked.
+func _run_orphan_probe() -> void:
+	var g1 := _instant_guild()
+	var heroes: Array[Hero] = []
+	for i in 6:
+		var h := m.kingdom.spawn_hero("warrior", g1)
+		heroes.append(h)
+	g1.take_damage(99999.0, null)
+	var orphans_after_loss := m.kingdom.orphans_of("warrior").size()
+	var g2 := _instant_guild()
+	m.kingdom.on_building_completed(g2)
+	var in_new := g2.hero_count()
+	var left := m.kingdom.orphans_of("warrior").size()
+	var blocked := m.kingdom.action_blocked(g2, "recruit")
+	var ok := orphans_after_loss == 6 and in_new == 4 and left == 2 and blocked == "Guild full"
+	print("PROBE orphans: orphaned=%d adopted=%d still_homeless=%d recruit=\"%s\" -> %s" % [
+		orphans_after_loss, in_new, left, blocked, "PASS" if ok else "FAIL"])
+	# Panel: the Cancel Upgrade button must disappear as soon as the upgrade finishes.
+	Game.selected = g2
+	g2.start_upgrade(0)
+	g2.upgrade_left = 0.3
+	await m.get_tree().create_timer(0.15).timeout
+	var during := m.hud.panel._buttons.has("cancel_upgrade")
+	await m.get_tree().create_timer(0.6).timeout
+	var after := m.hud.panel._buttons.has("cancel_upgrade")
+	print("PROBE cancel button: during=%s after=%s level=%d -> %s" % [during, after, g2.level,
+		"PASS" if during and not after and g2.level == 2 else "FAIL"])
+	m.get_tree().quit()
+
+
+func _run_flee_probe() -> void:
+	# A building under construction east of the castle keeps the workers busy there.
+	Game.gold = 5000
+	var site_pos := m._free_spot("guild_warrior")
+	m.kingdom.try_place_building("guild_warrior", site_pos)
+	var saved := 0
+	var trials := 6
+	for i in trials:
+		while m.get_tree().get_nodes_in_group("workers").is_empty():
+			await m.get_tree().process_frame
+		var w := m.get_tree().get_nodes_in_group("workers")[0] as Worker
+		# Wait until it is working on the site.
+		var t0 := Game.elapsed
+		while is_instance_valid(w) and not w.working and Game.elapsed - t0 < 20.0:
+			await m.get_tree().process_frame
+		if not is_instance_valid(w):
+			continue
+		var dir := (w.global_position - m.castle.global_position).normalized()
+		var wolf := Monster.new().setup("wolf", 2, null)
+		wolf.position = Game.nearest_open_point(w.global_position + dir * 100.0)
+		m.add_child(wolf)
+		t0 = Game.elapsed
+		while is_instance_valid(w) and w.is_alive() and not w.sheltered and Game.elapsed - t0 < 15.0:
+			await m.get_tree().process_frame
+		var ok := is_instance_valid(w) and w.is_alive() and w.sheltered
+		if ok:
+			saved += 1
+		print("  trial %d: worker %s (alive=%s, job=%s, %d px from the castle door)" % [i + 1, "safe in the castle" if ok else "LOST",
+			is_instance_valid(w) and w.is_alive(), w.status_text() if is_instance_valid(w) else "-",
+			int(w.global_position.distance_to(m.castle.entrance())) if is_instance_valid(w) else -1])
+		if is_instance_valid(wolf):
+			wolf.take_damage(9999.0, null)
+		# Let it come back out before the next trial.
+		t0 = Game.elapsed
+		while is_instance_valid(w) and w.sheltered and Game.elapsed - t0 < 20.0:
+			await m.get_tree().process_frame
+	print("PROBE worker flee: %d/%d safe -> %s" % [saved, trials, "PASS" if saved >= trials - 1 else "FAIL"])
+	m.get_tree().quit()
+
+
+## Windowed: (1) a worker bitten while heroes crowd the castle door and a wolf stands on it must
+## get inside; (2) a hurt warrior must enter the tavern, heal and come out; (3) a hurt warrior
+## kept at the tavern door by a wolf (busy with the building) must not idle there past
+## ENTER_MAX_WAIT. Saves a screenshot every 0.5 s into dir.
+func _run_enter_probe(dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	Game.gold = 5000
+	var results: Array[String] = []
+	# --- 1: worker flees into the castle through a crowded, guarded door.
+	var site := _instant_guild()
+	site.hp = site.max_hp * 0.5  # needs repair: the workers walk over
+	var crowd: Array[Hero] = []
+	for i in 4:
+		var h := m.kingdom.spawn_hero("warrior", site)
+		h.global_position = Game.nearest_open_point(m.castle.entrance() + Vector2((i - 1.5) * 14.0, 4.0))
+		h.process_mode = Node.PROCESS_MODE_DISABLED  # statues blocking the door
+		crowd.append(h)
+	while m.get_tree().get_nodes_in_group("workers").is_empty():
+		await m.get_tree().process_frame
+	var w := m.get_tree().get_nodes_in_group("workers")[0] as Worker
+	var t0 := Game.elapsed
+	while is_instance_valid(w) and not w.working and Game.elapsed - t0 < 20.0:
+		await m.get_tree().process_frame
+	var guard := Monster.new().setup("wolf", 1, null)
+	guard.position = Game.nearest_open_point(m.castle.entrance() + Vector2(0, 18))
+	guard.process_mode = Node.PROCESS_MODE_DISABLED
+	m.add_child(guard)
+	var wolf := Monster.new().setup("wolf", 2, null)
+	var away := (w.global_position - m.castle.global_position).normalized()
+	wolf.position = Game.nearest_open_point(w.global_position + away * 40.0)
+	m.add_child(wolf)
+	w.take_damage(4.0, wolf)
+	var ok1: bool = await _record(dir, "1_worker", func() -> bool: return not is_instance_valid(w) or not w.is_alive() or w.sheltered,
+		func() -> Vector2: return w.global_position if is_instance_valid(w) else m.castle.global_position, 15.0)
+	ok1 = is_instance_valid(w) and w.is_alive() and w.sheltered
+	results.append("worker in the castle (crowded, guarded door): %s, hp %d" % [ok1, int(w.hp) if is_instance_valid(w) else 0])
+	for e: Node2D in [wolf, guard]:
+		if is_instance_valid(e):
+			(e as Entity).take_damage(9999.0, null)
+	for h in crowd:
+		h.queue_free()
+	# --- 2: hurt warrior rests in the tavern and comes out.
+	var tav := Building.new().setup("tavern")
+	tav.position = m._free_spot("tavern")
+	m.add_child(tav)
+	var hero := m.kingdom.spawn_hero("warrior", site)
+	hero.gold = 200
+	hero.hp = hero.max_hp * 0.2
+	var went_in := [false]
+	var ok2: bool = await _record(dir, "2_tavern", func() -> bool:
+			if hero.inside != null:
+				went_in[0] = true
+			return went_in[0] and hero.inside == null,
+		func() -> Vector2: return hero.global_position if hero.visible else tav.global_position, 45.0)
+	results.append("hero entered the tavern: %s, came out healed: %s (%d%% hp)" % [went_in[0], ok2, int(hero.hp / hero.max_hp * 100.0)])
+	# --- 3: a wolf keeps the tavern door busy (attacking the building): no idling at the door.
+	var pest := Monster.new().setup("wolf", 3, null)
+	pest.position = Game.nearest_open_point(tav.entrance() + Vector2(10, 6))
+	pest.process_mode = Node.PROCESS_MODE_DISABLED  # just stands in the doorway
+	m.add_child(pest)
+	hero.hp = hero.max_hp * 0.5
+	hero.rest_until = 1.0
+	var idle := [0.0, 0.0]
+	var ok3: bool = await _record(dir, "3_blocked", func() -> bool:
+			if hero.inside == null and not hero.is_moving and hero.attack_anim_left <= 0.0 and hero.global_position.distance_to(tav.entrance()) < 60.0:
+				idle[0] += m.get_process_delta_time()
+				idle[1] = maxf(idle[1], idle[0])
+			else:
+				idle[0] = 0.0
+			return hero.inside != null or not is_instance_valid(pest) or not pest.is_alive(),
+		func() -> Vector2: return tav.global_position, 20.0)
+	ok3 = ok3 and idle[1] < Config.ENTER_MAX_WAIT + 1.5
+	results.append("blocked door: hero dealt with it: %s (longest idle %.1f s)" % [ok3, idle[1]])
+	var all := ok1 and ok2 and ok3
+	print("PROBE enter: " + "; ".join(results) + " -> " + ("PASS" if all else "FAIL"))
+	m.get_tree().quit()
+
+
+## Screenshots every 0.5 s (camera on follow()) until done() or timeout; returns done().
+func _record(dir: String, name: String, done: Callable, follow: Callable, timeout: float) -> bool:
+	var t0 := Game.elapsed
+	var next := 0.0
+	var i := 0
+	while Game.elapsed - t0 < timeout:
+		if done.call():
+			m.camera.look_at_point(follow.call())
+			await m.get_tree().create_timer(0.3).timeout
+			m.get_viewport().get_texture().get_image().save_png("%s/%s_%02d_done.png" % [dir, name, i])
+			return true
+		if Game.elapsed - t0 >= next:
+			next += 0.5
+			m.camera.look_at_point(follow.call())
+			await RenderingServer.frame_post_draw
+			m.get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [dir, name, i])
+			i += 1
+		await m.get_tree().process_frame
+	return false
+
+
+func _run_area_probe() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--castle-level="):
+			m.castle.level = int(a.trim_prefix("--castle-level="))
+			m.castle.apply_level()
+	var c := m.castle.global_position
+	# The zone is the castle's vision circle x BUILD_AREA_OF_VISION (round, like the fog).
+	var r := Config.CASTLE_SIGHT * Config.BUILD_AREA_OF_VISION
+	var ry := r
+	var ok := true
+	var lines: Array[String] = []
+	for d: Array in [["N", Vector2(0, -ry)], ["S", Vector2(0, ry)], ["E", Vector2(r, 0)], ["W", Vector2(-r, 0)]]:
+		var v: Vector2 = d[1]
+		var a := m.kingdom.in_build_radius(c + v * 0.97)
+		var b := m.kingdom.in_build_radius(c + v * 1.05)
+		ok = ok and a and not b
+		lines.append("%s inside=%s outside=%s" % [d[0], a, not b])
+	# The zone grows around a finished building east of the castle.
+	var g := Building.new().setup("guild_warrior")
+	g.position = c + Vector2(r - 40.0, 0)
+	m.add_child(g)
+	# How far the zone now reaches east (it should follow the guild's vision circle).
+	var reach_before := r
+	var east := r
+	while m.kingdom.in_build_radius(c + Vector2(east + 2.0, 0)):
+		east += 2.0
+	var grows := east > reach_before + 100.0
+	ok = ok and grows
+	print("PROBE area: %s  east reach %d -> %d px after a guild at %d (vision %d x %.2f = %d) -> %s" % [", ".join(lines),
+		int(reach_before), int(east), int(r - 40.0), int(Config.BUILDING_SIGHT), Config.BUILD_AREA_OF_VISION,
+		int(Config.BUILDING_SIGHT * Config.BUILD_AREA_OF_VISION), "PASS" if ok else "FAIL"])
+	g.take_damage(99999.0, null)
+	# Spacing: how close a Warriors' Guild may stand N/S/E/W of the castle (base to base gap).
+	var gaps: Array[String] = []
+	var spots: Array[Vector2] = []
+	for d: Array in [["N", Vector2(0, -1)], ["S", Vector2(0, 1)], ["E", Vector2(1, 0)], ["W", Vector2(-1, 0)]]:
+		var dir: Vector2 = d[1]
+		var dist := 0.0
+		while dist < 600.0 and m.kingdom.placement_error("guild_warrior", c + dir * dist) != "":
+			dist += 2.0
+		var hc := Building.footprint("castle", Config.max_level("castle"))
+		var hg := Building.footprint("guild_warrior", Config.max_level("guild_warrior"))
+		var reach := hc.x + hg.x if dir.x != 0.0 else hc.y + hg.y
+		gaps.append("%s at %d px (diamond gap %d)" % [d[0], int(dist), int(dist - reach)])
+		spots.append(c + dir * dist)
+	print("PROBE spacing: " + ", ".join(gaps))
+	# Guard tower: shoots at its (longer) range and its sight shows in the fog.
+	var tw := Building.new().setup("guard_tower")
+	tw.position = c + Vector2(0, -900)
+	m.add_child(tw)
+	var wolf := Monster.new().setup("wolf", 3, null)
+	wolf.position = tw.position + Vector2(225, 0)
+	wolf.process_mode = Node.PROCESS_MODE_DISABLED
+	m.add_child(wolf)
+	var hp0 := wolf.hp
+	m.kingdom.update_fog()
+	wolf.visible = true
+	var seen_far := Game.fog.is_visible(tw.position + Vector2(0, 285))
+	var t0 := Game.elapsed
+	while Game.elapsed - t0 < 3.0 and is_instance_valid(wolf) and wolf.hp >= hp0:
+		await m.get_tree().process_frame
+	print("PROBE tower: range %d sight %d, wolf at 225 px hit=%s, fog visible at 285 px=%s, zone covers 250 px=%s | %s" % [
+		int(tw.stats["range"]), int(Config.building_sight(tw)), not is_instance_valid(wolf) or wolf.hp < hp0, seen_far,
+		m.kingdom.in_build_radius(tw.position + Vector2(250, 0)), tw.describe().replace("\n", " / ")])
+	tw.take_damage(99999.0, null)
+	for sp: Vector2 in spots:
+		var gb := Building.new().setup("guild_warrior")
+		gb.position = sp
+		m.add_child(gb)
+	m.ring.visible = false
+	m.camera.look_at_point(c)
+	m.ring.set_areas(m.kingdom.build_areas())
+	m.ring.visible = true
+	m.camera.look_at_point(c + Vector2(r * 0.5, 0))
+
+
+func _run_feature_probe() -> void:
+	# Exclusive: make Tavern and Rangers' Guild rivals for this test, build a Tavern.
+	m.kingdom.exclusive_override = {"tavern": ["guild_ranger"], "guild_ranger": ["tavern"]}
+	var tav := Building.new().setup("tavern")
+	tav.position = m._free_spot("tavern")
+	m.add_child(tav)
+	var why := m.kingdom.build_blocked("guild_ranger")
+	print("PROBE exclusive: guild_ranger -> \"%s\" -> %s" % [why, "PASS" if why.begins_with("Your kingdom follows") else "FAIL"])
+	# Workers: a Warriors' Guild (8 s alone) must finish clearly faster with the workers on it.
+	Game.gold = 2000
+	var start := Game.elapsed
+	print("  ", m.kingdom.try_place_building("guild_warrior", m._free_spot("guild_warrior")))
+	var g := m._buildings_of("guild_warrior")[0]
+	while g.constructing and Game.elapsed - start < 20.0:
+		await m.get_tree().process_frame
+	var took := Game.elapsed - start
+	var workers := m.get_tree().get_nodes_in_group("workers").size()
+	print("PROBE workers: count=%d/%d guild built in %.1f s (8 s alone) -> %s" % [workers, m.kingdom.max_workers(), took,
+		"PASS" if workers == m.kingdom.max_workers() and took < 7.5 else "FAIL"])
+	m.get_tree().quit()
+
+
+func _instant_guild() -> Building:
+	var b := Building.new().setup("guild_warrior")
+	b.position = m._free_spot("guild_warrior")
+	m.add_child(b)
+	return b
+
+
+func _run_door_probe(delta: float) -> void:
+	if m._probe_t < 0.0:
+		m._probe_t = 0.0
+		m._probe_hero = m.kingdom.spawn_hero("warrior", m.castle)
+		m._probe_hero.global_position = m.castle.entrance() + Vector2(0, 10)
+		m._probe_hero.hp = m._probe_hero.max_hp * 0.2
+		for i in 2:
+			var w := Monster.new().setup("wolf", 1, null)
+			w.position = m.castle.entrance() + Vector2(30 + i * 10, 20)
+			m.add_child(w)
+		return
+	m._probe_t += delta
+	if m._probe_t >= 20.0:
+		var n := m._probe_hero.door_transitions if is_instance_valid(m._probe_hero) else -1
+		print("PROBE door: transitions=%d alive=%s inside=%s -> %s" % [n, is_instance_valid(m._probe_hero) and m._probe_hero.is_alive(),
+				is_instance_valid(m._probe_hero) and m._probe_hero.inside != null, "PASS" if n >= 0 and n <= 3 else "FAIL"])
+		m.get_tree().quit()
+
+
+func _find_for_select(what: String) -> Entity:
+	var groups := {"hero": "heroes", "monster": "monsters", "den": "lairs", "worker": "workers", "caravan": "caravans"}
+	if groups.has(what):
+		for n in m.get_tree().get_nodes_in_group(groups[what]):
+			var e := n as Entity
+			if e.is_alive() and m.kingdom.is_shown(e):
+				return e
+		return null
+	for n in m.get_tree().get_nodes_in_group("heroes"):
+		if (n as Hero).hero_class == what:
+			return n as Entity
+	var list := m._buildings_of(what)
+	return list[0] if not list.is_empty() else null
+
+
+## save: wait for the boss, wound it past its first howl, suspend and quit. check (with
+## --resume-file): the same boss with the same HP and phase, and no second boss after a while.
+func _run_boss_save_probe(phase: String) -> void:
+	if phase == "save":
+		var t0 := Game.elapsed
+		while m.bot._bosses().is_empty() and Game.elapsed - t0 < 200.0:
+			await m.get_tree().process_frame
+		if m.bot._bosses().is_empty():
+			print("PROBE boss save: no boss spawned -> FAIL")
+			m.get_tree().quit()
+			return
+		var b := m.bot._bosses()[0]
+		b.take_damage(b.max_hp * 0.4, null)
+		await m.get_tree().create_timer(0.5).timeout
+		print("PROBE boss before: " + m.bot._boss_line())
+		m.suspend()
+		m.get_tree().quit()
+		return
+	print("PROBE boss resumed: " + m.bot._boss_line())
+	var start := m.bot._bosses().size()
+	var t1 := Game.elapsed
+	while Game.elapsed - t1 < 20.0:
+		await m.get_tree().process_frame
+	var spawned := false
+	for n in m.get_tree().get_nodes_in_group("lairs"):
+		if (n as Building).boss_spawned:
+			spawned = true
+	var after := m.bot._bosses()
+	var ok := start == 1 and after.size() <= 1 and spawned and (after.is_empty() or after[0]._phases_done == [0])
+	print("PROBE boss after 20 s: %s lair_boss_spawned=%s -> %s" % [m.bot._boss_line(), spawned, "PASS" if ok else "FAIL"])
+	m.get_tree().quit()
+
+
+## --probe-caravan[=save|check]: Troll Bridge caravans on both routes with a guard bounty and
+## escorting heroes (no waves). "save" suspends mid-route (--suspend-file), "check" (with
+## --resume-file) verifies the caravan continues and arrives.
+func _run_scout_probe() -> void:
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var g := _instant_guild()
+	var team: Array[Hero] = []
+	for i in 2:
+		team.append(m.kingdom.spawn_hero("ranger", g))
+	var deaths := 0
+	var t0 := Game.elapsed
+	var next_log := t0 + 60.0
+	while Game.elapsed - t0 < 600.0:
+		if Game.elapsed >= next_log:
+			next_log += 60.0
+			var parts: Array[String] = []
+			for h in team:
+				parts.append("%s Lv%d %s %d cells %.0f xp hp %d%%" % [h.hero_name, h.level, Hero.STATE_LABEL[h.state], h.scout_cells,
+					h.scout_cells * Config.SCOUT_XP_PER_CELL, int(100.0 * h.hp / h.max_hp)] if is_instance_valid(h) and h.is_alive() else "dead")
+			print("PROBE scout t=%d: %s" % [int(Game.elapsed - t0), "; ".join(parts)])
+		await m.get_tree().process_frame
+	deaths = int(Game.stats["hero_deaths"])
+	print("PROBE scout result: deaths=%d killers=%s map explored %.0f%%" % [deaths, Game.stats.get("hero_killers", {}), 100.0 * _explored_frac()])
+	m.get_tree().quit()
+
+
+func _explored_frac() -> float:
+	var n := 0
+	for b in Game.fog.explored:
+		n += b
+	return float(n) / maxf(1.0, Game.fog.explored.size())
+
+
+## --probe-worktime: real seconds to build / upgrade every building with 1 and 2 workers on site
+## (time / Config.WORK_RATE sum, as Building._process advances it).
+func _probe_worktime() -> void:
+	var r1 := float(Config.WORK_RATE[0])
+	var r2 := r1 + float(Config.WORK_RATE[1])
+	for kind: String in Config.BUILDINGS:
+		var b: Dictionary = Config.BUILDINGS[kind]
+		var parts: Array[String] = []
+		if float(b.get("build_time", 0.0)) > 0.0:
+			parts.append("build %.1f/%.1f" % [float(b["build_time"]) / r1, float(b["build_time"]) / r2])
+		for l in range(2, Config.max_level(kind) + 1):
+			var ut := float(Config.building_stats(kind, l).get("upgrade_time", 0.0))
+			if ut > 0.0:
+				parts.append("Lv%d %.1f/%.1f" % [l, ut / r1, ut / r2])
+		print("WORKTIME %s: %s" % [kind, ", ".join(parts)])
+
+
+func _run_coop_probe() -> void:
+	Game.gold = 9000
+	m.kingdom.raids_paused_until = INF
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var far: Building = null
+	for n in m.get_tree().get_nodes_in_group("lairs"):
+		var b := n as Building
+		if b.lair_state != "sealed" and (far == null or b.global_position.distance_to(m.castle.global_position) > far.global_position.distance_to(m.castle.global_position)):
+			far = b
+	var g := _instant_guild()
+	var team: Array[Hero] = []
+	for cls: String in ["ranger", "rogue", "priestess", "warrior"]:
+		var h := m.kingdom.spawn_hero(cls, g)
+		while h.level < 5:
+			h._level_up()
+		h.gold = 0
+		team.append(h)
+	far.discovered = true
+	Game.fog.reveal(far.global_position, 300.0)
+	m.kingdom.try_action(far, "bounty", 400)
+	print("PROBE coop: lair %s at %d px" % [far.display_name(), int(far.global_position.distance_to(m.castle.global_position))])
+	var arrived := {}
+	var heals := {}
+	var t0 := Game.elapsed
+	var next_log := t0
+	while Game.elapsed - t0 < 400.0 and is_instance_valid(far) and far.is_alive():
+		for h in team:
+			if is_instance_valid(h) and not arrived.has(h.hero_class) and h.global_position.distance_to(far.global_position) < 300.0:
+				arrived[h.hero_class] = Game.elapsed - t0
+				if h.hero_class == "warrior":
+					h.hp = h.max_hp * 0.5  # a wounded tank: whom does the priestess heal?
+		if Game.elapsed >= next_log:
+			next_log += 10.0
+			var parts: Array[String] = []
+			for h in team:
+				if is_instance_valid(h):
+					parts.append("%s %d px %s%s" % [h.hero_class, int(h.global_position.distance_to(far.global_position)), Hero.STATE_LABEL[h.state],
+						" (gather)" if h._gather_t == far and not h._gather_free and h._gather_since >= 0.0 else ""])
+			print("PROBE coop t=%d: %s" % [int(Game.elapsed - t0), ", ".join(parts)])
+		await m.get_tree().process_frame
+	var pr := team[2]
+	if is_instance_valid(pr):
+		for e: Array in pr.heal_log:
+			var who := instance_from_id(int(e[2]))
+			if who is Hero:
+				var on := (who as Hero).goal == far
+				heals["mates" if on else "others"] = float(heals.get("mates" if on else "others", 0.0)) + float(e[1])
+	var times: Array = arrived.values()
+	var spread: float = (float(times.max()) - float(times.min())) if times.size() > 1 else -1.0
+	print("PROBE coop result: arrival order %s, spread %.0f s, lair %s, priestess healed %s" % [arrived, spread,
+		"destroyed" if not (is_instance_valid(far) and far.is_alive()) else "standing", heals])
+	m.get_tree().quit()
+
+
+func _run_caravan_probe(mode: String) -> void:
+	Game.gold = 9000
+	m.kingdom.raids_paused_until = INF
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var scen := m.kingdom.scenario
+	if mode == "check":
+		var cs := m.get_tree().get_nodes_in_group("caravans")
+		print("PROBE caravan resumed: caravans=%d stats=%s" % [cs.size(), scen.caravan_stats])
+		var t1 := Game.elapsed
+		while Game.elapsed - t1 < 400.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) < 1:
+			await m.get_tree().process_frame
+		print("PROBE caravan after resume: %s -> %s" % [scen.caravan_stats, "PASS" if int(scen.caravan_stats["arrived"]) >= 1 else "FAIL"])
+		m.get_tree().quit()
+		return
+	if mode == "lose":
+		# Two caravans fall one after the other: the map must go on after the first (max_lost 1).
+		for i in 2:
+			scen._act({"caravan": {"routes": ["route_a"], "reward": 100, "id": "lose_%d" % i}}, "probe")
+			var cv := m.get_tree().get_nodes_in_group("caravans").back() as Caravan
+			cv.take_damage(1e9, null)
+			var t := Game.elapsed
+			while Game.elapsed - t < 2.0:
+				await m.get_tree().process_frame
+			print("PROBE caravan lose %d: stats=%s over=%s" % [i + 1, scen.caravan_stats, Game.over])
+		m.get_tree().quit()
+		return
+	var g := _instant_guild()
+	for i in 4:
+		var h := m.kingdom.spawn_hero("warrior", g)
+		h.global_position = Game.nearest_open_point(scen.marker_pos("caravan_in") + Vector2(-80 - i * 20, 30))
+		while h.level < 6:
+			h._level_up()
+	for route: String in ["route_a", "route_b"]:
+		var before: int = int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"])
+		var t0 := Game.elapsed
+		scen._act({"caravan": {"routes": [route], "reward": 100, "kingdom_gold": 300, "id": "probe_" + route}}, "probe")
+		var cv := m.get_tree().get_nodes_in_group("caravans").back() as Caravan
+		m.kingdom.try_action(cv, "bounty", 200)
+		# The escort starts near the caravan (as heroes sent ahead would); the ambush comes later.
+		var k := 0
+		for h in m.get_tree().get_nodes_in_group("heroes"):
+			(h as Hero).global_position = Game.nearest_open_point(cv.global_position + Vector2(-60 - k * 20, 30))
+			k += 1
+		var ambush_at := Game.elapsed + 40.0
+		var ambushed := false
+		var waited := -1.0
+		var max_guards := 0
+		while Game.elapsed - t0 < 500.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) == before:
+			if not ambushed and Game.elapsed >= ambush_at:
+				ambushed = true
+				scen._act({"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "ambush_a" if route == "route_a" else "ambush_b", "behavior": "hunt:caravan"}}, "probe")
+			if is_instance_valid(cv):
+				if waited < 0.0 and cv._waited < 0.0:
+					waited = Game.elapsed - t0
+				max_guards = maxi(max_guards, cv.guards_now().size())
+				if mode == "save" and cv._next >= 3:
+					print("PROBE caravan saving mid-route (point %d/%d)" % [cv._next, cv.route.size()])
+					m.suspend()
+					m.get_tree().quit()
+					return
+			await m.get_tree().process_frame
+		print("PROBE caravan %s: %s after %.0f s (waited %.0f s for a guard, up to %d guards, %d route points)" % [route,
+			"ARRIVED" if int(scen.caravan_stats["arrived"]) > 0 and int(scen.caravan_stats["lost"]) == 0 else str(scen.caravan_stats),
+			Game.elapsed - t0, waited, max_guards, cv.route.size() if is_instance_valid(cv) else -1])
+	print("PROBE caravan: %s -> %s" % [scen.caravan_stats, "PASS" if int(scen.caravan_stats["arrived"]) == 2 else "FAIL"])
+	m.get_tree().quit()
+
+
+## --probe-react: heroes still react at once when hit (cadence interrupts): a warrior walking to
+## a far explore flag is bitten from behind; how long until it turns on the biter?
+func _run_react_probe() -> void:
+	Game.gold = 5000
+	var g := _instant_guild()
+	var times: Array[float] = []
+	for i in 5:
+		var h := m.kingdom.spawn_hero("warrior", g)
+		h.global_position = Game.nearest_open_point(m.castle.global_position + Vector2(-200 + i * 100, 260))
+		var flag := ExploreFlag.new()
+		flag.position = Game.nearest_open_point(m.castle.global_position + Vector2(-200 + i * 100, 700))
+		flag.bounty = 100
+		m.add_child(flag)
+		var t0 := Game.elapsed
+		while Game.elapsed - t0 < 2.0:
+			await m.get_tree().process_frame
+		var wolf := Monster.new().setup("wolf", 1, null)
+		wolf.position = Game.nearest_open_point(h.global_position + Vector2(0, -12))
+		m.add_child(wolf)
+		while is_instance_valid(h) and h.hp >= h.max_hp and Game.elapsed - t0 < 8.0:
+			await m.get_tree().process_frame
+		var hit_at := Game.elapsed
+		while is_instance_valid(h) and is_instance_valid(wolf) and h.target != wolf and Game.elapsed - hit_at < 5.0:
+			await m.get_tree().process_frame
+		times.append(Game.elapsed - hit_at)
+		if is_instance_valid(wolf):
+			wolf.take_damage(9999.0, null)
+		if is_instance_valid(flag):
+			flag.queue_free()
+		h.queue_free()
+	var worst := 0.0
+	for x in times:
+		worst = maxf(worst, x)
+	print("PROBE react: warrior turns on the biter after %s s (re-plan interval %.1f s) -> %s" % [str(times),
+		Config.HERO_PLAN_INTERVAL, "PASS" if worst < 0.3 else "FAIL"])
+	m.get_tree().quit()
+
+
+## --probe-names: names come from data/hero_portraits.json, unused first, each with its face.
+func _run_names_probe() -> void:
+	var g := _instant_guild()
+	var names: Array[String] = []
+	var faces := 0
+	for i in 12:
+		var h := m.kingdom.spawn_hero("warrior", g)
+		h.process_mode = Node.PROCESS_MODE_DISABLED
+		names.append(h.hero_name)
+		if h.portrait_path() != "":
+			faces += 1
+	var first := names.slice(0, 10)
+	var unique := {}
+	for n in first:
+		unique[n] = true
+	var godric := HeroNames.portrait_path("warrior", "Godric")
+	var mon := m.kingdom.spawn_hero("mage", g)
+	print("PROBE names: %s | first 10 unique=%d/10, faces %d/12, Godric -> %s, mage %s -> %s -> %s" % [
+		", ".join(names), unique.size(), faces, godric.get_file(), mon.hero_name, mon.portrait_path().get_file(),
+		"PASS" if unique.size() == 10 and faces == 12 and godric.ends_with("warrior_01.png") else "FAIL"])
+	m.get_tree().quit()

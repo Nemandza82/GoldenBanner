@@ -135,8 +135,14 @@ static func _art_levels() -> Dictionary:
 
 ## True when kind `k` has its own art (one look or per level), i.e. no placeholder.
 static func has_art(k: String) -> bool:
-	return ResourceLoader.exists(ART_DIR + k + ".png") or ResourceLoader.exists(ART_DIR + k + "_l1.png") \
-			or art_key(k, 1) != Config.art_kind(k)
+	# (Only files: asking art_key here recursed forever for a kind without art: art_key ->
+	# Config.art_kind -> has_art.)
+	if ResourceLoader.exists(ART_DIR + k + ".png"):
+		return true
+	for l in range(1, 5):
+		if ResourceLoader.exists(ART_DIR + "%s_l%d.png" % [k, l]):
+			return true
+	return false
 
 
 ## Sprite texture of kind `k` at level `lvl` (or of an art key).
@@ -247,13 +253,6 @@ static func sprite_offset(tex: Texture2D) -> Vector2:
 	var size := tex.get_size()
 	var anchor := _vec(meta(kind_of(tex)).get("anchor"), Vector2(size.x / 2.0, size.y - size.x * 0.25))
 	return size / 2.0 - anchor
-
-
-## World rect the sprite of a `k` building standing at `pos` covers.
-static func sprite_rect(k: String, pos: Vector2, lvl: int = 1) -> Rect2:
-	var tex := texture_for(k, lvl)
-	var size := tex.get_size()
-	return Rect2(pos + sprite_offset(tex) - size / 2.0, size)
 
 
 # --- Placement spacing: the drawn silhouette ------------------------------------------------
@@ -423,16 +422,6 @@ func _block_nav(solid: bool) -> void:
 
 static func label_for(k: String) -> String:
 	return Config.DEN["name"] if k == "lair" else Config.BUILDINGS[k]["name"]
-
-
-## "bandits and cave trolls" for a lair's spawn list.
-func spawns_text() -> String:
-	var names: Array[String] = []
-	for e: String in stats.get("enemies", [stats.get("enemy", "wolf")]):
-		var n := Config.plural(e).to_lower()
-		if not names.has(n):
-			names.append(n)
-	return " and ".join(names)
 
 
 func is_den() -> bool:
@@ -797,9 +786,8 @@ func describe() -> String:
 		return ("[color=#b3d9ff]Sleeping.[/color] Its monsters stay at home and heroes leave it alone. A bounty sends "
 			+ "heroes in, and the first blow wakes it.\n") + Config.bounty_line(bounty)
 	if is_den():
-		var next := WaveTable.describe(Game.kingdom.burst_group(self)) if is_instance_valid(Game.kingdom) else "nothing"
-		return "Lair level %s.\nNext wave from here: %s\nWhen destroyed: these burst out now.\nKill reward (to the hero): %dg\n%s" % [
-			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], next, gold_reward, Config.bounty_line(bounty)]
+		return "Lair level %s.\nKill reward (to the hero): %dg\n%s" % [
+			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], gold_reward, Config.bounty_line(bounty)]
 	if constructing:
 		return "Construction: %d%%%s
 Workers build it; more workers build faster." % [int(build_progress * 100.0), _work_note()]

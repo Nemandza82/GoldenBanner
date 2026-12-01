@@ -198,7 +198,7 @@ func _select(id: String) -> void:
 		var best := float(p.get("best_time", -1.0))
 		var parts: Array[String] = ["Conquered"]
 		if best >= 0.0:
-			parts.append("Best time %d:%02d" % [int(best) / 60, int(best) % 60])
+			parts.append("Best time %s" % Config.mmss(best))
 		parts.append("Wins: %d" % maxi(1, int(p.get("wins", 1))))
 		status = "  ·  ".join(PackedStringArray(parts))
 		status_col = Color(0.55, 0.9, 0.55)

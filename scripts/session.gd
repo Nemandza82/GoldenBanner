@@ -3,13 +3,11 @@ extends Node
 ## screens, read by main.gd) and the scene flow between the menus and the game.
 ##
 ## mode "campaign": a world map node (Campaign) whose map script is played with its own tuning.
-## mode "skirmish": a random map from `random_settings` (size, difficulty, seed, generator).
+## mode "skirmish": a random map from `random_settings` (size, difficulty, seed, zone template).
 ## mode "" (inactive): the game was started directly from the command line (tests); main.gd then
 ## uses its own --map/--seed/--skirmish arguments as before.
 ##
-## The random map generator plugs in through `random_settings`: today "generator" is "classic"
-## (a random campaign map script at the chosen size); a zone-based generator can read the same
-## dictionary (and add its own keys) later.
+## Random maps always come from the zone generator (ZoneGen; "template" "" = any of the size).
 
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 const WORLD_MAP := "res://scenes/world_map_screen.tscn"
@@ -31,8 +29,9 @@ var mode: String = ""
 var node_id: String = ""
 var map_id: String = ""
 ## Random map settings: {"size": "S".."XL", "difficulty": 0..4 (Difficulty.NAMES),
-## "seed": int (>= 0), "generator": "classic"}. Kept between games (the setup screen shows them).
-var random_settings: Dictionary = {"size": "M", "difficulty": Difficulty.NORMAL, "seed": -1, "generator": "classic"}
+## "seed": int (>= 0), "template": zone template id or ""}. Kept between games (the setup screen
+## shows them).
+var random_settings: Dictionary = {"size": "M", "difficulty": Difficulty.NORMAL, "seed": -1, "template": ""}
 ## A suspended match being resumed (SaveGame data), read and cleared by main.gd.
 var resume_data: Dictionary = {}
 ## Command-line args after "--" that only drive the menus (any other arg starts the game directly).
@@ -52,8 +51,6 @@ func _ready() -> void:
 			random_settings["size"] = a.trim_prefix("--size=").to_upper()
 		elif a.begins_with("--difficulty="):
 			random_settings["difficulty"] = Difficulty.parse(a.trim_prefix("--difficulty="))
-		elif a.begins_with("--generator="):
-			random_settings["generator"] = a.trim_prefix("--generator=")
 	# Test hook: --ui-profile-dir=<folder> keeps campaign profiles out of user://.
 	if ui_args.has("ui-profile-dir"):
 		Campaign.use_profile_dir(str(ui_args["ui-profile-dir"]))
@@ -148,13 +145,11 @@ func seed_for_start() -> int:
 	return int(random_settings.get("seed", -1)) if is_skirmish() else -1
 
 
-## Map size for this start: the random map size in skirmish, else Vector2.ZERO (map default).
-## Direct starts keep the old behavior (a seed-based skirmish size) unless --size was given.
-func map_size(seed_value: int, skirmish: bool) -> Vector2:
+## Map size for this start: the random map size in skirmish (direct starts: --size, default M),
+## else Vector2.ZERO (the map's own size).
+func map_size(_seed_value: int, skirmish: bool) -> Vector2:
 	if not skirmish:
 		return Vector2.ZERO
-	if not active() and not _has_arg("--size="):
-		return MapGen.skirmish_size(seed_value)
 	return SIZES.get(str(random_settings.get("size", "M")), SIZES["M"])
 
 

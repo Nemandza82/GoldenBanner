@@ -147,11 +147,6 @@ func hold(zone_id: String, on: bool = true) -> void:
 		held.erase(i)
 
 
-func state_of(zone_id: String) -> String:
-	var i := index_of(zone_id)
-	return STATE_NAMES[state[i]] if i >= 0 else ""
-
-
 ## Wakes zone i; `why` starts the message ("Heroes entered new lands."). A held zone wakes only
 ## when `forced` (wake_zone).
 func wake(i: int, why: String, forced: bool = false) -> void:

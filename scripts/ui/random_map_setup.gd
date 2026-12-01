@@ -11,7 +11,7 @@ var _diff_buttons: Array[Button] = []
 var _diff_blurb: Label
 var _size_info: Label
 var _seed_edit: LineEdit
-## Land: "classic" (old generator) or a zone template ("" = any of this size).
+## Land: a zone template ("" = any template of this size).
 var _land_row: HBoxContainer
 var _land_info: Label
 
@@ -21,9 +21,9 @@ func _ready() -> void:
 	UiScale.fit_control(self)
 	add_child(UiTheme.background(BG, 0.55))
 	_settings = Session.random_settings.duplicate()
-	# First visit: the zone generator ("Regions"); Classic stays one click away.
+	# Random maps always come from the zone generator; "template" "" = any of this size.
+	_settings.erase("generator")  # (older settings: "classic" is gone)
 	if not _settings.has("template"):
-		_settings["generator"] = "zones"
 		_settings["template"] = ""
 	if int(_settings.get("seed", -1)) < 0:
 		_settings["seed"] = Session.new_seed()
@@ -195,12 +195,11 @@ func _refresh() -> void:
 		_seed_edit.text = seed_text
 
 
-## Land buttons for this size: "Regions" (any zone template), each template, "Classic".
+## Land buttons for this size: "Regions" (any zone template) and each template.
 func _refresh_land(size_id: String) -> void:
 	for c in _land_row.get_children():
 		c.queue_free()
 	var ids := ZoneTemplate.for_size(size_id)
-	var gen := str(_settings.get("generator", "zones"))
 	var tid := str(_settings.get("template", ""))
 	if tid != "" and not ids.has(tid):
 		tid = ""
@@ -209,14 +208,12 @@ func _refresh_land(size_id: String) -> void:
 	for id in ids:
 		var tpl := ZoneTemplate.load_template(id)
 		opts.append(["zones", id, str(tpl.get("name", id)), str(tpl.get("description", ""))])
-	opts.append(["classic", "", "Classic", "The old open land: lairs around the castle, no regions."])
 	for o: Array in opts:
 		var b := _toggle(str(o[2]), Vector2(140, 40))
-		b.set_pressed_no_signal(gen == o[0] and (o[0] == "classic" or tid == o[1]))
+		b.set_pressed_no_signal(tid == o[1])
 		if b.button_pressed:
 			_land_info.text = str(o[3])
 		b.pressed.connect(func() -> void:
-			_settings["generator"] = o[0]
 			_settings["template"] = o[1]
 			_refresh())
 		_land_row.add_child(b)

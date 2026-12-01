@@ -14,6 +14,7 @@ static func info() -> Dictionary:
 			"outro": "The valley sleeps easy tonight. Word of your kingdom spreads."},
 		"objectives": [
 			{"id": "dens", "kind": "destroy_lairs", "tag": "wolf_den", "text": "Destroy the three wolf dens"},
+			{"id": "queen", "kind": "kill", "target": "wolf_queen", "text": "Slay the Wolf Queen", "hidden": true},
 		],
 		"events": [
 			{"id": "guild_hint", "when": {"time": {"at": 90}}, "if": {"missing_building": "guild_warrior"},
@@ -26,7 +27,12 @@ static func info() -> Dictionary:
 			{"id": "revenge", "when": {"lairs_destroyed": {"tag": "wolf_den", "count": 1}},
 				"do": [{"raid_now": {"from": "wolf_den", "size": 3, "warn": 10}},
 					{"say": "The other dens howl for revenge!", "style": "banner"}]},
-			# (Room for a finale "when 2 dens fall", e.g. a Pack Leader: not decided yet.)
+			# Finale: the last den falls and the Wolf Queen rises from its ruin (with its burst as her
+			# pack) and marches on the town; she must die to win.
+			{"id": "queen", "when": {"lairs_destroyed": {"tag": "wolf_den", "count": "all"}},
+				"do": [{"spawn": {"kind": "wolf_queen", "count": 1, "level": 1, "at": "last_ruin", "behavior": "raid", "now": true, "id": "wolf_queen"}},
+					{"objective": {"add": "queen"}},
+					{"say": "The Wolf Queen rises from the ruins of her last den!", "style": "banner"}]},
 		],
 		"description": ("Your first castle stands in a quiet valley, but wolves raid it from three dens "
 			+ "hidden in the wilds, and dire wolves lead their packs. Plant an Explore flag to send heroes scouting, then put a bounty on "
@@ -64,20 +70,3 @@ static func info() -> Dictionary:
 			{"icon": "res://assets/ui/portrait_dire_wolf.png", "caption": "NEW ENEMY", "text": "Dire wolves lead the packs", "about": ["dire_wolf"]},
 		],
 	}
-
-
-static func generate(kit: MapGen) -> void:
-	kit.keep_clear(Vector2.ZERO, kit.u(78)) # castle and build area
-	kit.place_dens([
-		{"kind": "wolf", "spawn_interval": 16.0, "max_alive": 3, "max_hp": 700.0},
-		{"kind": "wolf", "spawn_interval": 16.0, "max_alive": 3, "max_hp": 700.0},
-	], {"min_from_castle": kit.u(110), "first_spawn": 12.0})
-
-	kit.random_roads([2, 3])
-	kit.random_patches([3, 5])
-	kit.random_forests([3, 5], [kit.u(22), kit.u(42)])
-	kit.scatter_obstacles("pond", [0, 2])
-	kit.scatter_obstacles("ruins", [0, 1])
-	kit.scatter_clusters("rock", [2, 3], [3, 5])
-	kit.scatter("bush", 40)
-	kit.scatter("flowers", 45)

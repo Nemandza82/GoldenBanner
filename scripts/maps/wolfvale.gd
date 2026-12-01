@@ -9,7 +9,7 @@ static func info() -> Dictionary:
 	return {
 		"name": "Wolfvale",
 		# --- Quests ---
-		"story": {"intro": "The Wolf King rules this valley. His den is far, and nobody knows where.",
+		"story": {"intro": "Word of his queen's death in the green valley has reached the Wolf King. He gathers his packs for revenge. His den is far, and nobody knows where.",
 			"outro": "The Wolf King is dead. The valley is free of his howl."},
 		"objectives": [
 			{"id": "king", "kind": "kill", "target": "wolf_king", "text": "Slay the Wolf King"},
@@ -77,44 +77,3 @@ static func info() -> Dictionary:
 		],
 		"themes": ["autumn", "winter", "summer"],
 	}
-
-
-static func generate(kit: MapGen) -> void:
-	kit.keep_clear(Vector2.ZERO, kit.u(86))
-	# The first entry takes the farthest spot and becomes the Wolf King's den; the second (an
-	# elite dire den) the next farthest.
-	var dens := kit.place_dens([
-		{"kind": "wolf", "spawn_interval": 28.0, "max_alive": 1, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Dire Den", "lair_level": 2, "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 33.0,
-			"max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "name": "Howling Den", "enemies": ["wolf", "dire_wolf"], "spawn_interval": 30.0,
-			"max_alive": 1, "min_level": 1, "max_level": 2},
-		{"kind": "wolf", "name": "Sacred Grove", "lair": "sacred_grove", "spawn_interval": 36.0,
-			"max_alive": 1, "min_level": 1, "max_level": 2},
-		{"kind": "swamp", "name": "Drowned Fen", "lair": "swamp_lair", "enemies": ["drowner", "giant_leech", "toad", "giant_leech"],
-			"spawn_interval": 36.0, "max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "spawn_interval": 30.0, "max_alive": 1, "min_level": 1, "max_level": 1},
-	], {"min_from_castle": kit.u(115), "min_from_dens": kit.u(85), "first_spawn": 10.0, "path_width": kit.u(22)})
-	kit.farthest_to_first(2)
-
-	kit.random_roads([2, 4])
-	kit.random_patches([5, 8])
-	# Dense forests: a wood on each side of every path in, then woods across the valley.
-	for p in dens:
-		var home := -p.normalized() if p != Vector2.ZERO else Vector2.LEFT # toward the castle
-		for s: float in [-1.0, 1.0]:
-			kit.forest(p + home.rotated(s * kit.rng.randf_range(0.9, 1.6)) * kit.u(50), kit.u(34), 28)
-	# Swamp lowlands: mud and pools around the swamp lairs.
-	for d: Dictionary in kit.layout.dens:
-		if str(d.get("lair", "")) == "swamp_lair":
-			var p: Vector2 = d["pos"]
-			var away := p.normalized() if p != Vector2.ZERO else Vector2.RIGHT
-			kit.patch(p + away * kit.u(20), Vector2(kit.u(90), kit.u(70)), "mud")
-			for i in 3:
-				kit.add("pond", p + away.rotated(kit.rng.randf_range(-1.6, 1.6)) * kit.u(kit.rng.randf_range(40, 60)))
-	kit.random_forests([9, 12], [kit.u(26), kit.u(52)])
-	kit.scatter_obstacles("pond", [1, 2])
-	kit.scatter_obstacles("ruins", [0, 2])
-	kit.scatter_clusters("rock", [3, 5], [3, 6])
-	kit.scatter("bush", 85)
-	kit.scatter("flowers", 35)

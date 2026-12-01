@@ -203,12 +203,6 @@ static func random_info(template: Dictionary) -> Dictionary:
 		"starting_gold": 600,
 		"max_castle_level": 3,
 		"grace_period": 150.0,
-		"den_growth_interval": 220.0,
-		"den_growth_cap": 1,
-		# The standard wave layer (user rule, like the campaign maps): a wave every 2 minutes from
-		# minute 2. Wave timing is never a balance knob; random maps balance by strength/economy.
-		"raids": {"first": 120.0, "interval": 120.0, "min": 4, "growth": 1, "level": 1, "level_growth": 0.3,
-			"pack": ["wolf", "wolf", "bandit"], "size_cap": 9},
 		"buildings": Config.BUILD_ORDER.duplicate(),
 		"new": [],
 	}
@@ -342,20 +336,7 @@ func _finish(t0: int) -> void:
 		var b: String = TERRAIN_BIOME.get(str(z.get("biome", "")), "")
 		if b != "":
 			cover[b] = float(cover.get(b, 0.0)) + float(z.get("area", 0.0))
-	# Raids come from the shallow lairs (tier 1, the ones awake from the start).
-	var pack: Array = []
-	for d in layout.dens:
-		if int(d.get("tier", 1)) <= 1:
-			var lair: Dictionary = Config.LAIRS.get(str(d.get("lair", "lair")), {})
-			var en: Array = d.get("enemies", lair.get("enemies", ["wolf"]))
-			if str(d.get("lair", "lair")) == "lair" and not d.has("enemies"):
-				en = [str(d.get("kind", "wolf"))]
-			for e: String in en:
-				if Config.ENEMIES.has(e):
-					pack.append(e)
 	var zinfo := {}
-	if not pack.is_empty():
-		zinfo["raid_pack"] = pack
 	if not wave_table.is_empty():
 		zinfo["waves"] = wave_table
 	if not zinfo.is_empty():
@@ -1259,11 +1240,6 @@ func _gate_gap(p: Vector2, pair: Vector2i = Vector2i(-1, -1)) -> float:
 		if gap < WALL_R[1] * 1.3:
 			best = minf(best, gap)
 	return best
-
-
-## True if a point within `reach` touches a gate corridor.
-func _in_gate(p: Vector2, reach: float) -> bool:
-	return _gate_gap(p) < reach
 
 
 ## Router over the grid: zone border cells are solid except inside the gate corridors, so every

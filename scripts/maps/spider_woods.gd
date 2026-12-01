@@ -76,34 +76,3 @@ static func info() -> Dictionary:
 		],
 		"themes": ["spring", "summer", "autumn"], # a green or golden forest, never snowy
 	}
-
-
-static func generate(kit: MapGen) -> void:
-	kit.keep_clear(Vector2.ZERO, kit.u(80))
-	# Main family: the sacred groves (the first, elite one guards the farthest corner).
-	# Secondary: a bandit cave and a dire wolf den.
-	var dens := kit.place_dens([
-		{"kind": "wolf", "name": "Elder Grove", "lair": "sacred_grove", "lair_level": 2, "spawn_interval": 44.0,
-			"max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "lair": "sacred_grove", "spawn_interval": 40.0, "max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "lair": "sacred_grove", "spawn_interval": 40.0, "max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "bandit", "name": "Bandit Cave", "lair": "cave", "enemies": ["bandit", "bandit_archer", "bandit"], "spawn_interval": 32.0,
-			"max_alive": 1, "min_level": 1, "max_level": 1},
-		{"kind": "wolf", "name": "Dire Den", "enemies": ["wolf", "wolf", "dire_wolf"], "spawn_interval": 25.0, "max_alive": 1,
-			"min_level": 1, "max_level": 2},
-	], {"min_from_castle": kit.u(130), "min_from_dens": kit.u(85), "first_spawn": 10.0, "path_width": kit.u(20)})
-	kit.farthest_to_first(1)
-
-	kit.random_roads([2, 3])
-	kit.random_patches([2, 4])
-	# Every lair sits deep in the trees: a wood on each side of the path in.
-	for p in dens:
-		var home := -p.normalized() if p != Vector2.ZERO else Vector2.LEFT # toward the castle
-		for s: float in [-1.0, 1.0]:
-			kit.forest(p + home.rotated(s * kit.rng.randf_range(0.9, 1.6)) * kit.u(50), kit.u(34), 28)
-	kit.random_forests([9, 12], [kit.u(28), kit.u(52)]) # woods everywhere
-	kit.scatter_obstacles("pond", [0, 2])
-	kit.scatter_obstacles("ruins", [0, 1])
-	kit.scatter_clusters("rock", [1, 2], [3, 4])
-	kit.scatter("bush", 90)
-	kit.scatter("flowers", 30)

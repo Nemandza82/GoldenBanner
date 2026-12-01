@@ -12,10 +12,11 @@ signal restart_pressed
 signal next_pressed
 signal mode_pressed
 
-const FONT := preload("res://assets/fonts/Alegreya.ttf")
-const GOLD := Color(0.9, 0.78, 0.55)
-const TEXT := Color(0.86, 0.84, 0.8)
-const BORDER := Color(0.42, 0.33, 0.2)
+# The one palette and font (UiTheme); the in-game theme is UiTheme.make_hud().
+const FONT := UiTheme.FONT
+const GOLD := UiTheme.GOLD
+const TEXT := UiTheme.TEXT
+const BORDER := UiTheme.BORDER
 const DEFAULT_HINT := "WASD to move the camera  ·  Click buildings, heroes, wolves or flags for actions"
 const TOAST_TIME := 3.5
 const MAX_TOASTS := 3
@@ -84,48 +85,7 @@ static func make_label(text: String, size: int = 17, color: Color = TEXT) -> Lab
 
 
 func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font = FONT
-	t.default_font_size = 17
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.07, 0.065, 0.06, 0.92)
-	bg.border_color = BORDER
-	bg.set_border_width_all(2)
-	bg.set_corner_radius_all(4)
-	bg.set_content_margin_all(10)
-	bg.shadow_color = Color(0, 0, 0, 0.5)
-	bg.shadow_size = 4
-	t.set_stylebox("panel", "PanelContainer", bg)
-	var btn := StyleBoxFlat.new()
-	btn.bg_color = Color(0.13, 0.11, 0.09)
-	btn.border_color = BORDER
-	btn.set_border_width_all(2)
-	btn.set_corner_radius_all(3)
-	btn.set_content_margin_all(7)
-	var hover := btn.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.22, 0.17, 0.11)
-	hover.border_color = GOLD
-	var pressed := btn.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.3, 0.22, 0.12)
-	pressed.border_color = GOLD
-	var disabled := btn.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.09, 0.085, 0.08)
-	disabled.border_color = Color(0.25, 0.22, 0.18)
-	t.set_stylebox("normal", "Button", btn)
-	t.set_stylebox("hover", "Button", hover)
-	t.set_stylebox("pressed", "Button", pressed)
-	t.set_stylebox("disabled", "Button", disabled)
-	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	t.set_color("font_color", "Button", GOLD)
-	t.set_color("font_hover_color", "Button", Color(1, 0.9, 0.65))
-	t.set_color("font_pressed_color", "Button", Color(1, 0.9, 0.65))
-	t.set_color("font_disabled_color", "Button", Color(0.5, 0.46, 0.4))
-	# Greyed icons on unavailable (e.g. castle-locked) buttons.
-	t.set_color("icon_disabled_color", "Button", Color(0.35, 0.35, 0.35, 0.8))
-	t.set_color("font_color", "Label", TEXT)
-	t.set_color("font_outline_color", "Label", Color.BLACK)
-	t.set_constant("outline_size", "Label", 4)
-	return t
+	return UiTheme.make_hud()
 
 
 func _icon(path: String, h: float) -> TextureRect:
@@ -399,8 +359,8 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 	overlay.visible = true
 	_grace.text = ""
 	var st := Game.stats
-	text += "\n\nTime %d:%02d   ·   Monsters slain %d   ·   Heroes recruited %d, lost %d   ·   Gold earned %d" % [
-		int(Game.elapsed) / 60, int(Game.elapsed) % 60, int(st.get("monsters_killed", 0)),
+	text += "\n\nTime %s   ·   Monsters slain %d   ·   Heroes recruited %d, lost %d   ·   Gold earned %d" % [
+		Config.mmss(Game.elapsed), int(st.get("monsters_killed", 0)),
 		int(st.get("recruited", 0)), int(st.get("hero_deaths", 0)),
 		int(st.get("income", 0)) + int(st.get("taxes", 0))]
 	_overlay_title.text = "VICTORY!" if won else "DEFEAT"
@@ -413,8 +373,8 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 		var shown := Campaign.sort_fallen(fallen)
 		var more := maxi(0, shown.size() - Config.CHRONICLE_RESULT_SHOW)
 		for f: Dictionary in shown.slice(0, Config.CHRONICLE_RESULT_SHOW):
-			text += "\n%s the %s, level %d, %d kills (fell at %d:%02d)" % [
-				f["name"], f["class"], int(f["level"]), int(f["kills"]), int(f["time"]) / 60, int(f["time"]) % 60]
+			text += "\n%s the %s, level %d, %d kills (fell at %s)" % [
+				f["name"], f["class"], int(f["level"]), int(f["kills"]), Config.mmss(float(f["time"]))]
 		if more > 0:
 			text += "\n...and %d more" % more
 	_overlay_text.text = text
@@ -512,12 +472,12 @@ func _raid_clock() -> String:
 	var left := k.seconds_to_raid()
 	if left == INF:
 		return ""
-	var clock := "%d:%02d" % [int(left) / 60, int(left) % 60]
-	if k._arrival_at > Game.elapsed:
+	var clock := Config.mmss(left)
+	if k.raid_arriving():
 		return "Raid reaches the town in %s" % clock
 	if k.raid_active():
 		return "RAID!  ·  next in %s" % clock
-	if k._raids_sent == 0:
+	if k.waves_sent() == 0:
 		return "Peace: %s  ·  Build your kingdom!" % clock
 	return "Next raid in %s" % clock
 

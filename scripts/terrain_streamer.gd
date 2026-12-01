@@ -65,13 +65,6 @@ func spec_count() -> int:
 	return _tex.size()
 
 
-func loaded_count() -> int:
-	var n := 0
-	for k: Vector2i in _loaded:
-		n += (_loaded[k] as Array).size()
-	return n
-
-
 func _process(delta: float) -> void:
 	_timer -= delta
 	if _timer <= 0.0:

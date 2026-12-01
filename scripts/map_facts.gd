@@ -288,7 +288,7 @@ static func mechanics_of(map_id: String) -> Array[String]:
 		out.append("second_guild")
 	if bool(f["guild_lv4"]):
 		out.append("guild_lv4")
-	if not (info.get("raids", {}) as Dictionary).is_empty() or not (info.get("waves", {}) as Dictionary).is_empty():
+	if not (info.get("waves", {}) as Dictionary).is_empty():
 		out.append("raids")
 	if str(f["size_name"]) in ["M", "L", "XL"]:
 		out.append("map_" + str(f["size_name"]))

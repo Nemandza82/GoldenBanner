@@ -159,10 +159,10 @@ def waves_section() -> str:
 </section>"""
 
 
-def decisions_section() -> str:
+def decisions_section() -> tuple:
     path = G.HERE / "decisions_sr.json"
     if not path.exists():
-        return ""
+        return "", ""
     d = json.loads(path.read_text(encoding="utf-8"))
     rows = []
     for i, o in enumerate(d.get("open", []), 1):
@@ -178,6 +178,9 @@ def decisions_section() -> str:
   <h2>Otvorene odluke</h2>
   <div class="panel"><div class="tbl"><table class="lv dec"><thead><tr><th>#</th><th>Tema</th><th>Preporuka</th><th>Status</th></tr></thead>
   <tbody>{''.join(rows)}</tbody></table></div></div>
+</section>""", f"""
+<section id="odluceno" class="sec">
+  <h2>Odlučeno</h2>
   {done}
 </section>"""
 
@@ -201,17 +204,18 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
 </style>
 <nav class="top"><div class="nav-in">
   <span class="brand">Golden Banner · predlozi</span>
-  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a>
+  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
 </div></nav>
 <div class="wrap">
 <header>
   <h1>Golden Banner · <span>predlozi za review</span></h1>
   <div class="meta">Ažurirano {today.day}. {today.month}. {today.year}. Ništa ovde <b>nije u igri</b>. Trenutni brojevi se čitaju iz koda (<code>tools/guide/build_proposals.py</code>), predlozi su u <code>tools/guide/proposals_sr.json</code>. Ono što se odobri ulazi u igru i u vodič.</div>
 </header>
-{decisions_section()}
+{decisions_section()[0]}
 {waves_section()}
 {speed_section()}
 {bosses}
+{decisions_section()[1]}
 </div>
 """
 

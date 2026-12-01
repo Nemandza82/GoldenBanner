@@ -4,7 +4,7 @@ extends Node
 signal gold_changed(gold: int)
 signal message(text: String)
 
-const NAV_CELL := 16
+const NAV_CELL := Config.NAV_CELL
 const PROGRESS_PATH := "user://progress.cfg"
 
 var gold: int = Config.STARTING_GOLD
@@ -14,7 +14,6 @@ var map_info: Dictionary = {}
 ## Survive scene reloads (this is an autoload): campaign position and the seed for the next
 ## start (-1 = random).
 var campaign_index: int = 0
-var next_seed: int = -1
 ## Skirmish: a random map with everything unlocked (not part of the campaign).
 var skirmish: bool = false
 ## Campaign progress, saved in PROGRESS_PATH: how many maps are unlocked, which are completed.
@@ -195,10 +194,6 @@ func unblock_diamond(center: Vector2, half: Vector2) -> void:
 	_set_diamond(center, half, false)
 
 
-func block_circle(center: Vector2, r: float) -> void:
-	_set_diamond(center, Vector2(r, r * 0.6), true)
-
-
 func is_area_free(center: Vector2, half: Vector2) -> bool:
 	if not world_rect.grow(-40.0).has_point(center):
 		return false
@@ -242,3 +237,24 @@ func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	if path.size() > 0 and is_open(cell_of(to)):
 		path[path.size() - 1] = to
 	return path
+
+
+## The fog frontier on a `step` grid inside `r`: walkable, unexplored points next to explored
+## walkable land (where scouting continues). One scan for the Ranger's scouting
+## (Kingdom.scout_spot) and the bot's explore flags (DevBot).
+func frontier_points(r: Rect2, step: float = 128.0) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var y := r.position.y
+	while y < r.end.y:
+		var x := r.position.x
+		while x < r.end.x:
+			var p := Vector2(x, y)
+			x += step
+			if fog.is_explored(p) or not is_open(cell_of(p)):
+				continue
+			for o: Vector2 in [Vector2(step, 0), Vector2(-step, 0), Vector2(0, step), Vector2(0, -step)]:
+				if fog.is_explored(p + o) and is_open(cell_of(p + o)):
+					out.append(p)
+					break
+		y += step
+	return out

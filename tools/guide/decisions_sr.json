@@ -39,9 +39,28 @@
    "topic": "Random mape: kad se po tajmeru probude duboke zone (tier 2), snaga talasa naglo skoči (M 48→124, XL 99→215 oko 15. talasa)",
    "recommendation": "Duboki brlogovi ulaze u talase sa nivoom „dno zone“ umesto rasta po talasu.",
    "status": "Čeka odluku."
+  },
+  {
+   "topic": "Zmaj na random mapama: dobija nivo kao svaki boss (S Lv2–9 … XL Lv18–30), pa na S mapi može da ima par stotina HP. Config dragon_lair boss_level 28 se nigde ne koristi (mrtav podatak).",
+   "options": [
+    "(a) zmaj uvek oko 2× viši nivo od ostalih bossova",
+    "(b) zmaj samo na L/XL mapama",
+    "(c) ostaviti"
+   ],
+   "recommendation": "(b), a mrtav podatak 28 ukloniti ili iskoristiti.",
+   "status": "Čeka odluku."
   }
  ],
  "decided": [
+  {
+   "date": "2026-12-01",
+   "items": [
+    "Panel brloga ne prikazuje sledeći talas.",
+    "Installer: tools/build_installer.ps1, verzija 0.1.0 napravljena.",
+    "Opcija Classic za random mape izbačena; random mapa uvek ide preko generatora zona; stari generator obrisan.",
+    "Wolf Queen pojačana: HP 1100, šteta 16."
+   ]
+  },
   {
    "date": "2026-11-30",
    "items": [

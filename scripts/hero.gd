@@ -33,7 +33,7 @@ var abilities: Dictionary = {}
 ## Personality, rolled per hero from the class ranges in Config.HEROES.
 var greed: float = 1.0
 ## Flees below this HP fraction.
-var retreat_at: float = 0.3
+var retreat_at: float = Config.HERO_RETREAT_FRACTION
 ## Goes back out after resting at this HP fraction.
 var rest_until: float = 1.0
 ## The reward this hero is going for (other heroes count pursuers); may be freed.
@@ -84,7 +84,6 @@ var _gather_t: Entity = null
 var _gather_rally: Vector2 = Vector2.INF
 var _gather_since: float = -1.0
 var _gather_free: bool = false
-var healed_at: Dictionary = {}
 ## Recent heals given: [time, amount, hero instance id] (shared payouts).
 var heal_log: Array = []
 ## Priestess: when her Martyr / Resurrection can save a hero again. Mage: casts so far (meteor).
@@ -699,7 +698,6 @@ func _heal(h: Hero) -> void:
 				o.hp = minf(o.max_hp, o.hp + amount * Config.PRAYER_SHARE)
 	if features.has("mend"):
 		hp = minf(max_hp, hp + amount * Config.MEND_SELF)
-	healed_at[h.get_instance_id()] = Game.elapsed
 	heal_log.append([Game.elapsed, amount, h.get_instance_id()])
 	if heal_log.size() > 40:
 		heal_log.pop_front()
@@ -1144,8 +1142,19 @@ func _pursuers(e: Entity) -> int:
 ## Score of a reward target the way _find_bounty weighs it (for comparing with loot).
 func _bounty_score(e: Entity) -> float:
 	var dist := global_position.distance_to(e.global_position)
-	var bias: float = def["explore"] if e is ExploreFlag else greed
-	return e.bounty * bias / (dist + Config.BOUNTY_DISTANCE_BIAS)
+	var reward := maxi(e.bounty, int(e.get_meta("lair_bounty", 0)))
+	return reward * _bounty_bias(e) / (dist + Config.BOUNTY_DISTANCE_BIAS)
+
+
+## How much this hero wants a reward of `e`'s kind: explore flags by "explore", caravan guard
+## duty (knights love it) and everything else by greed. One rule for _find_bounty and
+## _bounty_score.
+func _bounty_bias(e: Entity) -> float:
+	if e is ExploreFlag:
+		return float(def["explore"])
+	if e is Caravan:
+		return greed * (1.6 if def.get("defender", false) else 1.0)
+	return greed
 
 
 ## Veteran pride: the smallest reward this hero still cares about (0 below veteran levels).
@@ -1180,10 +1189,7 @@ func _find_bounty() -> Entity:
 				continue
 			if maxi(e.bounty, int(e.get_meta("lair_bounty", 0))) < min_bounty():
 				continue  # veteran pride: too small to bother
-			var bias: float = def["explore"] if group == "flags" else greed
-			if group == "caravans":
-				# Guard duty: knights love it, the greedy only for good money.
-				bias = greed * (1.6 if def.get("defender", false) else 1.0)
+			var bias := _bounty_bias(e)
 			var dist := global_position.distance_to(e.global_position)
 			var factor := hurt
 			if e is Monster and e.hp < hp * 0.5:

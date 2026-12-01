@@ -428,9 +428,6 @@
   ],
   "effect": "Gradnja postaje odluka (šta stigne da se podigne pre prvog talasa na 2:00), radnici postaju važni, a regrutovanje više ne deluje sporo u odnosu na gradnju."
  },
- "waves_in_progress": [
-  "green_valley"
- ],
  "wave_notes": {
   "troll_bridge": "Pravilo karavana: red tabele je ODIGRANI talas. Termin koji je pauziran zbog karavana ne troši red."
  },

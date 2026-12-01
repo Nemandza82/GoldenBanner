@@ -41,6 +41,24 @@ Izvorni AI sheetovi i slike iz `art/**/*.png` nisu u git-u (`.gitignore`). Gotov
 pa je čuvaj zasebno (npr. Google Drive). Na novom računaru kopiraj je nazad u `art/` pre
 ponovnog exporta.
 
+## Instalacija / build
+Windows instaler (export + Inno Setup) jednom komandom iz foldera projekta:
+
+```
+powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1
+```
+
+Rezultat: `build/windows/GoldenBanner.exe` (jedan fajl, PCK je ugrađen) i
+`build/installer/GoldenBanner-Setup-<verzija>.exe`. Verzija se čita iz `project.godot`
+(`config/version`), inače 0.1.0; može i `-Version 0.2.0`. `-SkipInstaller` pravi samo exe.
+
+Potrebno jednom: Godot 4.7.2 export templates u `%APPDATA%\Godot\export_templates\4.7.2.stable\`
+(zvanični `Godot_v4.7.2-stable_export_templates.tpz` sa GitHub release-a, raspakovan) i
+Inno Setup 6 (`winget install JRSoftware.InnoSetup`). Preset je u `export_presets.cfg`
+("Windows Desktop"). Instaler je po korisniku (bez admina) u `%LOCALAPPDATA%\Programs\Golden Banner`,
+sa prečicama na desktopu i u Start meniju i deinstalerom. Sejvovi i napredak idu u
+`%APPDATA%\Godot\app_userdata\Golden Banner\`, ne pored exe-a.
+
 ## Dokumentacija
 - [docs/PLAN.md](docs/PLAN.md): odluke, stanje i sledeći koraci
 - [docs/ART-STANDARD.md](docs/ART-STANDARD.md): art standard i pipeline

@@ -277,10 +277,10 @@ def chip(text: str, cls: str) -> str:
 
 TIER_CHIP = {"weak": ("slab", "c-weak"), "medium": ("srednji", "c-med"), "strong": ("jak", "c-strong"),
              "elite": ("boss", "c-boss")}
-ROLE_SHORT = {"tank": "tenk", "ranged": "strelac", "rogue": "lopov", "healer": "podrška"}
+ROLE_SHORT = {"tank": "tenk", "ranged": "strelac", "rogue": "lopov", "healer": "iscelitelj", "support": "podrška"}
 HERO_TIER = {"basic": "osnovni", "medium": "srednji", "strong": "jak"}
 ROLE = {"tank": "tenk: ide prvi, privlači udarce", "ranged": "napada iz daljine, čeka tenka",
-        "rogue": "brz i pohlepan, beži kad je gužva", "healer": "podrška i lečenje"}
+        "rogue": "brz i pohlepan, beži kad je gužva", "healer": "podrška i lečenje", "support": "podrška: ide sa družinom i pomaže joj"}
 
 
 def creep_tier(kind: str) -> str:
@@ -408,6 +408,97 @@ def hero_traits(cls: str, h: dict) -> list[str]:
     return t
 
 
+# --- Hero stats by level (exactly Hero._level_up / refresh_combat_stats / _expertise) ----------
+
+# Feature keys the level simulation applies; other keys change fights in other ways (described in
+# the feature text) and don't move these numbers.
+SIM_KEYS = {"attack_speed", "damage_mult", "hp_mult", "armor", "dodge"}
+
+
+def hero_levels(cls: str, greedy: bool) -> list[dict]:
+    """Per level 1..HERO_MAX_LEVEL: HP, damage per hit (with expertise), seconds per hit, armor,
+    dodge (against every attack), DPS, total XP, what the level brought. No gear, no guild
+    abilities, no buffs. `greedy` picks the training branch (greed >= 1.3: damage, else HP)."""
+    h = HEROES[cls]
+    feats = C["HERO_FEATURES"].get(cls, {})
+    hp, dmg, cd = float(h["max_hp"]), float(h["damage"]), float(h["attack_cooldown"])
+    have: dict = {}
+    out = []
+    for lvl in range(1, int(C["HERO_MAX_LEVEL"]) + 1):
+        news = []
+        if lvl > 1:
+            epic = lvl >= int(C["EPIC_FROM_LEVEL"])
+            hp += float(h["hp_per_level"]) * (float(C["EPIC_HP_MULT"]) if epic else 1.0)
+            dmg += float(h["damage"]) * float(C["EPIC_DAMAGE_GROWTH"]) if epic else 1.0
+            if lvl in C["STAT_BOOST_LEVELS"]:
+                if greedy:
+                    dmg *= 1.0 + float(C["STAT_BOOST"])
+                    news.append(f"trening +{pct(C['STAT_BOOST'])} štete")
+                else:
+                    hp *= 1.0 + float(C["STAT_BOOST"])
+                    news.append(f"trening +{pct(C['STAT_BOOST'])} HP")
+            if lvl in feats:
+                f = feats[lvl]
+                have[f["id"]] = f
+                news.append(f["name"])
+                if f["id"] == "extra_attack":
+                    cd /= float(C["WARRIOR_EXTRA_ATTACK"])
+                elif f["id"] == "double_shot":
+                    cd /= float(C["EXTRA_ATTACK_SPEED"])
+                cd /= float(f.get("attack_speed", 1.0))
+                dmg *= float(f.get("damage_mult", 1.0))
+                hp *= float(f.get("hp_mult", 1.0))
+        ex = C["EXPERTISE"][0]
+        for e in C["EXPERTISE"]:
+            if lvl >= int(e[0]):
+                ex = e
+        if lvl > 1 and any(int(e[0]) == lvl for e in C["EXPERTISE"]):
+            news.append(f"iskustvo +{pct(ex[1])} štete")
+        armor = sum(float(f.get("armor", 0)) for f in have.values()) + float(C["ARMOR_PER_EPIC_LEVEL"]) * max(0, lvl - int(C["EPIC_FROM_LEVEL"]) + 1)
+        dodge = float(ex[2]) + sum(float(f.get("dodge", 0)) for f in have.values())
+        if "elusive" in have:
+            dodge += float(C["ELUSIVE_DODGE"])
+        if "unbreakable" in have:
+            dodge += float(C["UNBREAKABLE_CHANCE"])
+        hit = dmg * (1.0 + float(ex[1]))
+        xp = 0 if lvl == 1 else int(C["XP_TO_LEVEL"][lvl - 2])
+        out.append({"lvl": lvl, "xp": xp, "hp": hp, "hit": hit, "cd": cd, "dps": hit / cd, "armor": armor, "dodge": dodge,
+                    "news": news, "epic": lvl >= int(C["EPIC_FROM_LEVEL"])})
+    return out
+
+
+def _levels_table(rows: list[dict], only: list[int] | None = None) -> str:
+    body = ""
+    for r in rows:
+        if only and r["lvl"] not in only:
+            continue
+        body += (f"<tr{' class=epic' if r['epic'] else ''}><td>Lv{r['lvl']}</td><td class='num'>{num(r['xp'])}</td>"
+                 f"<td class='num'>{num(round(r['hp']))}</td><td class='num'>{num(round(r['hit'], 1))}</td>"
+                 f"<td class='num'>{num(round(r['cd'], 2))} s</td><td class='num'>{num(round(r['dps'], 1))}</td>"
+                 f"<td class='num'>{num(round(r['armor'], 1))}</td><td class='num'>{pct(round(r['dodge'], 3))}</td>"
+                 f"<td class='small'>{E(', '.join(r['news']))}</td></tr>")
+    return ("<div class='tbl'><table class='lv lvl'><thead><tr><th>Nivo</th><th>XP</th><th>HP</th><th>Šteta</th><th>Udarac</th>"
+            f"<th>DPS</th><th>Oklop</th><th>Izbeg.</th><th>Novo</th></tr></thead><tbody>{body}</tbody></table></div>")
+
+
+def hero_levels_block(cls: str) -> str:
+    gr = HEROES[cls].get("greed_range", [0, 0])
+    thr = 1.3  # Hero._level_up: greed >= 1.3 trains damage, else HP
+    variants = []
+    if min(gr) < thr:
+        variants.append((False, "hrabar (trening u HP)"))
+    if max(gr) >= thr:
+        variants.append((True, "pohlepan (trening u štetu)"))
+    key = [1, 5, 10, 15, 20]
+    first = hero_levels(cls, variants[0][0])
+    full = "".join(f"<p class='small'><b>{E(lbl)}</b></p>{_levels_table(hero_levels(cls, g))}" for g, lbl in variants)
+    mixed = f" Pohlepa {num(gr[0])}–{num(gr[1])}: zavisi od heroja, prikazane su obe varijante." if len(variants) > 1 else ""
+    return (f"<details class='lvls'><summary>Statovi po nivoima</summary>"
+            f"<p class='muted small'>Bez opreme i bez sposobnosti gilde: oprema dodaje štetu i HP preko ovoga (<a href='#oprema'>tabela opreme</a>). "
+            f"Šteta uključuje iskustvo; izbegavanje važi za sve udarce (Camouflage i Slippery dodaju samo protiv izbliza / talasa).{mixed}</p>"
+            f"{_levels_table(first, key)}<details><summary>Svih {int(C['HERO_MAX_LEVEL'])} nivoa</summary>{full}</details></details>")
+
+
 def hero_card(cls: str) -> str:
     h = HEROES[cls]
     g = guild_of(cls)
@@ -461,6 +552,7 @@ def hero_card(cls: str) -> str:
   <dl class="stats">{''.join(f'<div><dt>{a}</dt><dd>{b}</dd></div>' for a, b in stats)}</dl>
   <details open><summary>Osobine po nivoima</summary><ul class="levels">{''.join(rows)}</ul></details>
   {f'<details><summary>Sposobnosti od gilde</summary><ul class="levels">{ab_html}</ul></details>' if ab_html else ''}
+  {hero_levels_block(cls)}
   <div class="sub">Početna oprema: {E(gear.get('weapon', '-'))}, {E(gear.get('armor', '-'))}</div>
 </article>"""
 
@@ -514,7 +606,7 @@ def gear_block() -> str:
                    f"<td class='num'>{num(s['cost'])} + {num(s['cost_per_level'])}×nivo</td></tr>")
     return f"""
   <div class="two">
-    <div class="panel"><h3>Oprema (Blacksmith)</h3><p class="muted small">Heroj kupuje svojim zlatom kad kovačnica i on dostignu nivo. Oružje i oklop posebno; novi nivo zamenjuje stari.</p>
+    <div class="panel" id="oprema"><h3>Oprema (Blacksmith)</h3><p class="muted small">Heroj kupuje svojim zlatom kad kovačnica i on dostignu nivo. Oružje i oklop posebno; novi nivo zamenjuje stari.</p>
       <div class="tbl"><table class="lv"><thead><tr><th>Nivo</th><th>Oružje</th><th>Oklop</th><th>Cena</th><th>Kovačnica</th><th>Heroj</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div></div>
     <div class="panel"><h3>Usluge i potrošna roba</h3><p class="muted small">Heroji kupuju sami kad imaju dovoljno zlata; kraljevstvo uzima porez.</p>
       <div class="tbl"><table class="lv"><thead><tr><th>Usluga</th><th>Gde</th><th>Efekat</th><th>Cena</th></tr></thead><tbody>{''.join(srv)}</tbody></table></div></div>
@@ -620,6 +712,13 @@ def campaign_bosses() -> dict[str, list[tuple[str, dict]]]:
             if "damage" in bs:
                 st["damage"] = float(bs["damage"])
             out.setdefault(boss, []).append((mid, st))
+        # Bosses a map event spawns (no lair): their level comes from the spawn action.
+        for ev in info.get("events", []):
+            for a in ev.get("do", []):
+                sp = a.get("spawn") if isinstance(a, dict) else None
+                if isinstance(sp, dict) and ENEMIES.get(sp.get("kind", ""), {}).get("boss"):
+                    st = monster_at(sp["kind"], int(sp.get("level", 1)))
+                    out.setdefault(sp["kind"], []).append((mid, st))
     return out
 
 
@@ -632,15 +731,182 @@ def campaign_boss(kind: str) -> list:
     return _CB.get(kind, [])
 
 
+# --- Enemy stats by level (exactly Monster.setup; elites as Scenario spawn) --------------------
+
+def monster_full(kind: str, level: int) -> dict:
+    """Monster.setup at `level`: HP, damage, armor, gold; XP a hero of the same level gets
+    (Hero.xp_for_kill with no level difference)."""
+    e = ENEMIES[kind]
+    st = monster_at(kind, level)
+    lvl = st["level"]
+    gold = int(e["gold_reward"]) if e.get("boss") else int(int(e["gold_reward"]) * (1.0 + float(C["MONSTER_LEVEL"]["reward"]) * (lvl - 1)))
+    xp = float(C["XP_PER_MONSTER_LEVEL"]) * lvl
+    return {**st, "gold": gold, "xp": xp, "cd": float(e["attack_cooldown"])}
+
+
+_OCC: dict = {}
+
+
+def enemy_occurrences() -> dict:
+    """kind -> {map id: set(levels)} from the maps: wave tables (incl. after_wake), event spawns
+    and boss lairs; plus elite spawns as kind -> [(map, level, elite dict)] under key "_elite"."""
+    if _OCC:
+        return _OCC
+    occ: dict = {}
+    elites: dict = {}
+
+    def add(kind, mid, lvl):
+        if kind in ENEMIES:
+            occ.setdefault(kind, {}).setdefault(mid, set()).add(int(lvl))
+    for mid, info in MAPS:
+        w = info.get("waves") if isinstance(info.get("waves"), dict) else {}
+        rows = list(w.get("list", []))
+        for wave in rows:
+            for k, grp in wave.items():
+                if k in WAVE_META_KEYS:
+                    continue
+                for kind, _c, lvl in grp:
+                    add(kind, mid, lvl)
+        # the last row repeats with +1 level every repeat_level_every waves: show two steps of it
+        if rows:
+            for k, grp in rows[-1].items():
+                if k in WAVE_META_KEYS:
+                    continue
+                for kind, _c, lvl in grp:
+                    for extra in (1, 2):
+                        occ.setdefault(kind, {}).setdefault("_repeat", set()).add(int(lvl) + extra)
+        for groups in (w.get("after_wake") or {}).values():
+            for grp in groups:
+                for kind, _c, lvl in grp:
+                    add(kind, mid, lvl)
+        for ev in info.get("events", []):
+            for a in ev.get("do", []):
+                sp = a.get("spawn") if isinstance(a, dict) else None
+                if isinstance(sp, dict) and sp.get("kind") in ENEMIES:
+                    if sp.get("elite"):
+                        elites.setdefault(sp["kind"], []).append((mid, int(sp.get("level", 1)), sp["elite"]))
+                    else:
+                        add(sp["kind"], mid, sp.get("level", 1))
+    for kind in ENEMIES:
+        for mid, st in campaign_boss(kind):
+            add(kind, mid, st["level"])
+    _OCC.update(occ)
+    _OCC["_elite"] = elites
+    return _OCC
+
+
+def _ranges(levels) -> str:
+    lv = sorted(levels)
+    return f"Lv{lv[0]}" if lv[0] == lv[-1] else f"Lv{lv[0]}–{lv[-1]}"
+
+
+def _enemy_rows(kind: str, levels, hp_mult: float = 1.0, dmg_mult: float = 1.0, override: dict | None = None) -> str:
+    body = ""
+    for lvl in levels:
+        r = monster_full(kind, lvl)
+        hp, dmg = r["hp"] * hp_mult, r["damage"] * dmg_mult
+        if override:
+            hp = float(override.get("max_hp", hp))
+            dmg = float(override.get("damage", dmg))
+        body += (f"<tr><td>Lv{r['level']}</td><td class='num'>{num(round(hp))}</td><td class='num'>{num(round(dmg, 1))}</td>"
+                 f"<td class='num'>{num(round(r['cd'], 2))} s</td><td class='num'>{num(round(dmg / r['cd'], 1))}</td>"
+                 f"<td class='num'>{num(round(r['armor'], 1))}</td><td class='num'>{num(r['gold'])}</td><td class='num'>{num(round(r['xp']))}</td></tr>")
+    return ("<div class='tbl'><table class='lv lvl'><thead><tr><th>Nivo</th><th>HP</th><th>Šteta</th><th>Udarac</th><th>DPS</th>"
+            f"<th>Oklop</th><th>Zlato</th><th>XP</th></tr></thead><tbody>{body}</tbody></table></div>")
+
+
+def enemy_levels_block(kind: str) -> str:
+    occ = enemy_occurrences()
+    by_map = {m: lv for m, lv in occ.get(kind, {}).items() if m != "_repeat"}
+    order = {m: i for i, (m, _) in enumerate(MAPS)}
+    where = "; ".join(f"{E(MAP_NAME.get(m, m))}: {_ranges(lv)}" for m, lv in sorted(by_map.items(), key=lambda x: order.get(x[0], 99)))
+    seen = set().union(*by_map.values()) if by_map else set()
+    rep_lv = occ.get(kind, {}).get("_repeat", set())
+    shown = sorted(seen | rep_lv)
+    random_only = not shown
+    if random_only:
+        rl = random_levels(kind)
+        shown = sorted({rl[0], rl[len(rl) // 2], rl[-1]})
+    top = max(10, max(shown))
+    elite_html = ""
+    for mid, lvl, el in occ.get("_elite", {}).get(kind, []):
+        elite_html += (f"<p class='small'><b>{E(el.get('name', 'Elitni'))}</b> ({E(MAP_NAME.get(mid, mid))}, događaj): "
+                       f"HP ×{num(el.get('hp', 1.5))}, šteta ×{num(el.get('damage', 1.3))}</p>"
+                       + _enemy_rows(kind, [lvl], float(el.get("hp", 1.5)), float(el.get("damage", 1.3))))
+    for mid, st in campaign_boss(kind):
+        base = monster_at(kind, st["level"])
+        if round(base["hp"]) != round(st["hp"]) or round(base["damage"], 1) != round(st["damage"], 1):
+            elite_html += (f"<p class='small'><b>{E(MAP_NAME.get(mid, mid))}</b>: mapa zadaje svoje brojke (boss_stats)</p>"
+                           + _enemy_rows(kind, [st["level"]], override={"max_hp": st["hp"], "damage": st["damage"]}))
+    note_rep = " Nivoi iznad tabele (+1 i +2) su za ponavljanje poslednjeg talasa." if rep_lv - seen else ""
+    return (f"<p class='small where'><b>Gde se javlja:</b> {where or 'samo random mape'}</p>"
+            f"<details class='lvls'><summary>Statovi po nivoima</summary>"
+            f"<p class='muted small'>Kao u igri (Monster.setup): do Lv10 svaki nivo +{pct(C['MONSTER_LEVEL']['health'])} HP i +{pct(C['MONSTER_LEVEL']['damage'])} štete od osnovnih; "
+            f"XP je za heroja istog nivoa.{note_rep}{' Samo random mape: prikazani su najniži, srednji i najviši mogući nivo.' if random_only else ''}"
+            f"{'' if 1 in shown else ' Osnovni Lv1 se ne javlja u igri; vidi „Svi nivoi“.'}</p>{_enemy_rows(kind, shown)}{elite_html}"
+            f"<details><summary>Svi nivoi Lv1–{top}</summary>{_enemy_rows(kind, range(1, top + 1))}</details></details>")
+
+
+def random_levels(kind: str) -> list[int]:
+    """Levels a kind can have on random maps: bosses by map size and difficulty
+    (BOSS_LEVEL_BY_SIZE, the lair's own boss_level, Extra Hard), others by the zone tiers'
+    level ranges (ZoneGen TIERS)."""
+    e = ENEMIES[kind]
+    if e.get("boss"):
+        # MapFacts.boss_lairs: on random maps every boss lair gets BOSS_LEVEL_BY_SIZE[size][difficulty]
+        # (the lair's own "boss_level" is never used there); the dragon on Extra Hard XL gets
+        # BOSS_LEVEL_EXTRA_HARD.
+        lv = {int(x) for row in C.get("BOSS_LEVEL_BY_SIZE", {}).values() for x in row}
+        if any(l.get("boss") == kind for k, l in LAIRS.items() if k == "dragon_lair"):
+            lv.add(int(C.get("BOSS_LEVEL_EXTRA_HARD", 30)))
+        return sorted(lv) or [1]
+    lv = set()
+    for t in ZG.get("TIERS", [])[1:]:
+        a, b = t["levels"]
+        lv |= set(range(int(a), int(b) + 1))
+    return sorted(lv) or [1]
+
+
+def headline(kind: str) -> tuple[list, str]:
+    """Card headline numbers AS THEY APPEAR: a boss's campaign numbers, else the range over the
+    levels the campaign uses, else the random-map range. Returns (stats rows, label)."""
+    e = ENEMIES[kind]
+
+    def span(vals, fmt=lambda v: num(round(v))):
+        a, b = min(vals), max(vals)
+        return fmt(a) if fmt(a) == fmt(b) else f"{fmt(a)}–{fmt(b)}"
+    camp = campaign_boss(kind) if e.get("boss") else []
+    if camp:
+        hps = [st["hp"] for _, st in camp]
+        dms = [st["damage"] for _, st in camp]
+        lvls = sorted({st["level"] for _, st in camp})
+        golds = [monster_full(kind, l)["gold"] for l in lvls]
+        label = "u kampanji, " + ", ".join(f"{MAP_NAME[m]} Lv{st['level']}" for m, st in camp)
+    else:
+        occ = enemy_occurrences().get(kind, {})
+        lvls = sorted(set().union(*[v for m, v in occ.items() if m != "_repeat"])) if any(m != "_repeat" for m in occ) else []
+        where = "u kampanji"
+        if not lvls:
+            lvls = random_levels(kind)
+            where = "samo random mape"
+        rows = [monster_full(kind, l) for l in lvls]
+        hps, dms, golds = [r["hp"] for r in rows], [r["damage"] for r in rows], [r["gold"] for r in rows]
+        label = f"{where}, {('Lv%d' % lvls[0]) if lvls[0] == lvls[-1] else ('Lv%d–%d' % (lvls[0], lvls[-1]))}"
+    arm = [monster_full(kind, l)["armor"] for l in lvls]
+    stats = [("HP", span(hps)), ("Šteta", span(dms, lambda v: num(round(v, 1)))), ("Udarac", f"{num(e['attack_cooldown'])} s"),
+             ("Domet", "blizina" if float(e["attack_range"]) <= 12 else f"{num(e['attack_range'])} px"),
+             ("Brzina", num(e["speed"])), ("Zlato", span(golds, num))]
+    if max(arm) > 0:
+        stats.insert(2, ("Oklop", span(arm, lambda v: num(round(v, 1)))))
+    return stats, label
+
+
 def enemy_card(kind: str) -> str:
     e = ENEMIES[kind]
     tier = creep_tier(kind)
     tlabel, tcls = TIER_CHIP[tier]
     pic = portrait(kind)
-    melee = float(e["attack_range"]) <= 12
-    stats = [("HP" + (" (Lv1)" if e.get("boss") else ""), num(e["max_hp"])), ("Šteta" + (" (Lv1)" if e.get("boss") else ""), num(e["damage"])), ("Udarac", f"{num(e['attack_cooldown'])} s"),
-             ("Domet", "blizina" if melee else f"{num(e['attack_range'])} px"), ("Brzina", num(e["speed"])),
-             ("Zlato", num(e["gold_reward"]))]
+    stats, stat_label = headline(kind)
     traits = enemy_abilities(kind)
     phases = "".join(f"<li>{phase_text(p)}</li>" for p in e.get("phases", []))
     lvl_note = ""
@@ -648,6 +914,13 @@ def enemy_card(kind: str) -> str:
         lines = [f"U kampanji ({E(MAP_NAME[m])}): <b>Lv{st['level']}, {num(st['hp'])} HP, {num(round(st['damage'], 1))} štete</b>"
                  + (f", oklop {num(round(st['armor'], 1))}" if st['armor'] else "") for m, st in campaign_boss(kind)]
         lvl_note = "".join(f'<p class="camp">{l}</p>' for l in lines) or '<p class="camp muted">Nije u kampanji (samo random mape).</p>'
+        fixed = any(round(monster_at(kind, st["level"])["hp"]) != round(st["hp"]) for _, st in campaign_boss(kind))
+        by = C.get("BOSS_LEVEL_BY_SIZE", {})
+        sizes = ", ".join(f"{k} Lv{min(v)}–{max(v)}" for k, v in by.items())
+        eh = (f" Na Extra Hard XL mapi zmaj je uvek Lv{C.get('BOSS_LEVEL_EXTRA_HARD', 30)}."
+              if any(l.get("boss") == kind for k, l in LAIRS.items() if k == "dragon_lair") else "")
+        lvl_note += (f'<p class="camp muted">Na random mapama nivo bossa zavisi od veličine mape i težine ({sizes}).{eh}'
+                     + (" U kampanji mapa zadaje fiksne brojke." if fixed else "") + "</p>")
     return f"""
 <article class="card enemy t-{tier}" id="e-{kind}">
   <div class="card-head">
@@ -659,10 +932,11 @@ def enemy_card(kind: str) -> str:
     </div>
   </div>
   <dl class="stats">{''.join(f'<div><dt>{a}</dt><dd>{b}</dd></div>' for a, b in stats)}</dl>
+  <p class="muted small">Brojke: {E(stat_label)}.</p>
   {f'<ul class="abil">{"".join(f"<li>{t}</li>" for t in traits)}</ul>' if traits else ''}
   {f'<p class="note">{E(n)}</p>' if (n := note(f"enemy.{kind}", e)) else ''}
   {f'<ul class="phases">{phases}</ul>' if phases else ''}{lvl_note}
-  <div class="sub">Mape: {map_links(ENEMY_MAPS.get(kind, []))}</div>
+  {enemy_levels_block(kind)}
 </article>"""
 
 
@@ -682,7 +956,7 @@ def enemies_section() -> str:
     <h3>Nivoi protivnika</h3>
     <div class="rule"><b>Do Lv10</b>Svaki nivo dodaje {pct(ml['health'])} osnovnog HP-a, {pct(ml['damage'])} štete i {pct(ml['reward'])} nagrade.</div>
     <div class="rule"><b>Od Lv11 (random mape)</b>HP ×{num(ml['epic_health'])} i šteta ×{num(ml['epic_damage'])} po nivou, +{num(ml['armor'])} oklopa po nivou.</div>
-    <div class="rule"><b>Rast brloga</b>Brlogovi s vremenom podižu nivo protivnika (granica po mapi). Talasi rastu i po nivou.</div>
+    <div class="rule"><b>Nivo u talasima</b>Nivo protivnika u talasu zadaje tabela mape; posle kraja tabele poslednji talas se ponavlja sa +1 nivoom na svaka 2 talasa.</div>
   </div>
   {body}
 </section>"""
@@ -864,7 +1138,7 @@ def lairs_section() -> str:
     return f"""
 <section id="brlogovi" class="sec">
   <h2>Brlogovi</h2>
-  <p class="muted">Svaki brlog povremeno izbacuje protivnika iz svoje liste (×2 znači dvostruko češće). Uspavani i zapečaćeni brlogovi se bude tek na događaj. Nivo brloga (I–III) zadaje mapa; slika prati nivo.</p>
+  <p class="muted">Brlogovi nemaju stražu i između talasa ne izbacuju protivnike. U vreme talasa svaki živ brlog šalje svoju grupu iz tabele mape; srušen brlog odmah oslobađa svoju grupu za sledeći talas. Lista ispod je ko živi u brlogu (×2 = češći). Uspavani i zapečaćeni brlogovi se bude tek na događaj. Nivo brloga (I–III) zadaje mapa; slika prati nivo.</p>
   <div class="tbl"><table class="lv lair-lv"><thead><tr><th>Nivo brloga</th><th>HP brloga</th><th>Nivo protivnika</th>{"<th>Živih najviše</th>" if "max_alive" in ll else ""}</tr></thead><tbody>
   {''.join(f"<tr><td>Lv{l}</td><td class='num'>×{num(1 + ll['hp'] * (l - 1))}</td><td class='num'>{'osnovni' if l == 1 else '+%d' % (ll['monster_levels'] * (l - 1))}</td>" + (f"<td class='num'>{'osnovno' if l == 1 else '+%d' % (ll['max_alive'] * (l - 1))}</td>" if "max_alive" in ll else "") + "</tr>" for l in range(1, 4))}
   </tbody></table></div>
@@ -1031,9 +1305,12 @@ def enemy_abilities(kind: str) -> list[str]:
                 elif s:
                     out.append(s)
             continue
-        s = template(f"enemy.{k}", v, e, k)
+        key = k
+        if k == "boss" and kind not in {l.get("boss") for l in LAIRS.values()}:
+            key = "boss_event"  # a boss without a lair: a map event brings it out
+        s = template(f"enemy.{key}", v, e, k)
         if s is None:
-            warn(f"undescribed enemy key '{k}' ({kind}): add enemy.{k} to notes_sr.json")
+            warn(f"undescribed enemy key '{key}' ({kind}): add enemy.{key} to notes_sr.json")
         elif s:
             out.append(s)
     return out
@@ -1159,7 +1436,7 @@ def den_info(d: dict) -> dict:
     name = d.get("name") or (LAIRS[slot]["name"] if slot in LAIRS else None) or f.get("name") or LAIRS.get(base, {}).get("name", fam)
     enemies = list(d.get("enemies") or _family_enemies(fam))
     boss = LAIRS.get(slot, {}).get("boss") if slot else None
-    return {"tag": d.get("tag", fam), "name": name, "enemies": enemies, "boss": boss, "lair": base,
+    return {"id": d.get("id", ""), "tag": d.get("tag", fam), "name": name, "enemies": enemies, "boss": boss, "lair": base,
             "level": d.get("lair_level", 1)}
 
 
@@ -1186,7 +1463,7 @@ class MapCtx:
         for t in str(tag).split("|"):
             t2 = t[5:] if t.startswith("lair:") else t
             t2 = self.tpl.get("alias", {}).get(t2, t2)
-            hits = [d for d in self.dens if d["tag"] == t2] or [d for d in self.dens if d["tag"] == re.sub(r"_\d+$", "", t2)][:1]
+            hits = [d for d in self.dens if d["tag"] == t2] or [d for d in self.dens if d.get("id") == t2] or [d for d in self.dens if d["tag"] == re.sub(r"_\d+$", "", t2)][:1]
             if not hits:
                 nm = note(f"marker.{t2}", t2) or t2.replace("_", " ")
                 out[nm] = out.get(nm, 0) + 1
@@ -1313,6 +1590,8 @@ class MapCtx:
                 tail = "napada karavan"
             elif beh.startswith("hunt:"):
                 tail = f"lovi {beh[5:]}"
+            if s.get("at") == "last_ruin":
+                who += " iz ruševine poslednjeg brloga"
             return f"{who}{', ' + tail if tail else ''}"
         if "raid_now" in a:
             r = a["raid_now"]
@@ -1340,6 +1619,9 @@ class MapCtx:
             return f"otkriva {self.names_for(a['reveal'].get('marker', ''))}"
         if "rally" in a:
             return f"čopor dolazi da brani ({self.names_for(a['rally'].get('to', ''))})"
+        if "next_wave_now" in a:
+            v = a["next_wave_now"]
+            return "sledeći talas stiže odmah" + (f" (upozorenje {num(v.get('warn'))} s)" if isinstance(v, dict) and v.get("warn") else "")
         if "pause_raids" in a:
             return f"talasi stoje {num(a['pause_raids'])} s"
         if any(k in a for k in ("objective", "fx", "set", "delay")):
@@ -1431,8 +1713,7 @@ def map_rows() -> str:
         r = raids
         wt = info.get("waves") if isinstance(info.get("waves"), dict) else None
         if wt:
-            waves = (f"tabela: {len(wt.get('list', []))} talasa, od {mins(wt.get('first', 120))} svakih "
-                     f"{num(float(wt.get('interval', 120)) / 60)} min (ispod)")
+            waves = wave_summary(wt)
         elif r:
             waves = f"min {num(r.get('min', 4))} · +{num(r.get('growth', 1))} · max {num(r.get('size_cap', 999))} (privremeno)"
         else:
@@ -1475,23 +1756,20 @@ def map_rows() -> str:
     return "".join(rows)
 
 
+LEGACY_BOX = '<div class="rules">\n  <h3>Mape još bez tabele (privremeno): <span class="mono">min · +N · max</span></h3>\n  <div class="rule"><b>min</b>Broj protivnika u prvom talasu, podeljen na žive brlogove.</div>\n  <div class="rule"><b>+N</b>Svaki sledeći talas ima toliko više.</div>\n  <div class="rule"><b>max</b>Gornja granica; posle nje raste nivo, ne broj.</div>\n  <div class="rule"><b>Vrste</b>Iz liste brloga; srednje od 8:00, jake od 20:00.</div>\n</div>\n'
+
+
 def maps_section() -> str:
     cap = C["HERO_TIER_CAPACITY"]
     return f"""
 <div class="rules">
   <h3>Važi na svakoj mapi</h3>
-  <div class="rule"><b>Talasi po tabeli</b>U vreme talasa svaki živ brlog šalje svoju grupu iz tabele mape i sve grupe stižu do grada zajedno. Brlogovi nemaju stražu. Srušen brlog odmah šalje svoju grupu za sledeći talas. Posle kraja tabele ponavlja se poslednji talas, sa +1 nivoom na svaka 2 ponavljanja. U HUD-u brojač mira i odbrojavanje.</div>
+  <div class="rule"><b>Talasi po tabeli</b>Na svaka 2 min svaki živ brlog šalje svoju grupu iz tabele mape, a sve grupe stižu do grada zajedno (usklađen dolazak). Brlogovi nemaju stražu. Srušen brlog odmah oslobađa svoju grupu za sledeći talas. Posle kraja tabele poslednji red se ponavlja sa +1 nivoom na svaka 2 talasa. U HUD-u brojač mira i odbrojavanje; tabele po mapama su ispod.</div>
   <div class="rule"><b>Bounty</b>Bounty je družinski: dele ga svi koji su učestvovali. Bounty za čuvanje postoji samo za karavan.</div>
   <div class="rule"><b>Gradnja</b>Grade i unapređuju samo radnici. Monastery: prvi izabrani red zaključava drugi do kraja mape.</div>
   <div class="rule"><b>Broj heroja po gildi</b>Osnovni {cap['basic'][0]}, srednji {cap['medium'][0]}, jaki {cap['strong'][0]} do {cap['strong'][1]} (raste sa nivoom gilde). Druga gilda iste vrste od zamka Lv{C['SECOND_GUILD_CASTLE_LEVEL']}.</div>
 </div>
-<div class="rules">
-  <h3>Mape još bez tabele (privremeno): <span class="mono">min · +N · max</span></h3>
-  <div class="rule"><b>min</b>Broj protivnika u prvom talasu, podeljen na žive brlogove.</div>
-  <div class="rule"><b>+N</b>Svaki sledeći talas ima toliko više.</div>
-  <div class="rule"><b>max</b>Gornja granica; posle nje raste nivo, ne broj.</div>
-  <div class="rule"><b>Vrste</b>Iz liste brloga; srednje od 8:00, jake od 20:00.</div>
-</div>
+{LEGACY_BOX if any(not isinstance(i.get("waves"), dict) for _, i in MAPS) else ""}
 <div class="legend">Protivnici: {chip('slab', 'c-weak')} {chip('srednji', 'c-med')} {chip('jak', 'c-strong')} {chip('boss (samo kroz događaje)', 'c-boss')}</div>
 <div class="table-box maps"><table>
 <thead><tr><th>Mapa</th><th>Težina</th><th>Veličina</th><th>Protivnici i brlogovi</th><th>Cilj za pobedu</th><th>Događaji i boss</th><th>Talasi</th><th>Start i ograničenja</th></tr></thead>
@@ -1561,8 +1839,24 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
     lairs = []
     for wave in waves:
         for k in wave:
-            if k not in lairs:
+            if k not in lairs and k not in WAVE_META_KEYS:
                 lairs.append(k)
+    info = dict(MAPS).get(mid, {})
+    ctx = MapCtx(mid, info) if info else None
+
+    def senders(key: str) -> int:
+        """How many lairs a key names: an id or marker 1, a tag every lair with it (WaveTable)."""
+        if ctx is None:
+            return 1
+        n = sum(1 for d in ctx.dens if d["tag"] == key)
+        return n if n > 1 else 1
+
+    def label(key: str) -> str:
+        if ctx is None:
+            return E(key)
+        name = ctx.names_for(key)
+        n = senders(key)
+        return f"{E(name)}{f' (svaki od {n})' if n > 1 else ''}<br><small class='muted mono'>{E(key)}</small>"
     est = (w.get("estimate") or {}).get("waves", []) if isinstance(w.get("estimate"), dict) else []
     first, step = float(w.get("first", 120)), float(w.get("interval", 120))
     rows = ""
@@ -1571,15 +1865,16 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
         for lair in lairs:
             txt, n, pw = _group_text(wave.get(lair, []), mid)
             cells += f"<td>{txt}</td>"
-            total += n
-            power += pw
+            total += n * senders(lair)
+            power += pw * senders(lair)
         e = est[i] if i < len(est) else None
         ecell = f"<td class='num'>{num(e[1])}</td>" if est else ""
-        rows += (f"<tr><td class='num'>{i + 1}. · {mins(first + i * step)}</td>{cells}"
+        say = f"<br><small class='banner'>„{E(wave['say'])}“</small>" if wave.get("say") else ""
+        rows += (f"<tr><td class='num'>{i + 1}. · {mins(first + i * step)}{say}</td>{cells}"
                  f"<td class='num'>{total}</td><td class='num'>{num(round(power))}</td>{ecell}</tr>")
     rep_every = w.get("repeat_level_every")
     tail = f"Posle {len(waves)}. talasa ponavlja se poslednji, sa +1 nivoom na svaka {rep_every} talasa." if rep_every else ""
-    head = ("<th>Talas</th>" + "".join(f"<th>{E(l)}</th>" for l in lairs) + "<th>Ukupno</th><th>Snaga (Σ HP)</th>"
+    head = ("<th>Talas</th>" + "".join(f"<th>{label(l)}</th>" for l in lairs) + "<th>Ukupno</th><th>Snaga (Σ HP)</th>"
             + ("<th>Procena (vučji ekv.)</th>" if est else ""))
     wake = ""
     for lair, groups in (w.get("after_wake") or {}).items():
@@ -1587,7 +1882,7 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
         for i, grp in enumerate(groups):
             txt, n, pw = _group_text(grp, mid)
             wr += f"<tr><td class='num'>{i + 1}.</td><td>{txt}</td><td class='num'>{n}</td><td class='num'>{num(round(pw))}</td></tr>"
-        wake += (f"<h4 class='wake'>Posle buđenja: {E(lair)}</h4><div class='tbl'><table class='lv cmp small-t'><thead><tr>"
+        wake += (f"<h4 class='wake'>Posle buđenja: {E(ctx.names_for(lair)) if ctx else E(lair)}</h4><div class='tbl'><table class='lv cmp small-t'><thead><tr>"
                  f"<th>Talas posle buđenja</th><th>Grupa</th><th>Ukupno</th><th>Snaga (Σ HP)</th></tr></thead><tbody>{wr}</tbody></table></div>")
     if wake:
         tail += " Posle buđenja: kad se tabela potroši, ponavlja se poslednji red uz +1 nivo na 2 talasa."
@@ -1598,6 +1893,22 @@ def wave_table(mid: str, w: dict, tag: str = "", note_text: str = "", boxed: boo
     return (f"<div class='panel{' prop-box' if boxed else ''}'><h3>{E(MAP_NAME.get(mid, mid))} {tag}</h3>"
             f"<div class='tbl'><table class='lv cmp'><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>"
             f"{wake}<p class='muted small'>{E(tail)}</p>{extra}</div>")
+
+
+WAVE_META_KEYS = {"say", "note", "comment_sr"}
+
+
+def wave_summary(w: dict) -> str:
+    """Short text for the map table's "Talasi" column."""
+    lst = w.get("list", [])
+    if not lst:
+        return "–"
+    sizes = []
+    for wave in lst:
+        sizes.append(sum(int(c) for k, g in wave.items() if k not in WAVE_META_KEYS for _, c, _ in g))
+    peak = max(range(len(sizes)), key=lambda i: sizes[i])
+    return (f"{len(lst)} talasa po tabeli, od {mins(w.get('first', 120))} svakih {num(float(w.get('interval', 120)) / 60)} min; "
+            f"prvi {sizes[0]}, najveći {peak + 1}. ({sizes[peak]})")
 
 
 WAVE_HELP = ("Kolone su brlogovi mape; u ćeliji je grupa koju taj brlog šalje u tom talasu. Srušen brlog odmah oslobađa "

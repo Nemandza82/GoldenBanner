@@ -42,7 +42,7 @@ func display_name() -> String:
 
 
 func subtitle() -> String:
-	return "Ally  ·  Escort it to the %s edge" % Game.kingdom._direction(route[route.size() - 1])
+	return "Ally  ·  Escort it to the %s edge" % Game.kingdom.direction_of(route[route.size() - 1])
 
 
 func describe() -> String:

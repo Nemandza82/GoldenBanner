@@ -6,6 +6,8 @@ extends RefCounted
 
 # --- Economy --------------------------------------------------------------------
 const STARTING_GOLD := 300
+## Navigation grid cell (px): Game's AStarGrid2D and the Terrain's walkable mask use the same one.
+const NAV_CELL := 16
 ## Gold the kingdom gets for every monster killed (by anyone).
 const KILL_REWARD_KINGDOM := 5
 ## Reward choices of the bounty stepper in the selection panel.
@@ -294,10 +296,6 @@ const SHARE_XP := 0.5
 const CARAVAN := {"max_hp": 600.0, "speed": 32.0, "wait": 90.0, "guard_radius": 160.0, "xp": 60.0,
 	"placeholder": {"art": "worker", "tint": Color(0.95, 0.82, 0.6), "scale": 1.5}}
 const MAX_PURSUERS := {"caravans": 4, "flags": 2, "monsters": 2, "lairs": 6}
-## Rogues with nothing worth doing may go drinking at a tavern (chance per second while idle):
-## they spend gold (the kingdom keeps the tavern tax), ignore raids and leave for a good bounty,
-## when the time is up or the gold runs out. Time is scaled by greed and gold carried.
-const ROGUE_DRINK_CHANCE := 0.06
 const ROGUE_DRINK_TIME := [15.0, 40.0]
 const ROGUE_DRINK_GOLD_PER_SECOND := 1.0
 const ROGUE_DRINK_MIN_GOLD := 5
@@ -421,6 +419,13 @@ const CREEP_TIER := {
 	"dire_wolf": "medium", "wild_boar": "medium", "drowner": "medium", "toad": "medium",
 	"cave_troll": "strong", "wyvern": "strong",
 }
+## "m:ss" for a game time in seconds (HUD clock, result card, objectives, world map); the one
+## format for every player-facing time.
+static func mmss(seconds: float) -> String:
+	var s := maxi(0, int(seconds))
+	return "%d:%02d" % [s / 60, s % 60]
+
+
 static func creep_tier(kind: String) -> String:
 	if bool((ENEMIES.get(kind, {}) as Dictionary).get("boss", false)):
 		return "elite"
@@ -554,6 +559,21 @@ const ENEMIES := {
 		"ai": {"wounded": 1.0},
 	},
 	# Bosses (one per boss lair; "phases" fire once each at the HP fraction "at").
+	# Green Valley's finale (scripts/maps/green_valley.gd): rises from the ruin of the last wolf den
+	# and marches on the town with that den's pack. A tutorial boss: one ability, at half health
+	# she howls and calls wolves of her level. Numbers are a first proposal (user balances by play).
+	"wolf_queen": {
+		"name": "Wolf Queen",
+		"plural": "Wolf Queens",
+		"description": "The mother of the valley's packs. At half health she howls for her wolves.",
+		"max_hp": 1100.0, "damage": 16.0, "attack_range": 9.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"speed": 70.0, "aggro": 200.0, "radius": 18.0, "bar_height": 60.0, "gold_reward": 200, "armor": 1.0,
+		"boss": true,
+		"summon_cap": 3, "phase_cooldown": 10.0,
+		"phases": [{"at": 0.5, "summon": ["wolf", "wolf", "wolf"], "anim": "howl"}],
+		"ai": {"wounded": 1.5},
+		"shadow_scale": 2.0, "ring_scale": 1.7,
+	},
 	"wolf_king": {
 		"name": "Wolf King",
 		"plural": "Wolf Kings",
@@ -753,7 +773,6 @@ const ATTACKER_REVEAL_TIME := 4.0
 const ATTACKER_REVEAL_RADIUS := 90.0
 ## A merchant caravan reveals the fog around it like a hero (Kingdom.update_fog).
 const CARAVAN_SIGHT := 220.0
-const FLAG_SIGHT := 84.0
 
 # --- Buildings ----------------------------------------------------------------------
 ## Stats that change with level live in "levels" (index 0 = level 1). A level may grant
@@ -1090,7 +1109,7 @@ const HEROES := {
 		# Heals "heal" HP to one hero every "heal_cooldown" s within "heal_range" (+heal_per_level).
 		"heal": 15.0, "heal_per_level": 1.5, "heal_cooldown": 2.0, "heal_range": 90.0,
 		# Follows heroes up to this far away; her share of a healed hero's kill reward.
-		"follow_range": 700.0, "share": 0.25,
+		"follow_range": 700.0,
 		"loot_bias": 1.0, "loot_mode": "return",
 		"drink_chance": 0.0, "drink_time": [8.0, 12.0],
 		"greed_range": [0.0, 0.0],

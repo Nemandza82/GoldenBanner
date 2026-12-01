@@ -197,3 +197,16 @@ ul.props li.old { opacity: .8; }
 dl.p-dl { margin: 0; display: grid; gap: 3px; font-size: .88rem; }
 dl.p-dl dt { font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 dl.p-dl dd { margin: 0; }
+
+small.banner { color: var(--gold); font-style: italic; }
+h4.wake { margin: 10px 0 4px; font-size: .9rem; }
+
+table.lvl tr.epic td:first-child { color: var(--gold); }
+table.lvl td.small { font-size: .78rem; }
+details.lvls > summary { margin-top: 4px; }
+
+.card { grid-template-columns: minmax(0, 1fr); }
+.card > *, .card details { min-width: 0; }
+table.lvl { font-size: .78rem; }
+table.lvl td, table.lvl th { padding: 4px 5px; }
+table.lvl td.small { min-width: 11em; }

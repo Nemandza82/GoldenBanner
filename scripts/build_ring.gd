@@ -7,9 +7,6 @@ extends Node2D
 ## [[center: Vector2, radius: float, y_scale: float], ...] (radius along x; y_scale squashes y,
 ## default Config.BUILD_ELLIPSE_Y).
 var areas: Array = []
-## Old single-ellipse API (kept for callers that set them): used when `areas` is empty.
-var center: Vector2 = Vector2.ZERO
-var radius: float = 490.0
 
 ## The outline is not shown (user decision 2026-11-29): the zone still applies, placement feedback
 ## comes from the ghost tint and the "Outside your town" message. Set true to draw it again.
@@ -30,10 +27,6 @@ func set_areas(a: Array) -> void:
 		queue_redraw()
 
 
-func _list() -> Array:
-	return areas if not areas.is_empty() else [[center, radius]]
-
-
 static func inside(p: Vector2, c: Vector2, r: float, ys: float = Config.BUILD_ELLIPSE_Y) -> bool:
 	var d := p - c
 	d.y /= ys
@@ -47,7 +40,7 @@ static func _ys(a: Array) -> float:
 func _draw() -> void:
 	if not SHOW:
 		return
-	var list := _list()
+	var list := areas
 	for a: Array in list:
 		draw_set_transform(a[0], 0.0, Vector2(1.0, _ys(a)))
 		draw_circle(Vector2.ZERO, float(a[1]), FILL)

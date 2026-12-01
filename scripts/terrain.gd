@@ -43,7 +43,7 @@ const CELL := 4
 ## edge blending < APRON * CELL).
 const CHUNK_CELLS := 64
 const APRON := 18
-const NAV_CELL := 16
+const NAV_CELL := Config.NAV_CELL
 const ATLAS := preload("res://assets/terrain/tiles/atlas.png")
 const SHADER := preload("res://scripts/terrain.gdshader")
 const PROPS_DIR := "res://assets/terrain/props/"

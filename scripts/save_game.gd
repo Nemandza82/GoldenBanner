@@ -131,15 +131,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"stats": Game.stats.duplicate(true), "tax_buffer": Game._tax_buffer,
 			"ai_stats": Monster.ai_stats.duplicate()},
 		"scenario": k.scenario.save() if k.scenario != null else {},
-		"kingdom": {"income": k._income, "was_peaceful": k._was_peaceful,
-			"next_raid": k._next_raid, "raids_sent": k._raids_sent,
-			"monastery_order": k.monastery_order, "last_wave_size": k.last_wave_size,
-			"pending_packs": k._pending_packs.map(func(p: Dictionary) -> Dictionary: return {"den": buildings.find(p["den"]) if is_instance_valid(p["den"]) else -1,
-				"units": p["units"], "march": _march_save(p["march"], now)}),
-			"arrival_left": k._arrival_at - now if k._arrival_at >= 0.0 else -1.0, "arrival_warned": k._arrival_warned,
-			"arrival_note": k._arrival_note, "last_travel": k._last_travel,
-			"worker_ready_at": k._worker_ready_at, "guild_tip": k.has_meta("guild_tip"),
-			"zones": k.zones.save() if k.zones != null else {}},
+		"kingdom": k.save_state(buildings, now),
 		"fog": Game.fog.explored,
 		"camera": (main.get("camera") as Camera2D).position,
 		"buildings": b_data, "heroes": h_data, "monsters": m_data, "workers": w_data,
@@ -302,7 +294,7 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		if not (d.get("march", {}) as Dictionary).is_empty():
 			m.set_meta("march", _march_load(d["march"], now))
 			if not m.raider:
-				Game.kingdom._waiting.append(m)
+				Game.kingdom.add_waiting(m)
 			else:
 				m.speed = float(d["march"]["speed"])
 		if float(d.get("burst_join_left", -1.0)) >= 0.0:
@@ -349,31 +341,7 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 	if g.has("ai_stats"):
 		Monster.ai_stats = (g["ai_stats"] as Dictionary).duplicate()
 	Game.gold_changed.emit(Game.gold)
-	var kd: Dictionary = data["kingdom"]
-	k._income = float(kd["income"])
-	k._was_peaceful = bool(kd["was_peaceful"])
-	k._next_raid = float(kd["next_raid"])
-	k._raids_sent = int(kd["raids_sent"])
-	# (Older saves also carry "tier_next" / "tier_waves" / "raid_warned": the wave tables replaced them.)
-	k.last_wave_size = int(kd.get("last_wave_size", -1))
-	for p: Dictionary in kd.get("pending_packs", []):
-		var den: Building = at.call(int(p["den"]))
-		if den != null:
-			var units: Array = p.get("units", [])
-			if p.has("kinds"):  # older saves: one level for the group
-				units = (p["kinds"] as Array).map(func(x: String) -> Array: return [x, int(p["lvl"])])
-			k._pending_packs.append({"den": den, "units": units, "march": _march_load(p["march"], now)})
-	k._arrival_at = now + float(kd["arrival_left"]) if float(kd.get("arrival_left", -1.0)) >= 0.0 else -1.0
-	k._arrival_warned = bool(kd.get("arrival_warned", false))
-	k._arrival_note = (kd.get("arrival_note", {}) as Dictionary).duplicate()
-	k._last_travel = float(kd.get("last_travel", -1.0))
-	if str(kd.get("monastery_order", "")) != "":
-		k.monastery_order = str(kd["monastery_order"])
-	k._worker_ready_at = float(kd["worker_ready_at"])
-	if bool(kd["guild_tip"]):
-		k.set_meta("guild_tip", true)
-	if k.zones != null and kd.has("zones"):
-		k.zones.restore(kd["zones"])
+	k.load_state(data["kingdom"], at, now)
 	var explored: PackedByteArray = data["fog"]
 	if explored.size() == Game.fog.explored.size():
 		Game.fog.explored = explored

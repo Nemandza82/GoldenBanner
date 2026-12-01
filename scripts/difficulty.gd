@@ -59,12 +59,6 @@ static func apply(layout: MapLayout, info: Dictionary, level: int) -> void:
 	info["difficulty"] = level
 	info["starting_gold"] = int(round(float(info.get("starting_gold", Config.STARTING_GOLD)) * float(t["gold"])))
 	info["grace_period"] = float(info.get("grace_period", Config.GRACE_PERIOD)) * float(t["grace"])
-	var raids: Dictionary = (info.get("raids", {}) as Dictionary).duplicate()
-	if not raids.is_empty():
-		raids["min"] = maxi(1, int(round(float(raids.get("min", 4)) * float(t["raid_size"]))))
-		raids["growth"] = float(raids.get("growth", 1)) * float(t["raid_size"])
-		raids["level"] = int(raids.get("level", 1)) + int(t["levels"])
-		info["raids"] = raids
 	# An authored wave table: more/fewer monsters and higher levels (its timing is never scaled:
 	# wave frequency is a fun rule, not a balance knob).
 	if info.has("waves"):
