@@ -32,7 +32,9 @@ func _ready() -> void:
 	var forced := false
 	for a in OS.get_cmdline_user_args():
 		forced = forced or a.begins_with("--autosave-every=")
-	if bool(main.get("_autoplay")) and not forced:
+	# Bot, probe and headless runs never touch the player's suspend file (same rule as the
+	# chronicle and progress: DevCli.parse sets Campaign.read_only for them).
+	if (bool(main.get("_autoplay")) or Campaign.read_only) and not forced:
 		set_process(false)
 		return
 	if Game.kingdom != null:

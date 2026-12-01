@@ -524,8 +524,9 @@ static func add_fallen(entry: Dictionary) -> void:
 	cfg.load(progress_path)
 	var list: Array = cfg.get_value("chronicle", "fallen", [])
 	list.append(entry)
-	# Bounded: keep the CHRONICLE_KEEP most notable (highest level, most kills).
+	# Bounded: keep the newest CHRONICLE_KEEP (the list shows them sorted by level). Keeping the
+	# "most notable" instead silently dropped every new low-level hero once the list was full.
 	if list.size() > Config.CHRONICLE_KEEP:
-		list = sort_fallen(list).slice(0, Config.CHRONICLE_KEEP)
+		list = list.slice(list.size() - Config.CHRONICLE_KEEP)
 	cfg.set_value("chronicle", "fallen", list)
 	cfg.save(progress_path)
