@@ -2016,7 +2016,7 @@ def page() -> str:
 <section id="mape" class="sec">
 <h2>Mape kampanje</h2>
 {maps}
-<p class="muted small">Skirmish i random mape nisu u tabeli.</p>
+<p class="muted small">Random mape (skirmish) nisu u tabeli. Dobijaju generisane ciljeve (ZoneGen.random_objectives): na S i M mapama treba uništiti sve brlogove; na L i XL bar {pct(ZG.get("RANDOM_LAIR_SHARE", 0.8))} brlogova i ubiti sve bossove. Pobeda ide samo preko ciljeva; svi ciljevi su u prozoru Objectives.</p>
 {guide_waves_section()}
 </section>
 {heroes_section()}

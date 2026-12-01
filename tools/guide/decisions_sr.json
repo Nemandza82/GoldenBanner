@@ -63,7 +63,8 @@
     "Jedinstveni bossovi ugrađeni: brojke su u Config-u, blokovi za random mape se računaju iz kampanje (Config.boss_block), nivoi bossova izbačeni iz igre.",
     "Green Valley (tabela talasa + Wolf Queen 1100/16): korisnik pobedio sa 4 pala heroja, „sada je baš super“. Referenca dobre težine za prvu mapu.",
     "Pravilo balansa: pored pobeda gleda se broj palih heroja; pobeda sa 0 palih znači prelako.",
-    "GV: HP brloga i osveta: nije potrebno menjati, GV je dobar posle tabele talasa (HP brloga ×3,2 i osveta 3 ostaju)."
+    "GV: HP brloga i osveta: nije potrebno menjati, GV je dobar posle tabele talasa (HP brloga ×3,2 i osveta 3 ostaju).",
+    "Ciljevi na jednom mestu (prozor Objectives) na svim mapama; random mape dobijaju generisane ciljeve (S/M: uništi brlogove n/N; L/XL: uništi većinu brlogova (80%) i ubij bossove), a pobeda ide samo preko scenarija."
    ]
   },
   {
