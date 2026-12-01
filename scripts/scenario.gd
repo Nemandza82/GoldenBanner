@@ -41,7 +41,11 @@ var _started := false
 func setup() -> Scenario:
 	name = "Scenario"
 	objectives.clear()
-	for o: Dictionary in Game.map_value("objectives", []):
+	var defs: Array = Game.map_value("objectives", [])
+	# A map without objectives is won by destroying every lair (the one victory path is here).
+	if defs.is_empty():
+		defs = [{"id": "lairs", "kind": "destroy_lairs", "tag": "*", "text": "Destroy the lairs"}]
+	for o: Dictionary in defs:
 		var e := o.duplicate(true)
 		e["state"] = "open"
 		e["shown"] = not bool(o.get("hidden", false))
@@ -458,7 +462,7 @@ func _edge_spot() -> Vector2:
 	return Game.nearest_open_point(far)
 
 
-## spawn_boss {lair (lair id / marker), boss_level, kind (lair kind when a new lair is raised at
+## spawn_boss {lair (lair id / marker), kind (lair kind when a new lair is raised at
 ## a marker), boss (monster kind override)}: wakes the lair and sends its boss out now.
 func _spawn_boss(sb: Dictionary) -> void:
 	var key := str(sb.get("lair", ""))
@@ -484,8 +488,6 @@ func _spawn_boss(sb: Dictionary) -> void:
 	b.set_lair_state("awake")
 	if sb.has("boss"):
 		b.stats["boss"] = str(sb["boss"])
-	if sb.has("boss_level"):
-		b.stats["boss_level"] = int(sb["boss_level"])
 	b.boss_spawned = false
 	b.spawn_boss_now()
 
@@ -616,10 +618,23 @@ func progress(o: Dictionary) -> Array:
 			var total: int = int(lair_total.get(sel, 0))
 			var gone := _destroyed_count(sel)
 			var alive := _alive_lairs(sel)
+			# How many of them the heroes have found (destroyed ones were found too).
+			var found := gone
+			for b in lairs(sel):
+				if b.is_alive() and b.discovered:
+					found += 1
+			var seen := "  ·  %d found" % found
 			if str(o.get("count", "all")) == "all":
-				return [gone > 0 and alive == 0, "%d/%d" % [gone, maxi(total, gone + alive)]]
-			return [gone >= int(o["count"]), "%d/%d" % [gone, int(o["count"])]]
+				return [gone > 0 and alive == 0, "%d/%d%s" % [gone, maxi(total, gone + alive), seen]]
+			return [gone >= int(o["count"]), "%d/%d%s" % [gone, int(o["count"]), seen]]
 		"kill":
+			# One target, or several ("targets": every one must fall; shows n/total).
+			if o.has("targets"):
+				var dead := 0
+				for t: String in o["targets"]:
+					if int(kills.get(t, 0)) > 0:
+						dead += 1
+				return [dead >= (o["targets"] as Array).size(), "%d/%d" % [dead, (o["targets"] as Array).size()]]
 			var n := int(kills.get(str(o["target"]), 0))
 			return [n > 0, ""]
 		"survive":
@@ -682,6 +697,16 @@ func _update_objectives() -> void:
 
 
 ## HUD lines: [text, state ("open"/"done"/"failed"), progress text].
+## The visible main objectives in one line ("Destroy the lairs · Slay the bosses"): the start toast
+## and the intro / result cards (one source of the objective texts).
+func summary() -> String:
+	var parts: Array[String] = []
+	for o: Dictionary in objectives:
+		if o["shown"] and not bool(o.get("bonus", false)) and not bool(o.get("part", false)) and bool(o.get("hud", true)):
+			parts.append(str(o.get("text", o["id"])))
+	return "  ·  ".join(parts)
+
+
 func hud_lines() -> Array:
 	var out: Array = []
 	for o: Dictionary in objectives:

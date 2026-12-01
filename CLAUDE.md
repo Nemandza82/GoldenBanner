@@ -35,6 +35,13 @@ read it first, it says where we left off.
   Blender Python script renders 8 directions at a fixed isometric camera → sprite sheets.
 
 ## Rules
+- Balance is done for the CAMPAIGN; random maps only DERIVE from the campaign numbers by one
+  documented rule (e.g. unique bosses: Config.boss_block scales the campaign stats by the expected
+  party's strength on that size), never tuned separately. Balance runs (bot) never change the game:
+  they give proposals (from -> to, why) that the user approves.
+- Win rate is not enough: every bot report gives the FALLEN HEROES per game (min/avg/max) next to the
+  wins, and flags "prelako" (too easy) when games are won with ~0 deaths (a win with a few fallen
+  heroes is the target feel on easy maps).
 - This is an ORIGINAL game: never use names, characters, art, music or text from existing games.
 - Code, comments AND all player-facing text in the game are in English (user decision 2026-11-27).
   Replies to the user and the docs in `docs/` stay in Serbian (latin).

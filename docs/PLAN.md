@@ -258,6 +258,32 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
   ih leči. Zlato i dalje ne uzima (ide u riznicu), XP normalno. Za vreme napada, ako je do 900 px
   od zamka, ostaje da brani.
 
+## Ciljevi na jednom mestu (2026-12-01)
+- Random (zone) mape dobijaju prave ciljeve od generatora (ZoneGen.random_objectives): S/M „Destroy
+  the lairs n/N“, L/XL „Destroy most lairs n/ceil(80%)“ + „Slay the bosses n/m“. Pobeda ide samo
+  kroz ciljeve (Scenario) na svakoj mapi; stari victory_lair_share je uklonjen.
+- Linija na sredini vrha = samo ime mape. Brojač „found“ je na redu cilja za uništenje jazbina
+  („Destroy the lairs 3/7 · 5 found“); kod drugih ciljeva nema brojača jazbina.
+- Uvodni toast, intro i kartica rezultata uzimaju tekst ciljeva iz Scenario-ja (jedan izvor); info
+  „objective“ ostaje samo za karticu na mapi sveta (check_maps ga proverava).
+
+## Bossovi bez nivoa (odobreno 2026-12-01)
+- PRAVILO: sve se balansira za KAMPANJU; random mape samo izvode vrednosti iz kampanjskih po jednom
+  dokumentovanom pravilu, nikad zasebno. Bot runde ne menjaju igru, daju predloge.
+- PRAVILO: procenat pobeda nije dovoljan. Svaki bot izveštaj daje i PALE HEROJE po partiji
+  (min/prosek/max) pored pobeda, uz oznaku „prelako“ kad se pobeđuje sa ~0 palih (korisnik je mapu
+  sa 4 pala heroja ocenio kao „baš super“).
+- Jedinstveni bossovi nemaju nivo: brojke u Config ENEMIES su kampanjske (Wolf Queen 1100/16,
+  Wolf King 3200/30 oklop 2 + vukovi Lv5, Bandit Lord 3200/30 (skriven se leči do 75%), Bone Abbot
+  1800/22, Bog Mother 3400/22 oklop 3, zmaj 7000/34 oklop 4). XP po bossu je fiksan, dozvani imaju
+  fiksan nivo.
+- Random mape: blok po veličini se RAČUNA (Config.boss_block): HP i XP × (snaga očekivane družine
+  te veličine / družine iz kampanje), šteta × (HP tenka / tenka iz kampanje); boss samo na svojim
+  veličinama (Wolf Queen/King S-M, Lord/Abbot/Bog Mother M-L, zmaj L-XL); težina množi HP
+  (0,75-1,6) i štetu (0,85-1,3) odvojeno.
+- Predlog (nije urađeno): generator tabela talasa za random mape da se oslanja na kampanjske tabele
+  (broj jedinica i nivoi u sličnom trenutku), po istom pravilu.
+
 ## Audit koda (2026-12-01, docs/CODE-AUDIT.md)
 - main.gd je podeljen: razvojni deo je u scripts/dev/ (cli_args, autoplay_bot, probes, power_sim),
   main.gd zadržava pokretanje mape, kameru, unos i postavljanje zgrada.

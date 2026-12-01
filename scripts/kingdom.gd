@@ -100,9 +100,7 @@ func _process(delta: float) -> void:
 		_fog_timer = Config.FOG_UPDATE
 		update_fog()
 
-	# Maps with quest objectives (Scenario) win and lose by them; others by clearing the lairs.
-	if (scenario == null or not scenario.has_objectives()) and (dens_left() == 0 or _share_victory()):
-		finish(true)
+	# (Victory and defeat by objectives: Scenario. Every map has them; the castle's fall loses.)
 
 
 ## Raid waves (scripts/wave_table.gd): at every wave time (a fixed grid: "first" + k x
@@ -547,19 +545,6 @@ func dens_left() -> int:
 		if (d as Building).lair_state != "sealed":
 			n += 1
 	return n
-
-
-## Big zone maps (map info "victory_lair_share" < 1, docs/MAPGEN-PLAN.md 5.5): won when every
-## boss lair is gone and that share of all lairs is destroyed.
-func _share_victory() -> bool:
-	var share := float(Game.map_value("victory_lair_share", 1.0))
-	if share >= 1.0 or Game.layout == null:
-		return false
-	for n in get_tree().get_nodes_in_group("lairs"):
-		if str((n as Building).stats.get("boss", "")) != "":
-			return false
-	var total := Game.layout.dens.size()
-	return total > 0 and float(total - dens_left()) / total >= share
 
 
 func dens_found() -> int:
@@ -1159,7 +1144,7 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			for n in get_tree().get_nodes_in_group("heroes"):
 				var h := n as Hero
 				if h.is_alive() and h.global_position.distance_to(boss.global_position) < Config.XP_SHARE_RADIUS:
-					h.gain_xp(Config.XP_BOSS_PER_LEVEL * boss.level)
+					h.gain_xp(float(boss.get_meta("boss_xp", boss.def.get("xp", 0))))
 			Game.say("The %s is slain! Its lair can be destroyed now." % boss.def["name"])
 		if not (target is Building) and target.bounty > 0 and not (hero != null and is_instance_valid(hero) and hero.is_alive()):
 			# Nobody claimed it: the unclaimed bounty goes back to the treasury.

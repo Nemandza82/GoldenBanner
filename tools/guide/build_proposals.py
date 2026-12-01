@@ -168,8 +168,8 @@ STAT_ROWS = [("max_hp", "HP"), ("damage", "Šteta"), ("attack_cooldown", "Udarac
 def unique_bosses_section() -> str:
     """Designer's proposal for unique bosses without levels (tools/guide/boss_stats_proposal.json)."""
     path = G.HERE / "boss_stats_proposal.json"
-    if not path.exists():
-        return ""
+    if not path.exists() or DATA.get("unique_bosses_status") == "implemented":
+        return ""  # implemented: the numbers live in Config and show in the guide
     d = json.loads(path.read_text(encoding="utf-8"))
     sizes = d.get("sizes", {})
     cards = []
@@ -348,7 +348,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
 </style>
 <nav class="top"><div class="nav-in">
   <span class="brand">Golden Banner · predlozi</span>
-  <a href="#odluke">Odluke</a><a href="#bossovi">Bossovi</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
+  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
 </div></nav>
 <div class="wrap">
 <header>

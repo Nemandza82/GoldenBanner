@@ -21,7 +21,7 @@ static func info() -> Dictionary:
 				"do": [{"say": "The dead shrug off steel: raise a Wizard Tower, and seek holy healers.", "style": "hint"}]},
 			{"id": "rise", "when": {"lairs_destroyed": {"tag": "graveyard", "count": "all"}},
 				"do": [{"fx": "bells"}, {"set_lair": {"id": "abbey", "state": "awake"}},
-					{"spawn_boss": {"lair": "abbey", "boss_level": 2}},
+					{"spawn_boss": {"lair": "abbey"}},
 					{"raid_now": {"from": "abbey", "size": 5, "warn": 5}}, {"objective": {"add": "abbot"}},
 					{"say": "The abbey bells toll. The Bone Abbot rises!", "style": "banner"}]},
 		],
@@ -35,7 +35,6 @@ static func info() -> Dictionary:
 		"guild_lv4": false,
 		# Mini-boss: the farthest den becomes the Bone Abbot's abbey.
 		"boss": "bone_abbot_abbey",
-		"boss_den": {"spawn_interval": 24.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den's
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
 			"list": [

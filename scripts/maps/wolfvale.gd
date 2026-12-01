@@ -33,7 +33,7 @@ static func info() -> Dictionary:
 		"max_castle_level": 3,
 		"guild_lv4": false,
 		"boss": "wolf_king_den",
-		"boss_den": {"lair_level": 2, "spawn_interval": 16.0, "max_alive": 1, "boss_level": 2}, # HP and levels: the replaced den x lair level
+		"boss_den": {"lair_level": 2}, # the boss lair: the replaced den x lair level 2 HP
 		# Hard: more lairs and mixed packs from several sides (a fresh kingdom must still survive).
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,

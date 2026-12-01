@@ -22,15 +22,6 @@
    "status": "Čeka „kreni“ od korisnika."
   },
   {
-   "topic": "GV: HP brloga i osveta, posle testiranja",
-   "options": [
-    "HP brloga ×3,2 → ×1,6",
-    "osvetnički talas 3 → 1"
-   ],
-   "recommendation": "",
-   "status": "Čeka da korisnik isproba tabelu talasa."
-  },
-  {
    "topic": "Balans talasa: korisnik igra i javlja koji talas je preslab ili prejak",
    "recommendation": "",
    "status": "Čeka igranje."
@@ -38,6 +29,16 @@
   {
    "topic": "Random mape: kad se po tajmeru probude duboke zone (tier 2), snaga talasa naglo skoči (M 48→124, XL 99→215 oko 15. talasa)",
    "recommendation": "Duboki brlogovi ulaze u talase sa nivoom „dno zone“ umesto rasta po talasu.",
+   "status": "Čeka odluku."
+  },
+  {
+   "topic": "Bossovi u probi (kampanjska družina bez opreme)",
+   "recommendation": "Wolf King nije ubijen za 5 min (4 × Lv5), zmaj nije ubijen (7 × Lv6), Bog Mother pala za 46 s (sumnjivo lako), Queen 109 s, Lord 168 s, Abbot 242 s.",
+   "status": "Korisnik odlučuje igrom."
+  },
+  {
+   "topic": "Random blokovi bossova",
+   "recommendation": "Pravilo daje niže brojke od dizajnera (računa bez osobina i opreme); ako treba bliže dizajneru, menja se pravilo.",
    "status": "Čeka odluku."
   }
  ],
@@ -58,7 +59,11 @@
     "Opšte pravilo: sve balansiramo za kampanju, a random mape koriste te vrednosti (izvedene iz njih). Za bossove se blokovi za random mape računaju iz brojki iz kampanje po jednom pravilu.",
     "Ekran za random mape kao u kampanji (Continue / New / Load / Back), 5 slotova za čuvanje sa Delete, Save Game u Esc meniju random igre; kampanja dobija Delete za profile.",
     "Razmak između zgrada: jedan parametar BUILD_GAP između stvarnih osnova (osnova se računa iz nacrtanog sprite-a i rekvizita); preklapanje po dubini je dozvoljeno, u stranu nije; BUILD_SPRITE_OVERLAP i BUILD_PROP_GAP se izbacuju (u radu).",
-    "Save Game usred mape kampanje: za sad ostaje kako jeste (samo Save & Quit)."
+    "Save Game usred mape kampanje: za sad ostaje kako jeste (samo Save & Quit).",
+    "Jedinstveni bossovi ugrađeni: brojke su u Config-u, blokovi za random mape se računaju iz kampanje (Config.boss_block), nivoi bossova izbačeni iz igre.",
+    "Green Valley (tabela talasa + Wolf Queen 1100/16): korisnik pobedio sa 4 pala heroja, „sada je baš super“. Referenca dobre težine za prvu mapu.",
+    "Pravilo balansa: pored pobeda gleda se broj palih heroja; pobeda sa 0 palih znači prelako.",
+    "GV: HP brloga i osveta: nije potrebno menjati, GV je dobar posle tabele talasa (HP brloga ×3,2 i osveta 3 ostaju)."
    ]
   },
   {

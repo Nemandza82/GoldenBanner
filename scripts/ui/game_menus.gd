@@ -53,7 +53,9 @@ func _start_messages() -> void:
 
 
 func _say_objective() -> void:
-	Game.say("%s: %s" % [str(Game.map_value("name", "")), str(Game.map_value("objective", Config.OBJECTIVE))])
+	var k: Kingdom = Game.kingdom
+	var goal := k.scenario.summary() if k != null and k.scenario != null else str(Game.map_value("objective", Config.OBJECTIVE))
+	Game.say("%s: %s" % [str(Game.map_value("name", "")), goal])
 
 
 func _say_controls() -> void:

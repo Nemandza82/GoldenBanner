@@ -365,7 +365,7 @@ func show_result(won: bool, text: String, has_next: bool) -> void:
 		int(st.get("income", 0)) + int(st.get("taxes", 0))]
 	_overlay_title.text = "VICTORY!" if won else "DEFEAT"
 	_overlay_title.add_theme_color_override("font_color", GOLD if won else Color(0.9, 0.32, 0.27))
-	_overlay_sub.text = _map_name()
+	_overlay_sub.text = "%s  ·  %s" % [_map_name(), _objective_text()]
 	var fallen: Array = st.get("fallen", [])
 	if not fallen.is_empty():
 		text += "\n\nThe fallen:"
@@ -400,6 +400,9 @@ func _map_name() -> String:
 
 
 func _objective_text() -> String:
+	var k: Kingdom = Game.kingdom
+	if k != null and k.scenario != null and k.scenario.has_objectives():
+		return k.scenario.summary()
 	return str(Game.map_value("objective", Config.OBJECTIVE))
 
 
@@ -486,11 +489,6 @@ func refresh(heroes: int, capacity: int, dens_left: int, dens_found: int) -> voi
 	_refresh_build_buttons()
 	_gold_label.text = "Gold: %d" % Game.gold
 	_heroes_label.text = "Heroes: %d/%d" % [heroes, capacity]
-	# Maps with quest objectives list them in the Objectives panel: the top line shows only the
-	# map's name (the old "destroy all lairs (N left)" text contradicted the real goals).
-	var k: Kingdom = Game.kingdom
-	if k != null and k.scenario != null and k.scenario.has_objectives():
-		_objective.text = _map_name()
-	else:
-		_objective.text = "%s  ·  %s  (%d left, %d found)" % [_map_name(), _objective_text(), dens_left, dens_found]
+	# The top line is the map's name; the goals (with their counters) are in the Objectives panel.
+	_objective.text = _map_name()
 	_grace.text = "" if overlay.visible else _raid_clock()

@@ -92,6 +92,8 @@ static func capture(main: Node2D) -> Dictionary:
 			"phases_done": m._phases_done.duplicate(), "hidden_left": m._hidden_until - now if m._hidden_until >= 0.0 else -1.0,
 			"in_lair": m.in_lair, "return_with": m.get_meta("return_with", []), "guardian": m.guardian, "camp": m.camp,
 			"join_wave": m.has_meta("join_wave"), "leash": m.leash,
+			"max_hp": m.max_hp, "damage": m.damage, "boss_xp": int(m.get_meta("boss_xp", -1)),
+			"summon_level": int(m.get_meta("summon_level", -1)),
 			"march": _march_save(m.get_meta("march"), now) if m.has_meta("march") else {},
 			"burst_join_left": float(m.get_meta("burst_join_at")) - now if m.has_meta("burst_join_at") else -1.0,
 		})
@@ -292,6 +294,14 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		if bool(d.get("join_wave", false)):
 			m.set_meta("join_wave", true)
 		m.leash = float(d.get("leash", -1.0))
+		# A random map's boss block (and any other custom numbers) survive Save & Quit.
+		if d.has("max_hp"):
+			m.max_hp = float(d["max_hp"])
+			m.damage = float(d["damage"])
+		if int(d.get("boss_xp", -1)) >= 0:
+			m.set_meta("boss_xp", int(d["boss_xp"]))
+		if int(d.get("summon_level", -1)) >= 0:
+			m.set_meta("summon_level", int(d["summon_level"]))
 		if not (d.get("march", {}) as Dictionary).is_empty():
 			m.set_meta("march", _march_load(d["march"], now))
 			if not m.raider:

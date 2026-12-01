@@ -194,22 +194,33 @@ static func apply_boss_lairs(layout: MapLayout, info: Dictionary, skirmish: bool
 		var kind := str(p[1])
 		if kind == "auto":
 			kind = Config.BOSS_LAIR_FOR.get(far.get("lair", "lair"), "wolf_king_den")
-		if kind == "dragon_lair" and diff >= Difficulty.EXTRA_HARD and ZoneGen.size_name(layout.size) == "XL":
-			far["boss_level"] = Config.BOSS_LEVEL_EXTRA_HARD
 		if not Config.LAIRS.has(kind):
 			continue
+		# Random maps: a boss only on the sizes it is made for (Config ENEMIES "sizes"); else the
+		# first boss lair that fits this size.
+		if skirmish:
+			var size_name := ZoneGen.size_name(layout.size)
+			if not _boss_fits(kind, size_name):
+				var alt := ""
+				for k2: String in Config.BOSS_LAIR_FOR.values():
+					if alt == "" and _boss_fits(k2, size_name):
+						alt = k2
+				if alt == "":
+					continue
+				kind = alt
 		far["lair"] = kind
 		far.erase("kind")
 		far.erase("enemies")
 		far.merge(info.get("boss_den", {}), true)
 		far.merge((info.get("boss_dens", {}) as Dictionary).get(kind, {}), true)
 		far["name"] = Config.LAIRS[kind]["name"]
-		# Random maps: the boss level follows the map size and difficulty (MAPGEN-PLAN 4.5).
-		if skirmish and not far.has("boss_level"):
-			var by_size: Array = Config.BOSS_LEVEL_BY_SIZE.get(ZoneGen.size_name(layout.size), Config.BOSS_LEVEL_BY_DIFFICULTY)
-			far["boss_level"] = int(by_size[clampi(diff, 0, by_size.size() - 1)])
 		out.append(far)
 	return out
+
+
+static func _boss_fits(lair_kind: String, size_name: String) -> bool:
+	var boss := str((Config.LAIRS.get(lair_kind, {}) as Dictionary).get("boss", ""))
+	return boss != "" and (Config.ENEMIES[boss].get("sizes", []) as Array).has(size_name)
 
 
 # --- What is new on a campaign map ---------------------------------------------------------

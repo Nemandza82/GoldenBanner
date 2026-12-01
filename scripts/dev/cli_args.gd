@@ -45,6 +45,8 @@ static func parse(m: Main) -> Dictionary:
 			return {"quit": true}
 		elif a == "--probe-coop":
 			m._probe_coop = true
+		elif a.begins_with("--probe-boss="):
+			m._probe_boss_fight = a.trim_prefix("--probe-boss=")
 		elif a == "--probe-monastery":
 			m._probe_monastery = true
 		elif a == "--wave-timeline":

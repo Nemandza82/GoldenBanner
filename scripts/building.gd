@@ -41,7 +41,6 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		stats["enemies"] = enemies
 		# Boss lairs: one boss guards it (spawned when the peaceful time ends).
 		stats["boss"] = lair.get("boss", "")
-		stats["boss_level"] = int(spec.get("boss_level", lair.get("boss_level", 1)))
 		stats["enemy"] = enemies[0]
 		# Lair level I-III: more HP, stronger and more numerous spawns.
 		var ll := clampi(int(spec.get("lair_level", 1)), 1, 3) - 1
@@ -592,15 +591,25 @@ func spawn_boss_now() -> void:
 	if str(stats.get("boss", "")) == "" or boss_spawned:
 		return
 	boss_spawned = true
-	var boss := spawn_monster(int(stats.get("boss_level", 1)), stats["boss"])
-	# Campaign maps may give the boss its own numbers ("boss_stats": {max_hp, damage}).
-	var bs: Dictionary = stats.get("boss_stats", {})
-	if bs.has("max_hp"):
-		boss.max_hp = float(bs["max_hp"])
-		boss.hp = boss.max_hp
-	if bs.has("damage"):
-		boss.damage = float(bs["damage"])
+	var boss := spawn_monster(1, stats["boss"])
+	apply_boss_numbers(boss)
 	boss.visible = true
+
+
+## A unique boss has no level: campaign maps use its ENEMIES numbers; random maps the block for
+## their size (Config.boss_block) x the difficulty (Config.BOSS_DIFFICULTY_MULT).
+static func apply_boss_numbers(boss: Monster) -> void:
+	if not Game.skirmish or Game.layout == null:
+		return
+	var blk := Config.boss_block(boss.enemy_kind, ZoneGen.size_name(Game.layout.size))
+	if blk.is_empty():
+		return
+	var diff := clampi(int(Game.map_value("difficulty", Difficulty.NORMAL)), 0, 4)
+	boss.max_hp = float(blk["max_hp"]) * float(Config.BOSS_DIFFICULTY_MULT["hp"][diff])
+	boss.hp = boss.max_hp
+	boss.damage = float(blk["damage"]) * float(Config.BOSS_DIFFICULTY_MULT["damage"][diff])
+	boss.set_meta("boss_xp", int(blk["xp"]))
+	boss.set_meta("summon_level", int(blk["summon_level"]))
 
 
 ## Boss lairs can't be harmed while their boss lives (or has not come out yet): the boss must

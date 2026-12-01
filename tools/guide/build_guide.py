@@ -570,7 +570,7 @@ def heroes_section() -> str:
     <div class="rule"><b>Nivoi 1–{C['EPIC_FROM_LEVEL'] - 1}</b>Svaki nivo: HP po klasi, +1 šteta. Potrebno ukupno XP: {xp_line}.</div>
     <div class="rule"><b>Epski nivoi {C['EPIC_FROM_LEVEL']}–{C['HERO_MAX_LEVEL']}</b>HP po nivou ×{num(C['EPIC_HP_MULT'])}, šteta +{pct(C['EPIC_DAMAGE_GROWTH'])} osnovne, +{num(C['ARMOR_PER_EPIC_LEVEL'])} oklopa po nivou. Za Lv20 treba {num(xp[-1])} XP.</div>
     <div class="rule"><b>Svi heroji</b>Trening na Lv{"/".join(str(x) for x in C['STAT_BOOST_LEVELS'])}: +{pct(C['STAT_BOOST'])} HP (hrabri) ili štete (pohlepni). Iskustvo: {"; ".join(f"Lv{e[0]} +{pct(e[1])} štete, {pct(e[2])} izbegavanja" for e in C['EXPERTISE'] if e[0] > 1)}.</div>
-    <div class="rule"><b>XP</b>{num(C['XP_PER_MONSTER_LEVEL'])} × nivo protivnika (manje od slabijih). Srušen brlog: {num(C['XP_DEN'])} × nivo brloga svima u blizini; boss: {num(C['XP_BOSS_PER_LEVEL'])} × nivo.</div>
+    <div class="rule"><b>XP</b>{num(C['XP_PER_MONSTER_LEVEL'])} × nivo protivnika (manje od slabijih). Srušen brlog: {num(C['XP_DEN'])} × nivo brloga svima u blizini; boss: svoj fiksni XP (na kartici bossa).</div>
     <div class="rule"><b>Bounty je družinski</b>Pola nagrade se deli jednako, pola po učinku (lečenje se računa ×{num(C['HEAL_CREDIT'])}). Ostali u blizini dobijaju {pct(C['SHARE_XP'])} XP.</div>
   </div>
   <div class="cards">{''.join(hero_card(c) for c in order)}</div>
@@ -661,18 +661,20 @@ def enemy_traits(e: dict) -> list[str]:
     return t
 
 
-def phase_text(ph: dict) -> str:
+def phase_text(ph: dict, e: dict | None = None) -> str:
     parts = []
     if ph.get("summon"):
         counts: dict[str, int] = {}
         for k in ph["summon"]:
             counts[k] = counts.get(k, 0) + 1
         parts.append("priziva pored sebe " + ", ".join(f"{n}× {enemy_name(k)}" for k, n in counts.items())
-                     + " svog nivoa (koliko dozvoljava granica slugu)")
+                     + (f" nivoa {(e or {}).get('summon_level')} u kampanji (na random mapama po tabeli)" if (e or {}).get("summon_level") else " svog nivoa")
+                     + " (koliko dozvoljava granica slugu)")
     if ph.get("flee"):
         band = ", ".join(enemy_name(k) for k in ph.get("return_with", []))
         parts.append(f"beži u brlog i tamo se leči {pct(C.get('BOSS_HIDE_HEAL', 0.01))} max HP u sekundi; posle {num(ph.get('return_after', 60))} s "
-                     f"izlazi i sam vodi napad na grad" + (f" sa pratnjom ({band})" if band else ""))
+                     f"izlazi i sam vodi napad na grad" + (f" sa pratnjom ({band})" if band else "")
+                     + (" — nivoi u kampanji: " + ", ".join(f"{enemy_name(k)} Lv{v}" for k, v in ph["return_level"].items()) if ph.get("return_level") else ""))
     if ph.get("damage_mult"):
         parts.append(f"gubi glavu: šteta mu pada na ×{num(ph['damage_mult'])}")
     return f"Na {pct(ph['at'])} HP " + "; ".join(parts) + "."
@@ -690,36 +692,80 @@ def monster_at(kind: str, level: int) -> dict:
 
 
 def campaign_bosses() -> dict[str, list[tuple[str, dict]]]:
-    """boss kind -> [(map id, numbers)] from each map's boss lairs, merged like main.gd: the den,
-    then info "boss_den", then info "boss_dens"[lair kind]; "boss_stats" replaces HP / damage."""
+    """boss kind -> [(map id, numbers)]: maps whose lairs or events bring the boss out. Bosses have
+    no levels (2026-12-01): the campaign uses the ENEMIES numbers as they are."""
     out: dict[str, list[tuple[str, dict]]] = {}
     for mid, info in MAPS:
         lairs = info.get("boss")
         lairs = [lairs] if isinstance(lairs, str) else list(lairs or [])
         tpl = run_template(ROOT / "scripts" / "mapgen" / "campaign" / f"{mid}.gd")
         lairs += [d["boss_slot"] for d in tpl.get("must", []) if d.get("boss_slot")]
-        for lk in dict.fromkeys(lairs):
-            boss = LAIRS.get(lk, {}).get("boss")
-            if not boss:
-                continue
-            spec = dict(info.get("boss_den", {}))
-            spec.update(info.get("boss_dens", {}).get(lk, {}))
-            lvl = int(spec.get("boss_level", LAIRS[lk].get("boss_level", 1)))
-            st = monster_at(boss, lvl)
-            bs = spec.get("boss_stats", {})
-            if "max_hp" in bs:
-                st["hp"] = int(bs["max_hp"])
-            if "damage" in bs:
-                st["damage"] = float(bs["damage"])
-            out.setdefault(boss, []).append((mid, st))
-        # Bosses a map event spawns (no lair): their level comes from the spawn action.
+        kinds = [LAIRS[lk]["boss"] for lk in dict.fromkeys(lairs) if LAIRS.get(lk, {}).get("boss")]
         for ev in info.get("events", []):
             for a in ev.get("do", []):
                 sp = a.get("spawn") if isinstance(a, dict) else None
                 if isinstance(sp, dict) and ENEMIES.get(sp.get("kind", ""), {}).get("boss"):
-                    st = monster_at(sp["kind"], int(sp.get("level", 1)))
-                    out.setdefault(sp["kind"], []).append((mid, st))
+                    kinds.append(sp["kind"])
+        for k in dict.fromkeys(kinds):
+            out.setdefault(k, []).append((mid, boss_numbers(k)))
     return out
+
+
+def boss_numbers(kind: str) -> dict:
+    e = ENEMIES[kind]
+    return {"level": 1, "hp": float(e["max_hp"]), "damage": float(e["damage"]), "armor": float(e.get("armor", 0))}
+
+
+def hero_curve(cls: str, level: int) -> dict:
+    """Config.hero_curve: a class's base HP and DPS at `level` (no features, gear or boosts)."""
+    h = HEROES[cls]
+    hp, dmg = float(h["max_hp"]), float(h["damage"])
+    for l in range(2, level + 1):
+        epic = l >= int(C["EPIC_FROM_LEVEL"])
+        hp += float(h["hp_per_level"]) * (float(C["EPIC_HP_MULT"]) if epic else 1.0)
+        dmg += float(h["damage"]) * float(C["EPIC_DAMAGE_GROWTH"]) if epic else 1.0
+    return {"hp": hp, "dps": dmg / float(h["attack_cooldown"])}
+
+
+def boss_block(kind: str, size: str) -> dict:
+    """Config.boss_block: a random map's boss numbers for a map size, derived from the campaign."""
+    d = ENEMIES[kind]
+    if size not in d.get("sizes", []) or size not in C["BOSS_SIZE_PARTY"]:
+        return {}
+    camp = d.get("campaign_party", [4, 5])
+    party = C["BOSS_SIZE_PARTY"][size]
+    here, there = hero_curve("warrior", int(party[1])), hero_curve("warrior", int(camp[1]))
+    hp_mult = (int(party[0]) * here["dps"]) / (int(camp[0]) * there["dps"])
+    dmg_mult = here["hp"] / there["hp"]
+    gd_round = lambda x: float(int(x + 0.5)) if x >= 0 else -float(int(-x + 0.5))
+    return {"max_hp": gd_round(float(d["max_hp"]) * hp_mult / 100.0) * 100.0, "damage": gd_round(float(d["damage"]) * dmg_mult),
+            "xp": int(gd_round(float(d.get("xp", 0)) * hp_mult / 50.0) * 50.0), "gold": int(d["gold_reward"]),
+            "summon_level": int(C["BOSS_SIZE_SUMMON_LEVEL"][size])}
+
+
+DIFF_NAMES = ["Easy", "Normal", "Hard", "Expert", "Extra Hard"]
+
+
+def boss_random_table(kind: str) -> str:
+    sizes = [z for z in C.get("BOSS_SIZE_PARTY", {}) if boss_block(kind, z)]
+    if not sizes:
+        return ""
+    m = C["BOSS_DIFFICULTY_MULT"]
+    blocks = {z: boss_block(kind, z) for z in sizes}
+    head = "<th>Težina</th>" + "".join(f"<th>{z}: HP</th><th>{z}: šteta</th>" for z in sizes)
+    rows = ""
+    for i, dn in enumerate(DIFF_NAMES):
+        rows += f"<tr><td>{dn}</td>" + "".join(
+            f"<td class='num'>{num(round(blocks[z]['max_hp'] * m['hp'][i]))}</td><td class='num'>{num(round(blocks[z]['damage'] * m['damage'][i], 1))}</td>"
+            for z in sizes) + "</tr>"
+    info = "; ".join(f"{z}: družina {C['BOSS_SIZE_PARTY'][z][0]} × Lv{C['BOSS_SIZE_PARTY'][z][1]}, {num(blocks[z]['xp'])} XP, "
+                     f"{num(blocks[z]['gold'])} zlata, sluge Lv{blocks[z]['summon_level']}" for z in sizes)
+    camp = ENEMIES[kind].get("campaign_party", [4, 5])
+    return (f"<details class='lvls'><summary>Random mape po veličini</summary><p class='muted small'>Izvedeno iz brojki iz kampanje "
+            f"(Config.boss_block): HP i XP rastu sa štetom očekivane družine, šteta sa HP-om njenog tenka (u odnosu na družinu iz kampanje, "
+            f"{camp[0]} × Lv{camp[1]}); težina množi HP i štetu.</p>"
+            f"<div class='tbl'><table class='lv lvl'><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>"
+            f"<p class='small'>{E(info)}.</p></details>")
 
 
 _CB: dict = {}
@@ -816,6 +862,8 @@ def _enemy_rows(kind: str, levels, hp_mult: float = 1.0, dmg_mult: float = 1.0, 
 
 
 def enemy_levels_block(kind: str) -> str:
+    if ENEMIES[kind].get("boss"):
+        return ""
     occ = enemy_occurrences()
     by_map = {m: lv for m, lv in occ.get(kind, {}).items() if m != "_repeat"}
     order = {m: i for i, (m, _) in enumerate(MAPS)}
@@ -875,13 +923,17 @@ def headline(kind: str) -> tuple[list, str]:
     def span(vals, fmt=lambda v: num(round(v))):
         a, b = min(vals), max(vals)
         return fmt(a) if fmt(a) == fmt(b) else f"{fmt(a)}–{fmt(b)}"
-    camp = campaign_boss(kind) if e.get("boss") else []
+    if e.get("boss"):
+        stats = [("HP", num(e["max_hp"])), ("Šteta", num(e["damage"]))]
+        if e.get("armor"):
+            stats.append(("Oklop", num(e["armor"])))
+        stats += [("Udarac", f"{num(e['attack_cooldown'])} s"),
+                  ("Domet", "blizina" if float(e["attack_range"]) <= 12 else f"{num(e['attack_range'])} px"),
+                  ("Brzina", num(e["speed"])), ("Zlato", num(e["gold_reward"])), ("XP", num(e.get("xp", 0)))]
+        return stats, "fiksno, kao u kampanji; random mape po tabeli ispod"
+    camp = []
     if camp:
-        hps = [st["hp"] for _, st in camp]
-        dms = [st["damage"] for _, st in camp]
-        lvls = sorted({st["level"] for _, st in camp})
-        golds = [monster_full(kind, l)["gold"] for l in lvls]
-        label = "u kampanji, " + ", ".join(f"{MAP_NAME[m]} Lv{st['level']}" for m, st in camp)
+        pass
     else:
         occ = enemy_occurrences().get(kind, {})
         lvls = sorted(set().union(*[v for m, v in occ.items() if m != "_repeat"])) if any(m != "_repeat" for m in occ) else []
@@ -908,19 +960,16 @@ def enemy_card(kind: str) -> str:
     pic = portrait(kind)
     stats, stat_label = headline(kind)
     traits = enemy_abilities(kind)
-    phases = "".join(f"<li>{phase_text(p)}</li>" for p in e.get("phases", []))
+    phases = "".join(f"<li>{phase_text(p, e)}</li>" for p in e.get("phases", []))
     lvl_note = ""
     if e.get("boss"):
-        lines = [f"U kampanji ({E(MAP_NAME[m])}): <b>Lv{st['level']}, {num(st['hp'])} HP, {num(round(st['damage'], 1))} štete</b>"
-                 + (f", oklop {num(round(st['armor'], 1))}" if st['armor'] else "") for m, st in campaign_boss(kind)]
-        lvl_note = "".join(f'<p class="camp">{l}</p>' for l in lines) or '<p class="camp muted">Nije u kampanji (samo random mape).</p>'
-        fixed = any(round(monster_at(kind, st["level"])["hp"]) != round(st["hp"]) for _, st in campaign_boss(kind))
-        by = C.get("BOSS_LEVEL_BY_SIZE", {})
-        sizes = ", ".join(f"{k} Lv{min(v)}–{max(v)}" for k, v in by.items())
-        eh = (f" Na Extra Hard XL mapi zmaj je uvek Lv{C.get('BOSS_LEVEL_EXTRA_HARD', 30)}."
-              if any(l.get("boss") == kind for k, l in LAIRS.items() if k == "dragon_lair") else "")
-        lvl_note += (f'<p class="camp muted">Na random mapama nivo bossa zavisi od veličine mape i težine ({sizes}).{eh}'
-                     + (" U kampanji mapa zadaje fiksne brojke." if fixed else "") + "</p>")
+        maps_ = ", ".join(MAP_NAME[m] for m, _ in campaign_boss(kind))
+        cp = e.get("campaign_party")
+        lvl_note = (f'<p class="camp">Jedinstven boss, bez nivoa. Kampanja: <b>{E(maps_) or "–"}</b>'
+                    + (f"; očekivana družina {cp[0]} × Lv{cp[1]}" if cp else "")
+                    + (f"; sluge Lv{e['summon_level']}" if e.get("summon_level") else "")
+                    + f"; nagrada {num(e['gold_reward'])} zlata i {num(e.get('xp', 0))} XP svakom heroju u blizini.</p>")
+        lvl_note += boss_random_table(kind)
     return f"""
 <article class="card enemy t-{tier}" id="e-{kind}">
   <div class="card-head">
@@ -1190,7 +1239,7 @@ CODE_FILES = [ROOT / "scripts" / f for f in ("hero.gd", "monster.gd", "unit.gd",
 _CODE = "\n".join(f.read_text(encoding="utf-8") for f in CODE_FILES if f.exists())
 TOKEN = re.compile(r"\{(1-)?(v|C:\w+|[ea]\.\w+)(?:\.(\w+))?(-1)?(%)?\}")
 # Keys that only draw or name things (no behavior) in Config.ENEMIES; "phases" has its own text.
-ENEMY_PLAIN = {"name", "plural", "description", "max_hp", "damage", "attack_range", "attack_cooldown",
+ENEMY_PLAIN = {"xp", "summon_level", "campaign_party", "sizes", "name", "plural", "description", "max_hp", "damage", "attack_range", "attack_cooldown",
                "attack_windup", "speed", "aggro", "radius", "bar_height", "gold_reward", "placeholder",
                "shadow_scale", "ring_scale", "fly_height", "breath_fx", "mouth_y", "fx_scale", "projectile",
                "projectile_speed", "phases"}

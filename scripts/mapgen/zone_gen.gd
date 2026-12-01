@@ -198,7 +198,6 @@ static func random_info(template: Dictionary) -> Dictionary:
 	var info := {
 		"name": str(template.get("name", "Random Map")),
 		"description": str(template.get("description", "")),
-		"objective": "Destroy all monster lairs",
 		"victory_text": "The land is safe again.",
 		"starting_gold": 600,
 		"max_castle_level": 3,
@@ -2316,3 +2315,24 @@ func _area_free(c: Vector2, radius: float) -> bool:
 		if MapGen._distance_to_segment(c, l["from"], l["to"]) < float(l["half"]) + radius:
 			return false
 	return true
+
+
+## A random map's objectives (info "objectives", Scenario), from its lairs once the boss lairs
+## are placed (MapFacts.apply_boss_lairs): S/M destroy every lair; L/XL destroy most of them
+## (ceil(RANDOM_LAIR_SHARE x all)) and slay every boss.
+const RANDOM_LAIR_SHARE := 0.8
+
+static func random_objectives(layout: MapLayout) -> Array:
+	var size := size_name(layout.size)
+	var bosses: Array[String] = []
+	for d: Dictionary in layout.dens:
+		var boss := str((Config.LAIRS.get(str(d.get("lair", "lair")), {}) as Dictionary).get("boss", ""))
+		if boss != "":
+			bosses.append(boss)
+	if size in ["S", "M"]:
+		return [{"id": "lairs", "kind": "destroy_lairs", "tag": "*", "text": "Destroy the lairs"}]
+	var out: Array = [{"id": "lairs", "kind": "destroy_lairs", "tag": "*",
+		"count": ceili(RANDOM_LAIR_SHARE * layout.dens.size()), "text": "Destroy most lairs"}]
+	if not bosses.is_empty():
+		out.append({"id": "bosses", "kind": "kill", "targets": bosses, "text": "Slay the bosses"})
+	return out

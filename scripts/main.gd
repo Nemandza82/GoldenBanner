@@ -68,6 +68,8 @@ var _probe_monastery: bool = false
 ## --probe-coop: a warrior, a ranger, a rogue and a priestess on one far lair bounty: logs who
 ## leads, the gathering, the arrival spread and whom the priestess heals.
 var _probe_coop: bool = false
+## --probe-boss=<kind>: the boss's campaign party fights it (DevProbes._run_boss_fight_probe).
+var _probe_boss_fight: String = ""
 ## --probe-scout: two level-1 rangers with nothing else to do scout for 10 min (the town can't
 ## fall); logs the fog they uncover, their XP, levels, states and deaths.
 var _probe_scout: bool = false
@@ -193,11 +195,6 @@ func _ready() -> void:
 	var layout := MapGen.generate_map(map_id, seed_value, size)
 	Game.layout = layout
 	Game.map_info = MapGen.map_info(map_id)
-	# Big zone maps: every boss and 80% of the lairs (provisional user decision, MAPGEN-PLAN 11).
-	# Maps with their own objectives (info "objectives", campaign) keep them instead.
-	if map_id.begins_with("zone:") and ZoneGen.size_name(layout.size) in ["L", "XL"] and not Game.map_info.has("objectives"):
-		Game.map_info["victory_lair_share"] = 0.8
-		Game.map_info["objective"] = "Slay every boss and destroy most of the lairs (80%)"
 	var zinfo: Dictionary = layout.data.get("info", {})
 	# Random zone maps: the generator's wave table (ZoneGen._wave_table). Campaign maps author
 	# their own tables in their info (never the generated one).
@@ -222,6 +219,9 @@ func _ready() -> void:
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
 	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))
 	_place_boss_lair(layout)
+	# Random zone maps: the generator's objectives (campaign maps author their own).
+	if map_id.begins_with("zone:") and not Game.map_info.has("objectives"):
+		Game.map_info["objectives"] = ZoneGen.random_objectives(layout)
 	if _soak:
 		Game.map_info["soak"] = true
 	Game.reset(layout.rect(), self)

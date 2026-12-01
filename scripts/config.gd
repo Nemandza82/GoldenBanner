@@ -111,13 +111,18 @@ const VETERAN_FROM_LEVEL := 4
 const VETERAN_BOUNTY_PER_LEVEL := 25
 ## A destroyed den gives XP_DEN x its lair level to every hero within XP_SHARE_RADIUS of it.
 const XP_DEN := 150
-## A slain boss gives XP_BOSS_PER_LEVEL x its level to every hero within XP_SHARE_RADIUS.
-const XP_BOSS_PER_LEVEL := 100
-## Random maps: boss level by difficulty (Easy..Extra Hard); the Extra Hard dragon uses
-## BOSS_LEVEL_EXTRA_HARD. Campaign maps set their own ("boss_dens": {lair: {"boss_level": n}}).
-const BOSS_LEVEL_BY_DIFFICULTY := [2, 3, 5, 7, 9]
-## Random maps by size (docs/MAPGEN-PLAN.md 4.5): bigger maps, stronger bosses (heroes grow more).
-const BOSS_LEVEL_BY_SIZE := {"S": [2, 3, 5, 7, 9], "M": [3, 4, 6, 8, 10], "L": [10, 14, 17, 20, 23], "XL": [18, 22, 25, 28, 30]}
+## Unique bosses (user decision 2026-12-01): no levels. Their ENEMIES numbers are the CAMPAIGN
+## numbers (balanced for the party expected there, "campaign_party": [heroes, level]); a slain boss
+## gives its "xp" to every hero within XP_SHARE_RADIUS; its summons have a fixed "summon_level".
+## Random maps derive a block per map size from those numbers (Config.boss_block; never written by
+## hand): HP and XP x the expected party's damage on that size / the campaign party's, damage x the
+## expected tank's HP / the campaign tank's (class growth of a Warrior, Config.hero_curve). A boss
+## appears only on its "sizes". BOSS_SIZE_PARTY: the party a size expects at its boss ([heroes,
+## level]); BOSS_SIZE_SUMMON_LEVEL: its summons' level there. Difficulty scales a random map's
+## boss HP and damage separately (BOSS_DIFFICULTY_MULT, Easy..Extra Hard).
+const BOSS_SIZE_PARTY := {"S": [4, 6], "M": [5, 10], "L": [6, 14], "XL": [7, 18]}
+const BOSS_SIZE_SUMMON_LEVEL := {"S": 4, "M": 7, "L": 11, "XL": 15}
+const BOSS_DIFFICULTY_MULT := {"hp": [0.75, 1.0, 1.2, 1.4, 1.6], "damage": [0.85, 1.0, 1.1, 1.2, 1.3]}
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag (about 3 level-1 wolves: a flag is a long, risky walk; only the
 ## Chronicle of the fallen: rows shown on the world map / on the result card (highest level
@@ -416,6 +421,36 @@ const CREEP_TIER := {
 	"dire_wolf": "medium", "wild_boar": "medium", "drowner": "medium", "toad": "medium",
 	"cave_troll": "strong", "wyvern": "strong",
 }
+## A random map's boss numbers for a map size (see BOSS_SIZE_PARTY): {max_hp, damage, xp, gold,
+## summon_level}, derived from the boss's campaign numbers; {} for a size it does not appear on.
+static func boss_block(kind: String, size_name: String) -> Dictionary:
+	var d: Dictionary = ENEMIES[kind]
+	if not (d.get("sizes", []) as Array).has(size_name) or not BOSS_SIZE_PARTY.has(size_name):
+		return {}
+	var camp: Array = d.get("campaign_party", [4, 5])
+	var party: Array = BOSS_SIZE_PARTY[size_name]
+	var here := hero_curve("warrior", int(party[1]))
+	var there := hero_curve("warrior", int(camp[1]))
+	var hp_mult := (int(party[0]) * float(here["dps"])) / (int(camp[0]) * float(there["dps"]))
+	var dmg_mult := float(here["hp"]) / float(there["hp"])
+	return {"max_hp": roundf(float(d["max_hp"]) * hp_mult / 100.0) * 100.0, "damage": roundf(float(d["damage"]) * dmg_mult),
+		"xp": int(roundf(float(d.get("xp", 0)) * hp_mult / 50.0) * 50.0), "gold": int(d["gold_reward"]),
+		"summon_level": int(BOSS_SIZE_SUMMON_LEVEL[size_name])}
+
+
+## A class's base growth at `level` (HP and damage per second, without features, gear or stat
+## boosts): the yardstick boss_block compares parties with.
+static func hero_curve(cls: String, level: int) -> Dictionary:
+	var h: Dictionary = HEROES[cls]
+	var hp := float(h["max_hp"])
+	var dmg := float(h["damage"])
+	for l in range(2, level + 1):
+		var epic := l >= EPIC_FROM_LEVEL
+		hp += float(h["hp_per_level"]) * (EPIC_HP_MULT if epic else 1.0)
+		dmg += float(h["damage"]) * EPIC_DAMAGE_GROWTH if epic else 1.0
+	return {"hp": hp, "dps": dmg / float(h["attack_cooldown"])}
+
+
 ## "m:ss" for a game time in seconds (HUD clock, result card, objectives, world map); the one
 ## format for every player-facing time.
 static func mmss(seconds: float) -> String:
@@ -565,7 +600,7 @@ const ENEMIES := {
 		"description": "The mother of the valley's packs. At half health she howls for her wolves.",
 		"max_hp": 1100.0, "damage": 16.0, "attack_range": 9.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
 		"speed": 70.0, "aggro": 200.0, "radius": 18.0, "bar_height": 60.0, "gold_reward": 200, "armor": 1.0,
-		"boss": true,
+		"boss": true, "xp": 150, "summon_level": 2, "campaign_party": [3, 3], "sizes": ["S", "M"],
 		"summon_cap": 3, "phase_cooldown": 10.0,
 		"phases": [{"at": 0.5, "summon": ["wolf", "wolf", "wolf"], "anim": "howl"}],
 		"ai": {"wounded": 1.5},
@@ -575,9 +610,9 @@ const ENEMIES := {
 		"name": "Wolf King",
 		"plural": "Wolf Kings",
 		"description": "The old king of the wolves. Wounded, it howls for its pack.",
-		"max_hp": 900.0, "damage": 22.0, "attack_range": 9.0, "attack_cooldown": 1.3, "attack_windup": 0.3,
-		"speed": 70.0, "aggro": 200.0, "radius": 20.0, "bar_height": 64.0, "gold_reward": 300,
-		"boss": true,
+		"max_hp": 3200.0, "damage": 30.0, "attack_range": 9.0, "attack_cooldown": 1.3, "attack_windup": 0.3,
+		"speed": 70.0, "aggro": 200.0, "radius": 20.0, "bar_height": 64.0, "gold_reward": 300, "armor": 2.0,
+		"boss": true, "xp": 400, "summon_level": 5, "campaign_party": [4, 5], "sizes": ["S", "M"],
 		"summon_cap": 6, "phase_cooldown": 10.0,
 		"phases": [{"at": 0.66, "summon": ["wolf", "wolf", "wolf"]}, {"at": 0.33, "summon": ["wolf", "wolf", "wolf"]}],
 		"ai": {"wounded": 2.0},
@@ -587,11 +622,14 @@ const ENEMIES := {
 		"name": "Bandit Lord",
 		"plural": "Bandit Lords",
 		"description": "Master of the outlaws. Beaten halfway, he runs, and comes back with his band.",
-		"max_hp": 1300.0, "damage": 26.0, "attack_range": 8.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
-		"speed": 60.0, "aggro": 200.0, "radius": 16.0, "bar_height": 72.0, "gold_reward": 400,
-		"boss": true, "steal_gold": 20,
+		"max_hp": 3200.0, "damage": 30.0, "attack_range": 8.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"speed": 60.0, "aggro": 200.0, "radius": 16.0, "bar_height": 72.0, "gold_reward": 450, "armor": 2.0,
+		"boss": true, "steal_gold": 20, "xp": 450, "campaign_party": [5, 5], "sizes": ["M", "L"],
+		# Hiding after its flight it heals (Config.BOSS_HIDE_HEAL) up to "hide_heal_cap" of its HP.
+		"hide_heal_cap": 0.75,
 		"phases": [{"at": 0.5, "flee": true, "return_after": 90.0,
-			"return_with": ["bandit", "bandit", "bandit", "cave_troll", "cave_troll"]}],
+			"return_with": ["bandit", "bandit", "bandit", "cave_troll", "cave_troll"],
+			"return_level": {"bandit": 4, "cave_troll": 3}}],
 		"ai": {"gold": 2.0},
 		"shadow_scale": 1.4, "ring_scale": 1.3,
 	},
@@ -664,9 +702,10 @@ const ENEMIES := {
 	"bone_abbot": {
 		"name": "Bone Abbot", "plural": "Bone Abbots",
 		"description": "A dead abbot who raises the dead. Weapons barely hurt him: bring magic.",
-		"max_hp": 1100.0, "damage": 18.0, "attack_range": 90.0, "attack_cooldown": 1.5, "attack_windup": 0.4,
+		"max_hp": 1800.0, "damage": 22.0, "attack_range": 90.0, "attack_cooldown": 1.5, "attack_windup": 0.4,
 		"speed": 40.0, "aggro": 200.0, "radius": 16.0, "bar_height": 120.0, "gold_reward": 400,
-		"boss": true, "undead": true, "ranged": true, "projectile": "curse_bolt", "projectile_speed": 240.0,
+		"boss": true, "xp": 400, "summon_level": 4, "campaign_party": [4, 5], "sizes": ["M", "L"],
+		"undead": true, "ranged": true, "projectile": "curse_bolt", "projectile_speed": 240.0,
 		"ignores_armor": true, "resist": {"physical": 0.4},
 		"summon_cap": 6, "phase_cooldown": 15.0,
 		"phases": [{"at": 0.75, "summon": ["skeleton", "skeleton", "skeleton"], "anim": "cast", "line": "raises the dead"},
@@ -677,9 +716,10 @@ const ENEMIES := {
 	"bog_mother": {
 		"name": "Bog Mother", "plural": "Bog Mothers",
 		"description": "The swamp's ancient mother. Wounded, she births leeches, toads and drowners that guard her pool.",
-		"max_hp": 1200.0, "damage": 14.0, "attack_range": 10.0, "attack_cooldown": 1.7, "attack_windup": 0.4,
-		"speed": 35.0, "aggro": 170.0, "radius": 22.0, "bar_height": 116.0, "gold_reward": 500,
-		"boss": true, "dot": {"dps": 2.0, "time": 4.0},
+		"max_hp": 3400.0, "damage": 22.0, "attack_range": 10.0, "attack_cooldown": 1.7, "attack_windup": 0.4,
+		"speed": 35.0, "aggro": 170.0, "radius": 22.0, "bar_height": 116.0, "gold_reward": 500, "armor": 3.0,
+		"boss": true, "dot": {"dps": 3.0, "time": 4.0},
+		"xp": 450, "summon_level": 4, "campaign_party": [5, 6], "sizes": ["M", "L"],
 		# Brood: at most 4 alive at once, 20 s at least between phases (data, see Monster._check_phases).
 		"summon_cap": 4, "phase_cooldown": 20.0,
 		"phases": [{"at": 0.8, "summon": ["giant_leech", "giant_leech"], "anim": "cast", "line": "calls her brood"},
@@ -688,13 +728,13 @@ const ENEMIES := {
 			{"at": 0.2, "summon": ["giant_leech", "drowner", "bog_hag"], "anim": "cast", "line": "calls her brood"}],
 		"shadow_scale": 2.0, "ring_scale": 1.7,
 	},
-	# Spawned at its lair's "boss_level" (28; 30 on Extra Hard): base stats are per level 1.
 	"three_headed_dragon": {
 		"name": "Three-Headed Dragon", "plural": "Three-Headed Dragons",
 		"description": "Three heads, three fires. Each head that falls weakens its breath.",
-		"max_hp": 150.0, "damage": 6.0, "attack_range": 40.0, "attack_cooldown": 1.8, "attack_windup": 0.5,
-		"speed": 70.0, "aggro": 260.0, "radius": 30.0, "bar_height": 186.0, "gold_reward": 2000,
-		"boss": true, "flying": true, "flying_melee_taken": 0.5, "land_time": 0.6,
+		"max_hp": 7000.0, "damage": 34.0, "attack_range": 40.0, "attack_cooldown": 1.8, "attack_windup": 0.5,
+		"speed": 70.0, "aggro": 260.0, "radius": 30.0, "bar_height": 186.0, "gold_reward": 2000, "armor": 4.0,
+		"boss": true, "xp": 1000, "campaign_party": [7, 6], "sizes": ["L", "XL"],
+		"flying": true, "flying_melee_taken": 0.5, "land_time": 0.6,
 		"breath": {"range": 120.0, "cos": 0.5},
 		"phases": [{"at": 0.66, "damage_mult": 0.75, "line": "loses a head"},
 			{"at": 0.33, "damage_mult": 0.67, "line": "loses another head"}],
@@ -728,13 +768,12 @@ const LAIRS := {
 	"bandit_lord_hold": {"name": "Bandit Lord's Hold", "enemies": ["bandit", "bandit", "bandit_archer", "cave_troll"], "boss": "bandit_lord"},
 	"bone_abbot_abbey": {"name": "Bone Abbot's Abbey", "enemies": ["skeleton", "skeleton", "ghoul", "wraith"], "boss": "bone_abbot"},
 	"bog_mother_lair": {"name": "Bog Mother's Lair", "enemies": ["drowner", "giant_leech", "toad", "bog_hag"], "boss": "bog_mother"},
-	"dragon_lair": {"name": "Dragon's Lair", "enemies": ["wyvern"], "boss": "three_headed_dragon", "boss_level": 28},
+	"dragon_lair": {"name": "Dragon's Lair", "enemies": ["wyvern"], "boss": "three_headed_dragon"},
 }
 ## Which boss lair replaces a den of a family (map info "boss": "auto" picks by the farthest den;
-## Extra Hard always gets the dragon, at BOSS_LEVEL_EXTRA_HARD).
+## random maps on Extra Hard XL also get the dragon).
 const BOSS_LAIR_FOR := {"lair": "wolf_king_den", "sacred_grove": "wolf_king_den", "cave": "bandit_lord_hold",
 	"graveyard": "bone_abbot_abbey", "swamp_lair": "bog_mother_lair", "wyvern_roost": "dragon_lair"}
-const BOSS_LEVEL_EXTRA_HARD := 30
 ## Per lair level above 1: extra den HP fraction and monster levels (lair XP, MapFacts).
 const LAIR_LEVEL := {"hp": 0.5, "monster_levels": 1}
 

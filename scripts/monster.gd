@@ -521,8 +521,12 @@ func _brood_alive() -> int:
 	return n
 
 
-func _spawn_ally(kind: String, at: Vector2, as_raider: bool = false) -> Monster:
-	var m := Monster.new().setup(kind, level, null)
+## A boss's summon (or returning war band) at its fixed level (boss "summon_level", a random map's
+## block overrides it; "return_level" per kind), else this monster's level.
+func _spawn_ally(kind: String, at: Vector2, as_raider: bool = false, lvl: int = -1) -> Monster:
+	if lvl < 0:
+		lvl = int(get_meta("summon_level", def.get("summon_level", level)))
+	var m := Monster.new().setup(kind, lvl, null)
 	m.position = Game.nearest_open_point(at + Vector2(randf_range(-30, 30), randf_range(-15, 15)))
 	m.home = home
 	m.raider = as_raider
@@ -537,7 +541,9 @@ func _think_hidden() -> void:
 			in_lair = true
 			visible = false
 		return
-	hp = minf(max_hp, hp + max_hp * Config.BOSS_HIDE_HEAL * get_process_delta_time())
+	var cap := max_hp * float(def.get("hide_heal_cap", 1.0))
+	if hp < cap:
+		hp = minf(cap, hp + max_hp * Config.BOSS_HIDE_HEAL * get_process_delta_time())
 	if Game.elapsed < _hidden_until:
 		return
 	_hidden_until = -1.0
@@ -545,6 +551,9 @@ func _think_hidden() -> void:
 	visible = true
 	raider = true
 	Game.say("The %s returns with a war band!" % def["name"])
+	var lv: Dictionary = {}
+	for p: Dictionary in def.get("phases", []):
+		lv.merge(p.get("return_level", {}))
 	for k: String in get_meta("return_with", []):
-		_spawn_ally(k, home, true)
+		_spawn_ally(k, home, true, int(lv.get(k, -1)))
 	note("boss_return")

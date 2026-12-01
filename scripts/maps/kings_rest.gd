@@ -41,14 +41,8 @@ static func info() -> Dictionary:
 		"starting_gold": 1000,
 		"max_castle_level": 3,
 		"guild_lv4": true,
-		# Farthest: the dragon (Config dragon_lair boss_level), next: the Bog Mother.
+		# Farthest: the dragon, next: the Bog Mother (unique bosses: their numbers are in Config ENEMIES).
 		"boss": ["dragon_lair", "bog_mother_lair"],
-		"boss_den": {"spawn_interval": 32.0, "max_alive": 1}, # HP and levels: the replaced den's
-		# The dragon's level (Config dragon_lair "boss_level" is 28): lower in the campaign finale so
-		# heroes of a fresh kingdom can reach it. A tuning value; raise it with hero carry-over.
-		# Boss levels follow the map's difficulty; the finale dragon gets its own numbers ("boss_stats").
-		"boss_dens": {"bog_mother_lair": {"boss_level": 3},
-			"dragon_lair": {"boss_level": 8, "boss_stats": {"max_hp": 2400.0, "damage": 28.0}}},
 		# Finale: mixed raids from every family.
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,

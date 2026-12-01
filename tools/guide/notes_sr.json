@@ -117,7 +117,7 @@
  "enemy.boss": {
   "text": "Boss: čuva svoj brlog. Bori se do {C:MONSTER_LEASH} px od njega, juri najdalje ×{C:MONSTER_CHASE} toga, pa se vraća i usput leči {C:MONSTER_LEASH_REGEN%} max HP u sekundi. Brlog ne može da se ošteti dok je boss živ.",
   "text_hash": "d17720d1c3c6",
-  "data_hash": "691b72c19cbe"
+  "data_hash": "68bf20a7ba7c"
  },
  "enemy.summon_cap": {
   "text": "Najviše {v} prizvanih slugu živih odjednom.",
@@ -378,6 +378,11 @@
  "enemy.boss_event": {
   "text": "Boss bez brloga: izlazi kroz događaj na mapi (vidi događaje mape) i kreće u napad; ubiti ga je deo cilja mape.",
   "text_hash": "f11d2224246f",
-  "data_hash": "a0465c2193a5"
+  "data_hash": "b2fdf706c674"
+ },
+ "enemy.hide_heal_cap": {
+  "text": "Dok je skriven posle bekstva, leči se {C:BOSS_HIDE_HEAL%} max HP u sekundi, ali najviše do {v%} max HP.",
+  "text_hash": "b8c6d6534c2b",
+  "data_hash": "c389c116a9e3"
  }
 }

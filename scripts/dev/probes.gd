@@ -81,6 +81,10 @@ func _test_hooks(delta: float) -> void:
 	if m._probe_scout and m.kingdom.started:
 		m._probe_scout = false
 		_run_scout_probe()
+	if m._probe_boss_fight != "" and m.kingdom.started:
+		var bk := m._probe_boss_fight
+		m._probe_boss_fight = ""
+		_run_boss_fight_probe(bk)
 	if m._probe_coop and m.kingdom.started:
 		m._probe_coop = false
 		_run_coop_probe()
@@ -533,6 +537,54 @@ func _probe_worktime() -> void:
 			if ut > 0.0:
 				parts.append("Lv%d %.1f/%.1f" % [l, ut / r1, ut / r2])
 		print("WORKTIME %s: %s" % [kind, ", ".join(parts)])
+
+
+## --probe-boss=<kind>: the party the boss is balanced for (ENEMIES "campaign_party" [heroes,
+## level]: Warrior, Ranger, Priestess, Warrior, Mage, Knight, Rogue in that order) fights it next
+## to the town (the town can't fall, no waves); logs the fight length, the boss HP left, deaths
+## and how many it summoned. Report only (fixed numbers, no tuning).
+func _run_boss_fight_probe(kind: String) -> void:
+	m.kingdom.raids_paused_until = INF
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var d: Dictionary = Config.ENEMIES[kind]
+	var party: Array = d.get("campaign_party", [4, 5])
+	var at := Game.nearest_open_point(m.castle.global_position + Vector2(520, 0))
+	var boss := Monster.new().setup(kind, 1, null)
+	boss.position = at
+	m.add_child(boss)
+	var g := _instant_guild()
+	var classes := ["warrior", "ranger", "priestess", "warrior", "mage", "knight", "rogue"]
+	var team: Array[Hero] = []
+	for i in int(party[0]):
+		var h := m.kingdom.spawn_hero(classes[i % classes.size()], g)
+		while h.level < int(party[1]):
+			h._level_up()
+		h.global_position = Game.nearest_open_point(at + Vector2(-140 - (i % 3) * 30, (i / 3) * 40 - 40))
+		team.append(h)
+	boss.bounty = 300
+	var t0 := Game.elapsed
+	var summons := 0
+	while Game.elapsed - t0 < 300.0 and is_instance_valid(boss) and boss.is_alive():
+		var alive := 0
+		for h in team:
+			if is_instance_valid(h) and h.is_alive():
+				alive += 1
+		if alive == 0:
+			break
+		await m.get_tree().process_frame
+	for n in m.get_tree().get_nodes_in_group("monsters"):
+		if (n as Monster).has_meta("summoner"):
+			summons += 1
+	var dead := 0
+	for h in team:
+		if not is_instance_valid(h) or not h.is_alive():
+			dead += 1
+	var left := boss.hp if is_instance_valid(boss) and boss.is_alive() else 0.0
+	print("PROBE boss %s: party %dx Lv%d, %s after %.0f s, boss HP left %d/%d, heroes dead %d, summons alive %d" % [kind,
+		int(party[0]), int(party[1]), "killed" if left <= 0.0 else "NOT killed", Game.elapsed - t0, int(left), int(d["max_hp"]), dead, summons])
+	m.get_tree().quit()
 
 
 func _run_coop_probe() -> void:
