@@ -38,7 +38,55 @@ func _trickle_check() -> void:
 			is_instance_valid(mon.den), mon.guardian, mon.is_boss(), int(mon.home.distance_to(m.castle.global_position)) if mon.home.x != INF else -1])
 
 
+## Marketplace payback (balance runs): placed / ready times, and when its income (level income
+## x s since ready) plus the tax on potions sold since then first covers its price.
+var _market := {}
+
+
+func _market_track() -> void:
+	if _market.has("payback"):
+		return
+	var ms := m._buildings_of("marketplace")
+	if ms.is_empty():
+		return
+	var mk: Building = ms[0]
+	if not _market.has("placed"):
+		_market["placed"] = Game.elapsed
+		_market["cost"] = m.kingdom.building_cost("marketplace")
+		_market["heroes"] = m.get_tree().get_nodes_in_group("heroes").size()
+		_market["order"] = _built_order()
+	if not mk.is_ready():
+		return
+	if not _market.has("ready"):
+		_market["ready"] = Game.elapsed
+		_market["potions0"] = int(Game.stats.get("potion_spent", 0))
+	var gain := float(mk.stats.get("income", 0)) * (Game.elapsed - float(_market["ready"])) \
+		+ (int(Game.stats.get("potion_spent", 0)) - int(_market["potions0"])) * Config.SHOP_TAX / 100.0
+	if gain >= float(_market["cost"]):
+		_market["payback"] = Game.elapsed - float(_market["placed"])
+		_market["tax_part"] = (int(Game.stats.get("potion_spent", 0)) - int(_market["potions0"])) * Config.SHOP_TAX / 100.0
+
+
+## Building kinds in the town (castle aside), for the report.
+func _built_order() -> String:
+	var ks: Array[String] = []
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		var bk := (n as Building).kind
+		if bk != "castle" and not (n as Building).is_den() and not ks.has(bk):
+			ks.append(bk)
+	return "+".join(PackedStringArray(ks))
+
+
+func _market_line() -> String:
+	if not _market.has("placed"):
+		return " market=none"
+	return " market[placed=%ds heroes=%d town=%s ready=%ds payback=%s tax_part=%d]" % [int(_market["placed"]), int(_market["heroes"]),
+		_market["order"], int(_market.get("ready", -1)),
+		("%ds" % int(_market["payback"])) if _market.has("payback") else "not yet", int(_market.get("tax_part", 0))]
+
+
 func _autoplay_tick() -> void:
+	_market_track()
 	if Game.elapsed > m._time_limit:
 		_report("RESULT: timeout at t=%ds %s" % [int(Game.elapsed), _result_stats()])
 		m.get_tree().quit()
@@ -103,6 +151,10 @@ func _autoplay_tick() -> void:
 	var spare := func() -> int: return Game.gold - saving
 	# 3. Upgrades once the army is decent: castle (income) first, then guilds, then the smithy.
 	# Upgrades take long: start them in calm moments (no raid due soon, nothing in training).
+	if OS.get_cmdline_user_args().has("--bot-debug") and int(Game.elapsed) % 30 == 0:
+		print("BOT castle t=%d heroes=%d raid_in=%.0f gold=%d spare=%d blocked=%s cost=%d town=%s" % [int(Game.elapsed), heroes,
+			m.kingdom.seconds_to_raid(), Game.gold, int(spare.call()), m.kingdom.action_blocked(m.castle, "upgrade"),
+			m.kingdom.action_cost(m.castle, "upgrade", 0), _built_order()])
 	if heroes >= 4 and m.kingdom.seconds_to_raid() > 40.0:
 		var order: Array[Building] = [m.castle]
 		for g: Building in guilds:
@@ -434,7 +486,7 @@ func _result_stats() -> String:
 		int(hp * 100.0), m.kingdom.dens_left(), m.get_tree().get_nodes_in_group("heroes").size(),
 		Game.stats["recruited"], Game.stats["hero_deaths"], Game.stats["monsters_killed"],
 		Game.stats["income"], Game.stats["taxes"], Game.gold] + (" zones_woken=%d zones_cleared=%d" % [
-		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if m.kingdom.zones != null else "") + _scout_stats()
+		int(Game.stats.get("zones_woken", 0)), int(Game.stats.get("zones_cleared", 0))] if m.kingdom.zones != null else "") + _scout_stats() + _market_line()
 
 
 ## Scouting (rangers): fog cells they uncovered and the XP it gave, per living scout.

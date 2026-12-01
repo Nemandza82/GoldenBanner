@@ -126,7 +126,7 @@ read it first, it says where we left off.
 - Parse check: `godot --headless --path . --quit` (look for SCRIPT ERROR). After adding a new
   `class_name` file run `godot --headless --path . --import` once to refresh the class cache.
 - Spacing check (RULE: run it after every new or changed building/lair art, meta, art_levels.json,
-  level count or BUILD_GAP): `godot --headless --path . res://tools/check_spacing.tscn` (~1 min)
+  level count or BUILD_GAP): `godot --headless --path . res://tools/check_spacing.tscn` (~4 min)
   must print `SPACING CHECK OK`. Spacing has ONE rule and ONE knob: `Kingdom.spacing_conflict`
   keeps the drawn BASES (`Building.base_of`: walls + ground props at ground level, union of every
   look a kind can reach, measured from the PNGs) `Config.BUILD_GAP` apart. Side by side sprites
@@ -141,6 +141,12 @@ read it first, it says where we left off.
   bosses, size in tiles, castle cap, unlocks, what is NEW) comes ONLY from `MapFacts`
   (`scripts/map_facts.gd`); never write a second list. Info "new" items are flavor only and name
   what they announce in "about": [ids]; new things without an item get a generated line.
+  It also resolves every selector of events, objectives and "lair_states" (lairs, markers, kill
+  targets, objective ids, caravan routes) on several seeds.
+- Suspend slot check (after changes to Session / SaveGame / RandomSaves / the menus' Continue):
+  `godot --headless --path . res://tools/check_slots.tscn -- --ui-profile-dir=<empty folder>`
+  (random A Save & Quit, random B 3+ min then app close, both listed, A resumes into its own
+  file; campaign: one suspend file per world map node).
 - Options after `--`: `--map=<green_valley|howling_hills|spider_woods|troll_bridge>`, `--seed=N`,
   `--skirmish` (a random zone map; `--size=S|M|L|XL`, `--template=<id>`), `--autoplay`, `--speed=N`,
   `--time-limit=<s>`, `--wave-timeline` (waves per lair, town can't fall), `--result-file=<path>`, `--layout-png=<file>` (save the

@@ -32,6 +32,9 @@ var last_wave_size: int = -1
 ## ({den, kinds, lvl, march}), when the timed wave on its way arrives (-1 = none) and its tiers.
 var _waiting: Array[Monster] = []
 var _pending_packs: Array = []
+## Lair bursts still coming out (wake / destroy): {"at": time, "pos": door, "units": [[kind, lvl]],
+## "speed": the group's pace}, one entry per batch; saved with the match (BUG-AUDIT #22).
+var _burst_queue: Array = []
 var _arrival_at: float = -1.0
 var _arrival_warned: bool = false
 ## What the wave on its way brings, for its warning: {"n", "strong" (trolls / wyverns), "big"}.
@@ -92,6 +95,7 @@ func _process(delta: float) -> void:
 	if zones != null:
 		zones.update(delta, get_tree())
 	_update_raids()
+	_update_bursts()
 	_update_workers()
 	_update_towers(delta)
 
@@ -827,23 +831,37 @@ func _pour_out(den: Building, group: Array, message: String) -> void:
 	var slowest := WaveTable.group_speed(units)
 	Game.say(message % [units.size(), _direction(ruin)])
 	print("BURST t=%d %s: %s" % [int(Game.elapsed), den.display_name(), WaveTable.describe(group)])
+	# It comes out in 2-3 batches 1.5 s apart (queued, so a save in between keeps the rest).
 	var n := units.size()
 	var bursts := 3 if n >= 6 else 2
 	var at := 0
 	for b in bursts:
 		var count := n / bursts + (1 if b < n % bursts else 0)
+		var batch: Array = []
 		for i in count:
-			var u: Array = units[at]
+			batch.append(units[at])
 			at += 1
+		if not batch.is_empty():
+			_burst_queue.append({"at": Game.elapsed + 1.5 * b, "pos": ruin, "units": batch, "speed": slowest})
+	_update_bursts()
+
+
+## Lets out the burst batches that are due.
+func _update_bursts() -> void:
+	if _burst_queue.is_empty() or Game.over:
+		return
+	var left: Array = []
+	for e: Dictionary in _burst_queue:
+		if Game.elapsed < float(e["at"]):
+			left.append(e)
+			continue
+		for u: Array in e["units"]:
 			var m := Monster.new().setup(str(u[0]), int(u[1]), null)
-			m.position = Game.nearest_open_point(ruin + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
+			m.position = Game.nearest_open_point((e["pos"] as Vector2) + Vector2(randf_range(-50, 50), randf_range(-30, 30)))
 			world.add_child(m)
-			_make_raider(m, minf(m.speed, slowest))
+			_make_raider(m, minf(m.speed, float(e["speed"])))
 			m.set_meta("burst", true)
-		if b < bursts - 1:
-			await get_tree().create_timer(1.5, false).timeout
-			if not is_instance_valid(self) or not is_inside_tree() or Game.over or not is_instance_valid(den):
-				return
+	_burst_queue = left
 
 
 func _order_has_heroes() -> bool:
@@ -1147,6 +1165,7 @@ func buy_from(hero: Hero, smith: Building) -> void:
 			hero.potions += 1
 			hero.potion_heal = float(p["heal"])
 			Game.collect_tax(int(p["cost"]), Config.SHOP_TAX)
+			Game.stats["potion_spent"] = int(Game.stats.get("potion_spent", 0)) + int(p["cost"])
 			Game.float_text(hero.global_position + Vector2(0, -64), p["name"], Color(0.75, 1.0, 0.8))
 		return
 	for slot: String in ["weapon", "armor"]:
@@ -1525,6 +1544,8 @@ func save_state(buildings: Array, now: float) -> Dictionary:
 		"arrival_note": _arrival_note, "last_travel": _last_travel,
 		"paused_left": raids_paused_until - now if raids_paused_until >= 0.0 else -1.0,
 		"worker_ready_at": _worker_ready_at, "guild_tip": has_meta("guild_tip"),
+		"bursts": _burst_queue.map(func(e: Dictionary) -> Dictionary: return {"left": float(e["at"]) - now, "pos": e["pos"],
+			"units": e["units"], "speed": e["speed"]}),
 		"zones": zones.save() if zones != null else {}}
 
 
@@ -1543,6 +1564,8 @@ func load_state(kd: Dictionary, at: Callable, now: float) -> void:
 			if p.has("kinds"):  # older saves: one level for the group
 				units = (p["kinds"] as Array).map(func(x: String) -> Array: return [x, int(p["lvl"])])
 			_pending_packs.append({"den": den, "units": units, "march": SaveGame._march_load(p["march"], now)})
+	for e: Dictionary in kd.get("bursts", []):
+		_burst_queue.append({"at": now + float(e["left"]), "pos": e["pos"], "units": e["units"], "speed": float(e["speed"])})
 	_arrival_at = now + float(kd["arrival_left"]) if float(kd.get("arrival_left", -1.0)) >= 0.0 else -1.0
 	_arrival_warned = bool(kd.get("arrival_warned", false))
 	_arrival_note = (kd.get("arrival_note", {}) as Dictionary).duplicate()

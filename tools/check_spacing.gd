@@ -7,17 +7,22 @@ extends Node
 ## The placement rule (Kingdom.spacing_conflict) only keeps the drawn BASES Config.BUILD_GAP
 ## apart. This check looks at the real sprites instead: every kind's opaque pixels (union of all
 ## looks it can reach, from the PNGs), per COL-px column. For every pair of town buildings (castle
-## included) in DIRS directions it walks out to the closest spot the rule allows (and a step
+## included) in DIRS directions it walks out to the closest spot the rule allows (and EXTRA steps
 ## beyond) and, when the two stand at about the same depth (|dy| < SAME_DEPTH), fails if their
 ## sprites share more than SIDE_TOLERANCE px of width. Overlap in depth (the front roof over the
 ## back base) is fine and not checked. Also: lairs against lairs at ZoneGen.DEN_FROM_DEN and
 ## against town buildings at Config.BUILD_DEN_CLEARANCE, and every look must have a meta foot.
+## Each pair is checked once (a with b at p = b with a at -p: the rule and the overlap are
+## symmetric); the walk goes out in STEP px and back 1 px at a time (BUG-AUDIT #27: denser and
+## still fast).
 ##
 ## -- --show=<kind a>,<kind b>: print the closest allowed spot of b around a per direction.
 ## -- --town=<kind>,<kind>,...: place them one by one around a castle at (0, 0), each on the
 ##    closest allowed spot to the castle (rings of 4 px, 48 directions), print "TOWN kind x y".
 
-const DIRS := 24
+const DIRS := 48
+const STEP := 4.0
+const EXTRA: Array[float] = [0.0, 4.0, 8.0, 16.0]
 const COL := 2
 const SAME_DEPTH := 40.0
 const SIDE_TOLERANCE := 6.0
@@ -49,12 +54,14 @@ func _ready() -> void:
 			if Building.meta(key).get("foot") == null:
 				fails.append("%s: look %s has no meta foot" % [k, key])
 	var worst := 0.0
-	for ka in town:
-		for kb in town:
+	for ia in town.size():
+		for ib in range(ia, town.size()):
+			var ka := town[ia]
+			var kb := town[ib]
 			for i in DIRS:
 				var dir := Vector2.from_angle(TAU * i / DIRS)
 				var r := _closest(ka, Vector2.ZERO, kb, dir)
-				for extra: float in [0.0, 8.0]:
+				for extra: float in EXTRA:
 					var pb := dir * (r + extra)
 					if Kingdom.spacing_conflict(ka, Vector2.ZERO, kb, pb) != "":
 						continue
@@ -84,11 +91,14 @@ func _ready() -> void:
 		get_tree().quit(1)
 
 
-## Distance along `dir` from a (kind ka at pa) to the first spot where kb may stand.
+## Distance along `dir` from a (kind ka at pa) to the first spot where kb may stand (out in STEP
+## px, then back 1 px at a time to the exact spot).
 func _closest(ka: String, pa: Vector2, kb: String, dir: Vector2) -> float:
 	var r := 1.0
 	while r < 900.0 and Kingdom.spacing_conflict(ka, pa, kb, pa + dir * r) != "":
-		r += 2.0
+		r += STEP
+	while r > 1.0 and Kingdom.spacing_conflict(ka, pa, kb, pa + dir * (r - 1.0)) == "":
+		r -= 1.0
 	return r
 
 

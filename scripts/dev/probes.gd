@@ -498,6 +498,45 @@ func _run_boss_save_probe(phase: String) -> void:
 ## --probe-elder=save|check (Thornwood): "save" destroys the bandit lairs, waits for the Elder
 ## Spirit, wounds it and suspends (--suspend-file); "check" (--resume-file) kills it and waits for victory.
 func _run_elder_probe(phase: String) -> void:
+	if phase == "audit":
+		_audit_probe()
+		return
+	if phase == "audit_check":
+		var hs := m.get_tree().get_nodes_in_group("heroes")
+		for n in hs:
+			var h := n as Hero
+			if h.buffs.has("probe"):
+				var now := Game.elapsed
+				print("PROBE audit hero resumed: buff_left=%.1f service_left=%.1f revive_left=%.1f vanish_ready_left=%.1f -> %s" % [
+					float(h.buffs["probe"]["until"]) - now, float(h.service_used.get("probe", 0.0)) - now,
+					h.revive_ready_at - now, h._vanish_ready_at - now,
+					"PASS" if absf(float(h.buffs["probe"]["until"]) - now - 50.0) < 1.0 and absf(h.revive_ready_at - now - 40.0) < 1.0 else "FAIL"])
+		m.get_tree().quit()
+		return
+	if phase == "burst" or phase == "burst_check":
+		# (#22: a lair burst cut by Save & Quit comes out in full after the resume)
+		if phase == "burst":
+			for n in m.get_tree().get_nodes_in_group("lairs"):
+				var den := n as Building
+				if m.kingdom.burst_group(den).size() > 0:
+					m.kingdom._lair_burst(den)
+					break
+			await m.get_tree().create_timer(0.3).timeout
+			var queued := 0
+			for e: Dictionary in m.kingdom._burst_queue:
+				queued += (e["units"] as Array).size()
+			print("PROBE burst before save: out=%d queued=%d" % [_burst_count(), queued])
+			m.suspend()
+		else:
+			var q0 := 0
+			for e: Dictionary in m.kingdom._burst_queue:
+				q0 += (e["units"] as Array).size()
+			var out0 := _burst_count()
+			await m.get_tree().create_timer(4.0).timeout
+			print("PROBE burst resumed: out=%d queued=%d -> after 4 s out=%d queued=%d -> %s" % [out0, q0, _burst_count(),
+				m.kingdom._burst_queue.size(), "PASS" if q0 > 0 and _burst_count() == out0 + q0 and m.kingdom._burst_queue.is_empty() else "FAIL"])
+		m.get_tree().quit()
+		return
 	if phase == "xl":
 		# (random L/XL: the objectives, the boss lairs, and the bosses' kill counting per instance)
 		var sc := m.kingdom.scenario
@@ -563,6 +602,61 @@ func _run_elder_probe(phase: String) -> void:
 	print("PROBE elder kills=%s destroyed=%d" % [m.kingdom.scenario.kills, m.kingdom.scenario.destroyed.size()])
 	print("PROBE elder after kill: over=%s result=%s -> %s" % [Game.over, Game.stats.get("result", "?"), "PASS" if Game.over else "FAIL"])
 	m.get_tree().quit()
+
+
+## BUG-AUDIT checks (Troll Bridge): #5 caravan bounty, #25 orphans, #24 lair door offsets,
+## #23 scale_waves; then a hero with buffs/timers is suspended (--suspend-file) for "audit_check".
+func _audit_probe() -> void:
+	var sc := m.kingdom.scenario
+	# #5
+	sc._caravan({"routes": ["route_a", "route_b"], "reward": 100})
+	var cvs := m.get_tree().get_nodes_in_group("caravans")
+	if cvs.is_empty():
+		print("PROBE audit #5: no caravan -> FAIL")
+	else:
+		var cv := cvs[0] as Caravan
+		cv.bounty = 120
+		var g0 := Game.gold
+		cv.hp = 0.0
+		cv._on_killed(null)
+		print("PROBE audit #5: gold %d -> %d (+%d, want +120) -> %s" % [g0, Game.gold, Game.gold - g0, "PASS" if Game.gold - g0 == 120 else "FAIL"])
+	# #25
+	var cap0 := m.kingdom.hero_capacity()
+	var g := _instant_guild()
+	await m.get_tree().process_frame
+	var cap1 := m.kingdom.hero_capacity()
+	for i in 2:
+		m.kingdom.spawn_hero("warrior", g)
+	g.take_damage(1e9, null)
+	await m.get_tree().process_frame
+	var cap2 := m.kingdom.hero_capacity()
+	print("PROBE audit #25: capacity base=%d with guild=%d after guild fell (2 orphans)=%d -> %s" % [cap0, cap1, cap2, "PASS" if cap2 == cap0 else "FAIL"])
+	# #24
+	var offs: Array[String] = []
+	for n in m.get_tree().get_nodes_in_group("lairs"):
+		var b := n as Building
+		offs.append("%s %d" % [b.kind, int(b.entrance().distance_to(b.global_position))])
+	print("PROBE audit #24: door offset from lair centre (px): %s (clearance %d, tower range %d)" % [offs, int(Config.BUILD_DEN_CLEARANCE), 300])
+	# #23
+	var w := ZoneGen.scale_waves({"list": [{"wolf_den": [["wolf", 2, 1]], "say": "Howl"}], "after_wake": {"*": [["wolf", 3, 1]]}}, 1.5, 1)
+	print("PROBE audit #23: %s" % [w])
+	# hero save fields
+	var h := m.kingdom.spawn_hero("warrior", m.castle)
+	h.buffs["probe"] = {"until": Game.elapsed + 50.0, "dmg": 1.2}
+	h.service_used["probe"] = Game.elapsed - 5.0
+	h.revive_ready_at = Game.elapsed + 40.0
+	h._vanish_ready_at = Game.elapsed + 12.0
+	await m.get_tree().create_timer(0.2).timeout
+	m.suspend()
+	m.get_tree().quit()
+
+
+func _burst_count() -> int:
+	var c := 0
+	for n in m.get_tree().get_nodes_in_group("monsters"):
+		if (n as Monster).has_meta("burst"):
+			c += 1
+	return c
 
 
 func _elder() -> Monster:

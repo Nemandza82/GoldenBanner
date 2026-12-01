@@ -50,3 +50,30 @@ Linije važe za radnu kopiju na kraju audita (paralelno su se menjali kingdom.gd
 - Bounty: pali karavan, jazbina bez heroja, nedostižna explore zastava bez otkaza.
 - Mrtav meta `free_hero`.
 - Alati mogu da kažu OK bez prave provere; build_guide.py duplira formule iz Config-a bez provere slaganja.
+
+## Status (2026-12-01)
+Popravljeno i provereno (parse, check_maps, check_spacing, probe u `scripts/dev/probes.gd`
+`--probe-elder=<save|check|xl|audit|audit_check|burst|burst_check>`, `tools/check_slots.tscn`):
+- #1 identitet čudovišta u save-u (unit_id, hunt, elite ime/veličina, summoner, faza bossa);
+  Thornwood: Save & Quit sa živim Elder Spirit-om → resume → ubistvo → pobeda.
+- #2 jedan boss od svake vrste; „Slay the bosses“ broji po primerku; bossovi na svim težinama.
+- #3, #4 (prazni talasi bez najave), #5 (bounty palog karavana se vraća u riznicu), #6, #7, #8,
+  #9 (poseban slot po random igri i po čvoru kampanje), #11, #12, #13, #14, #15, #16, #17, #18,
+  #19, #20, #21, #22 (burst u toku je red sa vremenima i čuva se u save-u), #23 (`scale_waves`:
+  „say“ i after_wake), #24 (razmak od jazbine meri se i od njenih vrata; vrata su 38-47 px od
+  centra), #25 (siročići nisu kapacitet), #26.
+- #10 check_maps proverava sve selektore na 5 seed-ova po mapi; #27 check_spacing: 48 pravaca,
+  4 rastojanja, svaki par jednom (~4 min umesto ~7).
+- Save heroja: buff-ovi, cooldown-i usluga, revive, vanish.
+- HH dire_wolf samo kao rezerva; KR swamp_boils proverava Bog Mother; otkaz prvog regruta u
+  Monastery-ju oslobađa red; sat talasa broji samo jazbine koje šalju.
+
+Otvoreno:
+- check_spacing (gušći) našao: tavern + guild_berserker na 352°, 232 px, sprajtovi se preklapaju
+  8 px uz tolerancu 6 (pravilo razmaka / art, odluka korisnika).
+- Jazbina srušena tokom odloženog polaska: poruka i dalje broji grupu.
+- `wave_from("all")` uključuje uspavane jazbine.
+- Družina kod bossa koji napada grad čeka okupljanje; Rally (Wolfvale) čuvari napuštaju kamp;
+  mrtav meta `free_hero`; nedostižna explore zastava bez otkaza; build_guide.py formule.
+- Bot nikad ne podiže zamak na Lv2 (troši zlato na bounty-je), pa ne gradi Marketplace; sa
+  Marketplace-om kao sledećom željom ne stiže ni do Blacksmith-a.

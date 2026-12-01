@@ -11,7 +11,9 @@ extends Node
 ## - the info "size" differs from the layout template's size;
 ## - a "new" item has no "about", or its "about" names something that is not new on that map
 ##   (enemies, buildings, heroes and mechanics such as castle levels, raids, map size: MapFacts);
-## - an enemy of the map has no portrait (the map card shows one per enemy).
+## - an enemy of the map has no portrait (the map card shows one per enemy);
+## - (several seeds) a lair selector, marker, kill target, objective id or caravan route that an
+##   event, objective or "lair_states" uses finds nothing on the layout (BUG-AUDIT #10).
 
 var fails: Array[String] = []
 
@@ -49,6 +51,7 @@ func _check(map_id: String, names: Array) -> void:
 		return
 	print("%s: %s, %d×%d tiles, enemies %s" % [map_id, f["size_name"], f["tiles"].x, f["tiles"].y, ", ".join(PackedStringArray(f["enemies"]))])
 	_check_waves(map_id, info)
+	_check_selectors(map_id, info)
 	# Size: the layout template is the only truth; a second copy in info() goes stale.
 	if info.has("size") and ZoneGen.campaign_size(map_id) != Vector2.ZERO:
 		_fail(map_id, "info has \"size\" %s; remove it (the layout template says %s)" % [info["size"], f["size"]])
@@ -245,3 +248,174 @@ func _check_lair_kind(where: String, lair: String, spec: Dictionary) -> void:
 		fails.append("%s: lair kind \"%s\" is not in Config.LAIRS" % [where, lair])
 	elif MapFacts.den_enemies(lair, spec).is_empty():
 		fails.append("%s: lair kind \"%s\" has no enemies list" % [where, lair])
+
+
+# --- Selectors (BUG-AUDIT #10) ------------------------------------------------------------------
+
+## Seeds every selector is checked on: the map's own seed and a few more (layouts vary by seed).
+const SELECTOR_SEEDS := [1, 2, 3, 7]
+## Places that are always there.
+const ALWAYS_PLACES := ["castle", "edge", "last_ruin", ""]
+
+var _layout_entries: Array = []
+var _layout_markers: Dictionary = {}
+var _known_ids: Dictionary = {}
+var _objective_ids: Dictionary = {}
+
+
+func _check_selectors(map_id: String, info: Dictionary) -> void:
+	# Names a kill / killed / not_killed may use: enemy kinds and the ids events give units.
+	_known_ids = {}
+	for k: String in Config.ENEMIES:
+		_known_ids[k] = true
+	_walk_ids(info.get("events", []))
+	_objective_ids = {}
+	for o: Dictionary in info.get("objectives", []):
+		_objective_ids[str(o.get("id", ""))] = true
+	var seeds: Array = [MapFacts._seed_of(map_id)]
+	for sd: int in SELECTOR_SEEDS:
+		if not seeds.has(sd):
+			seeds.append(sd)
+	for sd: int in seeds:
+		var layout := MapGen.generate_map(map_id, sd)
+		_layout_entries = LairSelector.entries_of_layout(layout)
+		_layout_markers = layout.data.get("markers", {})
+		var where := "%s seed %d" % [map_id, sd]
+		for key: String in info.get("lair_states", {}):
+			_need_lair(where, "lair_states", key)
+		for o: Dictionary in info.get("objectives", []):
+			_check_objective(where, o)
+		for ev: Dictionary in info.get("events", []):
+			var eid := "event %s" % str(ev.get("id", "?"))
+			var when: Dictionary = ev.get("when", {})
+			for trig: String in when:
+				_check_trigger(where, eid, trig, when[trig])
+			_check_cond(where, eid, ev.get("if", {}))
+			for a: Dictionary in ev.get("do", []):
+				_check_action(where, eid, a)
+
+
+## Unit ids that events give (spawn / caravan / spawn_boss "id", a spawned boss's kind).
+func _walk_ids(v: Variant) -> void:
+	if v is Array:
+		for x: Variant in v:
+			_walk_ids(x)
+	elif v is Dictionary:
+		for key: String in v:
+			if key in ["spawn", "caravan", "spawn_boss"] and v[key] is Dictionary and (v[key] as Dictionary).has("id"):
+				_known_ids[str(v[key]["id"])] = true
+			# A reward hero is hunted by name ("hunt:William").
+			if key == "hero" and v[key] is Dictionary and (v[key] as Dictionary).has("name"):
+				_known_ids[str(v[key]["name"])] = true
+			if key == "spawn_boss" and v[key] is Dictionary and (v[key] as Dictionary).has("kind"):
+				_known_ids[str(v[key]["kind"])] = true
+			_walk_ids(v[key])
+
+
+func _need_lair(where: String, what: String, sel: String) -> void:
+	if sel in ["all", "*"]:
+		return
+	if LairSelector.select(sel, _layout_entries, _layout_markers).is_empty():
+		_fail(where, "%s: lair selector \"%s\" finds no lair" % [what, sel])
+
+
+func _need_place(where: String, what: String, name: String) -> void:
+	if name in ALWAYS_PLACES or _layout_markers.has(name):
+		return
+	if not LairSelector.select(name, _layout_entries, _layout_markers).is_empty():
+		return
+	_fail(where, "%s: place \"%s\" is no marker or lair" % [what, name])
+
+
+func _need_id(where: String, what: String, id: String) -> void:
+	if not _known_ids.has(id):
+		_fail(where, "%s: \"%s\" is no enemy kind or unit id of an event" % [what, id])
+
+
+func _check_objective(where: String, o: Dictionary) -> void:
+	var what := "objective %s" % str(o.get("id", "?"))
+	match str(o.get("kind", "")):
+		"destroy_lairs":
+			_need_lair(where, what, str(o.get("tag", o.get("id_lair", ""))))
+		"kill":
+			if o.has("targets"):
+				for t: String in o["targets"]:
+					_need_id(where, what, t)
+			else:
+				_need_id(where, what, str(o.get("target", "")))
+		"any_of", "all_of":
+			for part: String in o.get("of", []):
+				if not _objective_ids.has(part):
+					_fail(where, "%s: part \"%s\" is no objective" % [what, part])
+
+
+func _check_trigger(where: String, eid: String, trig: String, p: Variant) -> void:
+	var d: Dictionary = p if p is Dictionary else {}
+	match trig:
+		"lairs_destroyed":
+			_need_lair(where, eid, str(d.get("tag", d.get("id", ""))))
+		"revealed":
+			_need_place(where, eid, str(d.get("marker", d.get("id", ""))) if p is Dictionary else str(p))
+		"killed", "hp_below", "arrived":
+			_need_id(where, eid, str(d.get("id", "")) if p is Dictionary else str(p))
+		"hero_near":
+			_need_place(where, eid, str(d.get("marker", "")))
+
+
+func _check_cond(where: String, eid: String, c: Dictionary) -> void:
+	for k: String in c:
+		match k:
+			"lair_alive", "lair_dormant":
+				_need_lair(where, eid + " if", str(c[k]))
+			"not_killed":
+				_need_id(where, eid + " if", str(c[k]))
+			"not":
+				_check_cond(where, eid, c[k])
+
+
+func _check_action(where: String, eid: String, a: Dictionary) -> void:
+	if a.has("say") and str(a.get("from", "")) != "":
+		_need_place(where, eid + " say from", str(a["from"]))
+	if a.has("reveal"):
+		var r: Variant = a["reveal"]
+		_need_place(where, eid + " reveal", str((r as Dictionary).get("marker", "")) if r is Dictionary else str(r))
+	if a.has("spawn"):
+		var sp: Dictionary = a["spawn"]
+		var at := str(sp.get("at", "edge"))
+		if at.begins_with("lair:"):
+			_need_lair(where, eid + " spawn", at.trim_prefix("lair:"))
+		else:
+			_need_place(where, eid + " spawn", at)
+		var beh := str(sp.get("behavior", "raid"))
+		if beh.begins_with("hunt:") and beh != "hunt:caravan":
+			_need_id(where, eid + " hunt", beh.trim_prefix("hunt:"))
+	if a.has("raid_now"):
+		_need_lair(where, eid + " raid_now", str((a["raid_now"] as Dictionary).get("from", "all")))
+	if a.has("set_lair"):
+		var sl: Dictionary = a["set_lair"]
+		_need_lair(where, eid + " set_lair", str(sl.get("id", sl.get("tag", ""))))
+	if a.has("spawn_boss"):
+		var sb: Dictionary = a["spawn_boss"]
+		if sb.has("kind"):
+			_need_place(where, eid + " spawn_boss", str(sb.get("lair", "")))
+		else:
+			_need_lair(where, eid + " spawn_boss", str(sb.get("lair", "")))
+	if a.has("objective"):
+		var o: Dictionary = a["objective"]
+		for verb: String in ["add", "done", "fail"]:
+			if o.has(verb) and not _objective_ids.has(str(o[verb])):
+				_fail(where, "%s: objective %s \"%s\" is no objective" % [eid, verb, o[verb]])
+	if a.has("rally"):
+		_need_place(where, eid + " rally", str((a["rally"] as Dictionary).get("to", "")))
+	if a.has("boss_sortie"):
+		_need_id(where, eid + " boss_sortie", str((a["boss_sortie"] as Dictionary).get("id", "")))
+	if a.has("caravan"):
+		var c: Dictionary = a["caravan"]
+		for route: String in c.get("routes", [c.get("route", "route_a")]):
+			var m: Variant = _layout_markers.get(route)
+			if m is PackedVector2Array and (m as PackedVector2Array).size() >= 2:
+				continue
+			# No route marker: the caravan walks from "from" to "to" (both must exist).
+			for end: String in [str(c.get("from", "caravan_in")), str(c.get("to", "caravan_out"))]:
+				if not _layout_markers.has(end):
+					_fail(where, "%s caravan: route \"%s\" missing and no marker \"%s\"" % [eid, route, end])
