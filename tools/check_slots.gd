@@ -61,6 +61,9 @@ func _run() -> void:
 	print("SLOTS B elapsed=%d tag=%s" % [int(Game.elapsed), Session.suspend_tag])
 	b.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)  # app closed mid-match
 	_list("after B closed")
+	var after_b: Array[String] = Session.random_suspends()
+	_expect(after_b.size() == 2, "A and B both listed after B closed (%d)" % after_b.size())
+	_expect(not after_b.is_empty() and after_b[0].get_file().begins_with("222_"), "Continue = B, the newest")
 	# Resume A from its file: it keeps writing the same file.
 	var autos: Array[String] = Session.random_suspends()
 	var pa := ""
@@ -70,6 +73,7 @@ func _run() -> void:
 	Session.resume(pa)
 	var a2 := await _wait_game()
 	print("SLOTS A resumed tag=%s elapsed=%d suspend_path=%s" % [Session.suspend_tag, int(Game.elapsed), Session.suspend_path().get_file()])
+	_expect(Session.suspend_path().get_file().begins_with("111_"), "A resumed writes its own file")
 	Session.save_and_quit(a2)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -89,8 +93,24 @@ func _run() -> void:
 		Session.save_and_quit(c)
 		await get_tree().process_frame
 		await get_tree().process_frame
+	_expect(nodes.size() == 2, "two campaign nodes to test")
 	for id in nodes:
 		print("SLOTS campaign %s: resume=%s" % [id, not Session.campaign_suspend(id).is_empty()])
+		_expect(not Session.campaign_suspend(id).is_empty(), "campaign node %s has its own suspend" % id)
 	print("SLOTS campaign files=%s" % [Session.campaign_suspends(0).map(func(p: String) -> String: return p.get_file())])
-	print("SLOTS CHECK DONE")
-	get_tree().quit()
+	if _fails.is_empty():
+		print("SLOTS CHECK OK")
+		get_tree().quit(0)
+	else:
+		for f in _fails:
+			print("  " + f)
+		print("SLOTS CHECK FAIL (%d problems)" % _fails.size())
+		get_tree().quit(1)
+
+
+var _fails: Array[String] = []
+
+
+func _expect(ok: bool, what: String) -> void:
+	if not ok:
+		_fails.append(what)

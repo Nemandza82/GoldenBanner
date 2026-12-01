@@ -149,6 +149,10 @@ fajlova i ponovo pokreni agente od mesta gde su stali. Ažurirati posle svake ve
 - Sporija gradnja (odobreno 2026-11-30), vreme sa 1 workerom: osnovne gilde (Warriors' Guild,
   Tavern, Rangers' Guild, Monastery) 35 s, jake (Knights' Hall, Wizard Tower, Berserker Lodge) 50 s,
   Guard Tower 20 s, Blacksmith i Marketplace 30 s. Nadogradnje, zamak i regrutacija bez promene.
+- Cene (2026-12-01): Blacksmith 200 g, nadogradnja gilde Lv4 = 4.0x. Marketplace ostaje 200 g:
+  povraćaj se meri od POSTAVLJANJA (ulaganje uključuje gradnju; odluka koordinatora). Lv1 daje
+  +2 g/s, pa 200 g vrati za 30 s gradnje + 100 s prihoda = 130 s (porez na napitke nešto manje),
+  što nije ispod granice od 120 s, dakle ne dominira. Bot ga ne meri: nikad ne podigne zamak na Lv2.
 - Zgrade NE prikazuju „Lv N“ bedž (probano i uklonjeno 2026-11-30 po želji korisnika); nivo se vidi u
   panelu, heroji zadržavaju bedž.
 - Save/Load: profili kampanje (Continue/New/Load) + „Save & Quit“ usred mape (jedan suspend slot

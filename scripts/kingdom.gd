@@ -28,6 +28,14 @@ var _raids_sent: int = 0
 var monastery_order: String = ""
 ## Size of the last timed wave (lair bursts copy it); -1 before the first one.
 var last_wave_size: int = -1
+## Where the groups of the wave on its way come from ({"den", "pos", "n"}): its warning and its
+## "RAID!" name these sides and count these monsters; a group whose lair falls before it sets out
+## is taken off (it never comes).
+var _wave_from: Array = []
+## Every planned wave (timed or scripted) gets a number; its delayed groups carry it, so only a
+## group of the timed wave on its way (_timed_serial) changes that wave's count.
+var _wave_serial: int = 0
+var _timed_serial: int = -1
 ## Coordinated arrival: members waiting to leave (meta "march"), extra raiders still to spawn
 ## ({den, kinds, lvl, march}), when the timed wave on its way arrives (-1 = none) and its tiers.
 var _waiting: Array[Monster] = []
@@ -213,6 +221,12 @@ func _send_wave() -> void:
 		_banner(say)
 	var prev := last_wave_size
 	last_wave_size = _wave(groups)
+	_timed_serial = _wave_serial
+	_wave_from.clear()
+	for den: Building in groups:
+		var n := WaveTable.units(groups[den]).size()
+		if n > 0:
+			_wave_from.append({"den": den, "pos": den.global_position, "n": n})
 	if last_wave_size <= 0:
 		_arrival_at = -1.0  # nothing set out: no warning, no "RAID!"
 		return
@@ -242,11 +256,9 @@ func next_wave_now() -> void:
 ## its group of the coming wave from the table, or `group` ([[kind, count, level]]) if given.
 func wave_from(sel: String, group: Array = []) -> void:
 	var dens: Array[Building] = []
-	if sel == "all" or scenario == null:
-		for n in get_tree().get_nodes_in_group("lairs"):
-			var b := n as Building
-			if b.is_alive() and b.lair_state != "sealed":
-				dens.append(b)
+	if sel == "all" or sel == "*" or scenario == null:
+		# Every lair that sends waves (sleeping and sealed lairs stay quiet).
+		dens = wave_lairs()
 	else:
 		for b in scenario.lairs(sel):
 			if b.is_alive() and b.lair_state != "sealed":
@@ -268,6 +280,7 @@ func _wave(groups: Dictionary) -> int:
 	var sides := 0
 	var plan: Array = []
 	_last_strong = false
+	_wave_serial += 1
 	for den: Building in groups:
 		var units := WaveTable.units(groups[den])
 		if units.is_empty():
@@ -331,7 +344,7 @@ func _plan_arrival(plan: Array) -> float:
 			if not _waiting.has(m):
 				_waiting.append(m)
 		if not (e["pack"] as Array).is_empty():
-			_pending_packs.append({"den": e["den"], "units": e["pack"], "march": march})
+			_pending_packs.append({"den": e["den"], "units": e["pack"], "march": march, "wave": _wave_serial})
 	_launch_due()
 	return arrive
 
@@ -368,12 +381,29 @@ func _launch_due() -> void:
 			continue
 		var den: Building = p["den"] if is_instance_valid(p["den"]) else null
 		if den == null or not den.is_alive():
-			continue  # its lair fell meanwhile: those raiders never set out
+			_drop_group(p)  # its lair fell meanwhile: those raiders never set out
+			continue
 		for u: Array in p["units"]:
 			var m := den.spawn_monster(int(u[1]), str(u[0]))
 			m.den = null  # a raider, not the lair's
 			_set_marching(m, march)
 	_pending_packs = still
+
+
+## A wave group that will never come: off the wave's count and sides; nothing left = no "RAID!".
+func _drop_group(p: Dictionary) -> void:
+	if int(p.get("wave", -2)) != _timed_serial:
+		return  # (a scripted wave's group: the timed wave's count is not its)
+	var n := (p["units"] as Array).size()
+	last_wave_size = maxi(0, last_wave_size - n)
+	_arrival_note["n"] = last_wave_size
+	for i in range(_wave_from.size() - 1, -1, -1):
+		var e: Dictionary = _wave_from[i]
+		if e["den"] == p["den"]:
+			_wave_from.remove_at(i)
+			break
+	if last_wave_size <= 0:
+		_arrival_at = -1.0
 
 
 func _set_marching(m: Monster, march: Dictionary) -> void:
@@ -458,10 +488,16 @@ func _travel_estimate() -> float:
 ## "the north, the east and the south-west": where the lairs are, as seen from the castle.
 func _sides_text() -> String:
 	var sides: Array[String] = []
-	for n in wave_lairs():
-		if WaveTable.group_for(n, _raids_sent).is_empty():
-			continue
-		var d := _direction((n as Node2D).global_position)
+	var from: Array[Vector2] = []
+	for e: Dictionary in _wave_from:
+		from.append(e["pos"])
+	if from.is_empty():
+		# (No wave planned yet, e.g. an older save: the lairs that send the coming wave.)
+		for n in wave_lairs():
+			if not WaveTable.group_for(n, _raids_sent).is_empty():
+				from.append((n as Node2D).global_position)
+	for p in from:
+		var d := _direction(p)
 		if not sides.has(d):
 			sides.append(d)
 	if sides.is_empty():
@@ -1012,6 +1048,10 @@ func try_place_flag(pos: Vector2) -> String:
 		return "That's outside your lands"
 	if not Game.is_open(Game.cell_of(pos)):
 		return "Heroes can't reach that spot"
+	# Refused, not placed and later cancelled: no gold is ever locked in a flag nobody can claim
+	# (the walkable land only grows during a map: gates open; buildings close only their own lots).
+	if is_instance_valid(castle) and not Game.is_reachable(castle.entrance(), pos):
+		return "Heroes can't reach that spot"
 	if Game.gold < Config.EXPLORE_FLAG_REWARD:
 		return "Not enough gold"
 	Game.spend(Config.EXPLORE_FLAG_REWARD)
@@ -1539,11 +1579,14 @@ func save_state(buildings: Array, now: float) -> Dictionary:
 		"next_raid": _next_raid, "raids_sent": _raids_sent,
 		"monastery_order": monastery_order, "last_wave_size": last_wave_size,
 		"pending_packs": _pending_packs.map(func(p: Dictionary) -> Dictionary: return {"den": buildings.find(p["den"]) if is_instance_valid(p["den"]) else -1,
-			"units": p["units"], "march": SaveGame._march_save(p["march"], now)}),
+			"units": p["units"], "march": SaveGame._march_save(p["march"], now), "wave": int(p.get("wave", -2))}),
 		"arrival_left": _arrival_at - now if _arrival_at >= 0.0 else -1.0, "arrival_warned": _arrival_warned,
 		"arrival_note": _arrival_note, "last_travel": _last_travel,
 		"paused_left": raids_paused_until - now if raids_paused_until >= 0.0 else -1.0,
 		"worker_ready_at": _worker_ready_at, "guild_tip": has_meta("guild_tip"),
+		"wave_serial": _wave_serial, "timed_serial": _timed_serial,
+		"wave_from": _wave_from.map(func(e: Dictionary) -> Dictionary: return {"den": buildings.find(e["den"]) if is_instance_valid(e["den"]) else -1,
+			"pos": e["pos"], "n": e["n"]}),
 		"bursts": _burst_queue.map(func(e: Dictionary) -> Dictionary: return {"left": float(e["at"]) - now, "pos": e["pos"],
 			"units": e["units"], "speed": e["speed"]}),
 		"zones": zones.save() if zones != null else {}}
@@ -1563,7 +1606,12 @@ func load_state(kd: Dictionary, at: Callable, now: float) -> void:
 			var units: Array = p.get("units", [])
 			if p.has("kinds"):  # older saves: one level for the group
 				units = (p["kinds"] as Array).map(func(x: String) -> Array: return [x, int(p["lvl"])])
-			_pending_packs.append({"den": den, "units": units, "march": SaveGame._march_load(p["march"], now)})
+			_pending_packs.append({"den": den, "units": units, "march": SaveGame._march_load(p["march"], now),
+				"wave": int(p.get("wave", -2))})
+	_wave_serial = int(kd.get("wave_serial", 0))
+	_timed_serial = int(kd.get("timed_serial", -1))
+	for e: Dictionary in kd.get("wave_from", []):
+		_wave_from.append({"den": at.call(int(e["den"])), "pos": e["pos"], "n": int(e["n"])})
 	for e: Dictionary in kd.get("bursts", []):
 		_burst_queue.append({"at": now + float(e["left"]), "pos": e["pos"], "units": e["units"], "speed": float(e["speed"])})
 	_arrival_at = now + float(kd["arrival_left"]) if float(kd.get("arrival_left", -1.0)) >= 0.0 else -1.0

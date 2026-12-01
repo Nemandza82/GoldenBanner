@@ -383,6 +383,9 @@ const COOP := {
 	"gather_distance": 1500.0, "rally_back": 650.0, "gather_radius": 250.0, "gather_min_wait": 8.0, "gather_wait": 45.0,
 	"gather_mult": {"knight": 0.6, "berserker": 0.6, "rogue": 1.3, "mage": 1.3},
 	"group_retreat_at": 0.4, "group_retreat_self": 0.7,
+	# No gathering against a foe that attacks the town: one marching on it (a raider) or within
+	# "town_threat_radius" px of one of our buildings.
+	"town_threat_radius": 450.0,
 	# Monk (role "support"): with no foe in town it joins the nearest bounty party (at least
 	# "monk_party_min" heroes on one bounty, or one going for a far / dangerous target), walks
 	# "monk_behind" px behind its lead and fights foes within "monk_assist" px of the party; while a

@@ -129,7 +129,8 @@ read it first, it says where we left off.
   level count or BUILD_GAP): `godot --headless --path . res://tools/check_spacing.tscn` (~4 min)
   must print `SPACING CHECK OK`. Spacing has ONE rule and ONE knob: `Kingdom.spacing_conflict`
   keeps the drawn BASES (`Building.base_of`: walls + ground props at ground level, union of every
-  look a kind can reach, measured from the PNGs) `Config.BUILD_GAP` apart. Side by side sprites
+  look a kind can reach, measured from the PNGs; the ground band climbs toward the side corners,
+  `BASE_SLOPE`, so outer wall feet count) `Config.BUILD_GAP` apart. Side by side sprites
   must never overlap (the check fails); in depth the front roof may cover the back base (allowed).
   Placement, the ghost and the bot all go through `Kingdom.placement_error`; never add a second
   spacing test. `-- --show=a,b` / `-- --town=k1,k2,...` print allowed spots / a tight test town.
@@ -146,7 +147,12 @@ read it first, it says where we left off.
 - Suspend slot check (after changes to Session / SaveGame / RandomSaves / the menus' Continue):
   `godot --headless --path . res://tools/check_slots.tscn -- --ui-profile-dir=<empty folder>`
   (random A Save & Quit, random B 3+ min then app close, both listed, A resumes into its own
-  file; campaign: one suspend file per world map node).
+  file; campaign: one suspend file per world map node); must print `SLOTS CHECK OK`.
+- Guide numbers check (RULE: before rebuilding the guide, and after changing Config.hero_curve /
+  boss_block, Monster.setup, ENEMIES or HEROES): `python -X utf8 tools/guide/check_numbers.py`
+  must print `GUIDE NUMBERS OK`. It runs `res://tools/guide/dump_numbers.tscn` headless and
+  compares the game's hero_curve, boss_block and monster stats per level with the Python copies
+  in `tools/guide/build_guide.py`; any difference FAILS (fix the guide's copy, never the check).
 - Options after `--`: `--map=<green_valley|howling_hills|spider_woods|troll_bridge>`, `--seed=N`,
   `--skirmish` (a random zone map; `--size=S|M|L|XL`, `--template=<id>`), `--autoplay`, `--speed=N`,
   `--time-limit=<s>`, `--wave-timeline` (waves per lair, town can't fall), `--result-file=<path>`, `--layout-png=<file>` (save the

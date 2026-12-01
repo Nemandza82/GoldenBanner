@@ -239,6 +239,17 @@ func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return path
 
 
+## True if a walker can get from `from` to `to` (find_path returns a partial path instead).
+func is_reachable(from: Vector2, to: Vector2) -> bool:
+	if nav == null:
+		return true
+	var a := _nearest_open(cell_of(from))
+	var b := _nearest_open(cell_of(to))
+	if not is_open(a) or not is_open(b):
+		return false
+	return a == b or not nav.get_id_path(a, b, false).is_empty()
+
+
 ## The fog frontier on a `step` grid inside `r`: walkable, unexplored points next to explored
 ## walkable land (where scouting continues). One scan for the Ranger's scouting
 ## (Kingdom.scout_spot) and the bot's explore flags (DevBot).

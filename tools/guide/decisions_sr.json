@@ -74,7 +74,10 @@
     "Cene usvojene: Blacksmith 200 g, gilda Lv4 ublažena na oko 4,0 kasarne, pijaca 275 g ako bot potvrdi da je uvek najbolji prvi potez (inače ostaje), mrtve upgrade_cost vrednosti uklonjene; cene heroja i prihod bez promene.",
     "Tabele talasa: GV je dobar (uporište); HH je bio mnogo preslab; HH i mape 3–8 paušalno podešene prema GV (dizajner, u radu), čeka test korisnika.",
     "Bossovi na random mapama postoje na svakoj težini; težina menja samo njihove HP i štetu kroz množioce.",
-    "Svaka random partija ima svoj autosave slot (najviše oko 5 nedovršenih, najstarija se briše); kampanja čuva nedovršenu partiju po mapi. Nova partija nikad ne briše staru."
+    "Svaka random partija ima svoj autosave slot (najviše oko 5 nedovršenih, najstarija se briše); kampanja čuva nedovršenu partiju po mapi. Nova partija nikad ne briše staru.",
+    "Pijaca ostaje 200 g: povrat od postavljanja je oko 130 s, pa nije uvek najbolji prvi potez.",
+    "Bug audit uglavnom popravljen (vidi docs/BUG-AUDIT.md).",
+    "Svaka random partija ima svoj autosave, a kampanja čuva nedovršenu partiju po mapi: urađeno."
    ]
   },
   {

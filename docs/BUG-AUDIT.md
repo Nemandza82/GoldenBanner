@@ -68,12 +68,23 @@ Popravljeno i provereno (parse, check_maps, check_spacing, probe u `scripts/dev/
 - HH dire_wolf samo kao rezerva; KR swamp_boils proverava Bog Mother; otkaz prvog regruta u
   Monastery-ju oslobađa red; sat talasa broji samo jazbine koje šalju.
 
+Drugi krug (2026-12-01), popravljeno i provereno (`--probe-elder=fixes`):
+- Razmak: osnova zgrade se meri i po nogama zidova na bočnim uglovima (iso tlo se penje ka
+  uglovima, `Building.BASE_SLOPE`); tavern + guild_berserker više se ne preklapaju, najveće bočno
+  preklapanje 0 px, check_spacing OK (tolerancija nije dirana).
+- „RAID! N“ i strane talasa: grupa vremenskog talasa čija jazbina padne pre polaska skida se sa
+  broja i strana (GV 5→3, HH 6→2); skriptovani talasi ne menjaju sat ni broj.
+- `wave_from("all")` šalje samo budne jazbine (HH: Dire Den spava i ne ide).
+- Družina se ne okuplja protiv protivnika koji napada grad (raider, ili do 450 px od zgrade,
+  `COOP.town_threat_radius`).
+- Rally (Wolfvale): čuvari kapije ostaju u kampu (8 i 56 čuvara, nijedan nije otišao).
+- Mrtav meta `free_hero` obrisan (nagradni heroj živi u zamku, ne zauzima mesto u gildi).
+- Explore zastava na mesto do kog heroji ne mogu da dođu se odbija (`Game.is_reachable`), zlato
+  se ne uzima; izbor: odbijanje umesto kasnijeg otkaza, jer se tlo tokom mape samo otvara.
+- Formule vodiča: `tools/guide/check_numbers.py` poredi hero_curve, boss_block i statove
+  čudovišta po nivou sa igrom (1742 vrednosti, OK).
+- Marketplace ostaje 200 g (povraćaj od postavljanja 130 s, ne dominira; PLAN.md).
+
 Otvoreno:
-- check_spacing (gušći) našao: tavern + guild_berserker na 352°, 232 px, sprajtovi se preklapaju
-  8 px uz tolerancu 6 (pravilo razmaka / art, odluka korisnika).
-- Jazbina srušena tokom odloženog polaska: poruka i dalje broji grupu.
-- `wave_from("all")` uključuje uspavane jazbine.
-- Družina kod bossa koji napada grad čeka okupljanje; Rally (Wolfvale) čuvari napuštaju kamp;
-  mrtav meta `free_hero`; nedostižna explore zastava bez otkaza; build_guide.py formule.
 - Bot nikad ne podiže zamak na Lv2 (troši zlato na bounty-je), pa ne gradi Marketplace; sa
   Marketplace-om kao sledećom željom ne stiže ni do Blacksmith-a.

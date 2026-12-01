@@ -42,6 +42,22 @@ func _ready() -> void:
 				print("SHOW %d %d %.1f %.1f" % [int(360.0 * i / DIRS), int(r), dir.x * r, dir.y * r])
 			get_tree().quit(0)
 			return
+		if arg.begins_with("--why="):
+			# --why=a,b,x,y: the columns where b at (x, y) overlaps a side by side, with both spans.
+			var w := arg.trim_prefix("--why=").split(",")
+			var pa := _profile(w[0])
+			var pb2 := _profile(w[1])
+			var at := Vector2(float(w[2]), float(w[3]))
+			var shift := roundi(at.x / COL)
+			print("WHY base %s=%s %s=%s" % [w[0], Building.base_of(w[0]), w[1], Building.base_of(w[1])])
+			for c: int in pa:
+				if pb2.has(c - shift):
+					var sa: Vector2 = pa[c]
+					var sb: Vector2 = pb2[c - shift]
+					if minf(sa.y, sb.y + at.y) > maxf(sa.x, sb.x + at.y):
+						print("WHY col x=%d  %s y %d..%d  %s y %d..%d" % [c * COL, w[0], int(sa.x), int(sa.y), w[1], int(sb.x + at.y), int(sb.y + at.y)])
+			get_tree().quit(0)
+			return
 		if arg.begins_with("--town="):
 			_town(arg.trim_prefix("--town=").split(","))
 			get_tree().quit(0)

@@ -266,6 +266,10 @@ static func sprite_offset(tex: Texture2D) -> Vector2:
 ## Rows of the sprite counted as the base: from this far above the anchor down to the bottom
 ## (walls at ground level, stairs, fences, a wagon; roofs and towers are higher up).
 const BASE_BAND := 12.0
+## The iso ground line climbs toward the side and back corners: a column whose lowest drawn pixel
+## (where it stands on the ground) is within BASE_BAND + BASE_SLOPE x its distance from the anchor
+## also widens the base (the outer wall feet a flat band missed: Tavern + Berserker Lodge).
+const BASE_SLOPE := 0.25
 ## Alpha above which a pixel counts as drawn (soft edges and glow below it).
 const BASE_ALPHA := 0.16
 static var _base_cache: Dictionary = {}
@@ -321,6 +325,15 @@ static func base_of(k: String) -> Vector4:
 					lft = maxf(lft, anchor.x - x)
 					rgt = maxf(rgt, x + 1 - anchor.x)
 					front = maxf(front, y + 1 - anchor.y)
+		for x in img.get_width():
+			var foot := -1
+			for y in range(img.get_height() - 1, -1, -1):
+				if img.get_pixel(x, y).a > BASE_ALPHA:
+					foot = y
+					break
+			if foot >= 0 and foot + 1 - anchor.y >= -(BASE_BAND + BASE_SLOPE * absf(x + 0.5 - anchor.x)):
+				lft = maxf(lft, anchor.x - x)
+				rgt = maxf(rgt, x + 1 - anchor.x)
 	# The back corner is hidden behind the walls: an iso base is half as deep as it is wide.
 	back = maxf(back, (lft + rgt) * 0.25)
 	var out := Vector4(lft, back, rgt, front)

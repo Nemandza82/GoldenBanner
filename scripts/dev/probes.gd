@@ -537,6 +537,10 @@ func _run_elder_probe(phase: String) -> void:
 				m.kingdom._burst_queue.size(), "PASS" if q0 > 0 and _burst_count() == out0 + q0 and m.kingdom._burst_queue.is_empty() else "FAIL"])
 		m.get_tree().quit()
 		return
+	if phase == "fixes":
+		await _fixes_probe()
+		m.get_tree().quit()
+		return
 	if phase == "xl":
 		# (random L/XL: the objectives, the boss lairs, and the bosses' kill counting per instance)
 		var sc := m.kingdom.scenario
@@ -649,6 +653,120 @@ func _audit_probe() -> void:
 	await m.get_tree().create_timer(0.2).timeout
 	m.suspend()
 	m.get_tree().quit()
+
+
+## Checks for the open BUG-AUDIT items (any map; each part runs where it applies).
+func _fixes_probe() -> void:
+	var k := m.kingdom
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	# wave_from("all") leaves sleeping and sealed lairs out.
+	var serial := k._wave_serial
+	k.wave_from("all")
+	var quiet: Array[String] = []
+	var senders := 0
+	for p0: Dictionary in k._pending_packs:
+		if int(p0.get("wave", -2)) == serial + 1:
+			senders += 1
+			if (p0["den"] as Building).lair_state != "awake":
+				quiet.append((p0["den"] as Building).display_name())
+	for b: Building in k.wave_lairs():
+		if b.lair_state != "awake":
+			quiet.append(b.display_name())
+	var sleeping := 0
+	for n in m.get_tree().get_nodes_in_group("lairs"):
+		if (n as Building).lair_state != "awake":
+			sleeping += 1
+	print("PROBE fixes wave_from(all): %d delayed groups, %d lairs asleep/sealed on the map, asleep in the wave: %s -> %s" % [
+		senders, sleeping, quiet, "PASS" if quiet.is_empty() else "FAIL"])
+	# A group of the timed wave whose lair falls before it sets out is not counted.
+	k._pending_packs.clear()
+	k.raids_paused_until = -1.0
+	k._next_raid = Game.elapsed
+	var tw := Game.elapsed
+	while k._timed_serial < 0 and Game.elapsed - tw < 30.0:
+		await m.get_tree().process_frame
+	if k._pending_packs.is_empty():
+		print("PROBE fixes dropped group: no delayed group on this map (skip)")
+	else:
+		var p: Dictionary = k._pending_packs[0]
+		var before := k.last_wave_size
+		var n_drop := (p["units"] as Array).size()
+		var sides0 := k._sides_text()
+		(p["den"] as Building).take_damage(1e12, null)
+		var t0 := Game.elapsed
+		while k._pending_packs.has(p) and Game.elapsed - t0 < 200.0:
+			await m.get_tree().process_frame
+		print("PROBE fixes dropped group: wave %d -> %d (dropped %d) sides '%s' -> '%s' -> %s" % [before, k.last_wave_size, n_drop,
+			sides0, k._sides_text(), "PASS" if k.last_wave_size == before - n_drop else "FAIL"])
+	# Rally: gate guards stay at their camp.
+	var guards: Array[Monster] = []
+	var homes: Array[Vector2] = []
+	var kinds := {}
+	for n in m.get_tree().get_nodes_in_group("monsters"):
+		var mo := n as Monster
+		if mo.camp >= 0:
+			guards.append(mo)
+			homes.append(mo.home)
+			kinds[mo.enemy_kind] = true
+	if guards.is_empty():
+		print("PROBE fixes rally: no gate guards on this map (skip)")
+	else:
+		k.scenario._act({"rally": {"kinds": kinds.keys(), "to": "castle"}}, "probe")
+		var moved := 0
+		for i in guards.size():
+			if is_instance_valid(guards[i]) and (guards[i].home != homes[i] or guards[i].guardian):
+				moved += 1
+		print("PROBE fixes rally: %d gate guards, %d left their camp -> %s" % [guards.size(), moved, "PASS" if moved == 0 else "FAIL"])
+	# An explore flag nobody can reach is refused.
+	var spot := Vector2.INF
+	var r := Game.world_rect.grow(-40.0)
+	# (Coarse samples: every reachability check is a full path search.)
+	for y in range(int(r.position.y), int(r.end.y), 192):
+		for x in range(int(r.position.x), int(r.end.x), 192):
+			var p2 := Vector2(x, y)
+			if Game.is_open(Game.cell_of(p2)) and not Game.is_reachable(m.castle.entrance(), p2):
+				spot = p2
+				break
+		if spot != Vector2.INF:
+			break
+	Game.gold = 9000
+	var walled: Array[Vector2i] = []
+	if spot == Vector2.INF:
+		# None on this map (the nav is one piece): wall in a spot 600 px from the castle.
+		spot = Game.nearest_open_point(m.castle.entrance() + Vector2(600, 0))
+		var c := Game.cell_of(spot)
+		for dy in range(-3, 4):
+			for dx in range(-3, 4):
+				var cc := c + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) == 3 and Game.is_open(cc):
+					Game.nav.set_point_solid(cc, true)
+					walled.append(cc)
+		print("PROBE fixes flag: walled in %s (%d cells)" % [spot, walled.size()])
+	if spot == Vector2.INF:
+		print("PROBE fixes flag: no unreachable open spot on this map (skip)")
+	else:
+		var g0 := Game.gold
+		var res := k.try_place_flag(spot)
+		print("PROBE fixes flag at %s: '%s' gold %d -> %d -> %s" % [spot, res, g0, Game.gold, "PASS" if Game.gold == g0 else "FAIL"])
+	for cc in walled:
+		Game.nav.set_point_solid(cc, false)
+	# A party never gathers against a foe that attacks the town.
+	var h := k.spawn_hero("warrior", m.castle)
+	var far := Monster.new().setup("wolf", 1, null)
+	far.position = m.castle.global_position + Vector2(3000, 0)
+	m.add_child(far)
+	var a1 := h._threatens_town(far)
+	far.raider = true
+	var a2 := h._threatens_town(far)
+	far.raider = false
+	far.global_position = m.castle.global_position + Vector2(200, 0)
+	var a3 := h._threatens_town(far)
+	print("PROBE fixes town threat: far guard=%s far raider=%s near the castle=%s -> %s" % [a1, a2, a3,
+		"PASS" if not a1 and a2 and a3 else "FAIL"])
+	var ok_spot := m.castle.entrance() + Vector2(0, 200)
+	print("PROBE fixes flag near the castle: '%s'" % k.try_place_flag(Game.nearest_open_point(ok_spot)))
 
 
 func _burst_count() -> int:

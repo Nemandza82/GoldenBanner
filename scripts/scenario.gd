@@ -379,7 +379,8 @@ func _act(a: Dictionary, ev_id: String) -> void:
 		if to != Vector2.INF:
 			for n in get_tree().get_nodes_in_group("monsters"):
 				var m := n as Monster
-				if m.is_alive() and not m.is_boss() and (rl.get("kinds", []) as Array).has(m.enemy_kind):
+				# (Gate guards hold their pass: the gate opens only when its camp falls.)
+				if m.is_alive() and not m.is_boss() and m.camp < 0 and (rl.get("kinds", []) as Array).has(m.enemy_kind):
 					m.raider = false
 					m.guardian = true
 					m.home = to
@@ -542,7 +543,6 @@ func _reward(r: Dictionary) -> void:
 			h.set_meta("portrait", str(hd["portrait"]))
 		while h.level < int(hd.get("level", 1)):
 			h._level_up()
-		h.set_meta("free_hero", true)  # a quest reward: takes no guild slot
 		Game.say("%s joins your kingdom!" % h.hero_name)
 
 

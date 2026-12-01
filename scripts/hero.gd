@@ -453,6 +453,8 @@ func _coop_hold(t: Entity, delta: float) -> bool:
 		_gather_rally = Vector2.INF
 	var mates := bounty_mates()
 	var back := float(Config.COOP["rally_back"])
+	if not _gather_free and _threatens_town(t):
+		_gather_free = true  # it attacks the town: no time to gather, go now
 	if not _gather_free and _dangerous(t):
 		if _gather_rally == Vector2.INF:
 			var castle := _castle()
@@ -483,6 +485,17 @@ func _coop_hold(t: Entity, delta: float) -> bool:
 			facing = (t.global_position - global_position).normalized()
 			return true
 	return _lead_hold(t, mates)
+
+
+## A foe attacking the town: marching on it (raider) or close to one of our buildings.
+func _threatens_town(t: Entity) -> bool:
+	if t is Monster and (t as Monster).raider:
+		return true
+	var r := float(Config.COOP["town_threat_radius"])
+	for n in get_tree().get_nodes_in_group("buildings"):
+		if (n as Node2D).global_position.distance_to(t.global_position) < r:
+			return true
+	return false
 
 
 ## Ranged heroes and rogues let a tank mate close in first: at most COOP "lead_wait_max" s per
