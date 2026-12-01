@@ -49,6 +49,10 @@ func _test_hooks(delta: float) -> void:
 		var d := m._enter_dir
 		m._enter_dir = ""
 		_run_enter_probe(d)
+	if m._probe_elder != "" and m.kingdom.started:
+		var ph := m._probe_elder
+		m._probe_elder = ""
+		_run_elder_probe(ph)
 	if m._probe_boss != "" and m.kingdom.started:
 		var phase := m._probe_boss
 		m._probe_boss = ""
@@ -489,6 +493,83 @@ func _run_boss_save_probe(phase: String) -> void:
 	var ok := start == 1 and after.size() <= 1 and spawned and (after.is_empty() or after[0]._phases_done == [0])
 	print("PROBE boss after 20 s: %s lair_boss_spawned=%s -> %s" % [m.bot._boss_line(), spawned, "PASS" if ok else "FAIL"])
 	m.get_tree().quit()
+
+
+## --probe-elder=save|check (Thornwood): "save" destroys the bandit lairs, waits for the Elder
+## Spirit, wounds it and suspends (--suspend-file); "check" (--resume-file) kills it and waits for victory.
+func _run_elder_probe(phase: String) -> void:
+	if phase == "xl":
+		# (random L/XL: the objectives, the boss lairs, and the bosses' kill counting per instance)
+		var sc := m.kingdom.scenario
+		print("PROBE xl size=%s difficulty=%s summary: %s" % [ZoneGen.size_name(Game.layout.size) if Game.layout != null else "?",
+			Session.difficulty(true), sc.summary().replace("
+", " / ")])
+		var bosses: Array[String] = []
+		for n in m.get_tree().get_nodes_in_group("lairs"):
+			var b := n as Building
+			if str(b.stats.get("boss", "")) != "":
+				bosses.append("%s@%s" % [b.stats["boss"], b.kind])
+				b.spawn_boss_now()
+		print("PROBE xl boss lairs: %s" % [bosses])
+		for o: Dictionary in sc.objectives:
+			print("PROBE xl objective %s %s targets=%s progress=%s" % [o["id"], o["kind"], o.get("targets", []), sc.progress(o)])
+		await m.get_tree().create_timer(1.0).timeout
+		for n in m.get_tree().get_nodes_in_group("monsters"):
+			var mo := n as Monster
+			if mo.is_boss() and mo.is_alive():
+				mo.hp = 0.0
+				mo._on_killed(null)
+				for o: Dictionary in sc.objectives:
+					if str(o["kind"]) == "kill":
+						print("PROBE xl killed %s -> %s" % [mo.enemy_kind, sc.progress(o)])
+		m.get_tree().quit()
+		return
+	if phase == "save":
+		for n in m.get_tree().get_nodes_in_group("lairs"):
+			var b := n as Building
+			if str(b.stats.get("tag", "")) in ["bandit_cave", "bandit_camp"]:
+				b.take_damage(1e9, null)
+		var t0 := Game.elapsed
+		while _elder() == null and Game.elapsed - t0 < 30.0:
+			await m.get_tree().process_frame
+		var e := _elder()
+		if e == null:
+			print("PROBE elder: no Elder Spirit -> FAIL")
+			m.get_tree().quit()
+			return
+		e.take_damage(e.max_hp * 0.3, null)
+		await m.get_tree().create_timer(0.5).timeout
+		print("PROBE elder before: %s hp %d/%d scale %.2f objectives: %s" % [e.title(), int(e.hp), int(e.max_hp), e.scale.x,
+			m.kingdom.scenario.summary().replace("
+", " / ")])
+		m.suspend()
+		m.get_tree().quit()
+		return
+	var e2 := _elder()
+	if e2 == null:
+		print("PROBE elder resumed: Elder Spirit missing -> FAIL")
+		m.get_tree().quit()
+		return
+	print("PROBE elder resumed: %s hp %d/%d scale %.2f objectives: %s" % [e2.title(), int(e2.hp), int(e2.max_hp), e2.scale.x,
+		m.kingdom.scenario.summary().replace("
+", " / ")])
+	e2.hp = 0.0  # (a hidden spirit ignores hits; the probe only checks what its death counts)
+	e2._on_killed(null)
+	var t1 := Game.elapsed
+	while not Game.over and Game.elapsed - t1 < 20.0:
+		await m.get_tree().process_frame
+	for o: Dictionary in m.kingdom.scenario.objectives:
+		print("PROBE elder objective %s state=%s progress=%s" % [o["id"], o["state"], m.kingdom.scenario.progress(o)])
+	print("PROBE elder kills=%s destroyed=%d" % [m.kingdom.scenario.kills, m.kingdom.scenario.destroyed.size()])
+	print("PROBE elder after kill: over=%s result=%s -> %s" % [Game.over, Game.stats.get("result", "?"), "PASS" if Game.over else "FAIL"])
+	m.get_tree().quit()
+
+
+func _elder() -> Monster:
+	for n in m.get_tree().get_nodes_in_group("monsters"):
+		if str((n as Monster).get_meta("unit_id", "")) == "elder_spirit" and (n as Monster).is_alive():
+			return n as Monster
+	return null
 
 
 ## --probe-caravan[=save|check]: Troll Bridge caravans on both routes with a guard bounty and

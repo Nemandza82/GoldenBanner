@@ -591,9 +591,12 @@ func hero_capacity() -> int:
 		var b := n as Building
 		if b.is_ready():
 			total += b.hero_capacity()
-	# Heroes the castle started with don't take guild slots.
+	# Heroes the castle started with don't take guild slots (orphans of a fallen guild, who also
+	# live in the castle, are not room: BUG-AUDIT #25).
 	if is_instance_valid(castle):
-		total += castle.hero_count()
+		for n in get_tree().get_nodes_in_group("heroes"):
+			if (n as Hero).home == castle and not (n as Hero).orphan:
+				total += 1
 	return total
 
 
@@ -676,7 +679,8 @@ func placement_error(kind: String, pos: Vector2) -> String:
 		return "You can't build in unexplored land"
 	for n in get_tree().get_nodes_in_group("lairs"):
 		var den := n as Building
-		if den.is_alive() and den.global_position.distance_to(pos) < Config.BUILD_DEN_CLEARANCE:
+		# (From the lair and from its door, where its monsters come out: BUG-AUDIT #24.)
+		if den.is_alive() and minf(den.global_position.distance_to(pos), den.entrance().distance_to(pos)) < Config.BUILD_DEN_CLEARANCE:
 			return "Too close to a monster lair"
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
@@ -1231,6 +1235,10 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			Game.say("%s destroyed!" % target.display_name() + (" %d left." % left if left > 0 else ""))
 			if hero != null and str((target as Building).stats.get("boss", "")) == "":
 				_lair_burst(target as Building)
+	elif target is Caravan:
+		# A fallen caravan pays nobody: its guard bounty goes back to the treasury (BUG-AUDIT #5).
+		if target.bounty > 0:
+			Game.add_gold(target.bounty)
 	elif target is Worker:
 		on_worker_died()
 	elif target is Hero:

@@ -878,8 +878,16 @@ def enemy_levels_block(kind: str) -> str:
     top = max(10, max(shown))
     elite_html = ""
     for mid, lvl, el in occ.get("_elite", {}).get(kind, []):
-        elite_html += (f"<p class='small'><b>{E(el.get('name', 'Elitni'))}</b> ({E(MAP_NAME.get(mid, mid))}, događaj): "
-                       f"HP ×{num(el.get('hp', 1.5))}, šteta ×{num(el.get('damage', 1.3))}</p>"
+        info_ = dict(MAPS).get(mid, {})
+        sp_ = next((a["spawn"] for ev in info_.get("events", []) for a in ev.get("do", [])
+                    if isinstance(a, dict) and isinstance(a.get("spawn"), dict) and a["spawn"].get("elite") is el), {})
+        beh = str(sp_.get("behavior", ""))
+        act = "lovi karavan" if beh == "hunt:caravan" else ("napada grad" if beh == "raid" else (f"lovi {beh[5:]}" if beh.startswith("hunt:") else ""))
+        goal = any(o.get("kind") == "kill" and sp_.get("id") and (o.get("target") == sp_.get("id") or sp_.get("id") in o.get("targets", []))
+                   for o in info_.get("objectives", []))
+        elite_html += (f"<p class='small'><b>{E(el.get('name', 'Elitni'))}</b> ({E(MAP_NAME.get(mid, mid))}, elitni iz događaja): "
+                       f"HP ×{num(el.get('hp', 1.5))}, šteta ×{num(el.get('damage', 1.3))}"
+                       f"{'; ' + act if act else ''}; {'mora da padne za pobedu' if goal else 'nije cilj mape'}.</p>"
                        + _enemy_rows(kind, [lvl], float(el.get("hp", 1.5)), float(el.get("damage", 1.3))))
     for mid, st in campaign_boss(kind):
         base = monster_at(kind, st["level"])

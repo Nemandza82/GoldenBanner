@@ -85,6 +85,7 @@ var _probe_caravan: String = ""
 var _soak_next: float = 300.0
 ## --probe-boss-save=save|check: suspend a boss fight after the first howl / check it on resume.
 var _probe_boss: String = ""
+var _probe_elder: String = ""
 ## Suspend / resume: the saved match being resumed ({} = new game) and test hooks
 ## (--suspend-at=<s> --suspend-file=<path>: suspend at that game time and quit;
 ## --resume-file=<path>: resume it directly).

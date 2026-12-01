@@ -28,6 +28,8 @@ static func parse(m: Main) -> Dictionary:
 			m._suspend_file = a.trim_prefix("--suspend-file=")
 		elif a.begins_with("--suspend-at="):
 			m._suspend_at = float(a.trim_prefix("--suspend-at="))
+		elif a.begins_with("--probe-elder="):
+			m._probe_elder = a.trim_prefix("--probe-elder=")
 		elif a.begins_with("--probe-boss-save="):
 			m._probe_boss = a.trim_prefix("--probe-boss-save=")
 		elif a.begins_with("--time-limit="):

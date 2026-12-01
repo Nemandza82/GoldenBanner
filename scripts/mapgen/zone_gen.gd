@@ -1891,8 +1891,13 @@ static func _wave_add(wave: Dictionary, key: String, kind: String, lvl: int) -> 
 ## drops to nothing), levels + `levels`. Returns a scaled copy.
 static func scale_waves(waves: Dictionary, size_mult: float, levels: int) -> Dictionary:
 	var out := waves.duplicate(true)
-	for wave: Dictionary in out.get("list", []):
+	var groups: Array = (out.get("list", []) as Array).duplicate()
+	if out.has("after_wake"):
+		groups.append(out["after_wake"])  # the wake bursts scale like the waves
+	for wave: Dictionary in groups:
 		for key: String in wave:
+			if not wave[key] is Array:
+				continue  # ("say": the wave's banner line)
 			for e: Array in wave[key]:
 				e[1] = maxi(1, int(round(int(e[1]) * size_mult)))
 				e[2] = int(e[2]) + levels
