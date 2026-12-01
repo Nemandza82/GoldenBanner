@@ -129,3 +129,11 @@ static func group_speed(units: Array, members: Array = []) -> float:
 	for u: Array in units:
 		speed = minf(speed, float(Config.ENEMIES[u[0]]["speed"]))
 	return maxf(1.0, speed) if speed != INF else INF
+
+
+## True when the table gives `den` its own "after_wake" rows.
+static func has_after_wake(den: Building) -> bool:
+	for key: String in (Game.map_value("waves", {}) as Dictionary).get("after_wake", {}):
+		if _names(key, den):
+			return true
+	return false

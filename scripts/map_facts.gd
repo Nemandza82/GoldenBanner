@@ -169,13 +169,11 @@ static func apply_boss_lairs(layout: MapLayout, info: Dictionary, skirmish: bool
 			picks.append([d, str(d["boss_slot"])])
 	if picks.is_empty():
 		var boss: Variant = info.get("boss", "")
-		if str(boss) == "" and skirmish and diff >= Difficulty.HARD:
+		# Random maps have a boss at every difficulty (user decision 2026-12-01; difficulty only
+		# scales its numbers, Config.BOSS_DIFFICULTY_MULT).
+		if str(boss) == "" and skirmish:
 			boss = "auto"
 		var kinds: Array = boss if boss is Array else ([] if str(boss) == "" else [str(boss)])
-		# Random maps on Extra Hard: the dragon too, on XL only (user decision, provisional).
-		if skirmish and diff >= Difficulty.EXTRA_HARD and not kinds.has("dragon_lair") and ZoneGen.size_name(layout.size) == "XL":
-			kinds = kinds.duplicate()
-			kinds.append("dragon_lair")
 		var used: Array[Dictionary] = []
 		for k: Variant in kinds:
 			var far: Dictionary = {}
@@ -189,6 +187,7 @@ static func apply_boss_lairs(layout: MapLayout, info: Dictionary, skirmish: bool
 			used.append(far)
 			picks.append([far, str(k)])
 	var out: Array[Dictionary] = []
+	var bosses_used: Array[String] = []
 	for p: Array in picks:
 		var far: Dictionary = p[0]
 		var kind := str(p[1])
@@ -208,6 +207,10 @@ static func apply_boss_lairs(layout: MapLayout, info: Dictionary, skirmish: bool
 				if alt == "":
 					continue
 				kind = alt
+			# One of each unique boss per map: a slot whose boss is already there stays a lair.
+			if bosses_used.has(kind):
+				continue
+		bosses_used.append(kind)
 		far["lair"] = kind
 		far.erase("kind")
 		far.erase("enemies")

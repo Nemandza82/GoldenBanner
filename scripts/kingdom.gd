@@ -122,6 +122,7 @@ func _update_raids() -> void:
 	_arrival_messages()
 	var clock := WaveTable.timing()
 	if clock.is_empty() or dens_left() == 0:
+		_release_joiners()
 		return
 	if _next_raid < 0.0:
 		_next_raid = float(clock["first"])
@@ -135,6 +136,23 @@ func _update_raids() -> void:
 		_raids_sent += 1
 		# A fixed grid from the map start: a pause delays one wave, the next ones snap back.
 		_next_raid = _grid_next(float(clock["first"]), float(clock["interval"]), Game.elapsed)
+
+
+## True if some lair will send a group in the coming wave.
+func _any_sender() -> bool:
+	for den in wave_lairs():
+		if not WaveTable.group_for(den, _raids_sent).is_empty():
+			return true
+	return false
+
+
+## No more waves will come (no lairs, or no table): scripted bands waiting for a wave set out now
+## instead of waiting forever (e.g. a quest boss spawned "raid" after the last lair fell).
+func _release_joiners() -> void:
+	for n in get_tree().get_nodes_in_group("monsters"):
+		var m := n as Monster
+		if m.is_alive() and m.has_meta("join_wave") and not m.raider:
+			_make_raider(m, m.speed)
 
 
 ## The first grid time (first + k * interval) after `now` (+ a margin so a wave sent a bit late
@@ -182,12 +200,18 @@ func _send_wave() -> void:
 		# The first wave a lair takes part in ("after_wake" rows count from it).
 		if not den.has_meta("first_wave"):
 			den.set_meta("first_wave", _raids_sent)
+		# Woken by an attack: its row of this wave already came out (wake_lair).
+		if int(den.get_meta("skip_wave", -1)) == _raids_sent and not WaveTable.has_after_wake(den):
+			continue
 		groups[den] = WaveTable.group_for(den, _raids_sent)
 	var say := WaveTable.say_for(_raids_sent)
 	if say != "":
 		_banner(say)
 	var prev := last_wave_size
 	last_wave_size = _wave(groups)
+	if last_wave_size <= 0:
+		_arrival_at = -1.0  # nothing set out: no warning, no "RAID!"
+		return
 	_arrival_at = maxf(before, _plan_arrive)
 	_arrival_note = {"n": last_wave_size, "big": prev > 0 and last_wave_size >= prev * 1.5, "strong": _last_strong}
 	_arrival_warned = Game.elapsed >= _arrival_at - RAID_WARNING
@@ -200,6 +224,9 @@ func _send_wave() -> void:
 ## the coming wave is played early and the grid goes on from its usual next time.
 func next_wave_now() -> void:
 	if WaveTable.timing().is_empty() or dens_left() == 0:
+		return
+	if Game.elapsed < raids_paused_until:
+		_next_raid = raids_paused_until  # (a pause holds it back; it comes when the pause ends)
 		return
 	_send_wave()
 	_raids_sent += 1
@@ -427,8 +454,8 @@ func _travel_estimate() -> float:
 ## "the north, the east and the south-west": where the lairs are, as seen from the castle.
 func _sides_text() -> String:
 	var sides: Array[String] = []
-	for n in get_tree().get_nodes_in_group("lairs"):
-		if not den_awake(n as Building):
+	for n in wave_lairs():
+		if WaveTable.group_for(n, _raids_sent).is_empty():
 			continue
 		var d := _direction((n as Node2D).global_position)
 		if not sides.has(d):
@@ -522,10 +549,13 @@ var _raid_now: bool = false
 ## Seconds until the next raid wave (INF when this map has none).
 func seconds_to_raid() -> float:
 	var clock := WaveTable.timing()
-	if clock.is_empty() or dens_left() == 0:
+	# Only lairs that send waves count (not sleeping, sealed or boss-only lairs).
+	if clock.is_empty() or not _any_sender():
 		return INF
 	var t := _next_raid if _next_raid >= 0.0 else float(clock["first"])
-	t = maxf(t, raids_paused_until)
+	if raids_paused_until > t:
+		# Wave times inside the pause are skipped: the next one on the grid after it.
+		t = _grid_next(float(clock["first"]), float(clock["interval"]), raids_paused_until - 0.01) if not is_inf(raids_paused_until) else INF
 	# The clock shows when the attack reaches the town.
 	if _arrival_at >= 0.0 and _arrival_at > Game.elapsed:
 		return _arrival_at - Game.elapsed
@@ -768,13 +798,31 @@ func burst_group(den: Building) -> Array:
 ## marches on the town at once as one group (slowest member's speed, raiders). A standalone
 ## attack: the timed waves go on without this lair.
 func _lair_burst(den: Building) -> void:
-	var units := WaveTable.units(burst_group(den))
+	_pour_out(den, burst_group(den), "The lair collapses: %d monsters pour out of the %s and march on your town!")
+
+
+## A sleeping lair is attacked (Building.take_damage): it wakes and its next wave group (its
+## "after_wake" row 0, else its row of the coming wave) pours out at once and marches like a
+## burst, through the heroes at the lair. That row is used up: the next timed wave skips it
+## (after_wake rows go on from row 1).
+func wake_lair(den: Building) -> void:
+	var group := WaveTable.group_for(den, _raids_sent)
+	if not den.has_meta("first_wave"):
+		den.set_meta("first_wave", _raids_sent - 1)  # after_wake: the next wave is row 1
+	den.set_meta("skip_wave", _raids_sent)  # the main table: this row came out now
+	_pour_out(den, group, den.display_name() + " wakes! %d of its brood pour out of the %s!")
+
+
+## A lair's group comes out now in 2-3 quick bursts and marches on the town as one group.
+## `message` has %d (how many) and %s (the side).
+func _pour_out(den: Building, group: Array, message: String) -> void:
+	var units := WaveTable.units(group)
 	if units.is_empty():
 		return
 	var ruin := den.door()
 	var slowest := WaveTable.group_speed(units)
-	Game.say("The lair collapses: %d monsters pour out of the %s and march on your town!" % [units.size(), _direction(ruin)])
-	print("BURST t=%d %s: %s" % [int(Game.elapsed), den.display_name(), WaveTable.describe(burst_group(den))])
+	Game.say(message % [units.size(), _direction(ruin)])
+	print("BURST t=%d %s: %s" % [int(Game.elapsed), den.display_name(), WaveTable.describe(group)])
 	var n := units.size()
 	var bursts := 3 if n >= 6 else 2
 	var at := 0
@@ -790,8 +838,19 @@ func _lair_burst(den: Building) -> void:
 			m.set_meta("burst", true)
 		if b < bursts - 1:
 			await get_tree().create_timer(1.5, false).timeout
-			if Game.over:
+			if not is_instance_valid(self) or not is_inside_tree() or Game.over or not is_instance_valid(den):
 				return
+
+
+func _order_has_heroes() -> bool:
+	for n in get_tree().get_nodes_in_group("heroes"):
+		if (n as Hero).hero_class == monastery_order:
+			return true
+	for n in get_tree().get_nodes_in_group("buildings"):
+		var b := n as Building
+		if b.stats.has("orders") and not b.train_queue.is_empty():
+			return true
+	return false
 
 
 ## The first recruit at a Monastery picks its order for the map; the other one leaves.
@@ -1032,6 +1091,9 @@ func try_action(target: Entity, action: String, amount: int) -> String:
 			if cls == "":
 				return "Nobody in training"
 			Game.add_gold(int(Config.HEROES[cls]["cost"]))
+			# The Monastery's first recruit cancelled before any hero came: both orders are open again.
+			if b.stats.has("orders") and b.train_queue.is_empty() and not _order_has_heroes():
+				monastery_order = ""
 			return "Training cancelled (refunded %dg)" % int(Config.HEROES[cls]["cost"])
 		"cancel_upgrade":
 			var b := target as Building
@@ -1137,7 +1199,10 @@ func on_killed(target: Entity, killer: Entity) -> void:
 				if h.is_alive() and h.global_position.distance_to(target.global_position) < Config.XP_SHARE_RADIUS:
 					h.gain_xp(_den_xp(target as Building))
 			if target.bounty > 0:
-				Game.say("%s claimed a %dg bounty!" % [hero.hero_name, target.bounty])
+				if hero != null and is_instance_valid(hero) and hero.is_alive():
+					Game.say("%s claimed a %dg bounty!" % [hero.hero_name, target.bounty])
+				else:
+					Game.add_gold(target.bounty)  # nobody to claim it: back to the treasury
 		# A slain boss: every hero close by learns from it (its lair can now be destroyed).
 		if target is Monster and (target as Monster).is_boss():
 			var boss := target as Monster
@@ -1145,7 +1210,12 @@ func on_killed(target: Entity, killer: Entity) -> void:
 				var h := n as Hero
 				if h.is_alive() and h.global_position.distance_to(boss.global_position) < Config.XP_SHARE_RADIUS:
 					h.gain_xp(float(boss.get_meta("boss_xp", boss.def.get("xp", 0))))
-			Game.say("The %s is slain! Its lair can be destroyed now." % boss.def["name"])
+			# (A boss with no lair standing, e.g. the Wolf Queen from a ruin: no lair line.)
+			var home_lair := false
+			for n2 in get_tree().get_nodes_in_group("lairs"):
+				if (n2 as Building).is_alive() and str((n2 as Building).stats.get("boss", "")) == boss.enemy_kind:
+					home_lair = true
+			Game.say(("The %s is slain! Its lair can be destroyed now." if home_lair else "The %s is slain!") % boss.title())
 		if not (target is Building) and target.bounty > 0 and not (hero != null and is_instance_valid(hero) and hero.is_alive()):
 			# Nobody claimed it: the unclaimed bounty goes back to the treasury.
 			Game.add_gold(target.bounty)

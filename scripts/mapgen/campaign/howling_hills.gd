@@ -20,7 +20,7 @@ static func template() -> Dictionary:
 			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.7, "at": [-0.04, 0.04]},
 			{"id": "hills", "type": "wild", "tier": 1, "biome": "meadow", "size": 0.9, "lairs": [0, 0], "at": [-0.37, -0.12]},
 			{"id": "thicket", "type": "wild", "tier": 1, "biome": "forest", "size": 1.0, "lairs": [0, 0], "at": [0.03, -0.32]},
-			{"id": "dire", "type": "wild", "tier": 1, "biome": "forest", "size": 1.1, "lairs": [0, 0], "at": [0.37, 0.08]},
+			{"id": "dire", "type": "wild", "tier": 1, "biome": "forest", "size": 0.8, "lairs": [0, 0], "at": [0.4, 0.3]},
 		],
 		"links": [
 			{"a": "start", "b": "hills", "gate": "open", "width": 230.0},

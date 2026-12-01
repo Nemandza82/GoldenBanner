@@ -81,6 +81,10 @@ func _test_hooks(delta: float) -> void:
 	if m._probe_scout and m.kingdom.started:
 		m._probe_scout = false
 		_run_scout_probe()
+	if m._probe_lair_state != "" and m.kingdom.started:
+		var sel := m._probe_lair_state
+		m._probe_lair_state = ""
+		_run_lair_state_probe(sel)
 	if m._probe_boss_fight != "" and m.kingdom.started:
 		var bk := m._probe_boss_fight
 		m._probe_boss_fight = ""
@@ -584,6 +588,60 @@ func _run_boss_fight_probe(kind: String) -> void:
 	var left := boss.hp if is_instance_valid(boss) and boss.is_alive() else 0.0
 	print("PROBE boss %s: party %dx Lv%d, %s after %.0f s, boss HP left %d/%d, heroes dead %d, summons alive %d" % [kind,
 		int(party[0]), int(party[1]), "killed" if left <= 0.0 else "NOT killed", Game.elapsed - t0, int(left), int(d["max_hp"]), dead, summons])
+	m.get_tree().quit()
+
+
+## --probe-lair-state=<sel>: three Lv4 heroes next to the lair `sel` names and a bounty on it; logs
+## every 2 s the lair's state / HP and each hero's state, target, distance and attack animation
+## (a hero must never stand at a target it does not hit). Then a direct hit (take_damage).
+func _run_lair_state_probe(sel: String) -> void:
+	m.kingdom.raids_paused_until = INF
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		(n as Building).max_hp = 1e9
+		(n as Building).hp = 1e9
+	var lairs := LairSelector.lairs(sel, m.get_tree())
+	if lairs.is_empty():
+		print("PROBE lair-state: no lair %s" % sel)
+		m.get_tree().quit()
+		return
+	var lair := lairs[0]
+	lair.discovered = true
+	print("PROBE lair-state %s: start state=%s hp=%d targetable=%s" % [sel, lair.lair_state, int(lair.hp), lair.is_targetable()])
+	var g := _instant_guild()
+	var team: Array[Hero] = []
+	for cls: String in ["warrior", "ranger", "warrior"]:
+		var h := m.kingdom.spawn_hero(cls, g)
+		while h.level < 4:
+			h._level_up()
+		h.global_position = Game.nearest_open_point(lair.door() + Vector2(-90 - team.size() * 30, 30))
+		team.append(h)
+	var r := m.kingdom.try_action(lair, "bounty", 200)
+	print("PROBE lair-state: bounty -> %s (bounty now %d)" % [r, lair.bounty])
+	var t0 := Game.elapsed
+	var next := t0
+	var idle_at_target := 0
+	while Game.elapsed - t0 < 40.0 and lair.is_alive():
+		for h in team:
+			# Hunting it, close by, but no blow of its landed for 3 s: standing without attacking.
+			if is_instance_valid(h) and h.is_alive() and h.state == Hero.State.BOUNTY and h.gap_to(lair) <= 120.0 \
+					and Game.elapsed - t0 > 3.0:
+				var rec: Array = lair.hits.get(h.get_instance_id(), [0.0, -100.0])
+				if Game.elapsed - float(rec[1]) > 3.0:
+					idle_at_target += 1
+		if Game.elapsed >= next:
+			next += 2.0
+			var parts: Array[String] = []
+			for h in team:
+				parts.append("%s %s tgt=%s gap=%d anim=%.1f" % [h.hero_class, Hero.STATE_LABEL[h.state],
+					"lair" if h.target == lair else ("-" if not is_instance_valid(h.target) else h.target.get_class()), int(h.gap_to(lair)), h.attack_anim_left])
+			print("PROBE lair-state t=%d: state=%s hp=%d label=%s | %s" % [int(Game.elapsed - t0), lair.lair_state, int(lair.hp),
+				lair._state_label.visible if lair._state_label != null else false, "; ".join(parts)])
+		await m.get_tree().process_frame
+	print("PROBE lair-state: frames standing at the lair without attacking = %d" % idle_at_target)
+	if lair.is_alive():
+		var before := lair.hp
+		lair.take_damage(10.0, team[0])
+		print("PROBE lair-state direct hit: hp %d -> %d, state=%s" % [int(before), int(lair.hp), lair.lair_state])
 	m.get_tree().quit()
 
 

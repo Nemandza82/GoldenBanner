@@ -70,6 +70,9 @@ var _probe_monastery: bool = false
 var _probe_coop: bool = false
 ## --probe-boss=<kind>: the boss's campaign party fights it (DevProbes._run_boss_fight_probe).
 var _probe_boss_fight: String = ""
+## --probe-lair-state=<lair selector>: heroes and a bounty on a sleeping / sealed lair
+## (DevProbes._run_lair_state_probe).
+var _probe_lair_state: String = ""
 ## --probe-scout: two level-1 rangers with nothing else to do scout for 10 min (the town can't
 ## fall); logs the fog they uncover, their XP, levels, states and deaths.
 var _probe_scout: bool = false
@@ -505,6 +508,9 @@ func _begin() -> void:
 func _toggle_pause() -> void:
 	if not kingdom.started or Game.over:
 		return
+	# The Esc menu holds the pause itself: Space doesn't resume behind it (BUG-AUDIT #7).
+	if _menus != null and _menus.menu_open():
+		return
 	get_tree().paused = not get_tree().paused
 	hud.set_hint("PAUSED  ·  Space to resume" if get_tree().paused else "")
 
@@ -683,6 +689,8 @@ func _on_finished(won: bool, text: String) -> void:
 func suspend() -> bool:
 	if kingdom == null or not kingdom.started or Game.over:
 		return false
+	if _suspend_file == "" and not Session.active():
+		return false  # (a direct test start: the player's suspend files stay untouched)
 	var path := _suspend_file if _suspend_file != "" else Session.suspend_path()
 	var ok := SaveGame.save(self, path)
 	suspended = ok
@@ -726,8 +734,7 @@ var _scout_history: Array[Vector2] = []
 ## den farthest from the castle; a list of kinds (e.g. ["wolf_king_den", "bandit_lord_hold"])
 ## replaces the farthest dens in turn. Map info "boss_den" (optional) overrides fields of each
 ## boss den (lair_level, max_hp, levels, ...), "boss_dens" ({lair kind: overrides}) of one kind.
-## Skirmish on Hard and up gets "auto". A boss lair counts as a lair (victory still means
-## all lairs destroyed).
+## Random maps get "auto" at every difficulty (MapFacts.apply_boss_lairs; one of each boss).
 func _place_boss_lair(layout: MapLayout) -> void:
 	var diff := int(Game.map_info.get("difficulty", Difficulty.NORMAL))
 	for d: Dictionary in MapFacts.apply_boss_lairs(layout, Game.map_info, Game.skirmish, diff):

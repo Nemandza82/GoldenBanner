@@ -23,7 +23,7 @@ static func info() -> Dictionary:
 				"do": [{"say": "A chest lies hidden among the old roots."}, {"reward": {"gold": 150}}]},
 			{"id": "elder", "when": {"lairs_destroyed": {"tag": "bandit_cave|bandit_camp", "count": "all"}},
 				"do": [{"set_lair": {"id": "elder_grove", "state": "awake"}},
-					{"spawn": {"kind": "forest_spirit", "count": 1, "level": 3, "at": "lair:elder_grove", "behavior": "raid", "id": "elder_spirit",
+					{"spawn": {"kind": "forest_spirit", "count": 1, "level": 3, "at": "lair:elder_grove", "behavior": "raid", "now": true, "id": "elder_spirit",
 						"elite": {"hp": 4.0, "damage": 1.6, "scale": 1.4, "name": "Elder Spirit"}}},
 					{"objective": {"add": "spirit"}},
 					{"say": "The old wood wakes in anger. The Elder Spirit comes!", "style": "banner"}]},
@@ -40,31 +40,31 @@ static func info() -> Dictionary:
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
 			"list": [
-				{"bandit_cave": [["bandit", 1, 1]], "bandit_camp_1": [["bandit", 1, 1]]},  # wave 1
-				{"bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 1, 1]], "bandit_camp_2": [["bandit_archer", 1, 1]], "grove_near": [["wolf", 1, 1]]},  # wave 2
-				{"bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit", 1, 1]], "grove_near": [["forest_spirit", 1, 1]]},  # wave 3
-				{"bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 1, 1]], "bandit_camp_2": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "grove_near": [["wolf", 1, 1]]},  # wave 4
-				{"bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 1, 1]]},  # wave 5
-				{"bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 1, 1]]},  # wave 6
-				{"bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 2, 2]], "bandit_camp_2": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 2, 1]]},  # wave 7
-				{"bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 2, 2]], "bandit_camp_2": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 2], ["wolf", 1, 1]]},  # wave 8
-				{"bandit_cave": [["bandit", 3, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 2, 2]], "bandit_camp_2": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "grove_near": [["forest_spirit", 1, 2], ["wolf", 2, 1]]},  # wave 9
-				{"bandit_cave": [["bandit", 3, 2], ["bandit_archer", 2, 2]], "bandit_camp_1": [["bandit", 3, 2]], "bandit_camp_2": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "grove_near": [["forest_spirit", 1, 2], ["wild_boar", 1, 1]]},  # wave 10
-				{"bandit_cave": [["bandit", 3, 3], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 3, 2]], "bandit_camp_2": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "grove_near": [["forest_spirit", 1, 2], ["wild_boar", 1, 1], ["wolf", 1, 2]]},  # wave 11
+				{"bandit_cave": [["bandit", 3, 1]], "bandit_camp_1": [["bandit", 2, 1]]},  # wave 1
+				{"bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 2, 1]], "bandit_camp_2": [["bandit_archer", 2, 1]], "grove_near": [["wolf", 2, 1]]},  # wave 2
+				{"bandit_cave": [["bandit", 3, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 3, 1]], "bandit_camp_2": [["bandit", 3, 1]], "grove_near": [["forest_spirit", 1, 1]]},  # wave 3
+				{"bandit_cave": [["bandit", 3, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 3, 1]], "bandit_camp_2": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "grove_near": [["wolf", 4, 1]]},  # wave 4
+				{"bandit_cave": [["bandit", 4, 1], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 4, 1]], "bandit_camp_2": [["bandit", 3, 1], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 4, 1]]},  # wave 5
+				{"bandit_cave": [["bandit", 4, 2], ["bandit_archer", 1, 1]], "bandit_camp_1": [["bandit", 4, 1]], "bandit_camp_2": [["bandit", 4, 2], ["bandit_archer", 1, 1]], "grove_near": [["forest_spirit", 1, 1], ["wolf", 4, 1]]},  # wave 6
+				{"bandit_cave": [["bandit", 4, 2], ["bandit_archer", 2, 2]], "bandit_camp_1": [["bandit", 4, 2]], "bandit_camp_2": [["bandit", 4, 2], ["bandit_archer", 2, 1]], "grove_near": [["forest_spirit", 2, 1], ["wolf", 4, 1]]},  # wave 7
+				{"bandit_cave": [["bandit", 4, 2], ["bandit_archer", 1, 2]], "bandit_camp_1": [["bandit", 4, 2]], "bandit_camp_2": [["bandit", 4, 2], ["bandit_archer", 2, 1]], "grove_near": [["forest_spirit", 1, 2], ["wolf", 4, 1]]},  # wave 8
+				{"bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "bandit_camp_1": [["bandit", 4, 3]], "bandit_camp_2": [["bandit", 4, 2], ["bandit_archer", 2, 2]], "grove_near": [["forest_spirit", 2, 3], ["wolf", 4, 2]]},  # wave 9
+				{"bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "bandit_camp_1": [["bandit", 4, 3]], "bandit_camp_2": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "grove_near": [["forest_spirit", 2, 3], ["wild_boar", 2, 3]]},  # wave 10
+				{"bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "bandit_camp_1": [["bandit", 4, 2]], "bandit_camp_2": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "grove_near": [["forest_spirit", 2, 2], ["wild_boar", 2, 2], ["wolf", 4, 2]]},  # wave 11
 			],
 			"after_wake": {
 				"grove": [
-					[["wolf", 1, 1]],
-					[["forest_spirit", 1, 1], ["wolf", 1, 1]],
-					[["forest_spirit", 1, 1], ["wild_boar", 1, 1]],
-					[["forest_spirit", 1, 2], ["wolf", 1, 2]],
-					[["forest_spirit", 1, 2], ["wild_boar", 1, 1], ["wolf", 1, 2]],
+					[["wolf", 2, 1]],
+					[["forest_spirit", 1, 1], ["wolf", 3, 1]],
+					[["forest_spirit", 2, 1], ["wild_boar", 2, 1]],
+					[["forest_spirit", 1, 2], ["wolf", 3, 2]],
+					[["forest_spirit", 2, 2], ["wild_boar", 1, 1], ["wolf", 4, 2]],
 				],
 				"elder_grove": [
-					[["forest_spirit", 1, 2], ["wolf", 2, 2]],
-					[["forest_spirit", 2, 2], ["wild_boar", 1, 2]],
-					[["forest_spirit", 2, 2], ["wild_boar", 1, 2], ["wolf", 1, 2]],
-					[["forest_spirit", 2, 3], ["wild_boar", 1, 2], ["wolf", 1, 2]],
+					[["forest_spirit", 2, 2], ["wolf", 4, 2]],
+					[["forest_spirit", 2, 4], ["wild_boar", 2, 4]],
+					[["forest_spirit", 2, 3], ["wild_boar", 2, 2], ["wolf", 4, 2]],
+					[["forest_spirit", 2, 3], ["wild_boar", 2, 3], ["wolf", 4, 2]],
 				],
 			},
 		},

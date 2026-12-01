@@ -34,7 +34,8 @@ const TEMPLATE_KEYS: Array[String] = ["id", "name", "description", "sizes", "sta
 	"rules", "victory", "regions", "info", "seeds", "mirror",
 	"auto_sites", "dormancy", "require", "camps", "alias", "edge_markers", "routes", "rivers", "budget"]
 const ZONE_KEYS: Array[String] = ["id", "type", "tier", "biome", "size", "anchor", "count", "lairs", "families",
-	"content", "region", "name", "boss", "at", "hint", "sites", "wake_after", "wake", "lair_tag", "camp"]
+	"content", "region", "name", "boss", "at", "hint", "sites", "wake_after", "wake", "lair_tag", "camp",
+	"hidden"]
 const LINK_KEYS: Array[String] = ["a", "b", "gate", "width", "road", "guard", "strength", "pair"]
 ## "any" biome picks from these (weights by tier: wilder biomes deeper).
 const ANY_BIOME := {

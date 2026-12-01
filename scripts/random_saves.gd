@@ -1,25 +1,39 @@
 class_name RandomSaves
 extends RefCounted
 ## Save slots of random maps: user://random_saves/slot_<n>.save (SaveGame files, kept when
-## loaded), next to the one-life suspend file of Save & Quit (Session.random_suspend_path()).
+## loaded), next to the unfinished games of Save & Quit / the autosave (Session.random_suspends(),
+## one file per game).
 ## Campaign profiles are separate (Campaign, user://campaign_<n>.cfg). Entries follow the
 ## SlotPages format. Tests move the folder with --ui-profile-dir (Session.save_dir()).
 
 const MAX_SLOTS := 5
 const FOLDER := "random_saves"
+## Unfinished games (Session.random_suspends) are listed after the slots as AUTO_BASE + i.
+const AUTO_BASE := 100
 
 
 static func path(slot: int) -> String:
+	if slot >= AUTO_BASE:
+		var autos := Session.random_suspends()
+		return autos[slot - AUTO_BASE] if slot - AUTO_BASE < autos.size() else ""
 	return Session.save_dir().path_join(FOLDER).path_join("slot_%d.save" % slot)
 
 
-## All slots as SlotPages entries (+ "path", "consume": false).
+## All slots as SlotPages entries (+ "path", "consume": false), then the unfinished games
+## ("Autosave", newest first; each keeps its own file).
 static func entries() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for s in range(1, MAX_SLOTS + 1):
 		var e := info(path(s))
 		e["slot"] = s
 		e["consume"] = false
+		out.append(e)
+	var autos := Session.random_suspends()
+	for i in autos.size():
+		var e := info(autos[i])
+		e["slot"] = AUTO_BASE + i
+		e["consume"] = false
+		e["title"] = "Autosave  ·  " + str(e["title"])
 		out.append(e)
 	return out
 
@@ -51,13 +65,16 @@ static func save(main: Node2D, slot: int) -> bool:
 
 
 static func delete(slot: int) -> void:
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path(slot)))
+	var p := path(slot)
+	if p != "":
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
 ## Continue: the newest of the suspend file (consumed when resumed) and the save slots; {} = none.
 static func latest() -> Dictionary:
-	var best := info(Session.random_suspend_path())
-	best["consume"] = true
+	var autos := Session.random_suspends()
+	var best := info(autos[0]) if not autos.is_empty() else {"exists": false}
+	best["consume"] = false
 	if not bool(best["exists"]):
 		best = {}
 	for e in entries():

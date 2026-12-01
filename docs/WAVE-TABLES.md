@@ -25,6 +25,21 @@ narednog talasa (iz tabele) ka gradu i posle toga ne učestvuje u talasima.
   - samo upozorava ako jazbina šalje vrstu koje nema na svojoj listi (namerno mešanje je
     dozvoljeno).
 
+## Uspavane i zapečaćene jazbine (jedno pravilo, 2026-12-01)
+- **Uspavana (dormant, „Sleeping“):** heroji je ne biraju sami, ali bounty ih šalje. Prvi udarac
+  je odmah budi, a njena grupa NAREDNOG talasa (red 0 iz `after_wake`, ako ga nema red tekućeg
+  talasa iz `list`) odmah izlazi i maršira kao burst ka gradu (prvo udara heroje kod jazbine):
+  „<jazbina> wakes! N of its brood pour out…“. Taj red je potrošen: `after_wake` nastavlja od
+  reda 1, a za glavnu listu jazbina preskače naredni talas. Posle toga učestvuje u talasima
+  normalno. Događaj koji je budi po vremenu (npr. HH 8:00) proverava `lair_dormant` i ne budi je
+  ponovo; `set_lair` na isto stanje ne radi ništa.
+- **Zapečaćena (sealed):** ne prima štetu, nema bounty, heroji je ne biraju. Otvara je samo
+  događaj (`set_lair`).
+- **Srušena jazbina:** njena grupa narednog talasa izlazi iz ruševine (burst); posle toga više ne
+  učestvuje u talasima.
+- **Heroj nikad ne stoji kod mete bez napada:** okupljanje pred dalekom metom ne čeka ako je heroj
+  već kod mete, a daljinski heroji čekaju tenka najviše 6 s po meti (COOP „lead_wait_max“).
+
 ---
 
 Istorija: nacrti dizajnera (prebačeni u igru 2026-11-30; `comment_sr` i `estimate` su ostali samo

@@ -18,7 +18,7 @@ static func info() -> Dictionary:
 		"lair_states": {"nest": "sealed"},
 		"events": [
 			{"id": "stirs", "when": {"time": {"at": 600}}, "do": [{"fx": "dragon_shadow"}, {"say": "It stirs.", "style": "banner"}]},
-			{"id": "swamp_boils", "when": {"time": {"at": 2400}}, "if": {"lair_alive": "bog_mother"},
+			{"id": "swamp_boils", "when": {"time": {"at": 2400}}, "if": {"not_killed": "bog_mother"},
 				"do": [{"next_wave_now": true}, {"say": "The swamp boils!", "style": "banner"}]},
 			{"id": "cage", "when": {"lairs_destroyed": {"tag": "barrow", "count": "all"}},
 				"do": [{"reward": {"hero": {"kind": "knight", "name": "William", "level": 4, "at": "cage", "portrait": "res://assets/ui/portraits/warrior_08.png"}}},
@@ -47,36 +47,36 @@ static func info() -> Dictionary:
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
 			"list": [
-				{"dire_den": [["wolf", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "barrow": [["skeleton", 1, 1]]},  # wave 1
-				{"dire_den": [["wolf", 1, 1]], "grove": [["wolf", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "barrow": [["skeleton", 1, 1]], "swamp": [["giant_leech", 1, 1]]},  # wave 2
-				{"dire_den": [["dire_wolf", 1, 1]], "grove": [["forest_spirit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 1], ["ghoul", 1, 1]], "swamp": [["toad", 1, 1]]},  # wave 3
-				{"dire_den": [["wolf", 1, 1], ["dire_wolf", 1, 1]], "grove": [["wild_boar", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 1]], "swamp": [["giant_leech", 1, 1]]},  # wave 4
-				{"dire_den": [["wolf", 2, 1]], "grove": [["forest_spirit", 1, 1], ["wolf", 1, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 1], ["wraith", 1, 1]], "swamp": [["drowner", 1, 1]]},  # wave 5
-				{"dire_den": [["wolf", 1, 2], ["dire_wolf", 1, 1]], "grove": [["wild_boar", 1, 1], ["wolf", 1, 1]], "bandit_cave": [["bandit", 1, 2], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 2, 1]], "swamp": [["giant_leech", 1, 1], ["bog_hag", 1, 1]]},  # wave 6
-				{"dire_den": [["wolf", 2, 2]], "grove": [["forest_spirit", 1, 2], ["wolf", 1, 1]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 1, 2], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 1], ["giant_leech", 1, 1]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 7
-				{"dire_den": [["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2]], "bandit_cave": [["cave_troll", 1, 1], ["bandit", 1, 2]], "barrow": [["skeleton", 1, 2], ["wraith", 1, 1]], "swamp": [["toad", 1, 2]]},  # wave 8
-				{"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 1]], "grove": [["forest_spirit", 1, 2], ["wolf", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 1]]},  # wave 9
-				{"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2], ["wolf", 1, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 1, 2]], "barrow": [["skeleton", 1, 2], ["ghoul", 1, 2], ["wraith", 1, 2]], "swamp": [["bog_hag", 1, 2], ["giant_leech", 1, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 10
-				{"dire_den": [["wolf", 1, 2], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 2], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},  # wave 11
-				{"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 2], ["wolf", 1, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 1, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2], ["wraith", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 2]]},  # wave 12
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2], ["forest_spirit", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 2], ["ghoul", 1, 2]], "swamp": [["bog_hag", 1, 2], ["toad", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 13
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wolf", 1, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 2, 2]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 2]]},  # wave 14
-				{"dire_den": [["wolf", 1, 3], ["dire_wolf", 1, 3]], "grove": [["wild_boar", 1, 3], ["wolf", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 3]], "barrow": [["skeleton", 2, 3], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},  # wave 15
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 1, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 3], ["bog_hag", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 16
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 1, 2], ["toad", 1, 2]]},  # wave 17
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 3]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 1, 3]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 3], ["bog_hag", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 18
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 2, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},  # wave 19
-				{"dire_den": [["wolf", 2, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 3]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 1, 3], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 2, 3], ["wraith", 1, 3]], "swamp": [["drowner", 1, 3], ["giant_leech", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 20
+				{"dire_den": [["wolf", 2, 1]], "bandit_cave": [["bandit", 2, 1]], "barrow": [["skeleton", 2, 1]]},  # wave 1
+				{"dire_den": [["wolf", 2, 1]], "grove": [["wolf", 2, 1]], "bandit_cave": [["bandit", 1, 1]], "barrow": [["skeleton", 1, 1]], "swamp": [["giant_leech", 1, 1]]},  # wave 2
+				{"dire_den": [["dire_wolf", 1, 1]], "grove": [["forest_spirit", 1, 1]], "bandit_cave": [["bandit", 3, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 3, 1], ["ghoul", 1, 1]], "swamp": [["toad", 1, 1]]},  # wave 3
+				{"dire_den": [["wolf", 1, 1], ["dire_wolf", 1, 1]], "grove": [["wild_boar", 1, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 3, 1]], "swamp": [["giant_leech", 3, 1]]},  # wave 4
+				{"dire_den": [["wolf", 4, 1]], "grove": [["forest_spirit", 1, 1], ["wolf", 4, 1]], "bandit_cave": [["bandit", 3, 1], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 3, 1], ["wraith", 1, 1]], "swamp": [["drowner", 1, 1]]},  # wave 5
+				{"dire_den": [["wolf", 2, 2], ["dire_wolf", 1, 1]], "grove": [["wild_boar", 1, 1], ["wolf", 3, 1]], "bandit_cave": [["bandit", 3, 2], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 4, 1]], "swamp": [["giant_leech", 3, 1], ["bog_hag", 1, 1]]},  # wave 6
+				{"dire_den": [["wolf", 4, 2]], "grove": [["forest_spirit", 1, 2], ["wolf", 4, 1]], "bandit_cave": [["bandit", 3, 2], ["bandit_archer", 1, 1]], "barrow": [["skeleton", 3, 2], ["ghoul", 1, 2]], "swamp": [["drowner", 1, 1], ["giant_leech", 4, 1]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 7
+				{"dire_den": [["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2]], "bandit_cave": [["cave_troll", 1, 1], ["bandit", 4, 2]], "barrow": [["skeleton", 4, 2], ["wraith", 1, 1]], "swamp": [["toad", 2, 2]]},  # wave 8
+				{"dire_den": [["wolf", 4, 2], ["dire_wolf", 1, 1]], "grove": [["forest_spirit", 1, 2], ["wolf", 4, 2]], "bandit_cave": [["bandit", 4, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 4, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 4, 1]]},  # wave 9
+				{"dire_den": [["wolf", 4, 2], ["dire_wolf", 1, 2]], "grove": [["wild_boar", 1, 2], ["wolf", 3, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 2, 2]], "barrow": [["skeleton", 2, 2], ["ghoul", 1, 2], ["wraith", 1, 2]], "swamp": [["bog_hag", 1, 2], ["giant_leech", 4, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 10
+				{"dire_den": [["wolf", 4, 2], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 2], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 4, 2], ["bandit_archer", 2, 2]], "barrow": [["skeleton", 4, 2]], "swamp": [["drowner", 2, 2], ["toad", 1, 2]]},  # wave 11
+				{"dire_den": [["wolf", 4, 2], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 2], ["wolf", 4, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 2, 2], ["bandit_archer", 1, 2]], "barrow": [["skeleton", 3, 2], ["wraith", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 4, 2]]},  # wave 12
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "grove": [["wild_boar", 2, 2], ["forest_spirit", 1, 2]], "bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "barrow": [["skeleton", 4, 2], ["ghoul", 4, 2]], "swamp": [["bog_hag", 2, 2], ["toad", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 13
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wolf", 4, 2]], "bandit_cave": [["cave_troll", 1, 2], ["bandit", 3, 2]], "barrow": [["skeleton", 3, 3], ["wraith", 1, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 4, 2]]},  # wave 14
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 3]], "grove": [["wild_boar", 1, 3], ["wolf", 4, 2]], "bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 3]], "barrow": [["skeleton", 4, 3], ["ghoul", 2, 2]], "swamp": [["drowner", 1, 2], ["toad", 1, 2]]},  # wave 15
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 2, 3], ["wild_boar", 2, 2]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 4, 3], ["bandit_archer", 2, 2]], "barrow": [["skeleton", 4, 3], ["wraith", 1, 2]], "swamp": [["drowner", 2, 3], ["bog_hag", 1, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 16
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 1, 3], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "barrow": [["skeleton", 4, 3], ["ghoul", 2, 2]], "swamp": [["drowner", 1, 2], ["giant_leech", 4, 2], ["toad", 1, 2]]},  # wave 17
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 2, 3], ["wild_boar", 2, 3]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 4, 3]], "barrow": [["skeleton", 4, 3], ["wraith", 1, 2]], "swamp": [["drowner", 2, 3], ["bog_hag", 2, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 18
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 2]], "grove": [["forest_spirit", 2, 3], ["wild_boar", 1, 2]], "bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "barrow": [["skeleton", 4, 3], ["ghoul", 4, 2]], "swamp": [["drowner", 2, 2], ["toad", 1, 2]]},  # wave 19
+				{"dire_den": [["wolf", 4, 3], ["dire_wolf", 1, 3]], "grove": [["forest_spirit", 2, 3], ["wild_boar", 2, 3]], "bandit_cave": [["cave_troll", 1, 3], ["bandit", 4, 3], ["bandit_archer", 2, 2]], "barrow": [["skeleton", 4, 3], ["wraith", 1, 3]], "swamp": [["drowner", 2, 3], ["giant_leech", 4, 2]], "wyvern_roost": [["wyvern", 1, 2]]},  # wave 20
 			],
 			"after_wake": {
 				"nest": [
-					[["wyvern", 1, 2]],
-					[],
-					[["wyvern", 1, 2]],
+					[["wyvern", 1, 3]],
 					[],
 					[["wyvern", 1, 3]],
 					[],
-					[["wyvern", 2, 3]],
+					[["wyvern", 1, 4]],
+					[],
+					[["wyvern", 2, 4]],
 				],
 			},
 		},

@@ -48,7 +48,13 @@ func _load(slot: int) -> void:
 
 func _delete(slot: int) -> void:
 	Campaign.delete_profile(slot)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(Session.campaign_suspend_path(slot)))
+	_drop_suspends(slot)
+
+
+## The profile's unfinished matches go with it (deleted or replaced).
+func _drop_suspends(slot: int) -> void:
+	for p in Session.campaign_suspends(slot):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
 
 
 # --- Main page ------------------------------------------------------------------------------
@@ -109,6 +115,7 @@ func _show_confirm(slot: int, profile_name: String) -> void:
 
 
 func _create(slot: int, profile_name: String) -> void:
+	_drop_suspends(slot)
 	Campaign.create_profile(slot, profile_name)
 	Session.node_id = ""
 	Session.go_world_map()

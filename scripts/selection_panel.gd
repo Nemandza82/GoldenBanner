@@ -417,7 +417,7 @@ func refresh() -> void:
 Takes %d s%s." % [
 					int(Config.building_stats(bld.kind, bld.level + 1).get("upgrade_time", 60.0)),
 					"; recruiting pauses meanwhile" if bld.recruits() != "" else ""]
-				if blocked == "Locked":
+				if blocked.begins_with("Locked"):
 					desc += "\nUnlocked on later maps."
 		var status := blocked if blocked != "" else ("%dg" % cost if Game.gold >= cost else "%dg  Not enough gold" % cost)
 		if cost == 0 and blocked == "":

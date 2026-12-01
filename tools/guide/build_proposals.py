@@ -265,6 +265,94 @@ def unique_bosses_section() -> str:
 </section>"""
 
 
+def _cfg_path(path: str):
+    """A Config value by dotted path ("BUILDINGS.tavern.cost", numbers index arrays)."""
+    cur = C
+    for part in path.split("."):
+        if isinstance(cur, list):
+            cur = cur[int(part)]
+        else:
+            cur = cur[part]
+    return cur
+
+
+def ours_live(key) -> float | None:
+    """Our value for a cost_research ours_key: a Config path, fn:building_stats(kind,level).field
+    (guild upgrade costs come from GUILD_UPGRADE there) or expr:<arithmetic over Config paths>."""
+    import re
+    if not key:
+        return None
+    try:
+        if key.startswith("fn:building_stats("):
+            m = re.match(r"fn:building_stats\((\w+),\s*(\d+)\)\.(\w+)$", key)
+            return float(G.building_stats(m.group(1), int(m.group(2)))[m.group(3)])
+        if key.startswith("expr:"):
+            expr = re.sub(r"[A-Z][A-Z_]*(?:\.[\w]+)*", lambda mm: repr(float(_cfg_path(mm.group(0)))), key[5:])
+            if re.search(r"[A-Za-z_]", expr):
+                raise ValueError(expr)
+            return float(eval(expr, {"__builtins__": {}}, {}))
+        return float(_cfg_path(key))
+    except Exception:
+        return None
+
+
+COST_COLS = [("wc3", "Warcraft III"), ("sc2", "StarCraft II"), ("aoe2", "Age of Empires II"), ("majesty", "Majesty")]
+
+
+def costs_section() -> str:
+    path = G.HERE / "cost_research.json"
+    if not path.exists():
+        return ""
+    d = json.loads(path.read_text(encoding="utf-8"))
+    ref = ours_live(d.get("reference", {}).get("ours_key")) or float(d.get("reference", {}).get("ours_value", 1))
+
+    def ours_cell(r: dict) -> str:
+        v = ours_live(r.get("ours_key"))
+        if v is None:
+            if r.get("ours_key"):
+                G.warn(f"cost_research: ours_key '{r['ours_key']}' could not be computed; using the snapshot")
+            val, norm = r.get("ours_value"), r.get("ours_norm")
+        else:
+            val, norm = v, v / ref
+        nv = num(round(norm, 2)) if isinstance(norm, (int, float)) else E(str(norm or "–"))
+        vv = num(round(val, 1)) if isinstance(val, (int, float)) else E(str(val or ""))
+        return f"<b>{nv}</b><br><small class='muted'>{E(r.get('ours_label', ''))}{(' · ' + vv) if vv else ''}</small>"
+
+    def classic_cell(c) -> str:
+        if not c:
+            return "<span class='muted'>–</span>"
+        name, raw, norm = (list(c) + [None, None, None])[:3]
+        n = num(round(norm, 2)) if isinstance(norm, (int, float)) else E(str(norm or ""))
+        return f"<b>{n}</b><br><small class='muted'>{E(name or '')} · {E(str(raw or ''))}</small>"
+
+    def table(cat: dict) -> str:
+        body = "".join(f"<tr><td>{E(r.get('what_sr', ''))}</td><td class='num'>{ours_cell(r)}</td>"
+                       + "".join(f"<td>{classic_cell((r.get('classic') or {}).get(k))}</td>" for k, _ in COST_COLS) + "</tr>"
+                       for r in cat.get("rows", []))
+        head = "<th>Šta</th><th>Mi</th>" + "".join(f"<th>{n}</th>" for _, n in COST_COLS)
+        unit = f"<p class='muted small'>{E(cat['unit_sr'])}</p>" if cat.get("unit_sr") else ""
+        return (f"<div class='panel'><h3>{E(cat.get('name_sr', ''))}</h3>{unit}<div class='tbl'><table class='lv cmp'>"
+                f"<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div></div>")
+    tables = "".join(table(c) for c in d.get("categories", []))
+    if d.get("income"):
+        tables += table(d["income"])
+    concl = "".join(f"<li>{E(x)}</li>" for x in d.get("conclusions_sr", []))
+    props = "".join(f"<li>{E(x)}</li>" for x in d.get("proposals_sr", []))
+    srcs = "".join(f"<li><b>{E(x.get('game', ''))}</b>: <a href='{E(x.get('url', ''))}' target='_blank' rel='noopener'>{E(x.get('url', ''))}</a>"
+                   f"<br><small class='muted'>{E(x.get('note', ''))}</small></li>" for x in d.get("sources", []))
+    return f"""
+<section id="cene" class="sec">
+  <h2>Cene u odnosu na kasarnu (Warriors' Guild = 1,00)</h2>
+  <p class="prop-note">{G.chip('ISTRAŽIVANJE', 'c-prop')} {E(d.get('status', ''))}</p>
+  <p class="muted small">{E(d.get('method_sr', ''))} Naše vrednosti se čitaju iz Config-a pri svakom build-u (Warriors' Guild sada {num(ref)} g). Oznaka † = broj nije potvrđen izvorom.</p>
+  <details><summary>Kako su resursi preračunati</summary><p class="small">{E(d.get('conversion_sr', ''))}</p></details>
+  {tables}
+  <div class="panel"><h3>Zaključci</h3><ol class="concl">{concl}</ol></div>
+  <div class="panel prop-box"><h3>Predlozi {G.chip('PREDLOG', 'c-prop')}</h3><ol class="concl">{props}</ol></div>
+  <div class="panel"><h3>Izvori</h3><ul class="done">{srcs}</ul></div>
+</section>"""
+
+
 def waves_section() -> str:
     """Drafts for review: a map without an implemented table shows its draft ("NACRT"); a map whose
     draft differs from its live table shows it as "IZMENA PREDLOGA"; equal drafts are left out
@@ -348,7 +436,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
 </style>
 <nav class="top"><div class="nav-in">
   <span class="brand">Golden Banner · predlozi</span>
-  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
+  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#cene">Cene</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
 </div></nav>
 <div class="wrap">
 <header>
@@ -359,6 +447,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
 {unique_bosses_section()}
 {waves_section()}
 {speed_section()}
+{costs_section()}
 {bosses}
 {decisions_section()[1]}
 </div>

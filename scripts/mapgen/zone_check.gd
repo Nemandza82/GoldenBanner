@@ -49,11 +49,42 @@ static func validate(g: ZoneGen) -> Array[String]:
 	for t: String in want_tags:
 		if int(tags.get(t, 0)) != int(want_tags[t]):
 			errs.append("lair tag %s: %d, want %d" % [t, int(tags.get(t, 0)), int(want_tags[t])])
+	errs.append_array(hidden(g))
 	errs.append_array(waves(g.wave_table, layout))
 	# Big maps: obstacle budget (props are streamed, but the nav mask and generation scale).
 	var mpx := g.size.x * g.size.y / 1000000.0
 	if layout.obstacles.size() > int(mpx * 60.0) + 200:
 		errs.append("too many obstacles (%d)" % layout.obstacles.size())
+	return errs
+
+
+## Hidden lairs (ZoneGen.HIDDEN_*): each is about as far from the castle as the farthest other
+## lair (HIDDEN_FAR of it; boss lairs aside) and off the beaten track: at least HIDDEN_OFF_PATH px from the route to any other
+## lair, so heroes on their way elsewhere do not stumble on it.
+static func hidden(g: ZoneGen) -> Array[String]:
+	var errs: Array[String] = []
+	var layout := g.layout
+	var hid: Array[Dictionary] = []
+	var open_far := 0.0
+	var paths: Array[PackedVector2Array] = []
+	for d: Dictionary in layout.dens:
+		if bool(d.get("hidden", false)) or bool(g.zones[g.zone_at(d["pos"])].get("hidden", false)):
+			hid.append(d)
+		else:
+			if not d.has("boss_slot"):
+				open_far = maxf(open_far, (d["pos"] as Vector2).distance_to(layout.town))
+			paths.append(g.route(layout.town, d["pos"]))
+	for d in hid:
+		var p: Vector2 = d["pos"]
+		var far := p.distance_to(layout.town)
+		if far < open_far * ZoneGen.HIDDEN_FAR:
+			errs.append("hidden lair %s is nearer the castle (%d px) than another lair (%d px)" % [d.get("name", ""), int(far), int(open_far)])
+		var near := INF
+		for pts in paths:
+			for k in pts.size() - 1:
+				near = minf(near, Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1]).distance_to(p))
+		if near < ZoneGen.HIDDEN_OFF_PATH:
+			errs.append("hidden lair %s is %d px from the way to another lair" % [d.get("name", ""), int(near)])
 	return errs
 
 

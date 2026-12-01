@@ -116,6 +116,7 @@ func start_campaign(id: String) -> void:
 	mode = "campaign"
 	node_id = id
 	map_id = str(node["map"])
+	suspend_tag = id
 	Campaign.touch()
 	_change(GAME)
 
@@ -127,6 +128,7 @@ func start_random(settings: Dictionary) -> void:
 	mode = "skirmish"
 	node_id = ""
 	map_id = ""
+	suspend_tag = new_random_tag()  # its own file: an unfinished random game is never overwritten
 	_change(GAME)
 
 
@@ -182,38 +184,114 @@ func report_result(won: bool, seconds: float) -> void:
 
 # --- Suspend / resume (Save & Quit) -------------------------------------------------------
 
-## The suspend slot of the current game: one per campaign profile, one for random maps.
+## Suspend files (Save & Quit and the autosave) are one per game (BUG-AUDIT #9, user decision):
+## - random maps: random_auto/<tag>.save, the tag made when the game starts (seed, size,
+##   difficulty, start time); starting a new one never touches an unfinished one; the newest
+##   RANDOM_AUTO_KEEP are kept;
+## - campaign: campaign_<profile>_suspend_<node>.save, one per world map node.
+## The tag is saved in the match (meta "suspend_tag"), so a resumed game keeps writing its file.
+const RANDOM_AUTO_KEEP := 5
+const RANDOM_AUTO_DIR := "random_auto"
+var suspend_tag: String = ""
+
+
 func suspend_path() -> String:
 	if mode == "skirmish" or (mode == "" and Game.skirmish):
-		return random_suspend_path()
-	return campaign_suspend_path()
+		return random_suspend_path(suspend_tag if suspend_tag != "" else "direct")
+	return campaign_suspend_path(-1, node_id)
+
+
+## A new tag for a random game starting now.
+func new_random_tag() -> String:
+	return "%d_%s_%d_%d" % [int(random_settings.get("seed", 0)), str(random_settings.get("size", "M")),
+		int(random_settings.get("difficulty", Difficulty.NORMAL)), int(Time.get_unix_time_from_system())]
 
 
 ## Folder of the suspend files: user://, or the test folder of --ui-profile-dir (as the profiles).
 var _save_dir: String = "user://"
 
 
-func random_suspend_path() -> String:
-	return _save_dir.path_join("random_suspend.save")
+func random_suspend_path(tag: String) -> String:
+	var dir := _save_dir.path_join(RANDOM_AUTO_DIR)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	return dir.path_join("%s.save" % tag)
 
 
-## The suspend file of campaign profile `slot` (-1 = the active profile).
-func campaign_suspend_path(slot: int = -1) -> String:
-	return _save_dir.path_join("campaign_%d_suspend.save" % maxi(Campaign.slot if slot < 0 else slot, 0))
+## The unfinished random games, newest first (paths). Migrates the old single suspend file and
+## keeps only the newest RANDOM_AUTO_KEEP.
+func random_suspends() -> Array[String]:
+	var legacy := _save_dir.path_join("random_suspend.save")
+	if FileAccess.file_exists(legacy):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(legacy),
+			ProjectSettings.globalize_path(random_suspend_path("legacy_%d" % int(FileAccess.get_modified_time(legacy)))))
+	var dir := _save_dir.path_join(RANDOM_AUTO_DIR)
+	var files: Array = []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".save"):
+			var p := dir.path_join(f)
+			files.append([int(FileAccess.get_modified_time(p)), p])
+	files.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	var out: Array[String] = []
+	for k in files.size():
+		if k < RANDOM_AUTO_KEEP:
+			out.append(str(files[k][1]))
+		else:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(str(files[k][1])))
+	return out
+
+
+## The suspend file of campaign profile `slot` (-1 = the active profile) for world map node `node`.
+func campaign_suspend_path(slot: int = -1, node: String = "") -> String:
+	var sl := maxi(Campaign.slot if slot < 0 else slot, 0)
+	_migrate_campaign_suspend(sl)
+	return _save_dir.path_join("campaign_%d_suspend_%s.save" % [sl, node if node != "" else "none"])
+
+
+## The old single campaign suspend file of a profile becomes its node's file.
+func _migrate_campaign_suspend(sl: int) -> void:
+	var legacy := _save_dir.path_join("campaign_%d_suspend.save" % sl)
+	if not FileAccess.file_exists(legacy):
+		return
+	var data := SaveGame.load_file(legacy)
+	var node := str((data.get("meta", {}) as Dictionary).get("node_id", "none")) if not data.is_empty() else "none"
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(legacy),
+		ProjectSettings.globalize_path(_save_dir.path_join("campaign_%d_suspend_%s.save" % [sl, node])))
+
+
+## Every suspend file of campaign profile `slot` (deleting or replacing a profile drops them).
+func campaign_suspends(slot: int = -1) -> Array[String]:
+	var sl := maxi(Campaign.slot if slot < 0 else slot, 0)
+	_migrate_campaign_suspend(sl)
+	var out: Array[String] = []
+	for f in DirAccess.get_files_at(_save_dir):
+		if f.begins_with("campaign_%d_suspend_" % sl) and f.ends_with(".save"):
+			out.append(_save_dir.path_join(f))
+	return out
 
 
 func save_dir() -> String:
 	return _save_dir
 
 
-## The suspended campaign match of the active profile: {} or its SaveGame data.
-func campaign_suspend() -> Dictionary:
-	return SaveGame.load_file(campaign_suspend_path())
+## The suspended campaign match of world map node `node` on the active profile ("" = the newest
+## of any node): {} or its SaveGame data.
+func campaign_suspend(node: String = "") -> Dictionary:
+	if node != "":
+		return SaveGame.load_file(campaign_suspend_path(-1, node))
+	var best := {}
+	var best_t := -1
+	for p in campaign_suspends():
+		var t := int(FileAccess.get_modified_time(p))
+		if t > best_t:
+			best_t = t
+			best = SaveGame.load_file(p)
+	return best
 
 
-## The suspended random map: {} or its SaveGame data.
+## The newest unfinished random game: {} or its SaveGame data.
 func random_suspend() -> Dictionary:
-	return SaveGame.load_file(random_suspend_path())
+	var all := random_suspends()
+	return SaveGame.load_file(all[0]) if not all.is_empty() else {}
 
 
 ## Resumes a saved match. A suspend file is deleted (one life, roguelike style: consume);
@@ -229,6 +307,7 @@ func resume(path: String, consume: bool = true) -> void:
 	node_id = str(meta["node_id"])
 	map_id = str(meta["session_map"])
 	random_settings = (meta["random_settings"] as Dictionary).duplicate()
+	suspend_tag = str(meta.get("suspend_tag", path.get_file().get_basename() if mode == "skirmish" else node_id))
 	resume_data = data
 	_change(GAME)
 

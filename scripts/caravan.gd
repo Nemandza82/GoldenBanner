@@ -114,7 +114,8 @@ func _die() -> void:
 
 func save() -> Dictionary:
 	return {"route": route, "next": _next, "pos": global_position, "hp": hp, "max_hp": max_hp, "reward": reward,
-		"bounty": bounty, "waited": _waited, "id": get_meta("unit_id", "caravan"), "route_name": get_meta("route", "")}
+		"bounty": bounty, "waited": _waited, "id": get_meta("unit_id", "caravan"), "route_name": get_meta("route", ""),
+		"kingdom_gold": int(get_meta("kingdom_gold", 0))}
 
 
 static func restore(d: Dictionary) -> Caravan:
@@ -125,6 +126,7 @@ static func restore(d: Dictionary) -> Caravan:
 	c.bounty = int(d["bounty"])
 	c.set_meta("unit_id", str(d.get("id", "caravan")))
 	c.set_meta("route", str(d.get("route_name", "")))
+	c.set_meta("kingdom_gold", int(d.get("kingdom_gold", 0)))
 	c.set_meta("restore_hp", float(d["hp"]))
 	c.ready.connect(func() -> void: c.hp = float(c.get_meta("restore_hp")), CONNECT_ONE_SHOT)
 	return c

@@ -177,69 +177,69 @@ func _check_event(ev: Dictionary) -> void:
 
 ## Is the trigger true now? ("time" with "every" repeats even for once events.)
 func _trigger(id: String, when: Dictionary, once: bool) -> bool:
+	# Several keys in one "when": all of them must hold.
 	for t: String in when:
-		var p: Variant = when[t]
-		match t:
-			"any":
-				for sub: Dictionary in p:
-					if _trigger(id + ":" + str(sub.keys()), sub, once):
-						return true
+		if not _trigger_one(id, t, when[t], once):
+			return false
+	return not when.is_empty()
+
+
+func _trigger_one(id: String, t: String, p: Variant, once: bool) -> bool:
+	match t:
+		"any":
+			for sub: Dictionary in p:
+				if _trigger(id + ":" + str(sub.keys()), sub, once):
+					return true
+			return false
+		"seen":
+			for n in get_tree().get_nodes_in_group("monsters"):
+				var m := n as Monster
+				if m.visible and m.is_alive() and (str(p) == "" or m.enemy_kind == str((p as Dictionary).get("kind", p) if p is Dictionary else p)):
+					return true
+			return false
+		"time":
+			var at := float((p as Dictionary).get("at", 0.0))
+			var every := float((p as Dictionary).get("every", 0.0))
+			var nt := float(next_time.get(id, at))
+			if Game.elapsed < nt:
 				return false
-			"seen":
-				for n in get_tree().get_nodes_in_group("monsters"):
-					var m := n as Monster
-					if m.visible and m.is_alive() and (str(p) == "" or m.enemy_kind == str((p as Dictionary).get("kind", p) if p is Dictionary else p)):
-						return true
+			if every > 0.0:
+				next_time[id] = nt + every
+			elif fired.has(id):
 				return false
-			"time":
-				var at := float((p as Dictionary).get("at", 0.0))
-				var every := float((p as Dictionary).get("every", 0.0))
-				var nt := float(next_time.get(id, at))
-				if Game.elapsed < nt:
-					return false
-				if every > 0.0:
-					next_time[id] = nt + every
-				elif fired.has(id):
-					return false
-				return true
-			"lairs_destroyed":
-				var sel := str((p as Dictionary).get("tag", (p as Dictionary).get("id", "")))
-				var cnt: Variant = (p as Dictionary).get("count", "all")
-				var gone := _destroyed_count(sel)
-				if str(cnt) == "all":
-					return gone > 0 and _alive_lairs(sel) == 0
-				return gone >= int(cnt)
-			"killed":
-				return int(kills.get(str((p as Dictionary).get("id", p)), 0)) > 0
-			"hp_below":
-				var m := unit_by_id(str((p as Dictionary)["id"]))
-				return m != null and m.hp < m.max_hp * float((p as Dictionary)["frac"])
-			"revealed":
-				var key := str((p as Dictionary).get("marker", (p as Dictionary).get("id", p))) if p is Dictionary else str(p)
-				var pos := marker_pos(key)
-				return pos != Vector2.INF and Game.fog.is_explored(pos)
-			"hero_near":
-				return _hero_near(p as Dictionary)
-			"arrived":
-				return int(arrived_ids.get(str((p as Dictionary).get("id", p)), 0)) > 0
-			"gold_reached":
-				return Game.gold >= int((p as Dictionary).get("amount", p))
+			return true
+		"lairs_destroyed":
+			var sel := str((p as Dictionary).get("tag", (p as Dictionary).get("id", "")))
+			var cnt: Variant = (p as Dictionary).get("count", "all")
+			var gone := _destroyed_count(sel)
+			if str(cnt) == "all":
+				return gone > 0 and _alive_lairs(sel) == 0
+			return gone >= int(cnt)
+		"killed":
+			return int(kills.get(str((p as Dictionary).get("id", p)), 0)) > 0
+		"hp_below":
+			var m := unit_by_id(str((p as Dictionary)["id"]))
+			return m != null and m.hp < m.max_hp * float((p as Dictionary)["frac"])
+		"revealed":
+			var key := str((p as Dictionary).get("marker", (p as Dictionary).get("id", p))) if p is Dictionary else str(p)
+			var pos := marker_pos(key)
+			return pos != Vector2.INF and Game.fog.is_explored(pos)
+		"hero_near":
+			return _hero_near(p as Dictionary)
+		"arrived":
+			return int(arrived_ids.get(str((p as Dictionary).get("id", p)), 0)) > 0
+		"gold_reached":
+			return Game.gold >= int((p as Dictionary).get("amount", p))
 	return false
 
 
 func _destroyed_count(sel: String) -> int:
-	if sel == "*":
-		return destroyed.size()
-	if sel.contains("|"):
-		var t := 0
-		for part in sel.split("|"):
-			t += _destroyed_count(part)
-		return t
-	var n := 0
+	# The lairs that fell, matched like living ones (LairSelector: id, tag, lair:<i>, marker).
+	var entries: Array = []
 	for d: Dictionary in destroyed:
-		if str(d["tag"]) == sel or "lair:%d" % int(d["den_index"]) == sel or str(d.get("marker", "")) == sel:
-			n += 1
-	return n
+		entries.append({"id": str(d.get("id", "")), "tag": str(d.get("tag", "")), "index": int(d.get("den_index", -1)),
+			"pos": d.get("pos", Vector2.INF)})
+	return LairSelector.select(sel, entries, markers()).size()
 
 
 func _hero_near(p: Dictionary) -> bool:
@@ -263,6 +263,19 @@ func _cond(c: Dictionary) -> bool:
 		match k:
 			"lair_alive":
 				if _alive_lairs(str(c[k])) == 0:
+					return false
+			# A living lair of the selection still sleeps (dormant): e.g. a timed "it wakes" event
+			# that an attack may have made moot.
+			# The unit (Scenario "id") or kind has not been killed yet.
+			"not_killed":
+				if int(kills.get(str(c[k]), 0)) > 0:
+					return false
+			"lair_dormant":
+				var any := false
+				for b in lairs(str(c[k])):
+					if b.is_alive() and b.lair_state == "dormant":
+						any = true
+				if not any:
 					return false
 			"flag":
 				if not flags.get(str(c[k]), false):
@@ -337,7 +350,9 @@ func _act(a: Dictionary, ev_id: String) -> void:
 	if a.has("set_lair"):
 		var sl: Dictionary = a["set_lair"]
 		for b in lairs(str(sl.get("id", sl.get("tag", "")))):
-			b.set_lair_state(str(sl.get("state", "awake")))
+			# (A lair already in that state, e.g. woken early by an attack, stays as it is.)
+			if b.lair_state != str(sl.get("state", "awake")):
+				b.set_lair_state(str(sl.get("state", "awake")))
 	if a.has("spawn_boss"):
 		_spawn_boss(a["spawn_boss"])
 	if a.has("objective"):
@@ -433,6 +448,7 @@ func _spawn(sp: Dictionary) -> void:
 			m.shadow_scale *= float(el.get("scale", 1.3))
 			m.ring_radii *= float(el.get("scale", 1.3))
 			m.set_meta("elite_name", str(el.get("name", "")))
+			m.set_meta("elite_scale", float(el.get("scale", 1.3)))
 		if sp.has("id"):
 			m.set_meta("unit_id", str(sp["id"]))
 		m.raider = behavior.begins_with("hunt:") or (behavior == "raid" and bool(sp.get("now", false)))
@@ -598,7 +614,8 @@ func on_killed(target: Entity) -> void:
 			kills[str(m.get_meta("unit_id"))] = int(kills.get(str(m.get_meta("unit_id")), 0)) + 1
 	elif target is Building and (target as Building).is_den():
 		var b := target as Building
-		destroyed.append({"tag": str(b.stats.get("tag", "")), "den_index": int(b.get_meta("den_index", -1)), "pos": b.door()})
+		destroyed.append({"tag": str(b.stats.get("tag", "")), "id": str(b.stats.get("id", "")),
+			"den_index": int(b.get_meta("den_index", -1)), "pos": b.global_position})
 
 
 # --- Objectives --------------------------------------------------------------------------------
@@ -630,10 +647,13 @@ func progress(o: Dictionary) -> Array:
 		"kill":
 			# One target, or several ("targets": every one must fall; shows n/total).
 			if o.has("targets"):
-				var dead := 0
+				# Per instance: two of the same kind need two kills.
+				var need := {}
 				for t: String in o["targets"]:
-					if int(kills.get(t, 0)) > 0:
-						dead += 1
+					need[t] = int(need.get(t, 0)) + 1
+				var dead := 0
+				for t: String in need:
+					dead += mini(int(kills.get(t, 0)), int(need[t]))
 				return [dead >= (o["targets"] as Array).size(), "%d/%d" % [dead, (o["targets"] as Array).size()]]
 			var n := int(kills.get(str(o["target"]), 0))
 			return [n > 0, ""]

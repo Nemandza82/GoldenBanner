@@ -37,6 +37,19 @@ const DEN_FROM_DEN := 480.0
 const DEN_FROM_GATE := 360.0
 ## A lair sits at least this far inside its zone (distance field, px).
 const DEN_DEPTH := [300.0, 240.0, 180.0, 140.0]
+## Hidden lairs (zone "hidden", or a must item's "hidden"; campaign lairs that start dormant or
+## sealed get it from the map's "lair_states"): a pocket off the beaten track. Its gates are at
+## most HIDDEN_GATE wide and carry no road, its border belts are HIDDEN_WALL x thicker, the lair
+## sits at the far end of the zone, and ZoneCheck makes sure it is about as far from the castle as
+## the farthest other lair (HIDDEN_FAR) and at least HIDDEN_OFF_PATH px from every route to them.
+const HIDDEN_GATE := 150.0
+const HIDDEN_WALL := 1.35
+const HIDDEN_OFF_PATH := 480.0
+## A hidden lair is at least this share of the farthest other (non-boss) lair's distance.
+const HIDDEN_FAR := 0.95
+## A short belt (a screen) this far inside a hidden zone's gate, across the way in: the path
+## bends round it, so the lair is not in sight straight through the gap.
+const HIDDEN_SCREEN := 400.0
 ## Per tier (Normal): final monster levels, lair art level range, max alive, den HP.
 ## T1-T5 follow docs/MAPGEN-PLAN.md 4.1 (T1 kept low: random maps start fresh).
 const TIERS: Array[Dictionary] = [
@@ -171,10 +184,16 @@ static func campaign_layout(map_id: String, seed_in: int, size_override: Vector2
 	var script := load(path) as GDScript
 	var tpl: Dictionary = (script.call("template") as Dictionary).duplicate(true)
 	tpl["id"] = map_id
+	var info: Dictionary = MapGen.map_info(map_id)
+	# Lairs that start dormant or sealed are hidden (far, off the roads, behind cover).
+	var states: Dictionary = info.get("lair_states", {})
+	for m: Dictionary in tpl.get("must", []):
+		for key: String in [str(m.get("tag", "")), str(m.get("id", ""))]:
+			if key != "" and str(states.get(key, "")) in ["dormant", "sealed"]:
+				m["hidden"] = true
 	var size := size_override if size_override != Vector2.ZERO else default_size(tpl)
 	var layout := generate(tpl, seed_in, size, {"map_id": map_id})
 	layout.map_id = map_id
-	var info: Dictionary = MapGen.map_info(map_id)
 	if not info.get("themes", []).is_empty() and not (info["themes"] as Array).has(layout.theme):
 		layout.theme = str((info["themes"] as Array)[absi(seed_in) % (info["themes"] as Array).size()])
 	for m in script.get_script_method_list():
@@ -247,6 +266,12 @@ func build(template: Dictionary, seed_in: int, map_size: Vector2, opts: Dictiona
 		zones[i]["gates"] = []
 		if zones[i]["type"] == "start":
 			start = i
+	# A hidden must item hides its whole zone (the zone is the pocket).
+	for m: Dictionary in tpl.get("must", []):
+		if bool(m.get("hidden", false)) and m.get("zone") is String:
+			for z in zones:
+				if str(z["id"]) == str(m["zone"]):
+					z["hidden"] = true
 	for li in links.size():
 		(zones[links[li]["a"]]["gates"] as Array).append(li)
 		(zones[links[li]["b"]]["gates"] as Array).append(li)
@@ -276,6 +301,7 @@ func build(template: Dictionary, seed_in: int, map_size: Vector2, opts: Dictiona
 	_gates()
 	_walls(_rng("walls"))
 	_router()
+	_screens()
 	stats["ms_borders"] = Time.get_ticks_msec() - t
 	t = Time.get_ticks_msec()
 	_castle()
@@ -1019,6 +1045,9 @@ func _gates() -> void:
 		var edges: Array = shared.get(key, [])
 		# Narrower on small maps (short borders).
 		var width: float = float(l.get("width", minf(GATE_WIDTH.get(str(l["gate"]), 260.0), size.y * 0.12)))
+		var hidden := bool(zones[a].get("hidden", false)) or bool(zones[b].get("hidden", false))
+		if hidden:
+			width = minf(width, HIDDEN_GATE)  # a narrow way into a hidden pocket
 		l["width"] = width
 		var mid: Vector2 = ((zones[a]["core"] as Vector2) + (zones[b]["core"] as Vector2)) / 2.0
 		var best_score := INF
@@ -1055,7 +1084,7 @@ func _gates() -> void:
 		# The rally spot: the shallow side of the gate (heroes gather there before going in).
 		var shallow := a if int(zones[a]["depth"]) <= int(zones[b]["depth"]) else b
 		l["rally"] = pos + (-nrm if shallow == a else nrm) * 260.0
-		l["road"] = bool(l.get("road", a == start or b == start))
+		l["road"] = bool(l.get("road", a == start or b == start)) and not hidden
 		kit.keep_clear_line(pos - nrm * 330.0, pos + nrm * 330.0, width)
 		if best_score >= 100000.0:
 			push_warning("[ZoneGen] gate %s-%s is near a third zone" % [zones[a]["id"], zones[b]["id"]])
@@ -1108,6 +1137,8 @@ func _walls(r: RandomNumberGenerator) -> void:
 		for e: Array in shared[key]:
 			var m: Vector2 = e[0] + Vector2(r.randf_range(-8, 8), r.randf_range(-8, 8))
 			var rad := r.randf_range(WALL_R[0], WALL_R[1])
+			if bool(zones[key.x].get("hidden", false)) or bool(zones[key.y].get("hidden", false)):
+				rad *= HIDDEN_WALL  # thick cover around a hidden pocket
 			var gap := _gate_gap(m, key)
 			if gap < INF:
 				rad = minf(rad, gap / 1.15)
@@ -1239,6 +1270,58 @@ func _gate_gap(p: Vector2, pair: Vector2i = Vector2i(-1, -1)) -> float:
 		if gap < WALL_R[1] * 1.3:
 			best = minf(best, gap)
 	return best
+
+
+## A screen behind the gate of every hidden zone (HIDDEN_SCREEN): three wall blobs across the
+## way in, solid for the router too, so the route (and the path cut along it) bends round them.
+func _screens() -> void:
+	_screen_pts.clear()
+	for l in links:
+		if not l.has("pos"):
+			continue
+		var hz := int(l["b"]) if bool(zones[l["b"]].get("hidden", false)) else (int(l["a"]) if bool(zones[l["a"]].get("hidden", false)) else -1)
+		if hz < 0:
+			continue
+		var into: Vector2 = (l["dir"] as Vector2) * (1.0 if hz == int(l["b"]) else -1.0)
+		var c: Vector2 = (l["pos"] as Vector2) + into * HIDDEN_SCREEN
+		var blobs: Array[Vector2] = []
+		var cells: Array[Vector2i] = []
+		for k: int in [-1, 0, 1]:
+			var m: Vector2 = c + into.orthogonal() * (float(k) * 80.0)
+			if not rect.has_point(m) or zone_at(m) != hz or depth_at(m) < 120.0:
+				continue
+			blobs.append(m)
+			var cm := Vector2i(((m - rect.position) / CELL).floor())
+			for y in range(cm.y - 2, cm.y + 3):
+				for x in range(cm.x - 2, cm.x + 3):
+					var cell := Vector2i(x, y)
+					if x >= 0 and y >= 0 and x < gw and y < gh and cell_center(y * gw + x).distance_to(m) < 100.0 \
+							and not astar.is_point_solid(cell) and not cells.has(cell):
+						cells.append(cell)
+		for cell in cells:
+			astar.set_point_solid(cell, true)
+		# In a narrow pocket the screen may close the way in (it joins the belt): then none.
+		var inside: Vector2 = (l["pos"] as Vector2) + into * 280.0
+		if route(zones[start]["core"], inside).is_empty() or route(inside, zones[hz]["core"]).is_empty():
+			for cell in cells:
+				astar.set_point_solid(cell, false)
+			continue
+		for m in blobs:
+			walls.append({"center": m, "radius": 95.0})
+			_screen_pts.append(m)
+			kit._add_blocker(m, 76.0)
+			_wall_index(m)
+	stats["walls"] = walls.size()
+
+
+var _screen_pts: Array[Vector2] = []
+
+
+func _near_screen(p: Vector2, d: float) -> bool:
+	for q in _screen_pts:
+		if q.distance_to(p) < d:
+			return true
+	return false
 
 
 ## Router over the grid: zone border cells are solid except inside the gate corridors, so every
@@ -1486,7 +1569,13 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 			if not ok:
 				continue
 			var score := r.randf() * 250.0 + minf(near_den, 1500.0) * 0.4
-			if entry != Vector2.INF:
+			var hidden := bool(z.get("hidden", false)) or bool(overrides.get("hidden", false))
+			if hidden and _near_screen(p, 220.0):
+				continue  # not on the screen behind the gate
+			if hidden:
+				# The far end of the pocket: away from its way in and from the castle, deep in cover.
+				score = p.distance_to(layout.town) + edge_d[i] * 1.5 					+ (p.distance_to(entry) if entry != Vector2.INF else 0.0)
+			elif entry != Vector2.INF:
 				# "near": "gate" (a must item): by the way in (toll caves at their bridge).
 				if str(overrides.get("near", "")) == "gate":
 					score -= p.distance_to(entry) * 2.0

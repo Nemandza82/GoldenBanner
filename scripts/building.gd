@@ -638,8 +638,12 @@ func is_targetable() -> bool:
 func take_damage(amount: float, attacker: Entity) -> void:
 	if is_den() and lair_state == "sealed":
 		return
+	# Sleeping (dormant) lairs can be attacked: the first blow wakes it and its next wave group
+	# pours out at once (Kingdom.wake_lair). Sealed lairs take no damage at all.
 	if is_den() and lair_state == "dormant":
-		set_lair_state("awake")  # the first blow wakes it
+		set_lair_state("awake")
+		if is_instance_valid(Game.kingdom):
+			Game.kingdom.wake_lair(self)
 	if is_den() and guarded():
 		return
 	if is_den() and bool(Game.map_value("soak", false)):
@@ -767,8 +771,8 @@ func describe() -> String:
 	if is_den() and lair_state == "sealed":
 		return "[color=#bfb3f2]Sealed.[/color] Something keeps this place shut; it can't be harmed or bountied for now."
 	if is_den() and lair_state == "dormant":
-		return ("[color=#b3d9ff]Sleeping.[/color] Its monsters stay at home and heroes leave it alone. A bounty sends "
-			+ "heroes in, and the first blow wakes it.\n") + Config.bounty_line(bounty)
+		return ("[color=#b3d9ff]Sleeping.[/color] Heroes leave it alone. A bounty sends them in: the first blow "
+			+ "wakes it and its brood pours out.\n") + Config.bounty_line(bounty)
 	if is_den():
 		return "Lair level %s.\nKill reward (to the hero): %dg\n%s" % [
 			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], gold_reward, Config.bounty_line(bounty)]

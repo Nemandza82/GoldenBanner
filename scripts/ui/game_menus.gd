@@ -244,3 +244,8 @@ func _test_hooks() -> void:
 				_save_to(int(args["ui-save"]))
 			if str(args["ui-esc"]) == "save":
 				_show_save_page())
+
+
+## True while the Esc menu (or its save box) is open.
+func menu_open() -> bool:
+	return _menu.visible

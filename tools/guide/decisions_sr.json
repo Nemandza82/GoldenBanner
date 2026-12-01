@@ -40,6 +40,11 @@
    "topic": "Random blokovi bossova",
    "recommendation": "Pravilo daje niže brojke od dizajnera (računa bez osobina i opreme); ako treba bliže dizajneru, menja se pravilo.",
    "status": "Čeka odluku."
+  },
+  {
+   "topic": "Talasi HH i 3–8 paušalno pojačani",
+   "recommendation": "Dizajner ih je podesio prema GV kao uporištu.",
+   "status": "Korisnik testira."
   }
  ],
  "decided": [
@@ -64,7 +69,12 @@
     "Green Valley (tabela talasa + Wolf Queen 1100/16): korisnik pobedio sa 4 pala heroja, „sada je baš super“. Referenca dobre težine za prvu mapu.",
     "Pravilo balansa: pored pobeda gleda se broj palih heroja; pobeda sa 0 palih znači prelako.",
     "GV: HP brloga i osveta: nije potrebno menjati, GV je dobar posle tabele talasa (HP brloga ×3,2 i osveta 3 ostaju).",
-    "Ciljevi na jednom mestu (prozor Objectives) na svim mapama; random mape dobijaju generisane ciljeve (S/M: uništi brlogove n/N; L/XL: uništi većinu brlogova (80%) i ubij bossove), a pobeda ide samo preko scenarija."
+    "Ciljevi na jednom mestu (prozor Objectives) na svim mapama; random mape dobijaju generisane ciljeve (S/M: uništi brlogove n/N; L/XL: uništi većinu brlogova (80%) i ubij bossove), a pobeda ide samo preko scenarija.",
+    "Uspavan brlog: kad ga heroji napadnu, odmah se budi i iz njega odmah izlazi njegova sledeća grupa (prvi red posle buđenja); posle toga učestvuje u talasima normalno. Zapečaćen brlog ne može da se napadne.",
+    "Cene usvojene: Blacksmith 200 g, gilda Lv4 ublažena na oko 4,0 kasarne, pijaca 275 g ako bot potvrdi da je uvek najbolji prvi potez (inače ostaje), mrtve upgrade_cost vrednosti uklonjene; cene heroja i prihod bez promene.",
+    "Tabele talasa: GV je dobar (uporište); HH je bio mnogo preslab; HH i mape 3–8 paušalno podešene prema GV (dizajner, u radu), čeka test korisnika.",
+    "Bossovi na random mapama postoje na svakoj težini; težina menja samo njihove HP i štetu kroz množioce.",
+    "Svaka random partija ima svoj autosave slot (najviše oko 5 nedovršenih, najstarija se briše); kampanja čuva nedovršenu partiju po mapi. Nova partija nikad ne briše staru."
    ]
   },
   {

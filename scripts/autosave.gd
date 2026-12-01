@@ -34,7 +34,7 @@ func _ready() -> void:
 		forced = forced or a.begins_with("--autosave-every=")
 	# Bot, probe and headless runs never touch the player's suspend file (same rule as the
 	# chronicle and progress: DevCli.parse sets Campaign.read_only for them).
-	if (bool(main.get("_autoplay")) or Campaign.read_only) and not forced:
+	if (bool(main.get("_autoplay")) or Campaign.read_only or not Session.active()) and not forced:
 		set_process(false)
 		return
 	if Game.kingdom != null:

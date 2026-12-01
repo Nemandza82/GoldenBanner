@@ -872,6 +872,23 @@ na istom cilju) su predlog ovog plana, rade se tek posle odobrenja i posle delje
 
 ---
 
+## 14. Skrivene jazbine (2026-12-01)
+
+Pravilo generatora (`zone_gen.gd`, `HIDDEN_*`), ne ručna zakrpa po mapi:
+- Zona sa `"hidden": true`, ili must stavka sa `"hidden"`. Kampanja ga sama postavlja za svaku
+  jazbinu koja je u `lair_states` mape `dormant` ili `sealed` (po tagu ili id-ju).
+- Kapija ka skrivenoj zoni je najviše 150 px široka i bez puta (roads). Pojas oko zone je 1.35×
+  deblji. Oko 400 px iza kapije stoji „paravan“ od tri šumska blob-a, pa staza skreće oko njega
+  (izostaje ako bi zatvorio prolaz).
+- Jazbina stoji na dalekom kraju zone (daleko od kapije i zamka, duboko u zaklonu).
+- ZoneCheck: jazbina je bar 95% udaljenosti najdalje druge (ne-boss) jazbine. Od puta ka bilo
+  kojoj drugoj jazbini je udaljena bar 480 px (heroji je ne nalaze usput).
+- Izmene rasporeda (tagovi i id-jevi isti):
+  - HH: Dire Den je u džepu u donjem desnom uglu (1.547 px; ostale dve jazbine 1.018 i 1.170 px).
+  - Wolfvale: Drowned Fen je list-džep u jugoistočnom uglu, iza lowland zone. Na njegovom starom
+    mestu je nova prazna močvarna zona `marsh`.
+  - Spider Woods, Gallows, King's Rest: samo zaklon, raspored je već bio dalek.
+
 ## 12. Izvori
 
 - VCMI, Random Map Template (format šablona): https://github.com/vcmi/vcmi/blob/develop/docs/modders/Random_Map_Template.md

@@ -273,7 +273,17 @@ func ignores_armor() -> bool:
 
 
 func display_name() -> String:
+	# An elite (Scenario "elite": {"name"}) shows its own name, without a level.
+	var elite := str(get_meta("elite_name", ""))
+	if elite != "":
+		return elite
 	return def["name"] if is_boss() else "Lv %d %s" % [level, def["name"]]
+
+
+## The name messages use: an elite's own name, else the kind's.
+func title() -> String:
+	var elite := str(get_meta("elite_name", ""))
+	return elite if elite != "" else str(def["name"])
 
 
 func subtitle() -> String:
@@ -488,12 +498,12 @@ func _check_phases() -> void:
 		_phases_done.append(i)
 		_last_phase_at = Game.elapsed
 		if p.has("line"):
-			Game.say("The %s %s!" % [def["name"], p["line"]])
+			Game.say("The %s %s!" % [title(), p["line"]])
 		if p.has("damage_mult"):
 			damage *= float(p["damage_mult"])
 		if p.has("summon"):
 			if not p.has("line"):
-				Game.say("The %s calls its pack!" % def["name"])
+				Game.say("The %s calls its pack!" % title())
 			special_anim = str(p.get("anim", "howl"))
 			special_left = 1.0
 			var room := int(def.get("summon_cap", 99)) - _brood_alive()
@@ -506,7 +516,7 @@ func _check_phases() -> void:
 				room -= 1
 			note("boss_summon")
 		if p.get("flee", false):
-			Game.say("The %s flees to its lair! It will be back..." % def["name"])
+			Game.say("The %s flees to its lair! It will be back..." % title())
 			_hidden_until = Game.elapsed + float(p.get("return_after", 60.0))
 			set_meta("return_with", p.get("return_with", []))
 			target = null
@@ -550,7 +560,7 @@ func _think_hidden() -> void:
 	in_lair = false
 	visible = true
 	raider = true
-	Game.say("The %s returns with a war band!" % def["name"])
+	Game.say("The %s returns with a war band!" % title())
 	var lv: Dictionary = {}
 	for p: Dictionary in def.get("phases", []):
 		lv.merge(p.get("return_level", {}))

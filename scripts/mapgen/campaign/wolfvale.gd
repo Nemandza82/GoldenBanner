@@ -2,7 +2,7 @@ extends RefCounted
 ## Layout of campaign map 6, Wolfvale (docs/CAMPAIGN-DESIGN.md): L zone template. A wide valley
 ## of woods and hills from the castle's edge to the Wolf King's den at the far end, behind passes
 ## held by packs of guards (camps). A small leech pool by the way in (awake), the Drowned Fen in
-## the swamp lowlands (dormant: a lair flag in the map's info), wolf dens, the Dire Den, the
+## a hidden pocket off the swamp lowlands (dormant: a lair flag in the map's info), wolf dens, the Dire Den, the
 ## Howling Den and a sacred grove.
 ## Tags: wolf_king, wolf_den (2), dire_den, howling_den, grove, leech_pool, drowned_fen.
 ## Markers: the tags, "king_den" (= wolf_king).
@@ -29,10 +29,13 @@ static func template() -> Dictionary:
 			{"id": "meadow_s", "type": "wild", "tier": 1, "biome": "meadow", "size": 1.0, "lairs": [0, 0], "hint": [-0.24, 0.3]},
 			{"id": "wood", "type": "wild", "tier": 1, "biome": "forest", "size": 1.0, "lairs": [0, 0], "hint": [-0.07, 0.0]},
 			{"id": "hills", "type": "wild", "tier": 1, "biome": "meadow", "size": 1.0, "lairs": [0, 0], "hint": [0.04, -0.33]},
-			{"id": "fen", "type": "wild", "tier": 1, "biome": "swamp", "size": 1.0, "lairs": [0, 0], "hint": [0.04, 0.33]},
+			# The swamp lowlands: open marsh on the way, the Drowned Fen in a hidden pocket at the far
+			# south-east corner, reached only from the lowland (it starts dormant: zone_gen hides it).
+			{"id": "marsh", "type": "wild", "tier": 1, "biome": "swamp", "size": 1.0, "lairs": [0, 0], "hint": [0.04, 0.33]},
+			{"id": "fen", "type": "wild", "tier": 1, "biome": "swamp", "size": 0.8, "lairs": [0, 0], "hint": [0.41, 0.38]},
 			{"id": "thicket", "type": "wild", "tier": 1, "biome": "forest", "size": 1.0, "lairs": [0, 0], "hint": [0.2, 0.02]},
 			{"id": "ridge", "type": "wild", "tier": 1, "biome": "forest", "size": 1.0, "lairs": [0, 0], "hint": [0.27, -0.3]},
-			{"id": "lowland", "type": "wild", "tier": 1, "biome": "forest", "size": 1.0, "lairs": [0, 0], "hint": [0.28, 0.32]},
+			{"id": "lowland", "type": "wild", "tier": 1, "biome": "forest", "size": 1.0, "lairs": [0, 0], "hint": [0.23, 0.3]},
 			{"id": "king", "type": "boss", "tier": 2, "biome": "forest", "size": 1.2, "lairs": [0, 0], "at": [0.42, 0.0]},
 		],
 		"links": [
@@ -40,10 +43,11 @@ static func template() -> Dictionary:
 			{"a": "start", "b": "meadow_s", "gate": "open"},
 			{"a": "start", "b": "wood", "gate": "open"},
 			{"a": "meadow_n", "b": "hills", "gate": "open"},
-			{"a": "meadow_s", "b": "fen", "gate": "open"},
+			{"a": "meadow_s", "b": "marsh", "gate": "open"},
 			{"a": "wood", "b": "thicket", "gate": "open"},
 			{"a": "hills", "b": "ridge", "gate": "open"},
-			{"a": "fen", "b": "lowland", "gate": "open"},
+			{"a": "marsh", "b": "lowland", "gate": "open"},
+			{"a": "lowland", "b": "fen", "gate": "open"},
 			{"a": "thicket", "b": "ridge", "gate": "open"},
 			{"a": "thicket", "b": "lowland", "gate": "open"},
 			{"a": "thicket", "b": "king", "gate": "guard"},

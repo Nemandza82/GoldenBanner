@@ -1,12 +1,13 @@
 class_name SaveGame
 extends RefCounted
-## Suspend / resume of a match in progress (roguelike style: one slot, deleted when resumed).
+## Suspend / resume of a match in progress (Save & Quit and the autosave).
 ## The map itself is not stored: it is regenerated from map id + seed + size + difficulty
 ## (MapGen is deterministic). Everything that changes during play is stored: buildings (levels,
 ## HP, construction / upgrade / training timers and queues), dens, heroes (stats, level, XP,
 ## features, gear, gold, potions, home, state), monsters, workers, flags, loot bags, graves,
 ## gold, time, kingdom timers (income, den growth, raids, workers), fog and the camera.
-## Files: user://campaign_<slot>_suspend.save, user://random_suspend.save (Session.suspend_path);
+## Files (Session.suspend_path): one per game, user://campaign_<slot>_suspend_<node>.save and
+## user://random_auto/<tag>.save;
 ## random map save slots: user://random_saves/slot_<n>.save (RandomSaves, kept when loaded).
 
 const VERSION := 1
@@ -42,14 +43,15 @@ static func capture(main: Node2D) -> Dictionary:
 	var b_data: Array = []
 	for b in buildings:
 		b_data.append({
-			"kind": b.kind, "pos": b.global_position, "level": b.level, "hp": b.hp,
+			"kind": b.kind, "pos": b.global_position, "level": b.level, "hp": b.hp, "max_hp": b.max_hp,
 			"constructing": b.constructing, "build_progress": b.build_progress,
 			"upgrading": b.upgrading, "upgrade_left": b.upgrade_left, "upgrade_total": b.upgrade_total,
 			"work_units": 1,
 			"upgrade_paid": b.upgrade_paid, "train_queue": b.train_queue.duplicate(), "train_left": b.train_left,
 			"bounty": b.bounty, "discovered": b.discovered,
 			"den_index": int(b.get_meta("den_index", -1)), "castle": b == k.castle,
-			"boss_spawned": b.boss_spawned, "lair_state": b.lair_state, "first_wave": int(b.get_meta("first_wave", -1)),
+			"boss_spawned": b.boss_spawned, "lair_state": b.lair_state, "first_wave": int(b.get_meta("first_wave", -999)),
+			"skip_wave": int(b.get_meta("skip_wave", -1)),
 		})
 	var h_data: Array = []
 	for n in tree.get_nodes_in_group("heroes"):
@@ -63,6 +65,10 @@ static func capture(main: Node2D) -> Dictionary:
 			"home": buildings.find(h.home), "orphan": h.orphan, "inside": buildings.find(h.inside),
 			"state": int(h.state), "drink_left": maxf(0.0, h._drink_until - Game.elapsed), "bounty": h.bounty,
 			"portrait": h.get_meta("portrait", ""),
+			# Buffs and service cooldowns, Martyr / Vanish timers (relative to now).
+			"buffs": _rel_buffs(h.buffs, Game.elapsed), "service_used": _rel_times(h.service_used, Game.elapsed),
+			"revive_left": h.revive_ready_at - Game.elapsed, "vanished_left": h._vanished_until - Game.elapsed,
+			"vanish_ready_left": h._vanish_ready_at - Game.elapsed,
 		})
 	var heroes: Array = tree.get_nodes_in_group("heroes")
 	var workers: Array = tree.get_nodes_in_group("workers")
@@ -79,9 +85,18 @@ static func capture(main: Node2D) -> Dictionary:
 		return ["", -1]
 	var now := Game.elapsed
 	var m_data: Array = []
-	for n in tree.get_nodes_in_group("monsters"):
+	var mons: Array = tree.get_nodes_in_group("monsters")
+	for n in mons:
 		var m := n as Monster
+		var summoner := -1
+		if m.has_meta("summoner"):
+			var boss := instance_from_id(int(m.get_meta("summoner")))
+			summoner = mons.find(boss) if boss != null else -1
 		m_data.append({
+			# Quest identity (Scenario "id", "hunt:<id>", elites) and boss brood.
+			"unit_id": str(m.get_meta("unit_id", "")), "hunt": str(m.get_meta("hunt", "")),
+			"elite_name": str(m.get_meta("elite_name", "")), "elite_scale": float(m.get_meta("elite_scale", 1.0)),
+			"summoner": summoner, "last_phase_left": m._last_phase_at - now,
 			"kind": m.enemy_kind, "level": m.level, "pos": m.global_position, "hp": m.hp,
 			"den": buildings.find(m.den), "raider": m.raider, "carried_gold": m.carried_gold, "bounty": m.bounty,
 			# Monster AI (natural) and boss state.
@@ -129,6 +144,7 @@ static func capture(main: Node2D) -> Dictionary:
 			"session_mode": Session.mode, "node_id": Session.node_id, "session_map": Session.map_id,
 			"random_settings": Session.random_settings.duplicate(),
 			"map_name": str(Game.map_value("name", "")), "elapsed": Game.elapsed,
+			"suspend_tag": Session.suspend_tag,
 		},
 		"game": {"gold": Game.gold, "elapsed": Game.elapsed,
 			"stats": Game.stats.duplicate(true), "tax_buffer": Game._tax_buffer,
@@ -168,6 +184,9 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 		if int(d["level"]) > 1:
 			b.level = int(d["level"])
 			b.apply_level()
+		# (Lairs: map "lair_hp_mult" and difficulty changed their max HP; it comes back as saved.)
+		if d.has("max_hp"):
+			b.max_hp = float(d["max_hp"])
 		b.hp = float(d["hp"])
 		b.constructing = bool(d["constructing"])
 		b.build_progress = float(d["build_progress"])
@@ -190,9 +209,44 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 		b.boss_spawned = bool(d.get("boss_spawned", false))
 		if str(d.get("lair_state", "awake")) != "awake":
 			b.set_lair_state(str(d["lair_state"]))
-		if int(d.get("first_wave", -1)) >= 0:
+		if int(d.get("first_wave", -999)) != -999 and not (int(d["first_wave"]) == -1 and not d.has("skip_wave")):
 			b.set_meta("first_wave", int(d["first_wave"]))
+		if int(d.get("skip_wave", -1)) >= 0:
+			b.set_meta("skip_wave", int(d["skip_wave"]))
 		out.append(b)
+	return out
+
+
+## Buffs {id: {"until": t, ...}} and service times {id: t} relative to `now` (saves) and back.
+static func _rel_buffs(b: Dictionary, now: float) -> Dictionary:
+	var out := {}
+	for k: String in b:
+		var e: Dictionary = (b[k] as Dictionary).duplicate()
+		e["until"] = float(e.get("until", 0.0)) - now
+		out[k] = e
+	return out
+
+
+static func _abs_buffs(b: Dictionary, now: float) -> Dictionary:
+	var out := {}
+	for k: String in b:
+		var e: Dictionary = (b[k] as Dictionary).duplicate()
+		e["until"] = float(e.get("until", 0.0)) + now
+		out[k] = e
+	return out
+
+
+static func _rel_times(t: Dictionary, now: float) -> Dictionary:
+	var out := {}
+	for k: String in t:
+		out[k] = float(t[k]) - now
+	return out
+
+
+static func _abs_times(t: Dictionary, now: float) -> Dictionary:
+	var out := {}
+	for k: String in t:
+		out[k] = float(t[k]) + now
 	return out
 
 
@@ -244,6 +298,12 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		h.state = int(d["state"]) as Hero.State
 		if str(d.get("portrait", "")) != "":
 			h.set_meta("portrait", str(d["portrait"]))
+		h.buffs = _abs_buffs(d.get("buffs", {}), now)
+		h.service_used = _abs_times(d.get("service_used", {}), now)
+		h.revive_ready_at = now + float(d.get("revive_left", 0.0))
+		if float(d.get("vanished_left", -1.0)) > 0.0:
+			h._vanished_until = now + float(d["vanished_left"])
+		h._vanish_ready_at = now + float(d.get("vanish_ready_left", 0.0))
 		h._drink_until = float(data["game"]["elapsed"]) + float(d["drink_left"])
 		var inside: Building = at.call(int(d["inside"]))
 		if inside != null:
@@ -267,13 +327,30 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 			"building":
 				return at.call(i)
 		return null
+	var restored_mons: Array[Monster] = []
 	for d: Dictionary in data["monsters"]:
 		var m := Monster.new().setup(d["kind"], int(d["level"]), at.call(int(d["den"])))
 		m.position = d["pos"]
 		if d.has("home"):
 			m.home = d["home"]
 		m.visible = false
+		if str(d.get("unit_id", "")) != "":
+			m.set_meta("unit_id", str(d["unit_id"]))
+		if str(d.get("hunt", "")) != "":
+			m.set_meta("hunt", str(d["hunt"]))
+		# An elite (Scenario spawn "elite"): its name and size come back with it.
+		var es := float(d.get("elite_scale", 1.0))
+		if str(d.get("elite_name", "")) != "":
+			m.set_meta("elite_name", str(d["elite_name"]))
+		if es != 1.0:
+			m.set_meta("elite_scale", es)
+			m.shadow_scale *= es
+			m.ring_radii *= es
 		main.add_child(m)
+		if es != 1.0:
+			m.scale *= es
+		m._last_phase_at = now + float(d.get("last_phase_left", -1000.0))
+		restored_mons.append(m)
 		m.hp = float(d["hp"])
 		m.raider = bool(d["raider"])
 		m.carried_gold = int(d["carried_gold"])
@@ -313,6 +390,11 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		m.camp = int(d.get("camp", -1))
 		if not (d.get("return_with", []) as Array).is_empty():
 			m.set_meta("return_with", d["return_with"])
+	# A boss's brood points at its boss again (summon caps, Monster._brood_alive).
+	for i in restored_mons.size():
+		var si := int((data["monsters"][i] as Dictionary).get("summoner", -1))
+		if si >= 0 and si < restored_mons.size():
+			restored_mons[i].set_meta("summoner", restored_mons[si].get_instance_id())
 	for d: Dictionary in data["flags"]:
 		var f := ExploreFlag.new()
 		f.position = d["pos"]

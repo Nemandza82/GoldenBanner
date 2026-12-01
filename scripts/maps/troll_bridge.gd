@@ -48,16 +48,16 @@ static func info() -> Dictionary:
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
 			"list": [
-				{"troll_cave_1": [["bandit", 1, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "wolf_den": [["wolf", 1, 1]]},  # wave 1
-				{"troll_cave_1": [["bandit", 1, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 2
-				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 3
-				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 2, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 4
-				{"troll_cave_1": [["cave_troll", 1, 1]], "troll_cave_2": [["bandit", 2, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 5
-				{"troll_cave_1": [["bandit", 2, 2]], "troll_cave_2": [["cave_troll", 1, 1]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 6
-				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 1, 1]], "troll_cave_2": [["bandit", 2, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]]},  # wave 7
-				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 1, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 8
-				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 1, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 1, 2]], "bandit_cave": [["bandit", 2, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]]},  # wave 9
-				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 2, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 2, 2]], "bandit_cave": [["bandit", 3, 2], ["bandit_archer", 1, 2]], "wolf_den": [["wolf", 3, 2]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 10
+				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 1
+				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 1, 1]], "bandit_cave": [["bandit", 1, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 2, 1]]},  # wave 2
+				{"troll_cave_1": [["bandit", 2, 1]], "troll_cave_2": [["bandit", 2, 1]], "bandit_cave": [["bandit", 2, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 3, 1]]},  # wave 3
+				{"troll_cave_1": [["bandit", 4, 1]], "troll_cave_2": [["bandit", 3, 1]], "bandit_cave": [["bandit", 3, 1], ["bandit_archer", 1, 1]], "wolf_den": [["wolf", 4, 1]]},  # wave 4
+				{"troll_cave_1": [["cave_troll", 1, 1]], "troll_cave_2": [["bandit", 4, 1]], "bandit_cave": [["bandit", 4, 1], ["bandit_archer", 2, 1]], "wolf_den": [["wolf", 4, 2]]},  # wave 5
+				{"troll_cave_1": [["bandit", 4, 2]], "troll_cave_2": [["cave_troll", 1, 1]], "bandit_cave": [["bandit", 4, 2], ["bandit_archer", 2, 2]], "wolf_den": [["wolf", 4, 3]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 6
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 4, 2]], "troll_cave_2": [["bandit", 4, 2]], "bandit_cave": [["bandit", 4, 2], ["bandit_archer", 2, 2]], "wolf_den": [["wolf", 4, 2]]},  # wave 7
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 4, 3]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 4, 2]], "bandit_cave": [["bandit", 4, 3], ["bandit_archer", 2, 2]], "wolf_den": [["wolf", 4, 3]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 8
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 4, 2]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 4, 2]], "bandit_cave": [["bandit", 4, 2], ["bandit_archer", 2, 2]], "wolf_den": [["wolf", 4, 2]]},  # wave 9
+				{"troll_cave_1": [["cave_troll", 1, 1], ["bandit", 4, 3]], "troll_cave_2": [["cave_troll", 1, 1], ["bandit", 4, 3]], "bandit_cave": [["bandit", 4, 4], ["bandit_archer", 2, 3]], "wolf_den": [["wolf", 4, 4]], "wyvern_roost": [["wyvern", 1, 1]]},  # wave 10
 			],
 		},
 		"grace_period": 60.0,

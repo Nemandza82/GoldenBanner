@@ -251,8 +251,8 @@ func _select(id: String) -> void:
 	_play.disabled = not (playable and unlocked)
 	_play.text = "Play Again" if done else "Play"
 	# A match on this node left with Save & Quit: resume it.
-	var sus := Session.campaign_suspend()
-	if not sus.is_empty() and str(sus["meta"]["node_id"]) == id:
+	var sus := Session.campaign_suspend(id)
+	if not sus.is_empty():
 		_play.text = "Resume (in progress)"
 		_play.disabled = false
 	# Chronicle link: the heroes who fell on this map.
@@ -405,9 +405,9 @@ func _focus_selected() -> void:
 
 
 func _on_play() -> void:
-	var sus := Session.campaign_suspend()
-	if not sus.is_empty() and str(sus["meta"]["node_id"]) == _selected:
-		Session.resume(Session.campaign_suspend_path())
+	var sus := Session.campaign_suspend(_selected)
+	if not sus.is_empty():
+		Session.resume(Session.campaign_suspend_path(-1, _selected))
 		return
 	var n := Campaign.node(_selected)
 	if n.is_empty() or not Campaign.is_playable(n) or not Campaign.is_unlocked(_selected):

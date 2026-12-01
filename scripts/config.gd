@@ -379,7 +379,7 @@ const HERO_ROLE := {"warrior": "tank", "knight": "tank", "berserker": "tank", "r
 	"rogue": "rogue", "priestess": "healer", "monk": "support"}
 const COOP := {
 	"mates_refresh": 0.5, "healer_mate_bonus": 0.25, "healer_behind": 60.0, "healer_leash": 4.0, "tank_aggro": 1.6,
-	"lead_margin": 40.0, "lead_wait_radius": 600.0, "lead_zone": 450.0, "rogue_safe_radius": 150.0,
+	"lead_margin": 40.0, "lead_wait_radius": 600.0, "lead_zone": 450.0, "lead_wait_max": 6.0, "rogue_safe_radius": 150.0,
 	"gather_distance": 1500.0, "rally_back": 650.0, "gather_radius": 250.0, "gather_min_wait": 8.0, "gather_wait": 45.0,
 	"gather_mult": {"knight": 0.6, "berserker": 0.6, "rogue": 1.3, "mage": 1.3},
 	"group_retreat_at": 0.4, "group_retreat_self": 0.7,
@@ -839,10 +839,10 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 400.0},
-			{"upgrade_cost": 250, "upgrade_time": 30.0, "max_hp": 600.0, "ability": "shield_wall"},
-			{"upgrade_cost": 450, "upgrade_time": 60.0, "max_hp": 850.0, "ability": "cleave"},
+			{"max_hp": 600.0, "ability": "shield_wall"},
+			{"max_hp": 850.0, "ability": "cleave"},
 			# Level 4: one more hero slot (slots grow slowly); needs a level-3 castle.
-			{"upgrade_cost": 700, "upgrade_time": 90.0, "max_hp": 1100.0, "ability": "warlord"},
+			{"max_hp": 1100.0, "ability": "warlord"},
 		],
 	},
 	"tavern": {
@@ -857,9 +857,9 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 350.0, "heal_rate": 6, "tax": 60},
-			{"upgrade_cost": 220, "upgrade_time": 30.0, "max_hp": 500.0, "heal_rate": 9, "tax": 75, "ability": "backstab"},
-			{"upgrade_cost": 400, "upgrade_time": 60.0, "max_hp": 700.0, "heal_rate": 12, "tax": 90, "ability": "vanish"},
-			{"upgrade_cost": 650, "upgrade_time": 90.0, "max_hp": 900.0, "heal_rate": 14, "tax": 90, "ability": "shadow_guild"},
+			{"max_hp": 500.0, "heal_rate": 9, "tax": 75, "ability": "backstab"},
+			{"max_hp": 700.0, "heal_rate": 12, "tax": 90, "ability": "vanish"},
+			{"max_hp": 900.0, "heal_rate": 14, "tax": 90, "ability": "shadow_guild"},
 		],
 	},
 	"blacksmith": {
@@ -867,7 +867,7 @@ const BUILDINGS := {
 		"castle_level": 1,
 		"name": "Blacksmith",
 		"description": "Forges weapons and armor. Each level unlocks a better tier that heroes buy with their gold.",
-		"cost": 250,
+		"cost": 200,
 		"build_time": 30.0,
 		"radius": 50.0,
 		"shop": "gear",
@@ -893,9 +893,9 @@ const BUILDINGS := {
 		"placeholder": {"art": "guild_warrior", "tint": Color(0.7, 0.9, 0.65)},
 		"levels": [
 			{"max_hp": 350.0},
-			{"upgrade_cost": 275, "upgrade_time": 30.0, "max_hp": 500.0, "ability": "eagle_eye"},
-			{"upgrade_cost": 475, "upgrade_time": 60.0, "max_hp": 700.0, "ability": "volley"},
-			{"upgrade_cost": 700, "upgrade_time": 90.0, "max_hp": 900.0, "ability": "hawkeye"},
+			{"max_hp": 500.0, "ability": "eagle_eye"},
+			{"max_hp": 700.0, "ability": "volley"},
+			{"max_hp": 900.0, "ability": "hawkeye"},
 		],
 	},
 	"wizard_tower": {
@@ -910,9 +910,9 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 350.0},
-			{"upgrade_cost": 300, "upgrade_time": 30.0, "max_hp": 500.0},
-			{"upgrade_cost": 500, "upgrade_time": 60.0, "max_hp": 700.0, "ability": "fire_mastery"},
-			{"upgrade_cost": 750, "upgrade_time": 90.0, "max_hp": 900.0, "ability": "archmagi"},
+			{"max_hp": 500.0},
+			{"max_hp": 700.0, "ability": "fire_mastery"},
+			{"max_hp": 900.0, "ability": "archmagi"},
 		],
 	},
 	"monastery": {
@@ -929,9 +929,9 @@ const BUILDINGS := {
 		## Per level: "ability" for monks, "order_ability" for the other order ("" = none).
 		"levels": [
 			{"max_hp": 400.0},
-			{"upgrade_cost": 250, "upgrade_time": 30.0, "max_hp": 550.0, "ability": "meditation", "order_ability": {"priestess": "blessed_hands"}},
-			{"upgrade_cost": 450, "upgrade_time": 60.0, "max_hp": 750.0, "ability": "iron_fist", "order_ability": {"priestess": ""}},
-			{"upgrade_cost": 675, "upgrade_time": 90.0, "max_hp": 950.0, "ability": "grandmaster", "order_ability": {"priestess": "sainthood"}},
+			{"max_hp": 550.0, "ability": "meditation", "order_ability": {"priestess": "blessed_hands"}},
+			{"max_hp": 750.0, "ability": "iron_fist", "order_ability": {"priestess": ""}},
+			{"max_hp": 950.0, "ability": "grandmaster", "order_ability": {"priestess": "sainthood"}},
 		],
 	},
 	"guild_knight": {
@@ -945,9 +945,9 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 500.0},
-			{"upgrade_cost": 350, "upgrade_time": 30.0, "max_hp": 700.0, "ability": "lance"},
-			{"upgrade_cost": 550, "upgrade_time": 60.0, "max_hp": 950.0, "ability": "plate"},
-			{"upgrade_cost": 800, "upgrade_time": 90.0, "max_hp": 1200.0, "ability": "order_of_the_banner"},
+			{"max_hp": 700.0, "ability": "lance"},
+			{"max_hp": 950.0, "ability": "plate"},
+			{"max_hp": 1200.0, "ability": "order_of_the_banner"},
 		],
 	},
 	"guild_berserker": {
@@ -961,9 +961,9 @@ const BUILDINGS := {
 		"actions": ["recruit", "upgrade"],
 		"levels": [
 			{"max_hp": 450.0},
-			{"upgrade_cost": 300, "upgrade_time": 30.0, "max_hp": 650.0, "ability": "war_cry"},
-			{"upgrade_cost": 500, "upgrade_time": 60.0, "max_hp": 900.0, "ability": "blood_rage"},
-			{"upgrade_cost": 750, "upgrade_time": 90.0, "max_hp": 1150.0, "ability": "blood_oath"},
+			{"max_hp": 650.0, "ability": "war_cry"},
+			{"max_hp": 900.0, "ability": "blood_rage"},
+			{"max_hp": 1150.0, "ability": "blood_oath"},
 		],
 	},
 	"guard_tower": {
@@ -1342,7 +1342,7 @@ const HERO_TIER_CAPACITY := {
 ## guild's build cost, times the class tier's factor (rounded to 25g), and the upgrade time.
 ## Level 4 is a late-game investment (the extra slot and the level-4 look).
 const GUILD_UPGRADE := {
-	"cost_mult": [1.0, 2.0, 4.5],
+	"cost_mult": [1.0, 2.0, 4.0],
 	"time": [30.0, 60.0, 120.0],
 	"tier_mult": {"basic": 1.0, "medium": 1.2, "strong": 1.5},
 }

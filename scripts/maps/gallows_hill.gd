@@ -22,7 +22,7 @@ static func info() -> Dictionary:
 			{"id": "rise", "when": {"lairs_destroyed": {"tag": "graveyard", "count": "all"}},
 				"do": [{"fx": "bells"}, {"set_lair": {"id": "abbey", "state": "awake"}},
 					{"spawn_boss": {"lair": "abbey"}},
-					{"raid_now": {"from": "abbey", "size": 5, "warn": 5}}, {"objective": {"add": "abbot"}},
+					{"objective": {"add": "abbot"}},
 					{"say": "The abbey bells toll. The Bone Abbot rises!", "style": "banner"}]},
 		],
 		"description": ("The dead do not rest on Gallows Hill. The Bone Abbot raises skeletons from the old "
@@ -38,28 +38,28 @@ static func info() -> Dictionary:
 		# Raid waves (scripts/wave_table.gd, docs/WAVE-TABLES.md): [kind, count, level] per lair per wave.
 		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
 			"list": [
-				{"graveyard_1": [["skeleton", 1, 1]], "graveyard_2": [["skeleton", 1, 1]]},  # wave 1
-				{"graveyard_1": [["skeleton", 1, 1]], "graveyard_2": [["skeleton", 1, 1]], "graveyard_3": [["ghoul", 1, 1]]},  # wave 2
-				{"graveyard_1": [["skeleton", 1, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1], ["wraith", 1, 1]], "graveyard_3": [["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 3
-				{"graveyard_1": [["skeleton", 1, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1]], "graveyard_3": [["ghoul", 1, 1], ["skeleton", 1, 1]], "hag_marsh": [["ghoul", 1, 1]]},  # wave 4
-				{"graveyard_1": [["skeleton", 2, 1]], "graveyard_2": [["skeleton", 2, 1]], "graveyard_3": [["ghoul", 1, 1], ["skeleton", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 5
-				{"graveyard_1": [["skeleton", 2, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 1], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 1, 1], ["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},  # wave 6
-				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]], "say": "Night of the Dead!"},  # wave 7
-				{"graveyard_1": [["skeleton", 1, 2], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 1, 2]], "graveyard_3": [["ghoul", 1, 2]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 8
-				{"graveyard_1": [["skeleton", 2, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},  # wave 9
-				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2]], "graveyard_3": [["ghoul", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 1, 1]]},  # wave 10
-				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},  # wave 11
-				{"graveyard_1": [["skeleton", 3, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 1, 1]]},  # wave 12
-				{"graveyard_1": [["skeleton", 2, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},  # wave 13
-				{"graveyard_1": [["skeleton", 3, 2], ["ghoul", 1, 2]], "graveyard_2": [["skeleton", 2, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 1, 2], ["wraith", 1, 2], ["skeleton", 1, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 1, 1]]},  # wave 14
+				{"graveyard_1": [["skeleton", 3, 1]], "graveyard_2": [["skeleton", 2, 1]]},  # wave 1
+				{"graveyard_1": [["skeleton", 2, 1]], "graveyard_2": [["skeleton", 2, 1]], "graveyard_3": [["ghoul", 1, 1]]},  # wave 2
+				{"graveyard_1": [["skeleton", 3, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 3, 1], ["wraith", 1, 1]], "graveyard_3": [["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 3
+				{"graveyard_1": [["skeleton", 2, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 4, 1]], "graveyard_3": [["ghoul", 2, 1], ["skeleton", 1, 1]], "hag_marsh": [["ghoul", 3, 1]]},  # wave 4
+				{"graveyard_1": [["skeleton", 4, 1]], "graveyard_2": [["skeleton", 4, 1]], "graveyard_3": [["ghoul", 4, 1], ["skeleton", 2, 1]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 5
+				{"graveyard_1": [["skeleton", 4, 1], ["ghoul", 1, 1]], "graveyard_2": [["skeleton", 4, 1], ["wraith", 1, 1]], "graveyard_3": [["ghoul", 4, 1], ["wraith", 1, 1]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 4, 1]]},  # wave 6
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 3, 2]], "graveyard_2": [["skeleton", 4, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 4, 2], ["wraith", 1, 2], ["skeleton", 2, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 4, 1]], "say": "Night of the Dead!"},  # wave 7
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 2, 1]], "graveyard_2": [["skeleton", 4, 2]], "graveyard_3": [["ghoul", 4, 2]], "hag_marsh": [["bog_hag", 1, 1]]},  # wave 8
+				{"graveyard_1": [["skeleton", 4, 2]], "graveyard_2": [["skeleton", 4, 2], ["wraith", 2, 2]], "graveyard_3": [["ghoul", 4, 2], ["wraith", 2, 2]], "hag_marsh": [["bog_hag", 2, 2], ["ghoul", 4, 2]]},  # wave 9
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 3, 2]], "graveyard_2": [["skeleton", 4, 2]], "graveyard_3": [["ghoul", 4, 2], ["skeleton", 2, 2]], "hag_marsh": [["bog_hag", 1, 1], ["ghoul", 4, 1]]},  # wave 10
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 4, 2]], "graveyard_2": [["skeleton", 4, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 4, 2], ["skeleton", 3, 2]], "hag_marsh": [["bog_hag", 2, 1]]},  # wave 11
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 3, 2]], "graveyard_2": [["skeleton", 4, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 4, 2], ["wraith", 1, 2], ["skeleton", 3, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 4, 1]]},  # wave 12
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 4, 2]], "graveyard_2": [["skeleton", 4, 2], ["wraith", 2, 2]], "graveyard_3": [["ghoul", 4, 2], ["wraith", 1, 2]], "hag_marsh": [["bog_hag", 2, 1]]},  # wave 13
+				{"graveyard_1": [["skeleton", 4, 2], ["ghoul", 4, 2]], "graveyard_2": [["skeleton", 4, 2], ["wraith", 1, 2]], "graveyard_3": [["ghoul", 4, 2], ["wraith", 1, 2], ["skeleton", 4, 2]], "hag_marsh": [["bog_hag", 2, 1], ["ghoul", 4, 1]]},  # wave 14
 			],
 			"after_wake": {
 				"abbey": [
-					[["skeleton", 3, 2], ["ghoul", 1, 2]],
-					[["skeleton", 2, 2], ["wraith", 1, 2]],
-					[["skeleton", 2, 2], ["ghoul", 1, 2]],
-					[["skeleton", 2, 3], ["wraith", 1, 2]],
-					[["skeleton", 3, 3], ["ghoul", 1, 2], ["wraith", 1, 2]],
+					[["skeleton", 4, 3], ["ghoul", 4, 2]],
+					[["skeleton", 4, 3], ["wraith", 2, 2]],
+					[["skeleton", 4, 2], ["ghoul", 3, 2]],
+					[["skeleton", 4, 4], ["wraith", 2, 3]],
+					[["skeleton", 4, 4], ["ghoul", 4, 3], ["wraith", 2, 3]],
 				],
 			},
 		},

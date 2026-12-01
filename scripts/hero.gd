@@ -84,6 +84,9 @@ var _gather_t: Entity = null
 var _gather_rally: Vector2 = Vector2.INF
 var _gather_since: float = -1.0
 var _gather_free: bool = false
+## Since when it lets a tank go first at this target (COOP "lead_wait_max").
+var _lead_t: Entity = null
+var _lead_since: float = -1.0
 ## Recent heals given: [time, amount, hero instance id] (shared payouts).
 var heal_log: Array = []
 ## Priestess: when her Martyr / Resurrection can save a hero again. Mage: casts so far (meteor).
@@ -456,6 +459,10 @@ func _coop_hold(t: Entity, delta: float) -> bool:
 			var from := castle.global_position if castle != null else global_position
 			_gather_rally = Game.nearest_open_point(t.global_position - (t.global_position - from).normalized() * back)
 		var to_t := global_position.distance_to(t.global_position)
+		# Already past the rally point (at the target): no waiting there, fight now.
+		if to_t <= back * 0.5:
+			_gather_free = true
+			return _lead_hold(t, mates)
 		if to_t > back + 60.0 and global_position.distance_to(_gather_rally) > 40.0:
 			move_to(_gather_rally, delta)
 			return true
@@ -475,15 +482,27 @@ func _coop_hold(t: Entity, delta: float) -> bool:
 		else:
 			facing = (t.global_position - global_position).normalized()
 			return true
-	# Ranged heroes and rogues let a tank mate close in first.
-	if role() == "ranged" or role() == "rogue":
-		var my_d := global_position.distance_to(t.global_position)
-		if my_d < float(Config.COOP["lead_zone"]) and Game.elapsed - _last_hurt > 2.0:
-			for m in mates:
-				if m.role() == "tank" and m.global_position.distance_to(global_position) < float(Config.COOP["lead_wait_radius"]) \
-						and m.global_position.distance_to(t.global_position) > my_d - float(Config.COOP["lead_margin"]):
-					facing = (t.global_position - global_position).normalized()
-					return true
+	return _lead_hold(t, mates)
+
+
+## Ranged heroes and rogues let a tank mate close in first: at most COOP "lead_wait_max" s per
+## target (a tank that does not come never keeps them standing at the target).
+func _lead_hold(t: Entity, mates: Array[Hero]) -> bool:
+	if role() != "ranged" and role() != "rogue":
+		return false
+	var my_d := global_position.distance_to(t.global_position)
+	if my_d >= float(Config.COOP["lead_zone"]) or Game.elapsed - _last_hurt <= 2.0:
+		return false
+	if _lead_t != t:
+		_lead_t = t
+		_lead_since = Game.elapsed
+	if Game.elapsed - _lead_since > float(Config.COOP["lead_wait_max"]):
+		return false
+	for m in mates:
+		if m.role() == "tank" and m.global_position.distance_to(global_position) < float(Config.COOP["lead_wait_radius"]) \
+				and m.global_position.distance_to(t.global_position) > my_d - float(Config.COOP["lead_margin"]):
+			facing = (t.global_position - global_position).normalized()
+			return true
 	return false
 
 
@@ -1185,7 +1204,8 @@ func _find_bounty() -> Entity:
 				if e.bounty < bounty:
 					e.set_meta("lair_bounty", bounty)
 			var others := _pursuers(e)
-			if others >= int(Config.MAX_PURSUERS[group]) and goal != e:
+			var cap := int(Config.MAX_PURSUERS["lairs"]) if e is Monster and (e as Monster).is_boss() else int(Config.MAX_PURSUERS[group])
+			if others >= cap and goal != e:
 				continue
 			if maxi(e.bounty, int(e.get_meta("lair_bounty", 0))) < min_bounty():
 				continue  # veteran pride: too small to bother
@@ -1513,7 +1533,7 @@ func hit(t: Entity) -> void:
 		for group in ["monsters", "lairs"]:
 			for n in get_tree().get_nodes_in_group(group):
 				var e := n as Entity
-				if left > 0 and e != t and e.is_alive() and e.global_position.distance_to(center) <= float(cleave["radius"]) + e.radius:
+				if left > 0 and e != t and e.is_alive() and e.is_targetable() and e.global_position.distance_to(center) <= float(cleave["radius"]) + e.radius:
 					e.take_damage(d * float(cleave["fraction"]), self)
 					left -= 1
 
