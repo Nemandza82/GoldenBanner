@@ -439,5 +439,6 @@
   "King's Rest: „swamp boils“ samo pomera SLEDEĆI talas ranije (advance_wave), ne pravi novi.",
   "King's Rest: kad zmaj padne na 33%, samo se SLEDEĆI talas pomera ranije, ne pravi se novi.",
   "Thornwood: pljačka znači da bandit grupe iz tabele dobijaju ponašanje „krađa“ od otkrića pećine; nema dodatnih bandi."
- ]
+ ],
+ "unique_bosses_status": "Usvojeno 2026-12-01 (težina: odvojeni množioci za HP i štetu); čeka ugradnju posle audita. Kad se ugradi, prelazi u vodič."
 }

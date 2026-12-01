@@ -2,7 +2,8 @@ class_name GameMenus
 extends CanvasLayer
 ## In-game menus that lead back to the menu screens (kept out of hud.gd):
 ## - a row of buttons on the HUD's intro / result card: World Map or New Random Map, Main Menu;
-## - the Esc menu (Resume / World Map / Main Menu), which pauses the game while open.
+## - the Esc menu (Resume / Save & Quit / Restart / World Map or Random Map Menu / Main Menu),
+##   which pauses the game while open.
 ## main.gd adds it after the HUD and calls show_result_buttons() when the game ends.
 
 var _hud: Hud
@@ -10,6 +11,10 @@ var _world: Node
 var _row: HBoxContainer
 var _menu: Control
 var _was_paused: bool = false
+## Esc menu pages: the main column and the Save Game page (random maps: shared SlotPages).
+var _main_page: VBoxContainer
+var _save_box: VBoxContainer
+var _save_slots: SlotPages
 
 
 func setup(hud: Hud, world: Node) -> GameMenus:
@@ -110,6 +115,7 @@ func _input(event: InputEvent) -> void:
 func _open() -> void:
 	_was_paused = get_tree().paused
 	get_tree().paused = true
+	_show_main_page()
 	_menu.visible = true
 
 
@@ -135,6 +141,14 @@ func _build_esc_menu() -> void:
 	v.add_theme_constant_override("separation", 12)
 	v.custom_minimum_size.x = 320
 	card.add_child(v)
+	_main_page = v
+	_save_box = VBoxContainer.new()
+	_save_box.add_theme_constant_override("separation", 12)
+	_save_box.custom_minimum_size.x = MenuCard.CARD_WIDTH
+	_save_box.visible = false
+	card.add_child(_save_box)
+	_save_slots = SlotPages.new(CardPage.new(_save_box, MenuCard.CARD_WIDTH), RandomSaves.entries,
+		Callable(), RandomSaves.delete, "Save")
 	var title := UiTheme.label("PAUSED", 36, UiTheme.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
@@ -146,6 +160,9 @@ func _build_esc_menu() -> void:
 	v.add_child(d)
 	var resume := _menu_button(v, "Resume")
 	resume.pressed.connect(_close)
+	# Save Game (random maps): into a save slot, the match goes on (Load in the Random Map menu).
+	if Session.mode == "skirmish":
+		_menu_button(v, "Save Game").pressed.connect(_show_save_page)
 	# Save & Quit: the match is suspended and can be resumed later (once).
 	_menu_button(v, "Save & Quit").pressed.connect(func() -> void: Session.save_and_quit(_world))
 	# Restart: the same map from the beginning (as Try Again on the result card).
@@ -154,10 +171,40 @@ func _build_esc_menu() -> void:
 		_world.call("_restart", false))
 	if Session.mode == "campaign":
 		_menu_button(v, "World Map").pressed.connect(Session.go_world_map)
+	elif Session.mode == "skirmish":
+		_menu_button(v, "Random Map Menu").pressed.connect(Session.go_random_menu)
 	_menu_button(v, "Main Menu").pressed.connect(Session.go_main_menu)
 	var hint := UiTheme.label("Esc to resume  ·  leaving without Save & Quit loses this map's progress", 13, UiTheme.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
+
+
+func _show_main_page() -> void:
+	_save_box.visible = false
+	_main_page.visible = true
+
+
+func _show_save_page() -> void:
+	_main_page.visible = false
+	_save_box.visible = true
+	_save_slots.page.clear("SAVE GAME")
+	_save_slots.page.centered(str(Game.map_value("name", "")), 17, Color(0.78, 0.62, 0.45))
+	_save_slots.add_picker(0)
+	_save_slots.page.buttons_row([["Back", _show_main_page], ["Save", _on_save]])
+
+
+func _on_save() -> void:
+	var slot := _save_slots.picked()
+	if bool(_save_slots.entry(slot).get("exists", false)):
+		_save_slots.show_replace(slot, "Saving here erases that save for good.", _show_save_page, _save_to.bind(slot))
+		return
+	_save_to(slot)
+
+
+func _save_to(slot: int) -> void:
+	var ok := RandomSaves.save(_world as Node2D, slot)
+	Game.say("Game saved to slot %d." % slot if ok else "Could not save the game.")
+	_show_main_page()
 
 
 func _menu_button(parent: Control, text: String) -> Button:
@@ -170,7 +217,8 @@ func _menu_button(parent: Control, text: String) -> Button:
 # --- Test hooks -----------------------------------------------------------------------------
 
 ## --ui-end=win|lose: end the game after 2 s (result card); --ui-begin: press Begin;
-## --ui-esc: begin and open the Esc menu.
+## --ui-esc: begin and open the Esc menu; --ui-save=<slot>: also save into that random map slot;
+## --ui-esc=save: open the Save Game page.
 func _test_hooks() -> void:
 	var args := Session.ui_args
 	if args.has("ui-end"):
@@ -189,4 +237,8 @@ func _test_hooks() -> void:
 		get_tree().create_timer(1.0).timeout.connect(func() -> void:
 			_hud.overlay.visible = false
 			_hud.begin_pressed.emit()
-			_open())
+			_open()
+			if args.has("ui-save"):
+				_save_to(int(args["ui-save"]))
+			if str(args["ui-esc"]) == "save":
+				_show_save_page())

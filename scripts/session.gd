@@ -12,6 +12,7 @@ extends Node
 const MAIN_MENU := "res://scenes/main_menu.tscn"
 const WORLD_MAP := "res://scenes/world_map_screen.tscn"
 const CAMPAIGN_MENU := "res://scenes/campaign_menu.tscn"
+const RANDOM_MENU := "res://scenes/random_map_menu.tscn"
 const RANDOM_SETUP := "res://scenes/random_map_setup.tscn"
 const GAME := "res://scenes/main.tscn"
 
@@ -23,6 +24,7 @@ const SIZES := {
 	"XL": Vector2(14400, 8096),
 }
 const SIZE_ORDER: Array[String] = ["S", "M", "L", "XL"]
+const SIZE_NAMES := {"S": "Small", "M": "Medium", "L": "Large", "XL": "Huge"}
 
 var mode: String = ""
 ## Campaign node id (Campaign) and the map script id being played.
@@ -51,9 +53,10 @@ func _ready() -> void:
 			random_settings["size"] = a.trim_prefix("--size=").to_upper()
 		elif a.begins_with("--difficulty="):
 			random_settings["difficulty"] = Difficulty.parse(a.trim_prefix("--difficulty="))
-	# Test hook: --ui-profile-dir=<folder> keeps campaign profiles out of user://.
+	# Test hook: --ui-profile-dir=<folder> keeps campaign profiles and suspend files out of user://.
 	if ui_args.has("ui-profile-dir"):
 		Campaign.use_profile_dir(str(ui_args["ui-profile-dir"]))
+		_save_dir = str(ui_args["ui-profile-dir"])
 
 
 ## Pixel-perfect window scaling: the game is drawn at a whole-number scale k (1 world px = k
@@ -182,15 +185,25 @@ func report_result(won: bool, seconds: float) -> void:
 ## The suspend slot of the current game: one per campaign profile, one for random maps.
 func suspend_path() -> String:
 	if mode == "skirmish" or (mode == "" and Game.skirmish):
-		return RANDOM_SUSPEND
+		return random_suspend_path()
 	return campaign_suspend_path()
 
 
-const RANDOM_SUSPEND := "user://random_suspend.save"
+## Folder of the suspend files: user://, or the test folder of --ui-profile-dir (as the profiles).
+var _save_dir: String = "user://"
 
 
-func campaign_suspend_path() -> String:
-	return "user://campaign_%d_suspend.save" % maxi(Campaign.slot, 0)
+func random_suspend_path() -> String:
+	return _save_dir.path_join("random_suspend.save")
+
+
+## The suspend file of campaign profile `slot` (-1 = the active profile).
+func campaign_suspend_path(slot: int = -1) -> String:
+	return _save_dir.path_join("campaign_%d_suspend.save" % maxi(Campaign.slot if slot < 0 else slot, 0))
+
+
+func save_dir() -> String:
+	return _save_dir
 
 
 ## The suspended campaign match of the active profile: {} or its SaveGame data.
@@ -198,16 +211,19 @@ func campaign_suspend() -> Dictionary:
 	return SaveGame.load_file(campaign_suspend_path())
 
 
-func has_random_suspend() -> bool:
-	return not SaveGame.load_file(RANDOM_SUSPEND).is_empty()
+## The suspended random map: {} or its SaveGame data.
+func random_suspend() -> Dictionary:
+	return SaveGame.load_file(random_suspend_path())
 
 
-## Resumes a suspended match (the file is deleted: one life, roguelike style).
-func resume(path: String) -> void:
+## Resumes a saved match. A suspend file is deleted (one life, roguelike style: consume);
+## a save slot (random map Load) stays.
+func resume(path: String, consume: bool = true) -> void:
 	var data := SaveGame.load_file(path)
 	if data.is_empty():
 		return
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if consume:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var meta: Dictionary = data["meta"]
 	mode = str(meta["session_mode"])
 	node_id = str(meta["node_id"])
@@ -217,15 +233,16 @@ func resume(path: String) -> void:
 	_change(GAME)
 
 
-## Save & Quit from the Esc menu: suspend the match and go back to the menus.
+## Save & Quit from the Esc menu: suspend the match and go back to its mode's screen (campaign:
+## world map, random map: Random Map menu, where Continue resumes it).
 func save_and_quit(main: Node) -> void:
 	if main.has_method("suspend"):
 		main.call("suspend")
 	get_tree().paused = false
-	if mode == "campaign":
-		go_world_map()
-	else:
-		go_main_menu()
+	match mode:
+		"campaign": go_world_map()
+		"skirmish": go_random_menu()
+		_: go_main_menu()
 
 
 # --- Scene flow --------------------------------------------------------------------------
@@ -242,6 +259,12 @@ func go_campaign_menu() -> void:
 
 func go_world_map() -> void:
 	_change(WORLD_MAP)
+
+
+## Random Map menu: Continue (suspended match) / New Random Map / Back.
+func go_random_menu() -> void:
+	mode = ""
+	_change(RANDOM_MENU)
 
 
 func go_random_setup() -> void:

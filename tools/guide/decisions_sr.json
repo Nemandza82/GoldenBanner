@@ -39,16 +39,6 @@
    "topic": "Random mape: kad se po tajmeru probude duboke zone (tier 2), snaga talasa naglo skoči (M 48→124, XL 99→215 oko 15. talasa)",
    "recommendation": "Duboki brlogovi ulaze u talase sa nivoom „dno zone“ umesto rasta po talasu.",
    "status": "Čeka odluku."
-  },
-  {
-   "topic": "Zmaj na random mapama: dobija nivo kao svaki boss (S Lv2–9 … XL Lv18–30), pa na S mapi može da ima par stotina HP. Config dragon_lair boss_level 28 se nigde ne koristi (mrtav podatak).",
-   "options": [
-    "(a) zmaj uvek oko 2× viši nivo od ostalih bossova",
-    "(b) zmaj samo na L/XL mapama",
-    "(c) ostaviti"
-   ],
-   "recommendation": "(b), a mrtav podatak 28 ukloniti ili iskoristiti.",
-   "status": "Čeka odluku."
   }
  ],
  "decided": [
@@ -58,7 +48,17 @@
     "Panel brloga ne prikazuje sledeći talas.",
     "Installer: tools/build_installer.ps1, verzija 0.1.0 napravljena.",
     "Opcija Classic za random mape izbačena; random mapa uvek ide preko generatora zona; stari generator obrisan.",
-    "Wolf Queen pojačana: HP 1100, šteta 16."
+    "Wolf Queen pojačana: HP 1100, šteta 16.",
+    "Bossovi nemaju nivoe: jedinstveni su, sa fiksnim statovima i fiksnom nagradom. Na random mapama težina množi HP i štetu, a veličina mape bira bossa (zmaj samo na L/XL).",
+    "XP bossa na random mapama raste sa veličinom mape.",
+    "Bandit Lord dok je skriven leči najviše do 75% HP-a (HP 3200).",
+    "Wolf King jači u kampanji: 3200 HP, 30 štete, oklop 2, vukovi Lv5.",
+    "Jedinstveni bossovi usvojeni po predlogu (težina: odvojeni množioci za HP i štetu); mehanika ih ugrađuje posle audita.",
+    "Meni za random mape kao u kampanji (Continue / Load / New, New → podešavanja), u radu.",
+    "Opšte pravilo: sve balansiramo za kampanju, a random mape koriste te vrednosti (izvedene iz njih). Za bossove se blokovi za random mape računaju iz brojki iz kampanje po jednom pravilu.",
+    "Ekran za random mape kao u kampanji (Continue / New / Load / Back), 5 slotova za čuvanje sa Delete, Save Game u Esc meniju random igre; kampanja dobija Delete za profile.",
+    "Razmak između zgrada: jedan parametar BUILD_GAP između stvarnih osnova (osnova se računa iz nacrtanog sprite-a i rekvizita); preklapanje po dubini je dozvoljeno, u stranu nije; BUILD_SPRITE_OVERLAP i BUILD_PROP_GAP se izbacuju (u radu).",
+    "Save Game usred mape kampanje: za sad ostaje kako jeste (samo Save & Quit)."
    ]
   },
   {

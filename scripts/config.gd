@@ -38,14 +38,11 @@ const BUILD_AREA_OF_VISION := 0.88
 ## No building closer than this to a living monster lair.
 ## (Kept above the guard tower's longest range, so a tower never shoots into a lair's door.)
 const BUILD_DEN_CLEARANCE := 320.0
-## Ground gap between two building footprints (px, measured on the isometric diamonds).
-const BUILD_GAP := 50.0
-## Gap between a building's ground props (meta "blockers": wagon, fence) and another's footprint.
-const BUILD_PROP_GAP := 8.0
-## Placement: the drawn sprites of two buildings may overlap at most this share of the back one
-## (Building.silhouette_cover). Above it y-sorting hides the back one or fuses the two side by
-## side (user 2026-11-30: a Tavern next to the Warriors' Guild). tools/check_spacing.gd checks it.
-const BUILD_SPRITE_OVERLAP := 0.03
+## THE spacing knob (user 2026-11-30): ground gap between two buildings' BASES (px along x, half
+## of it along y). A base is the drawn ground outline incl. props (Building.base_of), so side by
+## side the sprites never touch, while in depth the front roof may cover the back base.
+## tools/check_spacing.gd checks it after any change.
+const BUILD_GAP := 16.0
 ## Terrain dressing on meadows (scripts/terrain.gd): multipliers for the number of single small
 ## details (tufts, flowers, pebbles) and of hand-made looking groups (bushes, thickets, flower
 ## patches). 1.0 = current look, 0.5 = half, 2.0 = double.

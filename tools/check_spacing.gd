@@ -1,39 +1,44 @@
 extends Node
-## Spacing check: no two buildings the game lets stand together may visibly overlap.
+## Spacing check: two buildings the game lets stand together must never overlap SIDE BY SIDE.
 ##   godot --headless --path . res://tools/check_spacing.tscn
 ## (a scene, not -s: Config needs the Game autoload). Prints "SPACING CHECK OK" or
 ## "SPACING CHECK FAIL" (exit code 1), one line per problem.
 ##
-## Independent of the placement rule's own approximation (Building.silhouette, 8 px columns):
-## it rebuilds every kind's drawn mask from the PNGs (union of all looks the kind can reach, at
-## MASK_PX resolution) and, for every pair of town buildings (castle included) in DIRS directions,
-## walks outward to the first spot Kingdom.spacing_conflict allows and to two steps beyond it, and
-## measures the real overlap there (share of the back building's pixels). Also checked:
-## - lairs against lairs at the generator's minimum distance (ZoneGen.DEN_FROM_DEN);
-## - town buildings against lairs at Config.BUILD_DEN_CLEARANCE;
-## - every look has a meta with a footprint (the rule needs it).
+## The placement rule (Kingdom.spacing_conflict) only keeps the drawn BASES Config.BUILD_GAP
+## apart. This check looks at the real sprites instead: every kind's opaque pixels (union of all
+## looks it can reach, from the PNGs), per COL-px column. For every pair of town buildings (castle
+## included) in DIRS directions it walks out to the closest spot the rule allows (and a step
+## beyond) and, when the two stand at about the same depth (|dy| < SAME_DEPTH), fails if their
+## sprites share more than SIDE_TOLERANCE px of width. Overlap in depth (the front roof over the
+## back base) is fine and not checked. Also: lairs against lairs at ZoneGen.DEN_FROM_DEN and
+## against town buildings at Config.BUILD_DEN_CLEARANCE, and every look must have a meta foot.
+##
+## -- --show=<kind a>,<kind b>: print the closest allowed spot of b around a per direction.
+## -- --town=<kind>,<kind>,...: place them one by one around a castle at (0, 0), each on the
+##    closest allowed spot to the castle (rings of 4 px, 48 directions), print "TOWN kind x y".
 
 const DIRS := 24
-const MASK_PX := 4
-## The rule allows Config.BUILD_SPRITE_OVERLAP; the real masks may differ a little from the
-## 8 px column profile, so the check tolerates this much on top.
-const SLACK := 0.03
+const COL := 2
+const SAME_DEPTH := 40.0
+const SIDE_TOLERANCE := 6.0
+const ALPHA := 0.16
 
 var fails: Array[String] = []
-var _masks: Dictionary = {}
+var _profiles: Dictionary = {}
 
 
 func _ready() -> void:
-	# --show=<kind a>,<kind b>: print the closest allowed spot of b around a per direction, quit.
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--show="):
 			var ks := arg.trim_prefix("--show=").split(",")
 			for i in DIRS:
 				var dir := Vector2.from_angle(TAU * i / DIRS)
-				var r := 1.0
-				while r < 900.0 and Kingdom.spacing_conflict(ks[0], Vector2.ZERO, ks[1], dir * r) != "":
-					r += 2.0
+				var r := _closest(ks[0], Vector2.ZERO, ks[1], dir)
 				print("SHOW %d %d %.1f %.1f" % [int(360.0 * i / DIRS), int(r), dir.x * r, dir.y * r])
+			get_tree().quit(0)
+			return
+		if arg.begins_with("--town="):
+			_town(arg.trim_prefix("--town=").split(","))
 			get_tree().quit(0)
 			return
 	var town: Array[String] = ["castle"]
@@ -43,37 +48,32 @@ func _ready() -> void:
 		for key in Building.art_keys_of(k):
 			if Building.meta(key).get("foot") == null:
 				fails.append("%s: look %s has no meta foot" % [k, key])
-	var limit := Config.BUILD_SPRITE_OVERLAP + SLACK
 	var worst := 0.0
 	for ka in town:
 		for kb in town:
 			for i in DIRS:
 				var dir := Vector2.from_angle(TAU * i / DIRS)
-				var r := 1.0
-				while r < 900.0 and Kingdom.spacing_conflict(ka, Vector2.ZERO, kb, dir * r) != "":
-					r += 2.0
-				for extra: float in [0.0, 6.0, 14.0]:
+				var r := _closest(ka, Vector2.ZERO, kb, dir)
+				for extra: float in [0.0, 8.0]:
 					var pb := dir * (r + extra)
 					if Kingdom.spacing_conflict(ka, Vector2.ZERO, kb, pb) != "":
 						continue
-					var c := _cover(ka, Vector2.ZERO, kb, pb)
-					worst = maxf(worst, c)
-					if c > limit:
-						fails.append("%s + %s at %d deg, %d px: sprites overlap %d%% of the back one (max %d%%)" % [
-								ka, kb, int(360.0 * i / DIRS), int(r + extra), int(c * 100.0), int(limit * 100.0)])
+					var w := _side_overlap(ka, Vector2.ZERO, kb, pb)
+					worst = maxf(worst, w)
+					if w > SIDE_TOLERANCE:
+						fails.append("%s + %s at %d deg, %d px: side by side, sprites overlap %d px wide" % [
+								ka, kb, int(360.0 * i / DIRS), int(r + extra), int(w)])
 						break
-	# Lairs: the generator keeps them ZoneGen.DEN_FROM_DEN apart, the player builds
-	# Config.BUILD_DEN_CLEARANCE away from them.
 	var lairs: Array[String] = []
 	for k: String in Config.LAIRS:
 		if Building.has_art(k):
 			lairs.append(k)
 	for ka in lairs:
 		for kb in lairs:
-			_check_ring(ka, kb, ZoneGen.DEN_FROM_DEN, limit, "lairs at DEN_FROM_DEN")
+			_check_ring(ka, kb, ZoneGen.DEN_FROM_DEN, "lairs at DEN_FROM_DEN")
 		for kb in town:
-			_check_ring(ka, kb, Config.BUILD_DEN_CLEARANCE, limit, "lair and building at BUILD_DEN_CLEARANCE")
-	print("spacing: worst overlap between allowed town buildings %d%%" % int(worst * 100.0))
+			_check_ring(ka, kb, Config.BUILD_DEN_CLEARANCE, "lair and building at BUILD_DEN_CLEARANCE")
+	print("spacing: worst side-by-side overlap of allowed town buildings %d px (tolerance %d)" % [int(worst), int(SIDE_TOLERANCE)])
 	if fails.is_empty():
 		print("SPACING CHECK OK")
 		get_tree().quit(0)
@@ -84,76 +84,95 @@ func _ready() -> void:
 		get_tree().quit(1)
 
 
-func _check_ring(ka: String, kb: String, dist: float, limit: float, what: String) -> void:
+## Distance along `dir` from a (kind ka at pa) to the first spot where kb may stand.
+func _closest(ka: String, pa: Vector2, kb: String, dir: Vector2) -> float:
+	var r := 1.0
+	while r < 900.0 and Kingdom.spacing_conflict(ka, pa, kb, pa + dir * r) != "":
+		r += 2.0
+	return r
+
+
+func _check_ring(ka: String, kb: String, dist: float, what: String) -> void:
 	for i in DIRS:
 		var pb := Vector2.from_angle(TAU * i / DIRS) * dist
-		var c := _cover(ka, Vector2.ZERO, kb, pb)
-		if c > limit:
-			fails.append("%s + %s (%s) at %d deg: sprites overlap %d%%" % [ka, kb, what, int(360.0 * i / DIRS), int(c * 100.0)])
+		var w := _side_overlap(ka, Vector2.ZERO, kb, pb)
+		if w > SIDE_TOLERANCE:
+			fails.append("%s + %s (%s) at %d deg: side by side, sprites overlap %d px wide" % [ka, kb, what, int(360.0 * i / DIRS), int(w)])
 			return
 
 
-## [origin (anchor in mask cells), size, PackedByteArray, opaque cells] of kind k: every look's opaque pixels.
-func _mask(k: String) -> Array:
-	if _masks.has(k):
-		return _masks[k]
-	var lo := Vector2i(1 << 20, 1 << 20)
-	var hi := Vector2i(-(1 << 20), -(1 << 20))
-	var looks: Array = []
+## Width (px) over which the two sprites overlap when they stand at about the same depth
+## (0 when one clearly stands in front of the other: that overlap is allowed).
+func _side_overlap(ka: String, pa: Vector2, kb: String, pb: Vector2) -> float:
+	if absf(pb.y - pa.y) >= SAME_DEPTH:
+		return 0.0
+	var a := _profile(ka)
+	var b := _profile(kb)
+	var shift := roundi((pb.x - pa.x) / COL)
+	var dy := pb.y - pa.y
+	var cols := 0
+	for c: int in a:
+		if not b.has(c - shift):
+			continue
+		var sa: Vector2 = a[c]
+		var sb: Vector2 = b[c - shift]
+		if minf(sa.y, sb.y + dy) > maxf(sa.x, sb.x + dy):
+			cols += 1
+	return cols * COL
+
+
+## Kind k's sprite (union of its looks) per COL-px column: {column: Vector2(top, bottom)}
+## relative to the anchor.
+func _profile(k: String) -> Dictionary:
+	if _profiles.has(k):
+		return _profiles[k]
+	var out: Dictionary = {}
 	for key in Building.art_keys_of(k):
 		var tex := Building.texture_for(key)
 		var img := tex.get_image()
+		if img == null:
+			continue
 		if img.is_compressed():
 			img.decompress()
 		var anchor := tex.get_size() / 2.0 - Building.sprite_offset(tex)
-		var a := Vector2i(roundi(anchor.x), roundi(anchor.y))
-		lo = lo.min(-a)
-		hi = hi.max(Vector2i(img.get_width(), img.get_height()) - a)
-		looks.append([img, a])
-	var size := Vector2i(ceili(float(hi.x - lo.x) / MASK_PX), ceili(float(hi.y - lo.y) / MASK_PX))
-	var bits := PackedByteArray()
-	bits.resize(size.x * size.y)
-	for l: Array in looks:
-		var img: Image = l[0]
-		var a: Vector2i = l[1]
-		for y in img.get_height():
-			for x in img.get_width():
-				if img.get_pixel(x, y).a > Building.SIL_ALPHA:
-					var cx := (x - a.x - lo.x) / MASK_PX
-					var cy := (y - a.y - lo.y) / MASK_PX
-					bits[cy * size.x + cx] = 1
-	var n := 0
-	for v in bits:
-		n += v
-	var out := [-lo / MASK_PX, size, bits, n]
-	_masks[k] = out
+		for x in img.get_width():
+			var top := -1
+			var bottom := -1
+			for y in img.get_height():
+				if img.get_pixel(x, y).a > ALPHA:
+					if top < 0:
+						top = y
+					bottom = y + 1
+			if top < 0:
+				continue
+			var c := floori((x - anchor.x) / COL)
+			var span := Vector2(top - anchor.y, bottom - anchor.y)
+			if out.has(c):
+				var o: Vector2 = out[c]
+				span = Vector2(minf(o.x, span.x), maxf(o.y, span.y))
+			out[c] = span
+	_profiles[k] = out
 	return out
 
 
-## Share of the back building's mask the two masks have in common.
-func _cover(ka: String, pa: Vector2, kb: String, pb: Vector2) -> float:
-	var ma := _mask(ka)
-	var mb := _mask(kb)
-	var oa: Vector2i = ma[0]
-	var sa: Vector2i = ma[1]
-	var ba: PackedByteArray = ma[2]
-	var ob: Vector2i = mb[0]
-	var sb: Vector2i = mb[1]
-	var bb: PackedByteArray = mb[2]
-	# b's cell (x, y) sits at a's cell (x, y) + shift
-	var shift := Vector2i(roundi((pb.x - pa.x) / MASK_PX), roundi((pb.y - pa.y) / MASK_PX)) + oa - ob
-	var both := 0
-	for y in sb.y:
-		var ya := y + shift.y
-		if ya < 0 or ya >= sa.y:
-			continue
-		for x in sb.x:
-			var xa := x + shift.x
-			if xa < 0 or xa >= sa.x:
-				continue
-			if bb[y * sb.x + x] == 1 and ba[ya * sa.x + xa] == 1:
-				both += 1
-	if both == 0:
-		return 0.0
-	var n: int = mb[3] if pb.y < pa.y else ma[3]
-	return float(both) / maxf(1.0, n)
+## --town: greedy placement around a castle, closest allowed spot first.
+func _town(kinds: PackedStringArray) -> void:
+	var placed: Array = [["castle", Vector2.ZERO]]
+	print("TOWN castle 0 0")
+	for k in kinds:
+		var spot := Vector2.INF
+		var r := 4.0
+		while spot == Vector2.INF and r < 1200.0:
+			for i in 48:
+				var p := Vector2.from_angle(TAU * i / 48.0) * r
+				var ok := true
+				for e: Array in placed:
+					if Kingdom.spacing_conflict(k, p, str(e[0]), e[1]) != "":
+						ok = false
+						break
+				if ok:
+					spot = p
+					break
+			r += 4.0
+		placed.append([k, spot])
+		print("TOWN %s %.1f %.1f" % [k, spot.x, spot.y])

@@ -353,6 +353,16 @@ static func select_profile(s: int) -> void:
 	reload()
 
 
+## Erases the profile in slot `s` (the campaign menu's Delete). If it was the active one, the
+## next access picks the most recent remaining profile.
+static func delete_profile(s: int) -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path(s)))
+	if s == slot:
+		slot = 0
+		_resolved = false
+		_loaded = false
+
+
 ## A new, empty campaign in slot `s` (replaces whatever was there) and makes it active.
 static func create_profile(s: int, profile_name: String) -> void:
 	var cfg := ConfigFile.new()

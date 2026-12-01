@@ -122,6 +122,149 @@ def speed_section() -> str:
 </section>"""
 
 
+LABELS = {"hp": "HP", "max_hp": "HP", "damage": "Šteta", "attack_cooldown": "Udarac (s)", "attack_speed": "Brzina napada",
+          "armor": "Oklop", "speed": "Brzina", "resist": "Otpornosti", "resists": "Otpornosti", "abilities": "Sposobnosti",
+          "map": "Mapa u kampanji", "campaign_map": "Mapa u kampanji", "party": "Očekivana družina", "expected_party": "Očekivana družina",
+          "fight": "Procena borbe", "estimated_fight": "Procena borbe", "reward": "Nagrada", "gold_reward": "Nagrada (zlato)",
+          "sizes": "Veličine mapa", "note": "Napomena", "comment_sr": "Napomena", "now": "Sada"}
+
+
+def _val(v) -> str:
+    if isinstance(v, dict):
+        return "<br>".join(f"<b>{E(str(k))}</b>: {_val(x)}" for k, x in v.items())
+    if isinstance(v, list):
+        if v and all(isinstance(x, dict) for x in v):
+            return "<br>".join(_val(x) for x in v)
+        return ", ".join(_val(x) for x in v)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return num(v)
+    return E(str(v))
+
+
+def _abilities(lst: list) -> str:
+    out = []
+    for ab in lst or []:
+        if "at" in ab:
+            parts = []
+            if ab.get("summon"):
+                parts.append("priziva " + ", ".join(f"{n}× {E(C['ENEMIES'].get(k, {}).get('name', k))}" for k, n in ab["summon"].items()))
+            if ab.get("flee"):
+                parts.append("beži i vraća se" + (f" posle {num(ab['return_after'])} s" if ab.get("return_after") else ""))
+            if ab.get("damage_mult"):
+                parts.append(f"šteta ×{num(ab['damage_mult'])}")
+            rest = {k: v for k, v in ab.items() if k not in ("at", "summon", "flee", "return_after", "damage_mult")}
+            parts += [f"{E(k)} {_val(v)}" for k, v in rest.items()]
+            out.append(f"na {G.pct(ab['at'])} HP: " + "; ".join(parts))
+        else:
+            lbl = {"summon_level": "nivo slugu", "summon_cap": "najviše slugu", "phase_cooldown": "razmak faza (s)"}
+            out.append(", ".join(f"{lbl.get(k, E(k))} {_val(v)}" for k, v in ab.items()))
+    return "<br>".join(out) or "–"
+
+
+STAT_ROWS = [("max_hp", "HP"), ("damage", "Šteta"), ("attack_cooldown", "Udarac (s)"), ("dps", "DPS"), ("armor", "Oklop"),
+             ("speed", "Brzina"), ("attack_range", "Domet"), ("resist", "Otpornosti")]
+
+
+def unique_bosses_section() -> str:
+    """Designer's proposal for unique bosses without levels (tools/guide/boss_stats_proposal.json)."""
+    path = G.HERE / "boss_stats_proposal.json"
+    if not path.exists():
+        return ""
+    d = json.loads(path.read_text(encoding="utf-8"))
+    sizes = d.get("sizes", {})
+    cards = []
+    for bo in d.get("bosses", []):
+        kind = bo.get("id", "")
+        name = bo.get("name") or C["ENEMIES"].get(kind, {}).get("name", kind)
+        pic = G.portrait(kind) if kind in C["ENEMIES"] else None
+        cur, camp = bo.get("current_campaign", {}), bo.get("campaign", {})
+        rows = ""
+        for key, lbl in STAT_ROWS:
+            if key in camp:
+                now = ""
+                ce = C["ENEMIES"].get(kind, {})
+                if key == "max_hp" and "hp" in cur:
+                    now = num(cur["hp"])
+                elif key == "damage" and "damage" in cur:
+                    now = num(cur["damage"])
+                elif key == "dps" and "damage" in cur and ce.get("attack_cooldown"):
+                    now = num(round(float(cur["damage"]) / float(ce["attack_cooldown"]), 1))
+                elif key == "resist":
+                    now = ", ".join(f"{E(k)} {G.pct(x)}" for k, x in ce.get("resist", {}).items()) or "–"
+                elif key in ce:
+                    now = num(ce[key])
+                v = camp[key]
+                v = ", ".join(f"{E(k)} {G.pct(x)}" for k, x in v.items()) if isinstance(v, dict) else _val(v)
+                rows += f"<tr><th>{lbl}</th><td class='num'>{now or '–'}</td><td class='num'><b>{v or '–'}</b></td></tr>"
+        rows += f"<tr><th>Sposobnosti</th><td></td><td>{_abilities(camp.get('abilities'))}</td></tr>"
+        rw = bo.get("reward", {})
+        rnd = bo.get("random", {})
+        rkeys = []
+        for blk in rnd.values():
+            for k in blk:
+                if k not in rkeys:
+                    rkeys.append(k)
+        rlbl = {"max_hp": "HP", "damage": "Šteta", "summon_level": "Nivo slugu", "xp": "XP", "gold": "Zlato", "armor": "Oklop"}
+        rtab = ""
+        if rnd:
+            rtab = ("<h4 class='wake'>Random mape po veličini</h4><div class='tbl'><table class='lv cmp'><thead><tr><th>Veličina</th>"
+                    + "".join(f"<th>{E(rlbl.get(k, k))}</th>" for k in rkeys) + "</tr></thead><tbody>"
+                    + "".join(f"<tr><td>{E(sz)}</td>" + "".join(f"<td class='num'>{_val(blk.get(k, '–'))}</td>" for k in rkeys) + "</tr>" for sz, blk in rnd.items())
+                    + "</tbody></table></div>")
+        notes = "".join(f"<p class='small'>{E(bo[k])}</p>" for k in ("random_scale_note_sr", "comment_sr") if bo.get(k))
+        cmap = G.MAP_NAME.get(bo.get("campaign_map", ""), bo.get("campaign_map", "–"))
+        cards.append(f"""<article class="card prop">
+  <div class="card-head">{f'<img class="portrait" src="{pic}" alt="" width="96" height="104">' if pic else ''}
+    <div class="head-text"><h3>{E(name)}</h3><div class="sub">Kampanja: {E(cmap)} · random: {E(', '.join(bo.get('allowed_sizes', [])))}</div></div></div>
+  <div class="tbl"><table class="lv kv"><thead><tr><th></th><th>Sada</th><th>Predlog</th></tr></thead><tbody>{rows}</tbody></table></div>
+  <dl class="p-dl"><div><dt>Očekivana družina</dt><dd>{E(bo.get('party', '–'))}</dd></div>
+  <div><dt>Procena borbe</dt><dd>{E(bo.get('fight_duration', '–'))}</dd></div>
+  <div><dt>Nagrada</dt><dd>{num(rw.get('gold', 0))} zlata, {num(rw.get('xp', 0))} XP{(' (' + E(rw['xp_note']) + ')') if rw.get('xp_note') else ''}</dd></div></dl>
+  {rtab}{notes}
+</article>""")
+    dm = d.get("difficulty_mult", {})
+    diffs = []
+    for v in dm.values():
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if isinstance(x, dict):
+                    diffs += [kk for kk in x if kk not in diffs]
+                elif k not in diffs:
+                    diffs.append(k)
+    mrows = ""
+    for name_, v in dm.items():
+        if not isinstance(v, dict):
+            continue
+        if all(isinstance(x, dict) for x in v.values()):
+            for sub, x in v.items():
+                mrows += f"<tr><td>{E({'proposal_coordinator': 'Koordinator', 'proposal_designer': 'Dizajner'}.get(name_, name_))} · {E({'hp': 'HP', 'damage': 'šteta'}.get(sub, sub))}</td>" + "".join(f"<td class='num'>×{num(x.get(k, 1))}</td>" for k in diffs) + "</tr>"
+        else:
+            mrows += f"<tr><td>{E({'proposal_coordinator': 'Koordinator', 'proposal_designer': 'Dizajner'}.get(name_, name_))} · HP i šteta</td>" + "".join(f"<td class='num'>×{num(v.get(k, 1))}</td>" for k in diffs) + "</tr>"
+    mtab = (f"<div class='panel prop-box'><h3>Množioci po težini (random mape)</h3><div class='tbl'><table class='lv cmp'><thead><tr><th>Varijanta</th>"
+            + "".join(f"<th>{E(k)}</th>" for k in diffs) + f"</tr></thead><tbody>{mrows}</tbody></table></div>"
+            + (f"<p class='small'>{E(dm['comment_sr'])}</p>" if dm.get("comment_sr") else "") + "</div>") if mrows else ""
+    stab = ""
+    if sizes:
+        allowed = d.get("allowed_sizes", {})
+        srows = "".join(f"<tr><td>{E(sz)}</td><td>{E(v.get('party', ''))}</td><td class='num'>{num(v.get('summon_level', 0))}</td>"
+                        f"<td>{E(', '.join(C['ENEMIES'].get(k, {}).get('name', k) for k, al in allowed.items() if sz in al))}</td></tr>"
+                        for sz, v in sizes.items())
+        stab = (f"<div class='panel prop-box'><h3>Bossovi po veličini mape</h3><div class='tbl'><table class='lv cmp'><thead><tr><th>Veličina</th>"
+                f"<th>Očekivana družina</th><th>Nivo slugu</th><th>Bossovi</th></tr></thead><tbody>{srows}</tbody></table></div>"
+                + (f"<p class='small'>{E(d['allowed_sizes_comment_sr'])}</p>" if d.get("allowed_sizes_comment_sr") else "") + "</div>")
+    qs = "".join(f"<li>{E(q)}</li>" for q in d.get("open_sr", []))
+    return f"""
+<section id="bossovi" class="sec">
+  <h2>Jedinstveni bossovi (predlog)</h2>
+  <p class="prop-note">{G.chip('USVOJENO' if DATA.get('unique_bosses_status') else 'PREDLOG', 'c-prop')} {E(DATA.get('unique_bosses_status') or d.get('status', ''))}</p>
+  <p class="small"><b>Pravilo (2026-12-01):</b> sve se balansira za kampanju; blokovi za random mape biće izvedeni iz brojki iz kampanje po jednom pravilu, pa su brojke za random mape ispod samo okvirne.</p>
+  <div class="panel"><h3>Metod</h3><p class="small">{E(d.get('method_sr', ''))}</p></div>
+  {mtab}{stab}
+  <div class="cards">{''.join(cards)}</div>
+  {f'<div class="panel"><h3>Otvorena pitanja dizajnera</h3><ol class="concl">{qs}</ol></div>' if qs else ''}
+</section>"""
+
+
 def waves_section() -> str:
     """Drafts for review: a map without an implemented table shows its draft ("NACRT"); a map whose
     draft differs from its live table shows it as "IZMENA PREDLOGA"; equal drafts are left out
@@ -197,6 +340,7 @@ def page() -> str:
 {css}
 .prop-box {{ border: 2px dashed var(--prop); }}
 table.dec td {{ font-size: .9rem; }}
+table.kv th {{ text-align: left; width: 11em; color: var(--muted); font-weight: 500; vertical-align: top; }}
 h4.wake {{ margin: 10px 0 4px; font-size: .9rem; }}
 table.cmp td.new {{ background: var(--prop-soft); }}
 ol.concl {{ margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }}
@@ -204,7 +348,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
 </style>
 <nav class="top"><div class="nav-in">
   <span class="brand">Golden Banner · predlozi</span>
-  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
+  <a href="#odluke">Odluke</a><a href="#bossovi">Bossovi</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
 </div></nav>
 <div class="wrap">
 <header>
@@ -212,6 +356,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
   <div class="meta">Ažurirano {today.day}. {today.month}. {today.year}. Ništa ovde <b>nije u igri</b>. Trenutni brojevi se čitaju iz koda (<code>tools/guide/build_proposals.py</code>), predlozi su u <code>tools/guide/proposals_sr.json</code>. Ono što se odobri ulazi u igru i u vodič.</div>
 </header>
 {decisions_section()[0]}
+{unique_bosses_section()}
 {waves_section()}
 {speed_section()}
 {bosses}

@@ -248,10 +248,10 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	await _load_step("Building the kingdom...", 0.86)
-	# Placement spacing reads every buildable kind's drawn silhouette (Kingdom.spacing_conflict):
-	# build them now, not on the first ghost frame.
+	# Placement spacing reads every buildable kind's drawn base (Kingdom.spacing_conflict):
+	# measure them now, not on the first ghost frame.
 	for k in ["castle"] + Array(Config.BUILD_ORDER):
-		Building.silhouette(str(k))
+		Building.base_of(str(k))
 	var restored: Array[Building] = []
 	if _resume.is_empty():
 		castle = _place("castle", layout.town)

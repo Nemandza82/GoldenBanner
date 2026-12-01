@@ -110,17 +110,22 @@ read it first, it says where we left off.
   its info() "waves", it shows in the GUIDE (map section) and leaves the proposals automatically; a
   draft that differs from the live table shows in the proposals as "IZMENA PREDLOGA". Rebuild and
   republish both artifacts when a draft or a map's waves change.
+- Unique bosses (approved 2026-12-01): the proposal is `tools/guide/boss_stats_proposal.json`, shown in the
+  proposals artifact; once the mechanics agent puts the numbers into Config, the guide shows them and the
+  section is removed from the proposals (delete the JSON or the `unique_bosses_status` line).
 
 ## Run / check
 - Run: `godot --path .` (camera zoom is fixed at 1x by design; no wheel zoom)
 - Parse check: `godot --headless --path . --quit` (look for SCRIPT ERROR). After adding a new
   `class_name` file run `godot --headless --path . --import` once to refresh the class cache.
 - Spacing check (RULE: run it after every new or changed building/lair art, meta, art_levels.json,
-  level count or spacing constant): `godot --headless --path . res://tools/check_spacing.tscn`
-  must print `SPACING CHECK OK`. Building spacing has ONE rule, `Kingdom.spacing_conflict`
-  (ground footprints incl. meta "blockers", doors, and the drawn sprites via
-  `Building.silhouette`, all at every look a kind can reach); placement, the ghost and the bot all
-  go through `Kingdom.placement_error`. Never add a second spacing test elsewhere.
+  level count or BUILD_GAP): `godot --headless --path . res://tools/check_spacing.tscn` (~1 min)
+  must print `SPACING CHECK OK`. Spacing has ONE rule and ONE knob: `Kingdom.spacing_conflict`
+  keeps the drawn BASES (`Building.base_of`: walls + ground props at ground level, union of every
+  look a kind can reach, measured from the PNGs) `Config.BUILD_GAP` apart. Side by side sprites
+  must never overlap (the check fails); in depth the front roof may cover the back base (allowed).
+  Placement, the ghost and the bot all go through `Kingdom.placement_error`; never add a second
+  spacing test. `-- --show=a,b` / `-- --town=k1,k2,...` print allowed spots / a tight test town.
 - Map check (RULE: run it after every change to a map, an enemy, a lair, a boss or an unlock):
   `godot --headless --path . res://tools/check_maps.tscn` must print `MAP CHECK OK` (exit 1 and
   `MAP CHECK FAIL` otherwise). It checks every player-facing map text (description, objective,

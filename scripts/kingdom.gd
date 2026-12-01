@@ -665,13 +665,12 @@ func placement_error(kind: String, pos: Vector2) -> String:
 			return "Too close to a monster lair"
 	if not Game.is_area_free(pos, Building.footprint(kind) + Vector2(10, 10)):
 		return "You can't build there"
-	# Keep buildings apart (Kingdom.spacing_conflict): ground footprints, doors and the drawn
-	# sprites, each at every look the building can reach.
+	# Keep buildings apart (Kingdom.spacing_conflict): drawn bases Config.BUILD_GAP apart, doors free.
 	for group in ["buildings", "lairs"]:
 		for n in get_tree().get_nodes_in_group(group):
 			var b := n as Building
 			match spacing_conflict(kind, pos, b.kind, b.global_position):
-				"ground", "sprite":
+				"ground":
 					return "Too close to the %s" % b.display_name()
 				"door":
 					return "That would block the %s's door" % b.display_name()
@@ -679,47 +678,24 @@ func placement_error(kind: String, pos: Vector2) -> String:
 
 
 ## Why buildings of kinds `ka` at `pa` and `kb` at `pb` may not stand together ("" = they may).
-## One rule for the player's placement, the bot and tools/check_spacing.gd, always at EVERY look
-## each kind can reach (so an upgrade never grows into a neighbour):
-## - "ground": the footprint diamonds (core + ground props like a wagon, meta "blockers") come
-##   closer than Config.BUILD_GAP (props: Config.BUILD_PROP_GAP);
-## - "door": one stands on the other's door;
-## - "sprite": the drawn sprites overlap by more than Config.BUILD_SPRITE_OVERLAP of the back one
-##   (y-sorting would hide it behind the front one, or fuse the two side by side).
+## One rule for the player's placement, the bot and tools/check_spacing.gd. Each kind's BASE
+## (Building.base_of: the drawn ground outline incl. props, at every look it can reach):
+## - "ground": the bases come closer than Config.BUILD_GAP (the one spacing knob). Side by side
+##   the sprites then stay apart; in depth the front one's roof may cover the back one's base;
+## - "door": one base stands on the other's door.
 static func spacing_conflict(ka: String, pa: Vector2, kb: String, pb: Vector2) -> String:
-	var parts_a := Building.ground_parts(ka)
-	var parts_b := Building.ground_parts(kb)
-	for i in parts_a.size():
-		for j in parts_b.size():
-			var gap := Config.BUILD_GAP if i == 0 and j == 0 else Config.BUILD_PROP_GAP
-			var a: Array = parts_a[i]
-			var b: Array = parts_b[j]
-			if _diamonds_overlap(pa + (a[0] as Vector2), a[1], pb + (b[0] as Vector2), b[1], gap):
-				return "ground"
-	var core_a: Vector2 = parts_a[0][1]
-	var core_b: Vector2 = parts_b[0][1]
+	var grown := Building.base_polygon(ka, pa, Config.BUILD_GAP)
+	if not Geometry2D.intersect_polygons(grown, Building.base_polygon(kb, pb)).is_empty():
+		return "ground"
+	var near_a := Building.base_polygon(ka, pa, 6.0)
 	for d: Vector2 in Building.door_offsets(kb):
-		if _in_diamond(pb + d, pa, core_a, 6.0):
+		if Geometry2D.is_point_in_polygon(pb + d, near_a):
 			return "door"
+	var near_b := Building.base_polygon(kb, pb, 6.0)
 	for d: Vector2 in Building.door_offsets(ka):
-		if _in_diamond(pa + d, pb, core_b, 6.0):
+		if Geometry2D.is_point_in_polygon(pa + d, near_b):
 			return "door"
-	if Building.silhouette_cover(Building.silhouette(ka), pa, Building.silhouette(kb), pb) > Config.BUILD_SPRITE_OVERLAP:
-		return "sprite"
 	return ""
-
-
-## Do two isometric diamonds (half extents ha, hb) overlap, with `gap` px between them?
-## (Approximation: the sum diamond, i.e. both footprints grown by the gap.)
-static func _diamonds_overlap(a: Vector2, ha: Vector2, b: Vector2, hb: Vector2, gap: float) -> bool:
-	var d := (b - a).abs()
-	var h := ha + hb + Vector2(gap, gap * 0.5)
-	return d.x / h.x + d.y / h.y < 1.0
-
-
-static func _in_diamond(p: Vector2, c: Vector2, h: Vector2, margin: float) -> bool:
-	var d := (p - c).abs()
-	return d.x / (h.x + margin) + d.y / (h.y + margin * 0.5) < 1.0
 
 
 ## How many buildings of `kind` stand (or are being built).

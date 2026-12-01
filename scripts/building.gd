@@ -255,18 +255,21 @@ static func sprite_offset(tex: Texture2D) -> Vector2:
 	return size / 2.0 - anchor
 
 
-# --- Placement spacing: the drawn silhouette ------------------------------------------------
-# Ground diamonds alone let two tall sprites stand so close that one hides most of the other
-# (a Tavern beside a Warriors' Guild fused into one block). Placement therefore also compares the
-# sprites as drawn: each look's opaque pixels, per SIL_COL-px column, as [top, bottom] relative to
-# the ground anchor. A kind's silhouette is the union over EVERY look it can reach (all levels),
-# so an upgrade can never grow into a neighbour. Used by Kingdom.placement_error and
-# tools/check_spacing.gd.
+# --- Placement spacing: the drawn base ----------------------------------------------------
+# Spacing compares each building's BASE: the ground outline of what is really drawn, not the
+# smaller nav footprint (a Tavern's base is its walls plus the wagon and terrace beside it; with
+# the nav footprint alone a Tavern could stand inside the Warriors' Guild's drawn walls). The base
+# is a box around the anchor: as wide as the drawn walls and props at ground level, from the
+# hidden back corner to the lowest drawn pixel. It is the union over EVERY look the kind can reach, so an
+# upgrade never grows into a neighbour. Kingdom.spacing_conflict keeps bases Config.BUILD_GAP
+# apart; tools/check_spacing.gd checks that this keeps side-by-side sprites apart.
 
-const SIL_COL := 8
-## Alpha above which a pixel counts as part of the building (soft edges and glow below it).
-const SIL_ALPHA := 0.16
-static var _sil_cache: Dictionary = {}
+## Rows of the sprite counted as the base: from this far above the anchor down to the bottom
+## (walls at ground level, stairs, fences, a wagon; roofs and towers are higher up).
+const BASE_BAND := 12.0
+## Alpha above which a pixel counts as drawn (soft edges and glow below it).
+const BASE_ALPHA := 0.16
+static var _base_cache: Dictionary = {}
 
 
 ## Every art key kind `k` can show: all levels of a town building, lair levels I-III, or the one look.
@@ -282,16 +285,30 @@ static func art_keys_of(k: String) -> Array[String]:
 	return out
 
 
-## Silhouette of an art key or of a kind (union of its looks): {column: Vector2(top, bottom)},
-## column c covers x in [c * SIL_COL, (c + 1) * SIL_COL) relative to the anchor; y relative to it.
-static func silhouette(k: String) -> Dictionary:
-	if _sil_cache.has(k):
-		return _sil_cache[k]
-	var out: Dictionary = {}
-	# A kind (town building or lair) unions all its looks; anything else is one art key.
+## The base of kind `k` (or of one art key): Vector4(left, back, right, front) distances of the
+## box's edges from the anchor, in px (see the section comment).
+static func base_of(k: String) -> Vector4:
+	if _base_cache.has(k):
+		return _base_cache[k]
 	var is_kind := Config.BUILDINGS.has(k) or Config.LAIRS.has(k)
 	var keys: Array[String] = art_keys_of(k) if is_kind else [k]
+	var lft := 0.0
+	var rgt := 0.0
+	var front := 0.0
+	var back := 0.0
 	for key in keys:
+		var f := footprint(key)
+		lft = maxf(lft, f.x)
+		rgt = maxf(rgt, f.x)
+		front = maxf(front, f.y)
+		back = maxf(back, f.y)
+		for b: Dictionary in meta(key).get("blockers", []):
+			var bp := _vec(b.get("pos"), Vector2.ZERO)
+			var bh := _vec(b.get("half"), Vector2.ZERO)
+			lft = maxf(lft, bh.x - bp.x)
+			rgt = maxf(rgt, bp.x + bh.x)
+			front = maxf(front, bp.y + bh.y)
+			back = maxf(back, bh.y - bp.y)
 		var tex := texture_for(key)
 		var img := tex.get_image()
 		if img == null:
@@ -299,73 +316,31 @@ static func silhouette(k: String) -> Dictionary:
 		if img.is_compressed():
 			img.decompress()
 		var anchor := tex.get_size() / 2.0 - sprite_offset(tex)
-		for x in img.get_width():
-			var top := -1
-			var bottom := -1
-			for y in img.get_height():
-				if img.get_pixel(x, y).a > SIL_ALPHA:
-					if top < 0:
-						top = y
-					bottom = y + 1
-			if top < 0:
-				continue
-			var c := floori((x - anchor.x) / SIL_COL)
-			var span := Vector2(top - anchor.y, bottom - anchor.y)
-			if out.has(c):
-				var o: Vector2 = out[c]
-				span = Vector2(minf(o.x, span.x), maxf(o.y, span.y))
-			out[c] = span
-	_sil_cache[k] = out
+		for y in range(maxi(0, floori(anchor.y - BASE_BAND)), img.get_height()):
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > BASE_ALPHA:
+					lft = maxf(lft, anchor.x - x)
+					rgt = maxf(rgt, x + 1 - anchor.x)
+					front = maxf(front, y + 1 - anchor.y)
+	# The back corner is hidden behind the walls: an iso base is half as deep as it is wide.
+	back = maxf(back, (lft + rgt) * 0.25)
+	var out := Vector4(lft, back, rgt, front)
+	_base_cache[k] = out
 	return out
 
 
-static func silhouette_area(sil: Dictionary) -> float:
-	var a := 0.0
-	for c: int in sil:
-		var s: Vector2 = sil[c]
-		a += (s.y - s.x) * SIL_COL
-	return a
-
-
-## How much of the BACK building (the one standing higher on screen, drawn first) the other
-## covers: overlap area of the two silhouettes / the back one's area (0..1). `sa`, `sb` are
-## silhouettes, `pa`, `pb` the ground positions.
-static func silhouette_cover(sa: Dictionary, pa: Vector2, sb: Dictionary, pb: Vector2) -> float:
-	var shift := (pb - pa) / float(SIL_COL)
-	var overlap := 0.0
-	for c: int in sa:
-		var cb := roundi(c - shift.x)
-		if not sb.has(cb):
-			continue
-		var a: Vector2 = sa[c]
-		var b: Vector2 = sb[cb]
-		var top := maxf(a.x, b.x + pb.y - pa.y)
-		var bottom := minf(a.y, b.y + pb.y - pa.y)
-		if bottom > top:
-			overlap += (bottom - top) * SIL_COL
-	if overlap <= 0.0:
-		return 0.0
-	var back := sb if pb.y < pa.y else sa
-	return overlap / maxf(1.0, silhouette_area(back))
-
-
-## Ground parts used for spacing, over every look the kind can reach: [[offset, half extents]];
-## index 0 is the core footprint (the biggest look's), then every look's ground props
-## (meta "blockers": a wagon, a fence) that stand outside the core.
-static func ground_parts(k: String) -> Array:
-	var ck := "parts:" + k
-	if _sil_cache.has(ck):
-		return _sil_cache[ck]
-	var core := Vector2.ZERO
-	var props: Array = []
-	for key in art_keys_of(k):
-		core = core.max(footprint(key))
-		for b: Dictionary in meta(key).get("blockers", []):
-			props.append([_vec(b.get("pos"), Vector2.ZERO), _vec(b.get("half"), Vector2.ZERO)])
-	var out: Array = [[Vector2.ZERO, core]]
-	out.append_array(props)
-	_sil_cache[ck] = out
-	return out
+## The base of kind `k` standing at `pos` as a polygon, grown by `gap` (x) and gap / 2 (y).
+## A box, not an iso diamond: diamonds slide past each other on the diagonal, so two buildings
+## a little apart in depth could still stand half in front of each other (the Tavern beside the
+## Warriors' Guild). With boxes, buildings either stand clearly side by side or clearly one
+## behind the other.
+static func base_polygon(k: String, pos: Vector2, gap: float = 0.0) -> PackedVector2Array:
+	var b := base_of(k)
+	var l := -b.x - gap
+	var r := b.z + gap
+	var t := -b.y - gap * 0.5
+	var d := b.w + gap * 0.5
+	return PackedVector2Array([pos + Vector2(l, t), pos + Vector2(r, t), pos + Vector2(r, d), pos + Vector2(l, d)])
 
 
 ## Door points (relative to the anchor) of every look kind `k` can reach.

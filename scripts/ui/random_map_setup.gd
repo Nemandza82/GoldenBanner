@@ -122,7 +122,7 @@ Goal: find and destroy every monster lair before they overrun your castle.", 16,
 	buttons.add_theme_constant_override("separation", 20)
 	v.add_child(buttons)
 	var back := UiTheme.button("Back", 20, Vector2(160, 52))
-	back.pressed.connect(Session.go_main_menu)
+	back.pressed.connect(Session.go_random_menu)
 	buttons.add_child(back)
 	var start := UiTheme.button("Start", 24, Vector2(240, 52))
 	start.pressed.connect(_on_start)
@@ -140,7 +140,7 @@ Goal: find and destroy every monster lair before they overrun your castle.", 16,
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key.pressed and not key.echo and key.keycode == KEY_ESCAPE:
-		Session.go_main_menu()
+		Session.go_random_menu()
 
 
 func _caption(text: String) -> Label:

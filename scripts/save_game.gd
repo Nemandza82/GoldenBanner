@@ -6,7 +6,8 @@ extends RefCounted
 ## HP, construction / upgrade / training timers and queues), dens, heroes (stats, level, XP,
 ## features, gear, gold, potions, home, state), monsters, workers, flags, loot bags, graves,
 ## gold, time, kingdom timers (income, den growth, raids, workers), fog and the camera.
-## Files: user://campaign_<slot>_suspend.save, user://random_suspend.save (Session.suspend_path).
+## Files: user://campaign_<slot>_suspend.save, user://random_suspend.save (Session.suspend_path);
+## random map save slots: user://random_saves/slot_<n>.save (RandomSaves, kept when loaded).
 
 const VERSION := 1
 
