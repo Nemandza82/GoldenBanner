@@ -147,7 +147,7 @@
  "enemy.ai.buildings": {
   "text": "Dok čuva svoj brlog, radije napada zgrade u dometu nego heroje (u talasu napada kao i ostali: heroja kog primeti, pa zgradu u blizini, pa radnika, pa najbližu zgradu).",
   "text_hash": "4af7ea6bd8bd",
-  "data_hash": "1d8ae3715b97"
+  "data_hash": "29c37b7d2866"
  },
  "enemy.ai.towers": {
   "text": "Posebno cilja kule.",

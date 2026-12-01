@@ -76,8 +76,8 @@
     "Bossovi na random mapama postoje na svakoj težini; težina menja samo njihove HP i štetu kroz množioce.",
     "Svaka random partija ima svoj autosave slot (najviše oko 5 nedovršenih, najstarija se briše); kampanja čuva nedovršenu partiju po mapi. Nova partija nikad ne briše staru.",
     "Pijaca ostaje 200 g: povrat od postavljanja je oko 130 s, pa nije uvek najbolji prvi potez.",
-    "Bug audit uglavnom popravljen (vidi docs/BUG-AUDIT.md).",
-    "Svaka random partija ima svoj autosave, a kampanja čuva nedovršenu partiju po mapi: urađeno."
+    "Svaka random partija ima svoj autosave, a kampanja čuva nedovršenu partiju po mapi: urađeno.",
+    "Bug audit završen (docs/BUG-AUDIT.md); otvoren je samo bot koji ne diže zamak na Lv2."
    ]
   },
   {
