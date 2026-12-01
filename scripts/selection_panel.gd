@@ -15,7 +15,8 @@ const PORTRAITS := {
 }
 const FLAG_TEX := preload("res://assets/ui/bounty_flag.png")
 ## Keyboard shortcut per action (also shown on the button).
-const HOTKEYS := {"recruit": KEY_R, "recruit_alt": KEY_T, "upgrade": KEY_U, "bounty": KEY_B}
+const HOTKEYS := {"recruit": KEY_R, "recruit_alt": KEY_T, "upgrade": KEY_U, "bounty": KEY_B,
+	"cancel_build": KEY_DELETE, "cancel_upgrade": KEY_DELETE}
 
 var target: Entity = null
 ## Index into Config.BOUNTY_AMOUNTS; kept between selections.
@@ -27,6 +28,10 @@ var _hp_back: Panel
 var _hp_fill: ColorRect
 var _hp_text: Label
 var _info: RichTextLabel
+## The Blacksmith's items (Config.gear_shop_lines), scrolling past SHOP_MAX_H px.
+var _shop: Control
+var _shop_key: String = ""
+const SHOP_MAX_H := 300.0
 ## Hero XP toward the next level (thin bar under the HP bar).
 var _xp_back: ColorRect
 var _xp_fill: ColorRect
@@ -107,6 +112,9 @@ func _ready() -> void:
 	_info.add_theme_font_size_override("normal_font_size", 15)
 	_info.add_theme_color_override("default_color", Hud.TEXT)
 	v.add_child(_info)
+	_shop = VBoxContainer.new()
+	_shop.visible = false
+	v.add_child(_shop)
 
 	_inside_box = VBoxContainer.new()
 	_inside_box.add_theme_constant_override("separation", 3)
@@ -277,7 +285,7 @@ func _refresh_workers(e: Entity) -> void:
 	for c in _workers_box.get_children():
 		var w: Variant = c.get_meta("worker", null)
 		if is_instance_valid(w):
-			(c as Button).text = "Worker  ·  HP %d/%d  ·  %s" % [int(ceilf(w.hp)), int(w.max_hp), w.status_text()]
+			(c as Button).text = "Worker  ·  HP %s  ·  %s" % [w.hp_text().replace(" ", ""), w.status_text()]
 
 
 func _refresh_inside(e: Entity) -> void:
@@ -351,13 +359,63 @@ func _update_entry(b: Button, h: Hero) -> void:
 	if not is_instance_valid(h):
 		return
 	var col := b.get_child(0).get_child(1)
-	(col.get_node("Name") as Label).text = "%s  ·  %s  ·  HP %d/%d" % [h.hero_name, h.class_label(), int(ceilf(h.hp)), int(h.max_hp)]
+	(col.get_node("Name") as Label).text = "%s  ·  %s  ·  HP %s" % [h.hero_name, h.class_label(), h.hp_text().replace(" ", "")]
 	var frac := clampf(h.hp / h.max_hp, 0.0, 1.0)
 	var bar := col.get_node("Bar") as ColorRect
 	bar.color = Color(0.75, 0.2, 0.15).lerp(Color(0.35, 0.72, 0.3), frac)
 	bar.custom_minimum_size.x = 200.0 * frac
 	bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	(col.get_node("Status") as Label).text = h.status_text()
+
+
+## The Blacksmith's item list (Config.gear_shop_lines), built anew only when its level changes (a
+## scroll position survives the per-frame refresh).
+## Heroes and monsters get the framed card (assets/ui/card_frame_9slice.png, 14 px corners);
+## buildings keep the plain panel.
+var _card_style: StyleBoxTexture = null
+
+
+func _frame_for(e: Entity) -> void:
+	var unit := e is Unit and not e is Worker
+	if unit and _card_style == null and ResourceLoader.exists("res://assets/ui/card_frame_9slice.png"):
+		_card_style = StyleBoxTexture.new()
+		_card_style.texture = load("res://assets/ui/card_frame_9slice.png")
+		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			_card_style.set_texture_margin(side, 14.0)
+			_card_style.set_content_margin(side, 16.0)
+	if unit and _card_style != null:
+		add_theme_stylebox_override("panel", _card_style)
+	else:
+		remove_theme_stylebox_override("panel")
+
+
+func _refresh_shop(e: Entity) -> void:
+	var b := e as Building
+	if b == null or b.kind != "blacksmith" or b.constructing:
+		_shop.visible = false
+		_shop_key = ""
+		return
+	var level := int(b.stats["gear_tier"])
+	var key := str(level)
+	_shop.visible = true
+	if key == _shop_key:
+		return
+	_shop_key = key
+	for c in _shop.get_children():
+		c.queue_free()
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size = Vector2(276, SHOP_MAX_H)
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var rt := RichTextLabel.new()
+	rt.bbcode_enabled = true
+	rt.fit_content = true
+	rt.scroll_active = false
+	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rt.add_theme_font_size_override("normal_font_size", 14)
+	rt.add_theme_color_override("default_color", Hud.TEXT)
+	rt.text = Config.gear_shop_lines(level)
+	sc.add_child(rt)
+	_shop.add_child(sc)
 
 
 func refresh() -> void:
@@ -369,6 +427,8 @@ func refresh() -> void:
 	_title.text = e.display_name()
 	_sub.text = e.subtitle()
 	_info.text = e.describe()
+	_refresh_shop(e)
+	_frame_for(e)
 
 	_hp_back.visible = e.show_hp_bar
 	if e.show_hp_bar:
@@ -376,7 +436,7 @@ func refresh() -> void:
 		var w := _hp_back.size.x - 4.0
 		_hp_fill.size = Vector2(maxf(0.0, w * frac), 12)
 		_hp_fill.color = Color(0.75, 0.2, 0.15).lerp(Color(0.35, 0.72, 0.3), frac)
-		_hp_text.text = "%d / %d" % [int(ceilf(e.hp)), int(e.max_hp)]
+		_hp_text.text = e.hp_text()
 
 	# Thin progress bar: hero XP, or a building's training / upgrade progress.
 	var prog := -1.0
@@ -407,6 +467,8 @@ func refresh() -> void:
 			desc = "%s Trains for %d s." % [hero_def["description"], int(Building.train_time(rc))]
 			if bld.order_open():
 				desc += "\nThe first order you recruit here stays; the other leaves for this map."
+		elif a == "cancel_build" or a == "cancel_upgrade":
+			title = "Cancel (+%dg)" % k.cancel_refund(bld)
 		elif a == "upgrade":
 			if cost < 0:
 				title = "Upgrade"

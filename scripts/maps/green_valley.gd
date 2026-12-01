@@ -17,7 +17,7 @@ static func info() -> Dictionary:
 			{"id": "queen", "kind": "kill", "target": "wolf_queen", "text": "Slay the Wolf Queen", "hidden": true},
 		],
 		"events": [
-			{"id": "guild_hint", "when": {"time": {"at": 90}}, "if": {"missing_building": "guild_warrior"},
+			{"id": "guild_hint", "when": {"time": {"at": 30}}, "if": {"missing_building": "guild_warrior"},
 				"do": [{"say": "Build a Warriors' Guild to recruit heroes.", "style": "hint"}]},
 			{"id": "wolf_hint", "when": {"seen": "wolf"},
 				"do": [{"say": "Place a bounty on the wolf: heroes hunt for gold.", "style": "hint"}]},
@@ -40,24 +40,30 @@ static func info() -> Dictionary:
 		"objective": "Find and destroy the three wolf dens",
 		"victory_text": "The valley is safe. Word of your kingdom spreads...",
 		# A guild (200) and two recruits right away; no free heroes.
-		"starting_gold": 550,
 		# Castle up to Lv2 (user decision): the player sees upgrades already on the first map.
 		"max_castle_level": 2,
 		"guild_lv4": false,
 		# Tutorial waves: wolves led by dire wolves (~1/3). Dire wolves count as weak here, so they
-		# march in the normal waves, but only from 3:00: the first wave (2:00) is pure wolves.
+		# march in the normal waves, but not in the first two (1:00 and 2:30): those are pure wolves.
 		# Raid waves (scripts/wave_table.gd): what each lair sends per wave, [kind, count, level];
 		# past wave 7 the last one repeats, +1 level every 2 repeats.
-		"waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+		"waves": {"first": 60.0, "interval": 90.0, "repeat_level_every": 2,
+			# Curve rule (docs/WAVE-TABLES.md, Config.WAVE_CURVE; tools/check_maps.gd checks it).
+			"curve": "easy", "minutes": 15.0,
 			"list": [
-				{"wolf_den_a": [["wolf", 2, 1]], "wolf_den_b": [["wolf", 2, 1]], "wolf_den_c": [["wolf", 1, 1]]},  # wave 1
-				{"wolf_den_a": [["wolf", 2, 1]], "wolf_den_b": [["wolf", 2, 1]], "wolf_den_c": [["wolf", 2, 1]]},  # wave 2
-				{"wolf_den_a": [["wolf", 2, 1]], "wolf_den_b": [["wolf", 2, 1]], "wolf_den_c": [["wolf", 2, 1], ["dire_wolf", 1, 1]]},  # wave 3
-				{"wolf_den_a": [["wolf", 2, 2]], "wolf_den_b": [["wolf", 2, 2], ["dire_wolf", 1, 1]], "wolf_den_c": [["wolf", 2, 2], ["dire_wolf", 1, 1]]},  # wave 4
-				{"wolf_den_a": [["wolf", 3, 2], ["dire_wolf", 1, 1]], "wolf_den_b": [["wolf", 2, 2]], "wolf_den_c": [["wolf", 2, 2], ["dire_wolf", 1, 2]]},  # wave 5
-				{"wolf_den_a": [["wolf", 3, 2], ["dire_wolf", 1, 2]], "wolf_den_b": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "wolf_den_c": [["wolf", 2, 2], ["dire_wolf", 1, 2]]},  # wave 6
-				{"wolf_den_a": [["wolf", 3, 3], ["dire_wolf", 1, 2]], "wolf_den_b": [["wolf", 3, 3], ["dire_wolf", 1, 2]], "wolf_den_c": [["wolf", 2, 3], ["dire_wolf", 1, 2]]},  # wave 7
-			]},
+				{"wolf_den_a": [["wolf", 1, 1]], "wolf_den_b": [["wolf", 1, 1]], "wolf_den_c": [["wolf", 1, 1]]},  # wave 1
+				{"wolf_den_a": [["wolf", 1, 1]], "wolf_den_b": [["wolf", 2, 1]], "wolf_den_c": [["wolf", 2, 1]]},  # wave 2
+				{"wolf_den_a": [["wolf", 2, 1]], "wolf_den_b": [["wolf", 3, 1]], "wolf_den_c": [["wolf", 3, 1]]},  # wave 3
+				{"wolf_den_a": [["wolf", 3, 1]], "wolf_den_b": [["wolf", 4, 1]], "wolf_den_c": [["wolf", 1, 1], ["dire_wolf", 1, 1]]},  # wave 4
+				{"wolf_den_a": [["wolf", 4, 1]], "wolf_den_b": [["wolf", 2, 1], ["dire_wolf", 1, 1]], "wolf_den_c": [["wolf", 2, 1], ["dire_wolf", 1, 1]]},  # wave 5
+				{"wolf_den_a": [["wolf", 2, 2], ["dire_wolf", 1, 1]], "wolf_den_b": [["wolf", 4, 2]], "wolf_den_c": [["wolf", 2, 2], ["dire_wolf", 1, 2]]},  # wave 6
+				{"wolf_den_a": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "wolf_den_b": [["wolf", 2, 2], ["dire_wolf", 1, 2]], "wolf_den_c": [["wolf", 3, 2], ["dire_wolf", 1, 2]]},  # wave 7
+				{"wolf_den_a": [["wolf", 3, 2], ["dire_wolf", 1, 2]], "wolf_den_b": [["wolf", 3, 2], ["dire_wolf", 1, 2]], "wolf_den_c": [["wolf", 3, 2], ["dire_wolf", 1, 2]]},  # wave 8
+				{"wolf_den_a": [["wolf", 6, 2]], "wolf_den_b": [["wolf", 4, 2], ["dire_wolf", 1, 1]], "wolf_den_c": [["wolf", 4, 2], ["dire_wolf", 1, 1]]},  # wave 9
+				{"wolf_den_a": [["wolf", 5, 2], ["dire_wolf", 1, 1]], "wolf_den_b": [["wolf", 6, 2]], "wolf_den_c": [["wolf", 5, 2], ["dire_wolf", 1, 2]]},  # wave 10
+				{"wolf_den_a": [["wolf", 5, 2], ["dire_wolf", 1, 2]], "wolf_den_b": [["wolf", 5, 2], ["dire_wolf", 1, 2]], "wolf_den_c": [["wolf", 5, 2], ["dire_wolf", 1, 2]]},  # wave 11
+			],
+		},
 		"grace_period": 60.0,
 		# Campaign unlocks: what can be built here, and what the intro card introduces.
 		"buildings": ["guild_warrior", "tavern", "guard_tower", "blacksmith", "marketplace"],

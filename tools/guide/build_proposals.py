@@ -306,6 +306,24 @@ def costs_section() -> str:
     d = json.loads(path.read_text(encoding="utf-8"))
     ref = ours_live(d.get("reference", {}).get("ours_key")) or float(d.get("reference", {}).get("ours_value", 1))
 
+    def label_text(r: dict) -> str:
+        """An ours_label: "{PATH}" / "{expr:...}" placeholders are filled from Config; a plain number
+        left in the text (not "Lv2" or "×") is a WARNING, since it would go stale."""
+        import re
+        lbl = r.get("ours_label", "")
+
+        def fill(m):
+            v = ours_live(m.group(1))
+            if v is None:
+                G.warn(f"cost_research label: '{m.group(1)}' could not be computed")
+                return m.group(0)
+            return num(round(v, 2))
+        out = re.sub(r"\{([^}]+)\}", fill, lbl)
+        plain = re.sub(r"\{[^}]+\}", "", lbl)
+        if re.search(r"(?<![Lv×#\w])\d", plain):
+            G.warn(f"cost_research label '{lbl}' has a hand-written number: use a {{Config.path}} placeholder")
+        return out
+
     def ours_cell(r: dict) -> str:
         v = ours_live(r.get("ours_key"))
         if v is None:
@@ -313,12 +331,12 @@ def costs_section() -> str:
                 G.warn(f"cost_research: ours_key '{r['ours_key']}' could not be computed; using the snapshot")
             val, norm = r.get("ours_value"), r.get("ours_norm")
         else:
-            val, norm = v, v / ref
+            val, norm = v, (None if r.get("raw") else v / ref)
+        lbl = label_text(r)
+        if r.get("raw") and v is not None:
+            return f"<b>{num(round(v, 2))} {E(r.get('unit', ''))}</b><br><small class='muted'>{E(lbl)}</small>"
         nv = num(round(norm, 2)) if isinstance(norm, (int, float)) else E(str(norm or "–"))
         vv = num(round(val, 1)) if isinstance(val, (int, float)) else E(str(val or ""))
-        lbl = r.get("ours_label", "")
-        if v is not None and ":" in lbl:
-            lbl = lbl.split(":")[0]  # the label's own numbers are a snapshot; the live value follows
         return f"<b>{nv}</b><br><small class='muted'>{E(lbl)}{(' · ' + vv) if vv else ''}</small>"
 
     def classic_cell(c) -> str:
@@ -350,7 +368,7 @@ def costs_section() -> str:
   <p class="muted small">{E(d.get('method_sr', ''))} Naše vrednosti se čitaju iz Config-a pri svakom build-u (Warriors' Guild sada {num(ref)} g). Oznaka † = broj nije potvrđen izvorom.</p>
   <details><summary>Kako su resursi preračunati</summary><p class="small">{E(d.get('conversion_sr', ''))}</p></details>
   {tables}
-  <div class="panel"><h3>Zaključci</h3><p class="muted small">Zaključci i predlozi su tekst istraživanja od 2026-12-01 (tada zamak 3 / 5 / 8 g/s); brojke u tabelama iznad su uvek sveže iz koda.</p><ol class="concl">{concl}</ol></div>
+  <div class="panel"><h3>Zaključci</h3><p class="muted small">Zaključci i predlozi su tekst istraživanja od 2026-12-01; od tada se promenilo: prihod zamka (tada 3 / 5 / 8 g/s) i rast cene kula (ukinut, kula uvek košta isto). Brojke u tabelama iznad su uvek sveže iz koda.</p><ol class="concl">{concl}</ol></div>
   <div class="panel prop-box"><h3>Predlozi {G.chip('PREDLOG', 'c-prop')}</h3><ol class="concl">{props}</ol></div>
   <div class="panel"><h3>Izvori</h3><ul class="done">{srcs}</ul></div>
 </section>"""
@@ -390,6 +408,111 @@ def waves_section() -> str:
   <p class="muted small">{G.WAVE_HELP} Kad se tabela ubaci u igru, prelazi u vodič i nestaje odavde.</p>
   {evbox}
   {''.join(panels)}
+</section>"""
+
+
+def _md_inline(t: str) -> str:
+    import re
+    t = E(t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+    return t
+
+
+def md_to_html(md: str) -> str:
+    """A small Markdown subset (### headings, tables, - / 1. lists with continuation lines, bold,
+    code, paragraphs) for review documents shown as they are written."""
+    import re
+    out, lines, i = [], md.splitlines(), 0
+    while i < len(lines):
+        ln = lines[i]
+        if not ln.strip() or ln.strip() == "---":
+            i += 1
+            continue
+        if ln.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                cells = [c.strip() for c in lines[i].strip().strip("|").split("|")]
+                if not all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
+                    rows.append(cells)
+                i += 1
+            head = "".join(f"<th>{_md_inline(c)}</th>" for c in rows[0])
+            body = "".join("<tr>" + "".join(f"<td>{_md_inline(c)}</td>" for c in r) + "</tr>" for r in rows[1:])
+            out.append(f"<div class='tbl'><table class='lv cmp'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>")
+            continue
+        m = re.match(r"^(#{2,4})\s+(.*)", ln)
+        if m:
+            out.append(f"<h4 class='wake'>{_md_inline(m.group(2))}</h4>")
+            i += 1
+            continue
+        lm = re.match(r"^(\s*)(-|\d+\.)\s+(.*)", ln)
+        if lm:
+            ordered = lm.group(2) != "-"
+            items = []
+            while i < len(lines):
+                mm = re.match(r"^(\s*)(-|\d+\.)\s+(.*)", lines[i])
+                if mm and len(mm.group(1)) == len(lm.group(1)):
+                    items.append(mm.group(3))
+                    i += 1
+                elif lines[i].startswith("  ") and lines[i].strip() and items:
+                    items[-1] += " " + lines[i].strip()
+                    i += 1
+                else:
+                    break
+            tag = "ol" if ordered else "ul"
+            out.append(f"<{tag} class='concl'>" + "".join(f"<li>{_md_inline(x)}</li>" for x in items) + f"</{tag}>")
+            continue
+        para = [ln.strip()]
+        i += 1
+        while i < len(lines) and lines[i].strip() and not re.match(r"^(\||#|\s*(-|\d+\.)\s)", lines[i]) and lines[i].strip() != "---":
+            para.append(lines[i].strip())
+            i += 1
+        out.append(f"<p class='small'>{_md_inline(' '.join(para))}</p>")
+    return "".join(out)
+
+
+def intent_html(ir) -> str:
+    if not ir:
+        return ""
+    st = "".join(f"<li>{E(x)}</li>" for x in ir.get("state", []))
+    pr = "".join(f"<li>{E(x)}</li>" for x in ir.get("proposals", []))
+    return (f"<div class='panel prop-box'><h3>{E(ir.get('title', ''))} {G.chip('PREDLOG', 'c-prop')}</h3>"
+            f"<p class='small'><b>Stanje</b></p><ul class='done'>{st}</ul><p class='small'><b>Predlozi</b></p><ol class='concl'>{pr}</ol>"
+            f"<p class='muted small'>{E(ir.get('note', ''))}</p></div>")
+
+
+def reviews_section() -> str:
+    """Both reviews of 2026-12-01: the fresh designer review read straight from its Markdown
+    (sections 1-10, so nothing gets lost) and the mechanics agent's opinion (reviews_sr.json)."""
+    import re
+    rp = G.HERE / "reviews_sr.json"
+    if not rp.exists():
+        return ""
+    r = json.loads(rp.read_text(encoding="utf-8"))
+    doc = G.ROOT / r.get("fresh_doc", "docs/REVIEW-FRESH.md")
+    fresh = ""
+    if doc.exists():
+        md = doc.read_text(encoding="utf-8")
+        parts = re.split(r"(?m)^## ", md)
+        for part in parts[1:]:
+            title, _, body = part.partition("\n")
+            if title.startswith("PITANJA"):
+                continue  # the open questions live in the open decisions above
+            fresh += f"<details class='lvls' {'open' if title.startswith(('1.', '8.')) else ''}><summary>{_md_inline(title)}</summary>{md_to_html(body)}</details>"
+    m = r.get("mechanics", {})
+    good = "".join(f"<li>{E(x)}</li>" for x in m.get("good", []))
+    adv = "".join(f"<li>{E(x)}</li>" for x in m.get("advice", []))
+    small = "".join(f"<li>{E(x)}</li>" for x in r.get("small_points", []))
+    return f"""
+<section id="recenzije" class="sec">
+  <h2>Recenzije ({E(r.get('date', ''))})</h2>
+  <p class="prop-note">{G.chip('ZAJEDNIČKI SIGNAL', 'c-prop')} {E(r.get('shared_signal', ''))}</p>
+  <div class="panel"><h3>A) Svež pogled dizajnera</h3><p class="muted small">Ceo dokument <code>{E(r.get('fresh_doc', ''))}</code>, odeljak po odeljak (sklopivo). Predlozi su u odeljku 8 (QW brza pobeda, M srednje, B veliko), greške vodiča u odeljku 9; ispravke vodiča idu posebno. Dva otvorena pitanja dizajnera su u otvorenim odlukama.</p>{fresh}</div>
+  <div class="panel"><h3>B) Mišljenje agenta za mehaniku</h3>
+    <p class="small"><b>Dobre strane</b></p><ol class="concl">{good}</ol>
+    <p class="small"><b>Saveti po važnosti</b></p><ol class="concl">{adv}</ol></div>
+  {intent_html(r.get("intent_report"))}
+  {f'<div class="panel"><h3>Mali otvoreni detalji</h3><ul class="done">{small}</ul></div>' if small else ''}
 </section>"""
 
 
@@ -439,7 +562,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
 </style>
 <nav class="top"><div class="nav-in">
   <span class="brand">Golden Banner · predlozi</span>
-  <a href="#odluke">Odluke</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#cene">Cene</a><a href="#predlozi">Sposobnosti bossova</a><a href="#odluceno">Odlučeno</a>
+  <a href="#odluke">Odluke</a><a href="#recenzije">Recenzije</a><a href="#talasi">Talasi</a><a href="#brzine">Brzine</a><a href="#cene">Cene</a>{'<a href="#predlozi">Sposobnosti bossova</a>' if DATA.get("bosses") else ''}<a href="#odluceno">Odlučeno</a>
 </div></nav>
 <div class="wrap">
 <header>
@@ -447,6 +570,7 @@ ul.opts, ul.done {{ margin: 4px 0 0; padding-left: 1.1em; font-size: .86rem; dis
   <div class="meta">Ažurirano {today.day}. {today.month}. {today.year}. Ništa ovde <b>nije u igri</b>. Trenutni brojevi se čitaju iz koda (<code>tools/guide/build_proposals.py</code>), predlozi su u <code>tools/guide/proposals_sr.json</code>. Ono što se odobri ulazi u igru i u vodič.</div>
 </header>
 {decisions_section()[0]}
+{reviews_section()}
 {unique_bosses_section()}
 {waves_section()}
 {speed_section()}

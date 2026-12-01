@@ -8,7 +8,6 @@ extends Control
 
 const CARD_WIDTH := 370.0
 const CAPTION := Color(0.75, 0.6, 0.45)
-const SIZE_NAMES := {"S": "Small", "M": "Medium", "L": "Large", "XL": "Huge"}
 
 var _view: _MapView
 var _card: PanelContainer
@@ -218,7 +217,7 @@ func _select(id: String) -> void:
 					str(e.get("name", k.capitalize())), 44))
 		# No full building list here (user decision): the "New here" list already names new buildings.
 		_caption("MAP")
-		var size_name := str(SIZE_NAMES.get(str(facts["size_name"]), "Medium"))
+		var size_name := ZoneGen.size_label(str(facts["size_name"]))
 		_text("%s map (%s)  ·  Castle up to level %d" % [size_name, ZoneGen.tiles_text(facts["size"]),
 			int(facts["castle_cap"])], 16, UiTheme.TEXT)
 

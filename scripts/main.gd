@@ -182,10 +182,7 @@ func _ready() -> void:
 	if Game.skirmish:
 		title = "Random Map"
 		# "XL  ·  Hard" (the size name, else the size in px).
-		var size_name := ""
-		for k: String in Session.SIZES:
-			if Session.SIZES[k] == size:
-				size_name = k
+		var size_name := ZoneGen.size_name(size)
 		if size_name == "" and size != Vector2.ZERO:
 			size_name = ZoneGen.tiles_text(size)
 		var parts: Array[String] = []
@@ -215,11 +212,12 @@ func _ready() -> void:
 		Game.map_info["max_castle_level"] = 3
 		Game.map_info["new"] = []
 		if map_id.begins_with("zone:"):
-			# Big maps: a fuller purse to start with (more to scout before the first lairs fall);
-			# their waves come from the generated table (ZoneGen).
-			var big: float = {"L": 1.3, "XL": 1.5}.get(ZoneGen.size_name(size), 1.0)
-			if big > 1.0:
-				Game.map_info["starting_gold"] = int(float(Game.map_info.get("starting_gold", Config.STARTING_GOLD)) * (big + 0.1))
+			# Big maps: a fuller purse to start with (more to scout before the first lairs fall),
+			# by one rule: +Config.RANDOM_GOLD_PER_STEP per size step above S (each step doubles the
+			# area): S 1.0, M 1.2, L 1.4, XL 1.6. Their waves come from the generated table (ZoneGen).
+			var steps := maxi(0, ZoneGen.size_step(ZoneGen.size_name(size)) - ZoneGen.size_step("S"))
+			if steps > 0:
+				Game.map_info["starting_gold"] = int(float(Game.map_info.get("starting_gold", Config.STARTING_GOLD)) * (1.0 + Config.RANDOM_GOLD_PER_STEP * steps))
 	# [Session] Random map difficulty (scripts/difficulty.gd; Normal and campaign maps: no change).
 	Difficulty.apply(layout, Game.map_info, resume_difficulty if resume_difficulty >= 0 else Session.difficulty(Game.skirmish))
 	_place_boss_lair(layout)
@@ -280,6 +278,7 @@ func _ready() -> void:
 	kingdom.terrain = _terrain
 	Game.kingdom = kingdom
 	kingdom.finished.connect(_on_finished)
+	add_child(GameRecord.new().setup(self, not _resume.is_empty()))  # match record: bot batches + the player's play log
 	# Quest objectives and events of the map (scripts/scenario.gd).
 	var scen := Scenario.new().setup()
 	add_child(scen)
@@ -745,7 +744,7 @@ func _place_boss_lair(layout: MapLayout) -> void:
 ## Big random zone maps: the kingdom knows its own land (the start zone is revealed), so the
 ## scouting starts at its borders instead of crawling across a wide home meadow.
 func _reveal_home(layout: MapLayout) -> void:
-	if not Game.skirmish or layout.zones.is_empty() or not ZoneGen.size_name(layout.size) in ["L", "XL"]:
+	if not Game.skirmish or layout.zones.is_empty() or ZoneGen.size_step(ZoneGen.size_name(layout.size)) < ZoneGen.size_step("L"):
 		return
 	var g: Dictionary = layout.data.get("zone_grid", {})
 	if g.is_empty():

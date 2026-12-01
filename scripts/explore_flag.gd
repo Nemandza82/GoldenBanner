@@ -22,7 +22,8 @@ func subtitle() -> String:
 
 
 func describe() -> String:
-	return "Heroes who reach this spot earn the reward.\n[color=#ffd250]Reward: %dg[/color]" % bounty
+	var who := Game.kingdom.bounty_takers_text(self) if is_instance_valid(Game.kingdom) else ""
+	return "Heroes who reach this spot earn the reward.\n[color=#ffd250]Reward: %dg[/color]" % bounty + ("\n" + who if who != "" else "")
 
 
 func actions() -> Array[String]:

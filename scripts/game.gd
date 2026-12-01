@@ -95,9 +95,14 @@ func say(text: String) -> void:
 	message.emit(text)
 
 
-## Seconds of peaceful time left (0 once monsters are allowed to move).
+## Seconds of peaceful time left (0 once monsters are allowed to move). The wave clock does not
+## wait for it, so the peace never outlasts the first wave (a longer grace, e.g. Easy's, ends there).
 func grace_remaining() -> float:
-	return maxf(0.0, float(map_value("grace_period", Config.GRACE_PERIOD)) - elapsed)
+	var grace := float(map_value("grace_period", Config.GRACE_PERIOD))
+	var waves: Dictionary = map_value("waves", {})
+	if waves.has("first"):
+		grace = minf(grace, float(waves["first"]))
+	return maxf(0.0, grace - elapsed)
 
 
 ## Buildings the player may build on this map (map info "buildings", campaign unlocks).

@@ -139,14 +139,36 @@ static func generate(template: Dictionary, seed_in: int, map_size: Vector2, opts
 	return last.layout
 
 
-## World sizes by name (Session.SIZES; an autoload is not reachable from tools run with -s).
-const SIZES := {"S": Vector2(3392, 1920), "M": Vector2(4800, 2688), "L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
+## Map sizes: THE one table of size names, world px and labels (user decision 2026-12-01: a
+## ladder where every size has twice the area of the one before). Everything else (menus,
+## Session, saves, MapFacts, Config boss tables, tools) reads these.
+## Tiles (one tile = one zone cell, 64 px): XS 53 x 30, S 75 x 42, M 106 x 60, L 150 x 85, XL 212 x 120.
+const SIZE_ORDER: Array[String] = ["XS", "S", "M", "L", "XL"]
+const SIZES := {"XS": Vector2(3392, 1920), "S": Vector2(4800, 2688), "M": Vector2(6784, 3840), "L": Vector2(9600, 5440), "XL": Vector2(13568, 7680)}
+const SIZE_LABELS := {"XS": "Tiny", "S": "Small", "M": "Medium", "L": "Large", "XL": "Huge"}
+## The random map menu's default size.
+const DEFAULT_SIZE := "S"
+## Saves keep a map's world size in px. Sizes of the ladder before 2026-12-01 that are not on this
+## one still resolve to the name they had (same templates, same per-size tables), so a suspended
+## game regenerates the same layout. (The old S and M are today's XS and S: the same px.)
+const LEGACY_SIZES := {"L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
+## Per-size tables (here and in Config) keep their values on the sizes whose px did not change
+## (XS = old S, S = old M, L, XL); the new M takes the midpoint of S and L, rounded half up.
 
 
 ## Map sizes are told to the player in tiles: one tile = one zone cell (64 world px).
-## S 53 x 30, M 75 x 42, L 150 x 84, XL 225 x 126.
 static func tiles_text(size: Vector2) -> String:
 	return "%d × %d tiles" % [int(size.x / CELL), int(size.y / CELL)]
+
+
+## Place of a size name on the ladder (XS 0 .. XL 4; -1 for none). Each step doubles the area.
+static func size_step(name: String) -> int:
+	return SIZE_ORDER.find(name)
+
+
+## "Small" for "S" (the name itself if it is not a size).
+static func size_label(name: String) -> String:
+	return str(SIZE_LABELS.get(name, name))
 
 
 ## The world size of a campaign map built by this generator (its template's size), else ZERO.
@@ -158,15 +180,16 @@ static func campaign_size(map_id: String) -> Vector2:
 
 
 static func default_size(template: Dictionary) -> Vector2:
-	var names: Array = template.get("sizes", ["M"])
-	return SIZES.get(str(names[0]) if not names.is_empty() else "M", SIZES["M"])
+	var names: Array = template.get("sizes", [DEFAULT_SIZE])
+	return SIZES.get(str(names[0]) if not names.is_empty() else DEFAULT_SIZE, SIZES[DEFAULT_SIZE])
 
 
-## Size name of a world size ("" if it is not one of SIZES).
+## Size name of a world size: one of SIZES, or of LEGACY_SIZES (old saves); "" if neither.
 static func size_name(size: Vector2) -> String:
-	for k: String in SIZES:
-		if SIZES[k] == size:
-			return k
+	for table: Dictionary in [SIZES, LEGACY_SIZES]:
+		for k: String in table:
+			if table[k] == size:
+				return k
 	return ""
 
 
@@ -218,9 +241,9 @@ static func random_info(template: Dictionary) -> Dictionary:
 		"name": str(template.get("name", "Random Map")),
 		"description": str(template.get("description", "")),
 		"victory_text": "The land is safe again.",
-		"starting_gold": 600,
+		"starting_gold": Config.STARTING_GOLD,
 		"max_castle_level": 3,
-		"grace_period": 150.0,
+		"grace_period": 60.0,  # never past the first wave (Game.grace_remaining)
 		"buildings": Config.BUILD_ORDER.duplicate(),
 		"new": [],
 	}
@@ -397,12 +420,13 @@ func depth_at(p: Vector2) -> float:
 	return edge_d[cell_of(p)]
 
 
-## Monster levels (Normal) of a tier on this map size: short games (S, M) climb less, the
-## TIERS table (docs/MAPGEN-PLAN.md 4.1) is the L/XL curve. Difficulty adds its levels later
-## (Difficulty.apply on the dens).
+## Monster levels (Normal) of a tier on this map size: shorter games (XS, S, M) climb less, the
+## TIERS table (docs/MAPGEN-PLAN.md 4.1) is the L/XL curve (M: the midpoint of S and TIERS).
+## Difficulty adds its levels later (Difficulty.apply on the dens).
 const SHORT_LEVELS := {
-	"S": [[1, 1], [1, 2], [2, 3], [3, 5], [5, 7], [7, 9]],
-	"M": [[1, 1], [1, 2], [2, 4], [4, 7], [7, 10], [10, 13]],
+	"XS": [[1, 1], [1, 2], [2, 3], [3, 5], [5, 7], [7, 9]],
+	"S": [[1, 1], [1, 2], [2, 4], [4, 7], [7, 10], [10, 13]],
+	"M": [[1, 1], [1, 2], [3, 5], [6, 9], [10, 13], [14, 18]],
 }
 
 
@@ -793,7 +817,7 @@ func _shape(r: RandomNumberGenerator) -> void:
 	nz.frequency = 0.0016
 	var amp := clampf(minf(size.x, size.y) * 0.07, 90.0, 260.0)
 	# Big maps shape on a coarser grid (k x k cells), then every cell takes its block's zone.
-	var k := 2 if size.x > 7000.0 else 1
+	var k := 2 if size.x > SIZES["M"].x else 1  # L and up
 	var sw := int(ceilf(float(gw) / k))
 	var sh := int(ceilf(float(gh) / k))
 	var warped := PackedVector2Array()
@@ -1543,7 +1567,7 @@ func _add_den(zi: int, family: String, overrides: Dictionary, r: RandomNumberGen
 		if int(zones[other]["depth"]) < int(z["depth"]) and l.has("pos"):
 			entry = l["pos"]
 	var spot := Vector2.INF
-	var near_first := int(z["tier"]) <= 1 and size.x > 7000.0 and not ResourceLoader.exists(CAMPAIGN_DIR + layout.map_id + ".gd")
+	var near_first := int(z["tier"]) <= 1 and size.x > SIZES["M"].x and not ResourceLoader.exists(CAMPAIGN_DIR + layout.map_id + ".gd")
 	for need: float in DEN_DEPTH:
 		var best := -INF
 		for i in zone_cells[zi]:
@@ -1653,7 +1677,7 @@ static func den_threat(d: Dictionary) -> float:
 
 
 ## Threat of the front awake from the start (tier 0-1 zones), in wolves of level 1, by size.
-const FRONT_BUDGET := {"S": 5.0, "M": 5.0, "L": 6.0, "XL": 7.0}
+const FRONT_BUDGET := {"XS": 5.0, "S": 5.0, "M": 5.5, "L": 6.0, "XL": 7.0}
 
 
 ## Per-zone threat (zones[*].threat, for the batch and the docs). The front that raids from the
@@ -1721,11 +1745,11 @@ func _budget(r: RandomNumberGenerator) -> void:
 ##     tier_level_every: the same for medium/strong (at most the zone's high level);
 ##   waves: table length; repeat_from: after the last wave the game cycles waves
 ##     repeat_from..end (1-based), +1 level every repeat_level_every waves.
-## Wave timing (first, interval) is a fun rule, never a balance knob (2 min, like every map).
+## Wave timing (first 1:00, then every 1:30, like every map) is a fun rule, never a balance knob.
 const WAVE_RULES := {
-	"first": 120.0, "interval": 120.0, "waves": 19, "repeat_from": 14, "repeat_level_every": 2,
+	"first": 60.0, "interval": 90.0, "waves": 19, "repeat_from": 14, "repeat_level_every": 2,
 	"level_every": 4, "tier_level_every": 6,
-	"weak": {"S": [4, 1, 9], "M": [5, 1, 11], "L": [5, 1, 12], "XL": [6, 1, 13]},
+	"weak": {"XS": [4, 1, 9], "S": [5, 1, 11], "M": [5, 1, 12], "L": [5, 1, 12], "XL": [6, 1, 13]},
 	"medium": {"from": 4, "every": 3, "count": [2, 2, 4]},
 	"strong": {"from": 10, "every": 6, "count": [1, 2, 3]},
 	# A tier no lair taking part has: each of its monsters becomes this many weak ones a level
@@ -1745,7 +1769,7 @@ func _wave_table() -> void:
 	var rules: Dictionary = WAVE_RULES.duplicate(true)
 	rules.merge(tpl.get("waves", {}), true)
 	var weak_by: Variant = rules["weak"]
-	var weak: Array = (weak_by as Dictionary).get(size_name(size), (weak_by as Dictionary)["M"]) if weak_by is Dictionary else weak_by
+	var weak: Array = (weak_by as Dictionary).get(size_name(size), (weak_by as Dictionary)[DEFAULT_SIZE]) if weak_by is Dictionary else weak_by
 	var first := float(rules["first"])
 	var interval := float(rules["interval"])
 	var n_waves := int(rules["waves"])
@@ -1847,8 +1871,15 @@ func _wave_table() -> void:
 					continue
 				_wave_add(wave, str(l["key"]), str(tk[w % tk.size()]), mini(int(l["lo"]) + (w - 1) / int(rules["tier_level_every"]), int(l["hi"])))
 		list.append(wave)
+	# The campaign's curve rule decides how strong each wave is (Config.WAVE_CURVE, random_class);
+	# the rules above only decide who sends what. Difficulty scales the fitted table at load.
+	var joins := {}
+	for l in lairs:
+		joins[l["key"]] = int(l["from"])
+	var cls := str(rules.get("curve", Config.WAVE_CURVE["random_class"]))
+	WaveCurve.fit_table(list, cls, joins)
 	wave_table = {"first": first, "interval": interval, "repeat_level_every": int(rules["repeat_level_every"]),
-		"repeat_from": int(rules["repeat_from"]), "list": list, "generated": true}
+		"repeat_from": int(rules["repeat_from"]), "list": list, "generated": true, "curve": cls}
 	# Batch summary: units and power (in wolves of level 1) per wave, of the lairs awake by the
 	# timer (what comes if nobody wakes a zone early); "all" adds every early-woken zone's group.
 	var from_of := {}
@@ -2412,7 +2443,7 @@ func _area_free(c: Vector2, radius: float) -> bool:
 
 
 ## A random map's objectives (info "objectives", Scenario), from its lairs once the boss lairs
-## are placed (MapFacts.apply_boss_lairs): S/M destroy every lair; L/XL destroy most of them
+## are placed (MapFacts.apply_boss_lairs): XS/S destroy every lair; M and up destroy most of them
 ## (ceil(RANDOM_LAIR_SHARE x all)) and slay every boss.
 const RANDOM_LAIR_SHARE := 0.8
 
@@ -2423,7 +2454,7 @@ static func random_objectives(layout: MapLayout) -> Array:
 		var boss := str((Config.LAIRS.get(str(d.get("lair", "lair")), {}) as Dictionary).get("boss", ""))
 		if boss != "":
 			bosses.append(boss)
-	if size in ["S", "M"]:
+	if size_step(size) < size_step("M"):
 		return [{"id": "lairs", "kind": "destroy_lairs", "tag": "*", "text": "Destroy the lairs"}]
 	var out: Array = [{"id": "lairs", "kind": "destroy_lairs", "tag": "*",
 		"count": ceili(RANDOM_LAIR_SHARE * layout.dens.size()), "text": "Destroy most lairs"}]

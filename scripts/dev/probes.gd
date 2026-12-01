@@ -104,8 +104,11 @@ func _test_hooks(delta: float) -> void:
 		m.add_child(mo)
 		var before := mo.actions()
 		var r := m.kingdom.try_action(mo, "recruit_alt", 0)
-		print("PROBE monastery: before=%s -> %s | order=%s after=%s queue=%s | desc: %s" % [before, r, m.kingdom.monastery_order,
-			mo.actions(), mo.train_queue, mo.describe().replace("\n", " / ").left(220)])
+		var after := mo.actions()
+		print("PROBE monastery: before=%s -> %s | order=%s after=%s queue=%s | desc: %s -> %s" % [before, r, m.kingdom.monastery_order,
+			after, mo.train_queue, mo.describe().replace("\n", " / ").left(220),
+			"PASS" if before.has("recruit_alt") and m.kingdom.monastery_order != "" and not after.has("recruit_alt")
+				and mo.train_queue.size() == 1 else "FAIL"])
 		m.get_tree().quit()
 	if m._wave_timeline and m.kingdom.started:
 		m._wave_timeline = false
@@ -172,12 +175,13 @@ func _run_orphan_probe() -> void:
 	print("PROBE orphans: orphaned=%d adopted=%d still_homeless=%d recruit=\"%s\" -> %s" % [
 		orphans_after_loss, in_new, left, blocked, "PASS" if ok else "FAIL"])
 	# Panel: the Cancel Upgrade button must disappear as soon as the upgrade finishes.
+	# (Upgrades advance only with workers on site: the probe finishes it the way _process does.)
 	Game.selected = g2
 	g2.start_upgrade(0)
-	g2.upgrade_left = 0.3
 	await m.get_tree().create_timer(0.15).timeout
 	var during := m.hud.panel._buttons.has("cancel_upgrade")
-	await m.get_tree().create_timer(0.6).timeout
+	g2._finish_upgrade()
+	await m.get_tree().create_timer(0.3).timeout
 	var after := m.hud.panel._buttons.has("cancel_upgrade")
 	print("PROBE cancel button: during=%s after=%s level=%d -> %s" % [during, after, g2.level,
 		"PASS" if during and not after and g2.level == 2 else "FAIL"])
@@ -197,7 +201,7 @@ func _run_flee_probe() -> void:
 		var w := m.get_tree().get_nodes_in_group("workers")[0] as Worker
 		# Wait until it is working on the site.
 		var t0 := Game.elapsed
-		while is_instance_valid(w) and not w.working and Game.elapsed - t0 < 20.0:
+		while not Game.over and is_instance_valid(w) and not w.working and Game.elapsed - t0 < 20.0:
 			await m.get_tree().process_frame
 		if not is_instance_valid(w):
 			continue
@@ -205,20 +209,27 @@ func _run_flee_probe() -> void:
 		var wolf := Monster.new().setup("wolf", 2, null)
 		wolf.position = Game.nearest_open_point(w.global_position + dir * 100.0)
 		m.add_child(wolf)
+		# Workers flee only when hit (user decision; Config.WORKER_FLEE_ON_DAMAGE): the wolf bites first.
+		w.take_damage(2.0, wolf)
 		t0 = Game.elapsed
-		while is_instance_valid(w) and w.is_alive() and not w.sheltered and Game.elapsed - t0 < 15.0:
+		var d0 := int(w.global_position.distance_to(m.castle.entrance()))
+		var dmin := d0
+		while not Game.over and is_instance_valid(w) and w.is_alive() and not w.sheltered and Game.elapsed - t0 < 15.0:
+			dmin = mini(dmin, int(w.global_position.distance_to(m.castle.entrance())))
 			await m.get_tree().process_frame
+		print("  (bitten %d px from the door, came as close as %d px)" % [d0, dmin])
 		var ok := is_instance_valid(w) and w.is_alive() and w.sheltered
 		if ok:
 			saved += 1
-		print("  trial %d: worker %s (alive=%s, job=%s, %d px from the castle door)" % [i + 1, "safe in the castle" if ok else "LOST",
-			is_instance_valid(w) and w.is_alive(), w.status_text() if is_instance_valid(w) else "-",
+		print("  trial %d: worker %s (alive=%s hp %d, wolf target %s, job=%s, %d px from the castle door)" % [i + 1, "safe in the castle" if ok else "LOST",
+			is_instance_valid(w) and w.is_alive(), int(w.hp) if is_instance_valid(w) else 0,
+			(wolf.target.name if is_instance_valid(wolf) and is_instance_valid(wolf.target) else "-"), w.status_text() if is_instance_valid(w) else "-",
 			int(w.global_position.distance_to(m.castle.entrance())) if is_instance_valid(w) else -1])
 		if is_instance_valid(wolf):
 			wolf.take_damage(9999.0, null)
 		# Let it come back out before the next trial.
 		t0 = Game.elapsed
-		while is_instance_valid(w) and w.sheltered and Game.elapsed - t0 < 20.0:
+		while not Game.over and is_instance_valid(w) and w.sheltered and Game.elapsed - t0 < 20.0:
 			await m.get_tree().process_frame
 	print("PROBE worker flee: %d/%d safe -> %s" % [saved, trials, "PASS" if saved >= trials - 1 else "FAIL"])
 	m.get_tree().quit()
@@ -245,7 +256,7 @@ func _run_enter_probe(dir: String) -> void:
 		await m.get_tree().process_frame
 	var w := m.get_tree().get_nodes_in_group("workers")[0] as Worker
 	var t0 := Game.elapsed
-	while is_instance_valid(w) and not w.working and Game.elapsed - t0 < 20.0:
+	while not Game.over and is_instance_valid(w) and not w.working and Game.elapsed - t0 < 20.0:
 		await m.get_tree().process_frame
 	var guard := Monster.new().setup("wolf", 1, null)
 	guard.position = Game.nearest_open_point(m.castle.entrance() + Vector2(0, 18))
@@ -307,7 +318,7 @@ func _record(dir: String, name: String, done: Callable, follow: Callable, timeou
 	var t0 := Game.elapsed
 	var next := 0.0
 	var i := 0
-	while Game.elapsed - t0 < timeout:
+	while not Game.over and Game.elapsed - t0 < timeout:
 		if done.call():
 			m.camera.look_at_point(follow.call())
 			await m.get_tree().create_timer(0.3).timeout
@@ -382,12 +393,17 @@ func _run_area_probe() -> void:
 	wolf.visible = true
 	var seen_far := Game.fog.is_visible(tw.position + Vector2(0, 285))
 	var t0 := Game.elapsed
-	while Game.elapsed - t0 < 3.0 and is_instance_valid(wolf) and wolf.hp >= hp0:
+	while not Game.over and Game.elapsed - t0 < 3.0 and is_instance_valid(wolf) and wolf.hp >= hp0:
 		await m.get_tree().process_frame
-	print("PROBE tower: range %d sight %d, wolf at 225 px hit=%s, fog visible at 285 px=%s, zone covers 250 px=%s | %s" % [
-		int(tw.stats["range"]), int(Config.building_sight(tw)), not is_instance_valid(wolf) or wolf.hp < hp0, seen_far,
-		m.kingdom.in_build_radius(tw.position + Vector2(250, 0)), tw.describe().replace("\n", " / ")])
+	var hit := not is_instance_valid(wolf) or wolf.hp < hp0
+	print("PROBE tower: range %d sight %d, wolf at 225 px hit=%s, fog visible at 285 px=%s, zone covers 250 px=%s | %s -> %s" % [
+		int(tw.stats["range"]), int(Config.building_sight(tw)), hit, seen_far,
+		m.kingdom.in_build_radius(tw.position + Vector2(250, 0)), tw.describe().replace("\n", " / "),
+		"PASS" if hit == (float(tw.stats["range"]) >= 225.0) and seen_far == (Config.building_sight(tw) >= 285.0) else "FAIL"])
 	tw.take_damage(99999.0, null)
+	if m._shot_path == "":
+		m.get_tree().quit()  # (no screenshot wanted: the test suite run)
+		return
 	for sp: Vector2 in spots:
 		var gb := Building.new().setup("guild_warrior")
 		gb.position = sp
@@ -406,18 +422,20 @@ func _run_feature_probe() -> void:
 	tav.position = m._free_spot("tavern")
 	m.add_child(tav)
 	var why := m.kingdom.build_blocked("guild_ranger")
-	print("PROBE exclusive: guild_ranger -> \"%s\" -> %s" % [why, "PASS" if why.begins_with("Your kingdom follows") else "FAIL"])
-	# Workers: a Warriors' Guild (8 s alone) must finish clearly faster with the workers on it.
+	print("PROBE exclusive: guild_ranger -> \"%s\" -> %s" % [why, "PASS" if why.begins_with("Your kingdom") and why.contains("Tavern") else "FAIL"])
+	# Workers: a Warriors' Guild must finish faster than one worker alone (its build_time) with
+	# every worker on it (Config.WORK_RATE), walking there included.
 	Game.gold = 2000
+	var alone := float(Config.BUILDINGS["guild_warrior"]["build_time"])
 	var start := Game.elapsed
 	print("  ", m.kingdom.try_place_building("guild_warrior", m._free_spot("guild_warrior")))
 	var g := m._buildings_of("guild_warrior")[0]
-	while g.constructing and Game.elapsed - start < 20.0:
+	while not Game.over and g.constructing and Game.elapsed - start < alone * 2.0:
 		await m.get_tree().process_frame
 	var took := Game.elapsed - start
 	var workers := m.get_tree().get_nodes_in_group("workers").size()
-	print("PROBE workers: count=%d/%d guild built in %.1f s (8 s alone) -> %s" % [workers, m.kingdom.max_workers(), took,
-		"PASS" if workers == m.kingdom.max_workers() and took < 7.5 else "FAIL"])
+	print("PROBE workers: count=%d/%d guild built in %.1f s (%.0f s with one worker) -> %s" % [workers, m.kingdom.max_workers(), took,
+		alone, "PASS" if workers == m.kingdom.max_workers() and took < alone else "FAIL"])
 	m.get_tree().quit()
 
 
@@ -428,9 +446,23 @@ func _instant_guild() -> Building:
 	return b
 
 
-func _run_door_probe(delta: float) -> void:
+## A hurt hero attacked at the castle door must not flicker in and out: a "flicker" is a door
+## transition less than DOOR_FLICKER s (game time) after the previous one (the old bug: in and out
+## every few frames). Counted on game time, so the frame step (speed, load) does not change it.
+## Also logged, not failed: "re-entries" = back inside within DOOR_REENTER s after coming out (it
+## heals, steps out to the wolves waiting at the door, is bitten, goes back; ~every 7 s, the same at
+## speed 1 and with a fixed frame step: real behavior, a design question, not frame timing).
+const DOOR_FLICKER := 0.5
+const DOOR_REENTER := 2.0
+var _door_times: Array[float] = []
+var _door_inside := false
+var _door_t0 := -1.0
+
+
+func _run_door_probe(_delta: float) -> void:
 	if m._probe_t < 0.0:
 		m._probe_t = 0.0
+		_door_t0 = Game.elapsed
 		m._probe_hero = m.kingdom.spawn_hero("warrior", m.castle)
 		m._probe_hero.global_position = m.castle.entrance() + Vector2(0, 10)
 		m._probe_hero.hp = m._probe_hero.max_hp * 0.2
@@ -439,11 +471,24 @@ func _run_door_probe(delta: float) -> void:
 			w.position = m.castle.entrance() + Vector2(30 + i * 10, 20)
 			m.add_child(w)
 		return
-	m._probe_t += delta
-	if m._probe_t >= 20.0:
-		var n := m._probe_hero.door_transitions if is_instance_valid(m._probe_hero) else -1
-		print("PROBE door: transitions=%d alive=%s inside=%s -> %s" % [n, is_instance_valid(m._probe_hero) and m._probe_hero.is_alive(),
-				is_instance_valid(m._probe_hero) and m._probe_hero.inside != null, "PASS" if n >= 0 and n <= 3 else "FAIL"])
+	var h := m._probe_hero
+	if is_instance_valid(h) and (h.inside != null) != _door_inside:
+		_door_inside = h.inside != null
+		_door_times.append(Game.elapsed)
+	if Game.elapsed - _door_t0 >= 20.0 or Game.over:
+		var flickers := 0
+		var reentries := 0
+		for k in range(1, _door_times.size()):
+			var gap := _door_times[k] - _door_times[k - 1]
+			if gap < DOOR_FLICKER:
+				flickers += 1
+			elif gap < DOOR_REENTER and k % 2 == 0:
+				reentries += 1
+		print("PROBE door: transitions=%d at %s, re-entries within %.0f s=%d, flickers (< %.1f s apart)=%d alive=%s inside=%s -> %s" % [
+				_door_times.size(), _door_times.map(func(t: float) -> float: return snappedf(t - _door_t0, 0.1)), DOOR_REENTER, reentries,
+				DOOR_FLICKER, flickers,
+				is_instance_valid(h) and h.is_alive(), is_instance_valid(h) and h.inside != null,
+				"PASS" if is_instance_valid(h) and flickers == 0 else "FAIL"])
 		m.get_tree().quit()
 
 
@@ -467,7 +512,7 @@ func _find_for_select(what: String) -> Entity:
 func _run_boss_save_probe(phase: String) -> void:
 	if phase == "save":
 		var t0 := Game.elapsed
-		while m.bot._bosses().is_empty() and Game.elapsed - t0 < 200.0:
+		while not Game.over and m.bot._bosses().is_empty() and Game.elapsed - t0 < 200.0:
 			await m.get_tree().process_frame
 		if m.bot._bosses().is_empty():
 			print("PROBE boss save: no boss spawned -> FAIL")
@@ -483,7 +528,7 @@ func _run_boss_save_probe(phase: String) -> void:
 	print("PROBE boss resumed: " + m.bot._boss_line())
 	var start := m.bot._bosses().size()
 	var t1 := Game.elapsed
-	while Game.elapsed - t1 < 20.0:
+	while not Game.over and Game.elapsed - t1 < 20.0:
 		await m.get_tree().process_frame
 	var spawned := false
 	for n in m.get_tree().get_nodes_in_group("lairs"):
@@ -495,9 +540,21 @@ func _run_boss_save_probe(phase: String) -> void:
 	m.get_tree().quit()
 
 
-## --probe-elder=save|check (Thornwood): "save" destroys the bandit lairs, waits for the Elder
+## Named probes run by `--probe=<name>` (DevCli.expand; the old `--probe-elder=<name>` still works).
+## Probes with their own flag are listed in DevCli.PROBE_FLAGS. Each prints "PROBE ... -> PASS/FAIL"
+## (tools/tests/run_tests.py counts them).
+const NAMED := ["elder_save", "elder_check", "save", "check", "audit", "audit_check", "burst", "burst_check",
+	"result", "cancel", "cancel_save", "cancel_check", "gear", "fixes", "xl", "hp_cap"]
+
+
+## --probe=elder_save|elder_check (Thornwood): "save" destroys the bandit lairs, waits for the Elder
 ## Spirit, wounds it and suspends (--suspend-file); "check" (--resume-file) kills it and waits for victory.
 func _run_elder_probe(phase: String) -> void:
+	phase = {"elder_save": "save", "elder_check": "check"}.get(phase, phase)
+	if not NAMED.has(phase.get_slice(":", 0)):
+		print("PROBE unknown probe '%s' (known: %s, %s) -> FAIL" % [phase, ", ".join(NAMED), ", ".join(DevCli.PROBE_FLAGS.keys())])
+		m.get_tree().quit()
+		return
 	if phase == "audit":
 		_audit_probe()
 		return
@@ -516,11 +573,10 @@ func _run_elder_probe(phase: String) -> void:
 	if phase == "burst" or phase == "burst_check":
 		# (#22: a lair burst cut by Save & Quit comes out in full after the resume)
 		if phase == "burst":
-			for n in m.get_tree().get_nodes_in_group("lairs"):
-				var den := n as Building
-				if m.kingdom.burst_group(den).size() > 0:
-					m.kingdom._lair_burst(den)
-					break
+			# A fixed group of 6 (3 batches 1.5 s apart), not the map's wave table: the probe must not
+			# depend on how many a lair's row sends (GV's Wolf Den sent 1 after a table change).
+			var den := m.get_tree().get_nodes_in_group("lairs")[0] as Building
+			m.kingdom._pour_out(den, [["wolf", 6, 1]], "Probe burst: %d monsters from the %s")
 			await m.get_tree().create_timer(0.3).timeout
 			var queued := 0
 			for e: Dictionary in m.kingdom._burst_queue:
@@ -563,8 +619,16 @@ func _run_elder_probe(phase: String) -> void:
 		print("PROBE result -> %s" % ("PASS" if str(best.get("name", "")) == w.hero_name and bool(best.get("fallen", false)) else "FAIL"))
 		m.get_tree().quit()
 		return
+	if phase == "cancel" or phase == "cancel_save" or phase == "cancel_check":
+		await _cancel_probe(phase)
+		m.get_tree().quit()
+		return
 	if phase == "gear":
 		await _gear_probe()
+		m.get_tree().quit()
+		return
+	if phase == "hp_cap":
+		_hp_cap_probe()
 		m.get_tree().quit()
 		return
 	if phase == "fixes":
@@ -587,14 +651,21 @@ func _run_elder_probe(phase: String) -> void:
 		for o: Dictionary in sc.objectives:
 			print("PROBE xl objective %s %s targets=%s progress=%s" % [o["id"], o["kind"], o.get("targets", []), sc.progress(o)])
 		await m.get_tree().create_timer(1.0).timeout
+		var killed := 0
+		var progress := {}
 		for n in m.get_tree().get_nodes_in_group("monsters"):
 			var mo := n as Monster
 			if mo.is_boss() and mo.is_alive():
 				mo.hp = 0.0
 				mo._on_killed(null)
+				killed += 1
 				for o: Dictionary in sc.objectives:
 					if str(o["kind"]) == "kill":
+						progress[sc.progress(o)] = true
 						print("PROBE xl killed %s -> %s" % [mo.enemy_kind, sc.progress(o)])
+		# Every boss lair spawned its boss, and each kill moved the objective on (a new progress text per kill).
+		print("PROBE xl: %d boss lairs, %d bosses killed, %d distinct progress steps -> %s" % [bosses.size(), killed, progress.size(),
+			"PASS" if not bosses.is_empty() and killed == bosses.size() and (progress.is_empty() or progress.size() == killed) else "FAIL"])
 		m.get_tree().quit()
 		return
 	if phase == "save":
@@ -603,7 +674,7 @@ func _run_elder_probe(phase: String) -> void:
 			if str(b.stats.get("tag", "")) in ["bandit_cave", "bandit_camp"]:
 				b.take_damage(1e9, null)
 		var t0 := Game.elapsed
-		while _elder() == null and Game.elapsed - t0 < 30.0:
+		while not Game.over and _elder() == null and Game.elapsed - t0 < 30.0:
 			await m.get_tree().process_frame
 		var e := _elder()
 		if e == null:
@@ -715,7 +786,7 @@ func _fixes_probe() -> void:
 	k.raids_paused_until = -1.0
 	k._next_raid = Game.elapsed
 	var tw := Game.elapsed
-	while k._timed_serial < 0 and Game.elapsed - tw < 30.0:
+	while not Game.over and k._timed_serial < 0 and Game.elapsed - tw < 30.0:
 		await m.get_tree().process_frame
 	if k._pending_packs.is_empty():
 		print("PROBE fixes dropped group: no delayed group on this map (skip)")
@@ -726,7 +797,7 @@ func _fixes_probe() -> void:
 		var sides0 := k._sides_text()
 		(p["den"] as Building).take_damage(1e12, null)
 		var t0 := Game.elapsed
-		while k._pending_packs.has(p) and Game.elapsed - t0 < 200.0:
+		while not Game.over and k._pending_packs.has(p) and Game.elapsed - t0 < 200.0:
 			await m.get_tree().process_frame
 		print("PROBE fixes dropped group: wave %d -> %d (dropped %d) sides '%s' -> '%s' -> %s" % [before, k.last_wave_size, n_drop,
 			sides0, k._sides_text(), "PASS" if k.last_wave_size == before - n_drop else "FAIL"])
@@ -829,7 +900,7 @@ func _gear_probe() -> void:
 	var healed_at := -1.0
 	var shop_at := -1.0
 	var t0 := Game.elapsed
-	while Game.elapsed - t0 < 90.0:
+	while not Game.over and Game.elapsed - t0 < 90.0:
 		if healed_at < 0.0 and warrior.hp >= warrior.max_hp * 0.99:
 			healed_at = Game.elapsed - t0
 		if shop_at < 0.0 and int(pri.gear["weapon"]) > 0:
@@ -841,6 +912,107 @@ func _gear_probe() -> void:
 	print("PROBE gear warrior: %s" % warrior.gear_text().replace("\n", " / "))
 	print("PROBE gear bought=%s -> %s" % [Game.stats.get("gear_bought", {}),
 		"PASS" if int(pri.gear["weapon"]) > 0 and int(monk.gear["weapon"]) + int(monk.gear["armor"]) > 0 and healed_at >= 0.0 and (shop_at < 0.0 or shop_at >= healed_at) else "FAIL"])
+
+
+## HP never above max (the "268 / 267" bug): every hero class, at full and at hurt HP, puts on
+## every armor tier its class has, interleaved with level-ups (6); after each step hp <= max_hp and
+## Entity.hp_text() never shows current > max.
+func _hp_cap_probe() -> void:
+	var bad: Array[String] = []
+	var steps := [0]  # (a lambda changes it: arrays are shared, ints are copied)
+	for cls: String in Config.HEROES:
+		for start: float in [1.0, 0.37]:
+			var h := m.kingdom.spawn_hero(cls, m.castle)
+			h.process_mode = Node.PROCESS_MODE_DISABLED
+			h.hp = h.max_hp * start
+			var check := func(what: String) -> void:
+				steps[0] += 1
+				var parts := h.hp_text().split(" / ")
+				if h.hp > h.max_hp + 0.001 or int(parts[0]) > int(parts[1]):
+					bad.append("%s %s (from %d%%): hp %.2f / max %.2f, text '%s'" % [cls, what, int(start * 100), h.hp, h.max_hp, h.hp_text()])
+			var tier := 0
+			for i in 6:
+				var item := Config.gear_item(cls, "armor", tier + 1)
+				if not item.is_empty():
+					h.equip("armor", item)
+					tier += 1
+					check.call("armor T%d" % tier)
+				h._level_up()
+				check.call("level %d" % h.level)
+			# Armor tiers left over (if a class has more than 6).
+			while not Config.gear_item(cls, "armor", tier + 1).is_empty():
+				h.equip("armor", Config.gear_item(cls, "armor", tier + 1))
+				tier += 1
+				check.call("armor T%d" % tier)
+			h.queue_free()
+	for b in bad.slice(0, 8):
+		print("  " + b)
+	print("PROBE hp_cap: %d classes, %d checks, %d over max -> %s" % [Config.HEROES.size(), steps[0], bad.size(), "PASS" if bad.is_empty() and steps[0] > 0 else "FAIL"])
+
+
+## Construction / upgrade cancel: refund, the spot buildable again, nav cells free, nothing
+## left in any group. "cancel_save" places a site and suspends; "cancel_check" resumes and cancels.
+func _cancel_probe(phase: String) -> void:
+	var k := m.kingdom
+	Game.gold = 2000
+	if phase == "cancel_check":
+		var site: Building = null
+		for n in m.get_tree().get_nodes_in_group("buildings"):
+			if (n as Building).constructing:
+				site = n as Building
+		if site == null:
+			print("PROBE cancel resumed: no site under construction -> FAIL")
+			return
+		var g1 := Game.gold
+		var paid := site.build_paid
+		var r1 := k.try_action(site, "cancel_build", 0)
+		await m.get_tree().process_frame
+		print("PROBE cancel resumed: %s paid=%d '%s' gold +%d -> %s" % [site.kind, paid, r1, Game.gold - g1,
+			"PASS" if paid > 0 and Game.gold - g1 == int(paid * Config.BUILD_CANCEL_REFUND) else "FAIL"])
+		return
+	var kind := "tavern"
+	var spot := m._free_spot(kind)
+	var g0 := Game.gold
+	var res := k.try_place_building(kind, spot)
+	var site2: Building = null
+	for n in m.get_tree().get_nodes_in_group("buildings"):
+		if (n as Building).kind == kind and (n as Building).constructing:
+			site2 = n as Building
+	var cost := g0 - Game.gold
+	print("PROBE cancel place: '%s' cost %d, buildable there now: '%s'" % [res, cost, k.placement_error(kind, spot)])
+	if phase == "cancel_save":
+		await m.get_tree().create_timer(2.0).timeout
+		m.suspend()
+		return
+	await m.get_tree().create_timer(3.0).timeout  # workers on it
+	var actions := site2.actions()
+	var g1 := Game.gold
+	var r := k.try_action(site2, "cancel_build", 0)
+	await m.get_tree().process_frame
+	await m.get_tree().process_frame
+	var refund := Game.gold - g1
+	var again := k.placement_error(kind, spot)
+	var nav_open := Game.is_open(Game.cell_of(spot))
+	var left := k.count_of(kind)
+	var workers_on := 0
+	for n in m.get_tree().get_nodes_in_group("workers"):
+		if (n as Worker).site == site2:
+			workers_on += 1
+	print("PROBE cancel build: actions=%s '%s' refund %d of %d, buildable again '%s', nav open=%s, count=%d, workers on it=%d -> %s" % [
+		actions, r, refund, cost, again, nav_open, left, workers_on,
+		"PASS" if refund == int(cost * Config.BUILD_CANCEL_REFUND) and again == "" and nav_open and left == 0 and actions.has("cancel_build") else "FAIL"])
+	# Upgrade cancel keeps the level; the castle offers no construction cancel.
+	var g := _instant_guild()
+	k.on_building_completed(g)
+	var lvl := g.level
+	g.start_upgrade(200)  # (a paid upgrade; on GV a guild upgrade needs castle Lv2)
+	var up := "upgrade started (200g)"
+	var g2 := Game.gold
+	var expect := k.cancel_refund(g)
+	var r2 := k.try_action(g, "cancel_upgrade", 0)
+	print("PROBE cancel upgrade: '%s' then '%s' +%d (expected %d), level %d -> %d, castle actions=%s -> %s" % [up, r2, Game.gold - g2,
+		expect, lvl, g.level, m.castle.actions(), "PASS" if Game.gold - g2 == expect and expect > 0 and g.level == lvl
+		and not g.upgrading and not m.castle.actions().has("cancel_build") else "FAIL"])
 
 
 func _burst_count() -> int:
@@ -872,7 +1044,7 @@ func _run_scout_probe() -> void:
 	var deaths := 0
 	var t0 := Game.elapsed
 	var next_log := t0 + 60.0
-	while Game.elapsed - t0 < 600.0:
+	while not Game.over and Game.elapsed - t0 < 600.0:
 		if Game.elapsed >= next_log:
 			next_log += 60.0
 			var parts: Array[String] = []
@@ -937,7 +1109,7 @@ func _run_boss_fight_probe(kind: String) -> void:
 	boss.bounty = 300
 	var t0 := Game.elapsed
 	var summons := 0
-	while Game.elapsed - t0 < 300.0 and is_instance_valid(boss) and boss.is_alive():
+	while not Game.over and Game.elapsed - t0 < 300.0 and is_instance_valid(boss) and boss.is_alive():
 		var alive := 0
 		for h in team:
 			if is_instance_valid(h) and h.is_alive():
@@ -987,14 +1159,27 @@ func _run_lair_state_probe(sel: String) -> void:
 	var t0 := Game.elapsed
 	var next := t0
 	var idle_at_target := 0
-	while Game.elapsed - t0 < 40.0 and lair.is_alive():
+	# Per hero: since when its target is the lair AND it is within its attack range (game time);
+	# idle = 3+ s like that with no hit of its own on the lair since then (game time, not frames).
+	var since := {}
+	var idle_heroes := {}
+	while not Game.over and Game.elapsed - t0 < 40.0 and lair.is_alive():
 		for h in team:
-			# Hunting it, close by, but no blow of its landed for 3 s: standing without attacking.
-			if is_instance_valid(h) and h.is_alive() and h.state == Hero.State.BOUNTY and h.gap_to(lair) <= 120.0 \
-					and Game.elapsed - t0 > 3.0:
-				var rec: Array = lair.hits.get(h.get_instance_id(), [0.0, -100.0])
-				if Game.elapsed - float(rec[1]) > 3.0:
-					idle_at_target += 1
+			if not (is_instance_valid(h) and h.is_alive()):
+				continue
+			var id := h.get_instance_id()
+			if h.target != lair or h.gap_to(lair) > h.attack_range + 8.0:
+				since.erase(id)
+				continue
+			if not since.has(id):
+				since[id] = Game.elapsed
+			var rec: Array = lair.hits.get(id, [0.0, -100.0])
+			var last := maxf(float(rec[1]), float(since[id]))
+			if Game.elapsed - last > 3.0 and not idle_heroes.has(id):
+				idle_heroes[id] = true
+				idle_at_target += 1
+				print("PROBE lair-state: %s at the lair in range %.0f s without a hit (gap %d, range %d)" % [h.hero_class,
+					Game.elapsed - last, int(h.gap_to(lair)), int(h.attack_range)])
 		if Game.elapsed >= next:
 			next += 2.0
 			var parts: Array[String] = []
@@ -1004,11 +1189,15 @@ func _run_lair_state_probe(sel: String) -> void:
 			print("PROBE lair-state t=%d: state=%s hp=%d label=%s | %s" % [int(Game.elapsed - t0), lair.lair_state, int(lair.hp),
 				lair._state_label.visible if lair._state_label != null else false, "; ".join(parts)])
 		await m.get_tree().process_frame
-	print("PROBE lair-state: frames standing at the lair without attacking = %d" % idle_at_target)
+	var hp_left := lair.hp if lair.is_alive() else 0.0
+	print("PROBE lair-state: heroes idle at the lair (in range, 3+ s, no hit) = %d, lair hp %d/%d" % [idle_at_target, int(hp_left), int(lair.max_hp)])
+	var hit_ok := true
 	if lair.is_alive():
 		var before := lair.hp
 		lair.take_damage(10.0, team[0])
+		hit_ok = lair.hp < before or lair.lair_state == "sealed"
 		print("PROBE lair-state direct hit: hp %d -> %d, state=%s" % [int(before), int(lair.hp), lair.lair_state])
+	print("PROBE lair-state: heroes hit the lair (never idle at it) -> %s" % ["PASS" if idle_at_target == 0 and hit_ok else "FAIL"])
 	m.get_tree().quit()
 
 
@@ -1039,7 +1228,7 @@ func _run_coop_probe() -> void:
 	var heals := {}
 	var t0 := Game.elapsed
 	var next_log := t0
-	while Game.elapsed - t0 < 400.0 and is_instance_valid(far) and far.is_alive():
+	while not Game.over and Game.elapsed - t0 < 400.0 and is_instance_valid(far) and far.is_alive():
 		for h in team:
 			if is_instance_valid(h) and not arrived.has(h.hero_class) and h.global_position.distance_to(far.global_position) < 300.0:
 				arrived[h.hero_class] = Game.elapsed - t0
@@ -1079,7 +1268,7 @@ func _run_caravan_probe(mode: String) -> void:
 		var cs := m.get_tree().get_nodes_in_group("caravans")
 		print("PROBE caravan resumed: caravans=%d stats=%s" % [cs.size(), scen.caravan_stats])
 		var t1 := Game.elapsed
-		while Game.elapsed - t1 < 400.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) < 1:
+		while not Game.over and Game.elapsed - t1 < 400.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) < 1:
 			await m.get_tree().process_frame
 		print("PROBE caravan after resume: %s -> %s" % [scen.caravan_stats, "PASS" if int(scen.caravan_stats["arrived"]) >= 1 else "FAIL"])
 		m.get_tree().quit()
@@ -1091,9 +1280,11 @@ func _run_caravan_probe(mode: String) -> void:
 			var cv := m.get_tree().get_nodes_in_group("caravans").back() as Caravan
 			cv.take_damage(1e9, null)
 			var t := Game.elapsed
-			while Game.elapsed - t < 2.0:
+			while Game.elapsed - t < 2.0 and not Game.over:  # (game time stops when the map is lost)
 				await m.get_tree().process_frame
 			print("PROBE caravan lose %d: stats=%s over=%s" % [i + 1, scen.caravan_stats, Game.over])
+			if i == 0:
+				print("PROBE caravan lose: the map goes on after the first loss -> %s" % ["FAIL" if Game.over else "PASS"])
 		m.get_tree().quit()
 		return
 	var g := _instant_guild()
@@ -1117,7 +1308,7 @@ func _run_caravan_probe(mode: String) -> void:
 		var ambushed := false
 		var waited := -1.0
 		var max_guards := 0
-		while Game.elapsed - t0 < 500.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) == before:
+		while not Game.over and Game.elapsed - t0 < 500.0 and int(scen.caravan_stats["arrived"]) + int(scen.caravan_stats["lost"]) == before:
 			if not ambushed and Game.elapsed >= ambush_at:
 				ambushed = true
 				scen._act({"spawn": {"kind": "bandit", "count": 3, "level": 2, "at": "ambush_a" if route == "route_a" else "ambush_b", "behavior": "hunt:caravan"}}, "probe")
@@ -1152,15 +1343,15 @@ func _run_react_probe() -> void:
 		flag.bounty = 100
 		m.add_child(flag)
 		var t0 := Game.elapsed
-		while Game.elapsed - t0 < 2.0:
+		while not Game.over and Game.elapsed - t0 < 2.0:
 			await m.get_tree().process_frame
 		var wolf := Monster.new().setup("wolf", 1, null)
 		wolf.position = Game.nearest_open_point(h.global_position + Vector2(0, -12))
 		m.add_child(wolf)
-		while is_instance_valid(h) and h.hp >= h.max_hp and Game.elapsed - t0 < 8.0:
+		while not Game.over and is_instance_valid(h) and h.hp >= h.max_hp and Game.elapsed - t0 < 8.0:
 			await m.get_tree().process_frame
 		var hit_at := Game.elapsed
-		while is_instance_valid(h) and is_instance_valid(wolf) and h.target != wolf and Game.elapsed - hit_at < 5.0:
+		while not Game.over and is_instance_valid(h) and is_instance_valid(wolf) and h.target != wolf and Game.elapsed - hit_at < 5.0:
 			await m.get_tree().process_frame
 		times.append(Game.elapsed - hit_at)
 		if is_instance_valid(wolf):

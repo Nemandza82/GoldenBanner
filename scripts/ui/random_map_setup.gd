@@ -3,7 +3,6 @@ extends Control
 ## Everything is unlocked on a random map; the settings are kept for the next visit.
 
 const BG := "res://assets/ui/menu/menu_bg.png"
-const SIZE_LABELS := {"S": "Small", "M": "Medium", "L": "Large", "XL": "Huge"}
 
 var _settings: Dictionary = {}
 var _size_buttons: Dictionary = {}
@@ -54,8 +53,8 @@ Goal: find and destroy every monster lair before they overrun your castle.", 16,
 	sizes.add_theme_constant_override("separation", 8)
 	sizes.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(sizes)
-	for id: String in Session.SIZE_ORDER:
-		var b := _toggle("%s  ·  %s" % [id, SIZE_LABELS[id]], Vector2(150, 44))
+	for id: String in ZoneGen.SIZE_ORDER:
+		var b := _toggle("%s  ·  %s" % [id, ZoneGen.size_label(id)], Vector2(130, 44))
 		b.pressed.connect(_choose_size.bind(id))
 		sizes.add_child(b)
 		_size_buttons[id] = b
@@ -156,7 +155,7 @@ func _toggle(text: String, min_size: Vector2) -> Button:
 
 
 func _choose_size(id: String) -> void:
-	if Session.SIZES.has(id):
+	if ZoneGen.SIZES.has(id):
 		_settings["size"] = id
 	_refresh()
 
@@ -180,11 +179,13 @@ func _on_seed_text(text: String) -> void:
 
 
 func _refresh() -> void:
-	var size_id := str(_settings.get("size", "M"))
+	var size_id := str(_settings.get("size", ZoneGen.DEFAULT_SIZE))
+	if not ZoneGen.SIZES.has(size_id):
+		size_id = ZoneGen.DEFAULT_SIZE
 	for id: String in _size_buttons:
 		(_size_buttons[id] as Button).set_pressed_no_signal(id == size_id)
-	var dims: Vector2 = Session.SIZES[size_id]
-	_size_info.text = "%s map  ·  %s" % [SIZE_LABELS[size_id], ZoneGen.tiles_text(dims)]
+	var dims: Vector2 = ZoneGen.SIZES[size_id]
+	_size_info.text = "%s map  ·  %s" % [ZoneGen.size_label(size_id), ZoneGen.tiles_text(dims)]
 	_refresh_land(size_id)
 	var level := int(_settings.get("difficulty", Difficulty.NORMAL))
 	for i in _diff_buttons.size():

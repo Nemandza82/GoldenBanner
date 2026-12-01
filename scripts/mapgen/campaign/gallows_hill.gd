@@ -14,7 +14,7 @@ static func _den(zone: String, lair: String, extra: Dictionary) -> Dictionary:
 static func template() -> Dictionary:
 	return {
 		"name": "Gallows Hill",
-		"sizes": ["M"],
+		"sizes": ["L"],
 		"auto_sites": false,
 		"budget": false,
 		"camps": false,

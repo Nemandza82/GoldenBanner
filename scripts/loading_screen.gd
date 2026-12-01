@@ -11,7 +11,7 @@ const TIPS: Array[String] = [
 	"A boss guards its lair: the lair can't be destroyed while the boss lives.",
 	"Wounded heroes rest in the castle for free, or in the tavern if they can pay.",
 	"Workers build and repair faster than buildings do on their own: keep them safe.",
-	"Guard towers shoot farther than they look, but each new tower costs more.",
+	"Guard towers shoot farther than they look.",
 	"Mages burn whole packs and ignore physical resistance: the answer to wraiths.",
 	"Priestesses heal the hero they follow; holy damage burns the undead.",
 	"Heroes spend their gold in your town: the tax goes back to your treasury.",

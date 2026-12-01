@@ -1,0 +1,9 @@
+Image 1 shows small UI icons from our game (a gold banner with a coin purse = the bounty flag, a gold coin stack, crossed swords over a round shield). Image 2 is the icon row from our game's concept sheet. Copy their style exactly: dark-medieval pixel art, chunky readable shapes, a dark brown-black outline 1 art pixel thick, muted warm metals (dull gold, iron grey, old leather, dark red), soft light from the front-right.
+
+Draw a sprite sheet of 16 SMALL GAME UI ICONS in a 4 x 4 grid, each icon centered in its own equal square cell with generous empty space between cells. Every icon is designed to be shrunk to 16x16 pixels: ONE bold simple silhouette per icon, high contrast, very few details, no thin lines, no text, no numbers, no letters, no frames or backgrounds behind the icons.
+Row 1: 1 a red heart (health); 2 a single short sword pointing up-right (damage); 3 a sword with three short speed streaks behind it (attack speed); 4 a kite shield, iron with a dark red field (armor).
+Row 2: 5 a white-grey feather (dodge); 6 a leather boot with a small wing at the heel (movement speed); 7 a bow with a nocked arrow (range); 8 a glowing golden sunburst with a small white core (healing power).
+Row 3: 9 a small stack of three gold coins (gold); 10 a gold five-pointed star (experience); 11 two stacked gold chevrons pointing up (level); 12 a bone-white skull (kills).
+Row 4: 13 a small dark red pennant flag on a short pole with a gold tip (bounty); 14 a small campfire with orange flames on crossed logs (rest, health regeneration); 15 a tied brown leather coin purse with a gold coin peeking out (greed); 16 an iron knight's helm with a red plume (bravery).
+All 16 icons the same visual size and line weight, consistent palette and lighting.
+Background: perfectly flat solid pure green #00FF00 everywhere, no gradient, no shadows, no grid lines. Crisp pixel art (art pixels about 8x8 screen pixels), no blur, no glow halo onto the background.

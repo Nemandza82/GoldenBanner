@@ -1,0 +1,43 @@
+{
+ "_comment": "Recenzije za artifact Golden Banner predlozi. Deo A se čita direktno iz docs/REVIEW-FRESH.md (odeljci 1-10); ovde su deo B (mišljenje agenta za mehaniku), zajednički signal i mali otvoreni detalji.",
+ "date": "2026-12-01",
+ "fresh_doc": "docs/REVIEW-FRESH.md",
+ "shared_signal": "Najjači zajednički signal: obe recenzije, nezavisno jedna od druge, upiru u izbor mete heroja i njegovu čitljivost. Heroj ne procenjuje opasnost (svež pogled, 8.1 „novac kupuje hrabrost“), a igrač ne vidi zašto heroj nešto radi (agent za mehaniku, savet 2 „red namere“). Urađeno: procena opasnosti je u igri (2026-12-01; Config.DANGER, pravilo u vodiču).",
+ "mechanics": {
+  "good": [
+   "Originalno jezgro: indirektna kontrola preko bounty-ja i heroji sa ličnošću (Rogue beži, Priestess prati ranjene, Monk čuva grad) daju priče koje igrač sam ne bi napisao.",
+   "Sve je u podacima, jedan izvor istine (talasi, ciljevi, događaji, bossovi, oprema; mapa je info()): nova mapa ili balans ne traže kod.",
+   "Pravilo „popravi celu klasu“ i automatske provere (check_maps, check_spacing, check_slots, check_numbers, probe).",
+   "Vizuelno deluje kao prava igra: dosledan mračni pixel stil, grad, svetla, kartice, portreti.",
+   "Raznovrsni ciljevi kampanje (preživljavanje, karavani, uspavane jazbine, bossovi sa fazama, pripovedač); pouzdano čuvanje i nastavak."
+  ],
+  "advice": [
+   "Merenje balansa je slabo: kampanjske mape ignorišu seed (3 seeda = ista igra 3 puta), a bot igra drugačije od čoveka (zamak kasno, Monastery nikad). Treba prava nasumičnost, 5-10 igara po mapi, 2-3 stila bota i beleženje korisnikovih igara (smrti, vreme, gradnja). GV je stalno prelaka.",
+   "Igrač mora da vidi ZAŠTO heroj nešto radi: red namere u kartici heroja („ide na bounty 120 g“, „ignoriše ispod 50 g“, „čeka tenka“) i kratke oznake iznad heroja. To vredi više od novih sistema.",
+   "Tempo ekonomije ne prati dužinu mape (HH: zamak Lv2 tek oko 560 s od oko 930, Monastery se ne vidi). Meriti kad je novina realno dostupna; ono što mapa uvodi treba da se koristi bar trećinu igre.",
+   "Zamrznuti nove sisteme dok prve 4 mape nisu zabavne; jedna novina po mapi, vidljiva i objašnjena u igri.",
+   "Zdravlje koda: hero.gd ima oko 2000 redova (AI, statistike i panel zajedno), treba ga podeliti; probe spojiti u imenovani paket testova sa zbirnim PASS/FAIL pre svakog commit-a."
+  ]
+ },
+ "small_points": [
+  "Heroji sa pohlepom 1,3-1,6 u panelu piše „Fair“, a treniraju štetu. Agent za mehaniku: nije potrebna odluka; opcija je oznaka „trenira štetu“ u redu ličnosti."
+ ],
+ "intent_report": {
+  "title": "Šta igrač danas vidi o namerama heroja (izveštaj 2026-12-01)",
+  "state": [
+   "Kartica heroja ima „Status: …“ (stanje, ne meta: npr. samo „Hunting a bounty“, bez mete, iznosa, daljine ili čekanja družine), red ličnosti, „Veteran: ignores bounties under N g“ (jedino objašnjenje odbijanja) i „Next: Level N“.",
+   "Natpisi iznad glave traju 1,6 s. Barkove ima SAMO Rogue (beg, nova meta, taverna, pljačka); ostali natpisi su događaji (Potion, +N, Charge!, Level N!…). Ostalih 7 klasa nikad ne kaže zašto.",
+   "Panel mete pokazuje samo „Bounty: N g“; nema poruke kad heroj prihvati bounty.",
+   "Skriveni razlozi odbijanja: limit gonilaca po meti, veteranski minimum, mali skor (nagrada × pohlepa / daljina, rane do 5× manje), odmor ispod 85%, odbrana grada ima prednost, Priestess i Monk ne uzimaju bounty, lepljiva odluka, uspavana ili zapečaćena jazbina.",
+   "Od 2026-12-01: kartica heroja piše „Avoiding X: too strong for me…“ kad heroj odustane zbog opasnosti, uz natpis (bark); koliko i kada se natpisi vide je otvorena odluka."
+  ],
+  "proposals": [
+   "Panel bounty-ja: „Taken by: Godric, Rowan (2/3)“ ili „No taker yet: Edmund ignores rewards under 100 g · Aldric resting (40%) · Rowan busy (Wolf Den 200 g)“, najviše 3 razloga.",
+   "Kartica heroja: red namere „Going for: Wolf Den (200 g, 650 px)“ / „Waiting for the party (2/3)“ / „Defending the town“ / „Too dangerous for me“.",
+   "Kratki barkovi za sve klase samo na odlukama (pauza 4 s): prihvatanje, čekanje družine, odbijanje zbog opasnosti, beg.",
+   "Poruka kad neko prvi prihvati bounty.",
+   "Bounty bez uzimaoca 20 s: jedna poruka sa glavnim razlogom."
+  ],
+  "note": "Bez trajnih natpisa iznad glave. Stanje 2026-12-01: urađeno po odluci korisnika (red statusa sa metom, nova stanja, natpisi za sve klase, poruka za prvi bounty, panel mete); odbijena je samo poruka „niko ga nije uzeo 20 s“."
+ }
+}

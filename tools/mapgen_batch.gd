@@ -106,9 +106,7 @@ func _initialize() -> void:
 
 
 func _size(name: String) -> Vector2:
-	# Session.SIZES (an autoload's constant is not reachable from a main-loop script by name).
-	var sizes := {"S": Vector2(3392, 1920), "M": Vector2(4800, 2688), "L": Vector2(9600, 5376), "XL": Vector2(14400, 8096)}
-	return sizes.get(name, sizes["M"])
+	return ZoneGen.SIZES.get(name, ZoneGen.SIZES[ZoneGen.DEFAULT_SIZE])
 
 
 ## Hash of what makes the map (dens, roads, forests, walls, obstacles, water, zones).

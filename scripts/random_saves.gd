@@ -46,12 +46,15 @@ static func info(file: String) -> Dictionary:
 		return e
 	var meta: Dictionary = data["meta"]
 	var rs: Dictionary = meta.get("random_settings", {})
-	var size_id := str(rs.get("size", "M"))
+	# The name from the saved world px (old saves name sizes by the pre-2026-12-01 ladder).
+	var size_id := ZoneGen.size_name(meta.get("size", Vector2.ZERO))
+	if size_id == "":
+		size_id = str(rs.get("size", ZoneGen.DEFAULT_SIZE))
 	var diff := Difficulty.name_of(int(rs.get("difficulty", Difficulty.NORMAL)))
 	var secs := int(float(meta.get("elapsed", 0.0)))
 	var saved := int(FileAccess.get_modified_time(file))
 	e["title"] = str(meta.get("map_name", "Random Map"))
-	e["summary"] = "%s  ·  %s  ·  Seed %d\nPlayed %d:%02d  ·  Saved %s" % [str(Session.SIZE_NAMES.get(size_id, size_id)),
+	e["summary"] = "%s  ·  %s  ·  Seed %d\nPlayed %d:%02d  ·  Saved %s" % [ZoneGen.size_label(size_id),
 		diff, int(meta.get("seed", rs.get("seed", 0))), floori(secs / 60.0), secs % 60, Campaign.format_time(saved)]
 	e["short"] = "%s  ·  %s  ·  %d:%02d" % [size_id, diff, floori(secs / 60.0), secs % 60]
 	e["saved"] = saved

@@ -16,6 +16,9 @@ var _rethink: float = 0.0
 var sheltered: bool = false
 var _calm: float = 0.0
 var _hurt_at: float = -100.0
+## Running for the castle: once hit it keeps running until it is inside (or the castle is gone);
+## the hit only starts the flight (_danger), it does not end it.
+var fleeing: bool = false
 
 
 func _ready() -> void:
@@ -99,8 +102,12 @@ func think(delta: float) -> void:
 		if _calm >= Config.WORKER_HIDE_CALM:
 			_unhide(castle)
 		return
-	# Danger: drop the work and run into the castle (faster than walking: panic).
-	if _danger() and is_instance_valid(castle):
+	# Danger: drop the work and run into the castle (faster than walking: panic), all the way in.
+	if _danger():
+		fleeing = true
+	if not is_instance_valid(castle) or not castle.is_alive():
+		fleeing = false
+	if fleeing:
 		job = Job.FLEE
 		# Enters at once (no calm wait, even with a monster in melee) from anywhere next to the
 		# castle's base: the door, or any side if the door is crowded or blocked.
@@ -166,6 +173,7 @@ func _entry_point(castle: Building) -> Vector2:
 
 func _hide() -> void:
 	sheltered = true
+	fleeing = false
 	visible = false
 	_calm = 0.0
 	target = null

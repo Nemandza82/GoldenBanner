@@ -41,8 +41,7 @@ func _build() -> void:
 	var layout: MapLayout = null
 	if args.has("map"):
 		if args.has("world"):
-			var sizes: Dictionary = root.get_node("Session").get("SIZES")
-			var dims: Vector2 = sizes.get(String(args["world"]).to_upper(), sizes["M"])
+			var dims: Vector2 = ZoneGen.SIZES.get(String(args["world"]).to_upper(), ZoneGen.SIZES[ZoneGen.DEFAULT_SIZE])
 			layout = MapGen.generate_map(String(args["map"]), int(args.get("seed", "1")), dims)
 		else:
 			layout = MapGen.generate_map(String(args["map"]), int(args.get("seed", "1")))

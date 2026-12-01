@@ -13,6 +13,50 @@ const AUTOPLAY_TICK := 2.0
 ## The bot stops building more hero buildings at this many heroes.
 const AUTOPLAY_ARMY := 12
 const SOAK_GOLD := 12
+## --bot-style=<name>: how the bot plays (STYLES; tools/tests/bot_batch.py --styles). Each style
+## only overrides knobs of the default bot:
+## - default: the old balance bot (guild, tavern, then shops by army size; castle when allowed);
+## - thrifty: spends little: castle and upgrades only with a bigger army, small lair bounties,
+##   no bounties on stray monsters;
+## - aggressive: big early lair bounties, a bigger army, few shops / towers;
+## - human: plays like the user: castle up as early as the rules allow (its requirements are built
+##   first), every building the map introduces as soon as it may (saving for it), lair bounties.
+var style: String = "default"
+const BUILD_ORDER := ["guild_warrior", "tavern", "blacksmith", "guard_tower", "guild_ranger", "monastery", "marketplace",
+	"wizard_tower", "guild_berserker", "guild_knight"]
+const DEFAULT_WANTED := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "blacksmith": 4, "guild_ranger": 5, "marketplace": 4,
+	"monastery": 5, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
+const STYLES := {
+	"default": {},
+	"thrifty": {"castle_heroes": 6, "upgrade_heroes": 6, "lair_bounty_heroes": 5, "lair_bounty_step": 50,
+		"lair_bounty_cap": 200, "lair_bounty_budget": 250, "pest_bounties": false,
+		"wanted": {"guild_warrior": 0, "tavern": 4, "guard_tower": 99, "blacksmith": 6, "guild_ranger": 6, "marketplace": 6,
+			"monastery": 7, "wizard_tower": 9, "guild_berserker": 10, "guild_knight": 11}},
+	"aggressive": {"lair_bounty_heroes": 2, "lair_bounty_step": 100, "lair_bounty_cap": 800, "lair_bounty_budget": 100, "army": 16,
+		"wanted": {"guild_warrior": 0, "tavern": 2, "guard_tower": 99, "blacksmith": 6, "guild_ranger": 4, "marketplace": 99,
+			"monastery": 5, "wizard_tower": 6, "guild_berserker": 6, "guild_knight": 8}},
+	"human": {"castle_rush": true, "new_first": true, "save_for_any": true, "castle_calm": 10.0, "lair_bounty_cap": 500,
+		"recruit_over_castle": 3, "castle_rush_heroes": {3: 10},
+		"wanted": {"guild_warrior": 0, "tavern": 2, "guard_tower": 6, "blacksmith": 4, "guild_ranger": 3, "marketplace": 4,
+			"monastery": 3, "wizard_tower": 4, "guild_berserker": 4, "guild_knight": 4}},
+}
+var _new_cache: Array = []
+var _new_done := false
+
+
+func _k(key: String, fallback: Variant) -> Variant:
+	return (STYLES.get(style, {}) as Dictionary).get(key, fallback)
+
+
+## Building kinds the map introduces (MapFacts.new_things; random maps: none).
+func _new_here() -> Array:
+	if not _new_done:
+		_new_done = true
+		if Game.layout != null and not Game.skirmish:
+			for x: String in MapFacts.new_things(Game.layout.map_id):
+				if Config.BUILDINGS.has(x):
+					_new_cache.append(x)
+	return _new_cache
 
 
 func _init(main: Main) -> void:
@@ -89,6 +133,9 @@ func _autoplay_tick() -> void:
 	_market_track()
 	if Game.elapsed > m._time_limit:
 		_report("RESULT: timeout at t=%ds %s" % [int(Game.elapsed), _result_stats()])
+		var rec := m.get_node_or_null("GameRecord") as GameRecord
+		if rec != null:
+			rec.timeout()
 		m.get_tree().quit()
 		return
 	# Unit-seconds for the target-switch rate in the result line.
@@ -117,15 +164,64 @@ func _autoplay_tick() -> void:
 	var want := ""
 	# (Blacksmith from 4 heroes: with one guild of 4 the old 7 was never reached, so bot heroes
 	# never bought gear; Marketplace and Monastery as soon as the castle allows them.)
-	var wanted := {"guild_warrior": 0, "tavern": 3, "guard_tower": 4, "blacksmith": 4, "guild_ranger": 5, "marketplace": 4, "monastery": 5, "wizard_tower": 8, "guild_berserker": 9, "guild_knight": 10}
-	for kind: String in ["guild_warrior", "tavern", "blacksmith", "guard_tower", "guild_ranger", "monastery", "marketplace", "wizard_tower", "guild_berserker", "guild_knight"]:
+	var wanted: Dictionary = _k("wanted", DEFAULT_WANTED)
+	var build_order: Array = BUILD_ORDER.duplicate()
+	# "human": what the map introduces comes first, as soon as the castle allows it.
+	if bool(_k("new_first", false)):
+		var fresh: Array = []
+		for x: String in _new_here():
+			if build_order.has(x) and x != "guild_warrior":
+				fresh.append(x)
+				build_order.erase(x)
+		build_order.erase("guild_warrior")
+		build_order = ["guild_warrior"] + fresh + build_order
+	for kind: String in build_order:
 		# (A building the castle level does not allow yet is skipped, not waited for: it used to
 		# block every later one, e.g. no Blacksmith while the Rangers' Guild waited for castle Lv2.)
-		if unlocked.has(kind) and m._buildings_of(kind).is_empty() and heroes >= int(wanted[kind]) 				and m.kingdom.build_blocked(kind) == "":
+		var need := int(wanted.get(kind, 99))
+		if bool(_k("new_first", false)) and _new_here().has(kind) and kind != "guard_tower":
+			need = 0
+		if unlocked.has(kind) and m._buildings_of(kind).is_empty() and heroes >= need \
+				and m.kingdom.build_blocked(kind) == "":
 			want = kind
 			break
-	if want == "" and all_full and not hero_buildings.is_empty() and heroes < AUTOPLAY_ARMY:
-		want = "tavern" if unlocked.has("tavern") and m._buildings_of("tavern").size() < m._buildings_of("guild_warrior").size() 				else "guild_warrior"
+	if want == "" and all_full and not hero_buildings.is_empty() and heroes < int(_k("army", AUTOPLAY_ARMY)):
+		want = "tavern" if unlocked.has("tavern") and m._buildings_of("tavern").size() < m._buildings_of("guild_warrior").size() \
+			else "guild_warrior"
+	# "human": the castle goes up as soon as it may (before more buildings, the first guild aside);
+	# a missing requirement (buildings, a guild at Lv2) is what gets built / upgraded next.
+	var castle_next := is_instance_valid(m.castle) and not m.castle.upgrading and m.castle.level < m.kingdom.max_castle_level()
+	var castle_why := m.kingdom.action_blocked(m.castle, "upgrade") if castle_next else "-"
+	# (Lv3 is rushed only with an army: rushing it with 4-8 heroes lost every later map, 2026-12-01.)
+	var rush_ok := heroes >= int((_k("castle_rush_heroes", {}) as Dictionary).get(m.castle.level + 1, 0)) if castle_next else false
+	if bool(_k("castle_rush", false)) and castle_next and rush_ok and not hero_buildings.is_empty():
+		# Until the castle upgrade starts, only its requirements get built (what the map introduces
+		# comes after it): count the sites under construction too, or it builds one too many.
+		var req: Array = Config.building_stats("castle", m.castle.level + 1).get("requires_buildings", [0, 0])
+		var have := 0
+		for n in m.get_tree().get_nodes_in_group("buildings"):
+			var bb := n as Building
+			if bb != m.castle and not bb.is_den() and not bb.stats.get("tower", false):
+				have += 1
+		if castle_why == "" or castle_why.begins_with("Needs a guild") or have >= int(req[0]):
+			if want != "" and not (m.kingdom.is_guild(want) and heroes < 2):
+				want = ""
+		elif castle_why.begins_with("Needs"):
+			# The cheapest allowed building that counts (not a tower).
+			var best := ""
+			for kind: String in build_order:
+				if unlocked.has(kind) and kind != "guard_tower" and m.kingdom.build_blocked(kind) == "" \
+						and (best == "" or m.kingdom.building_cost(kind) < m.kingdom.building_cost(best)):
+					best = kind
+			want = best
+		if castle_why.begins_with("Needs a guild"):
+			for g: Building in hero_buildings:
+				if m.kingdom.is_guild(g.kind) and g.level < 2 and m.kingdom.action_blocked(g, "upgrade") == "":
+					if Game.gold >= m.kingdom.action_cost(g, "upgrade", 0):
+						m.kingdom.try_action(g, "upgrade", 0)
+					else:
+						want = ""
+					break
 	var saving := 0
 	if want != "":
 		var cost := m.kingdom.building_cost(want)
@@ -138,15 +234,17 @@ func _autoplay_tick() -> void:
 		else:
 			# Only hero buildings are worth saving for; towers and shops come from spare gold.
 			# (Saving for shops too was tried: HH lost with 18 fallen, the bounties starved.)
-			saving = cost if m.kingdom.is_guild(want) else 0
+			# "human" saves for whatever it wants next (what the map introduces included).
+			saving = cost if m.kingdom.is_guild(want) or bool(_k("save_for_any", false)) else 0
 	# 1b. The castle: as soon as the game allows its next level (Lv2: 2 buildings; Lv3 where the
 	#     map allows it, by its own requirement), the bot saves for it before bounties and builds
 	#     it when the gold is there (it opens the Marketplace, Monastery, second guilds, Lv3 gear).
+	#     ("thrifty" waits for a bigger army first.)
 	var castle_saving := 0
-	if is_instance_valid(m.castle) and not m.castle.upgrading and m.kingdom.action_blocked(m.castle, "upgrade") == "":
+	if castle_next and castle_why == "" and heroes >= int(_k("castle_heroes", 0)):
 		var ccost := m.kingdom.action_cost(m.castle, "upgrade", 0)
 		if ccost > 0:
-			if Game.gold >= ccost + saving and m.kingdom.seconds_to_raid() > 20.0:
+			if Game.gold >= ccost + saving and m.kingdom.seconds_to_raid() > float(_k("castle_calm", 20.0)):
 				m.kingdom.try_action(m.castle, "upgrade", 0)
 				if OS.get_cmdline_user_args().has("--bot-debug"):
 					print("BOT castle upgrade to Lv%d at %d s" % [m.castle.level + 1, int(Game.elapsed)])
@@ -161,7 +259,9 @@ func _autoplay_tick() -> void:
 		var act := "recruit_alt" if g.order_open() and m._bot_alt_order else "recruit"
 		if g.is_ready() and m.kingdom.action_blocked(g, act) == "":
 			var cost := m.kingdom.action_cost(g, act, 0)
-			if Game.gold >= cost:
+			# "human": with a few heroes out, the castle saving comes before more recruits.
+			var keep := castle_saving if heroes >= int(_k("recruit_over_castle", 99)) else 0
+			if Game.gold - keep >= cost:
 				if g.stats.has("orders"):
 					print("BOT recruit %s at %s t=%d" % [g.recruit_class(act), g.kind, int(Game.elapsed)])
 				m.kingdom.try_action(g, act, 0)
@@ -174,7 +274,7 @@ func _autoplay_tick() -> void:
 		print("BOT castle t=%d heroes=%d raid_in=%.0f gold=%d spare=%d blocked=%s cost=%d town=%s" % [int(Game.elapsed), heroes,
 			m.kingdom.seconds_to_raid(), Game.gold, int(spare.call()), m.kingdom.action_blocked(m.castle, "upgrade"),
 			m.kingdom.action_cost(m.castle, "upgrade", 0), _built_order()])
-	if heroes >= 4 and m.kingdom.seconds_to_raid() > 40.0:
+	if heroes >= int(_k("upgrade_heroes", 4)) and m.kingdom.seconds_to_raid() > 40.0:
 		var order: Array[Building] = [m.castle]
 		for g: Building in guilds:
 			order.append(g)
@@ -190,15 +290,17 @@ func _autoplay_tick() -> void:
 		var d := n as Building
 		# With a decent army, den bounties come before saving for more buildings (not before the castle).
 		var budget := Game.gold - castle_saving if heroes >= 5 else int(spare.call())
-		if d.discovered and d.bounty < 400 and heroes >= 3 and budget >= 120:
-			m.kingdom.try_action(d, "bounty", 100 if budget >= 250 else 50)
+		if d.discovered and d.bounty < int(_k("lair_bounty_cap", 400)) and heroes >= int(_k("lair_bounty_heroes", 3)) \
+				and budget >= int(_k("lair_bounty_budget", 120)):
+			var step := int(_k("lair_bounty_step", 100))
+			m.kingdom.try_action(d, "bounty", step if budget >= 250 else mini(step, 50))
 			break
 	# Quest caravans: a guard bounty right away (the bot has to understand the objective).
 	for n in m.get_tree().get_nodes_in_group("caravans"):
 		var cv := n as Entity
 		if cv.bounty < 200 and Game.gold >= 100:
 			m.kingdom.try_action(cv, "bounty", 100)
-	if int(spare.call()) >= 75:
+	if int(spare.call()) >= 75 and bool(_k("pest_bounties", true)):
 		for n in m.get_tree().get_nodes_in_group("monsters"):
 			var mon := n as Monster
 			if mon.visible and mon.bounty == 0 and is_instance_valid(mon.target) and mon.target is Building:
@@ -220,7 +322,7 @@ func _autoplay_tick() -> void:
 	# Big maps need more scouts out at once.
 	var flag_cap := 3 if Game.world_rect.size.x < 5000.0 else 6
 	var max_flags := clampi(1 + idle / 3, 1, flag_cap)
-	if m.kingdom.dens_found() < m.kingdom.dens_left() and heroes >= 2 			and m.get_tree().get_nodes_in_group("flags").size() < max_flags and (int(spare.call()) >= 60 or (m.get_tree().get_nodes_in_group("flags").is_empty() and Game.gold >= Config.EXPLORE_FLAG_REWARD)):
+	if m.kingdom.dens_found() < m.kingdom.dens_left() and heroes >= 2 			and m.get_tree().get_nodes_in_group("flags").size() < max_flags and (int(spare.call()) >= 60 or (m.get_tree().get_nodes_in_group("flags").is_empty() and Game.gold - (saving if bool(_k("save_for_any", false)) else 0) >= Config.EXPLORE_FLAG_REWARD)):
 		var spot := _unexplored_spot()
 		if spot.x == INF:
 			spot = _follow_wolf_spot()
@@ -446,7 +548,8 @@ func _follow_wolf_spot() -> Vector2:
 
 ## Prints a result line and appends it to --result-file=<path> (batch balance runs).
 func _report(line: String) -> void:
-	var full := "map=%s seed=%d %s" % [Game.layout.map_id, Game.layout.seed, line]
+	# (Campaign maps have a curated layout: "seed" is the layout's; "play_seed" the gameplay RNG's.)
+	var full := "map=%s seed=%d play_seed=%d style=%s %s" % [Game.layout.map_id, Game.layout.seed, GameRecord._play_seed(), style, line]
 	print(full)
 	if m._result_file != "":
 		var f := FileAccess.open(m._result_file, FileAccess.READ_WRITE if FileAccess.file_exists(m._result_file) else FileAccess.WRITE)

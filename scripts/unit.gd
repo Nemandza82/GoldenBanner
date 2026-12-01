@@ -49,6 +49,8 @@ var working: bool = false
 ## Status effects from monster hits: slowed (speed x _slow_mult), bleeding / poisoned
 ## (_dot_dps HP/s, ignores armor and dodge) and cursed (curse_armor less armor) until a time.
 var _slow_until: float = -1.0
+## Stunned / held in place (boss abilities) until this time: no moving, no attacking.
+var stunned_until: float = -1.0
 var _slow_mult: float = 1.0
 var _dot_until: float = -1.0
 var _dot_dps: float = 0.0
@@ -110,6 +112,8 @@ func _process(delta: float) -> void:
 	attack_anim_left = maxf(0.0, attack_anim_left - delta)
 	special_left = maxf(0.0, special_left - delta)
 	_path_age += delta
+	if Game.elapsed < stunned_until:
+		return
 	if _windup_left >= 0.0:
 		_windup_left -= delta
 		if _windup_left < 0.0 and valid(_strike_target) and _strike_target.is_targetable():
@@ -156,6 +160,11 @@ func _die() -> void:
 	target = null
 	overlay.visible = false
 	z_index = -1
+
+
+func stun(time: float) -> void:
+	stunned_until = maxf(stunned_until, Game.elapsed + time)
+	_windup_left = -1.0
 
 
 func apply_slow(mult: float, time: float) -> void:

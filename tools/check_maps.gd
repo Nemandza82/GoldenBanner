@@ -13,7 +13,11 @@ extends Node
 ##   (enemies, buildings, heroes and mechanics such as castle levels, raids, map size: MapFacts);
 ## - an enemy of the map has no portrait (the map card shows one per enemy);
 ## - (several seeds) a lair selector, marker, kill target, objective id or caravan route that an
-##   event, objective or "lair_states" uses finds nothing on the layout (BUG-AUDIT #10).
+##   event, objective or "lair_states" uses finds nothing on the layout (BUG-AUDIT #10);
+## - the wave curve (Config.WAVE_CURVE, docs/WAVE-TABLES.md): every wave's strength in wolf
+##   equivalents (lairs taking part, all alive) within tolerance of WaveCurve.aim, waves 1-2 inside
+##   the band, no drop except a breather flagged in "breathers" (or right after a "peak"), and a
+##   list that covers the map's "minutes".
 
 var fails: Array[String] = []
 
@@ -51,10 +55,14 @@ func _check(map_id: String, names: Array) -> void:
 		return
 	print("%s: %s, %d×%d tiles, enemies %s" % [map_id, f["size_name"], f["tiles"].x, f["tiles"].y, ", ".join(PackedStringArray(f["enemies"]))])
 	_check_waves(map_id, info)
+	_check_curve(map_id, info)
 	_check_selectors(map_id, info)
 	# Size: the layout template is the only truth; a second copy in info() goes stale.
 	if info.has("size") and ZoneGen.campaign_size(map_id) != Vector2.ZERO:
 		_fail(map_id, "info has \"size\" %s; remove it (the layout template says %s)" % [info["size"], f["size"]])
+	# Starting gold: one base for every map (Config.STARTING_GOLD); a different purse needs a reason.
+	if int(info.get("starting_gold", Config.STARTING_GOLD)) != Config.STARTING_GOLD and str(info.get("starting_gold_reason", "")).strip_edges() == "":
+		_fail(map_id, "starting_gold %s differs from Config.STARTING_GOLD %d without \"starting_gold_reason\"" % [info["starting_gold"], Config.STARTING_GOLD])
 	# Texts the player reads.
 	var texts: Array = []  # [where, text]
 	for key: String in ["description", "objective", "victory_text"]:
@@ -100,7 +108,7 @@ func _check(map_id: String, names: Array) -> void:
 		if (item.get("about", []) as Array).is_empty():
 			_fail(map_id, "new item \"%s\" has no \"about\" (name what it announces: ids or MapFacts.MECHANICS)" % item.get("text", ""))
 		for x: String in item.get("about", []):
-			if not (Config.ENEMIES.has(x) or Config.BUILDINGS.has(x) or Config.HEROES.has(x) or MapFacts.MECHANICS.has(x)):
+			if not (Config.ENEMIES.has(x) or Config.BUILDINGS.has(x) or Config.HEROES.has(x) or MapFacts.is_mechanic(x)):
 				_fail(map_id, "new item \"%s\" is about unknown id %s" % [item.get("text", ""), x])
 			elif not fresh.has(x):
 				_fail(map_id, "new item \"%s\" is about %s, which is not new here" % [item.get("text", ""), x])
@@ -220,6 +228,70 @@ func _check_waves(map_id: String, info: Dictionary) -> void:
 					_fail(map_id, "wave %d: \"%s\" sends an unknown kind %s" % [wi + 1, key, kind])
 				elif not own.has(kind):
 					print("  WARNING %s: wave %d: \"%s\" sends %s, not on that lair's own list %s" % [map_id, wi + 1, key, kind, own])
+
+
+## The wave curve rule (Config.WAVE_CURVE, WaveCurve): wave n of the list, counting the lairs
+## that take part by then (not boss lairs, not lairs that start dormant / sealed by "lair_states"
+## unless "counts_from" {selector: wave} lets them in; "after_wake" rows are extras), all alive.
+func _check_curve(map_id: String, info: Dictionary) -> void:
+	var waves: Dictionary = info.get("waves", {})
+	var list: Array = waves.get("list", [])
+	if list.is_empty():
+		return
+	var cls := str(waves.get("curve", ""))
+	if not ["easy", "medium", "hard"].has(cls):
+		_fail(map_id, "waves has no \"curve\" (easy / medium / hard; docs/WAVE-TABLES.md)")
+		return
+	var layout := MapGen.generate_map(map_id, MapFacts._seed_of(map_id))
+	var markers: Dictionary = layout.data.get("markers", {})
+	var entries := LairSelector.entries_of_layout(layout)
+	var joins := {}  # den index -> first wave it counts in (absent: from wave 1)
+	for di in layout.dens.size():
+		if (layout.dens[di] as Dictionary).has("boss_slot"):
+			joins[di] = 1 << 30
+	for sel: String in info.get("lair_states", {}):
+		for di: int in LairSelector.select(sel, entries, markers):
+			joins[di] = 1 << 30
+	var counts_from: Dictionary = waves.get("counts_from", {})
+	for sel: String in counts_from:
+		for di: int in LairSelector.select(sel, entries, markers):
+			joins[di] = int(counts_from[sel])
+	var peaks: Array = waves.get("peaks", [])
+	var breathers: Array = waves.get("breathers", [])
+	var c: Dictionary = Config.WAVE_CURVE
+	var tol := float(c["tolerance"])
+	var band: Array = c["band"]
+	var prev := 0.0
+	var line: Array[String] = []
+	for wi in list.size():
+		var n := wi + 1
+		var row: Dictionary = list[wi]
+		var s := 0.0
+		for key: String in row:
+			if not row[key] is Array:
+				continue
+			for di: int in LairSelector.select(key, entries, markers):
+				if int(joins.get(di, 1)) <= n:
+					s += WaveCurve.group_strength(row[key])
+		var want := WaveCurve.aim(waves, n)
+		line.append("%.1f" % s)
+		if absf(s / want - 1.0) > tol:
+			_fail(map_id, "wave %d: strength %.1f, the %s curve wants %.1f (±%d%%)" % [n, s, cls, want, int(tol * 100)])
+		if n <= band.size() and (s < float(band[n - 1][0]) - 0.05 or s > float(band[n - 1][1]) + 0.05):
+			_fail(map_id, "wave %d: strength %.1f outside the opening band %s" % [n, s, band[n - 1]])
+		if n > 1 and s < prev * 0.95 and not breathers.has(n) and not peaks.has(n - 1):
+			_fail(map_id, "wave %d: strength drops %.1f -> %.1f (flag it in \"breathers\" if intended)" % [n, prev, s])
+		prev = s
+	var minutes := float(waves.get("minutes", 0.0))
+	var first := float(waves.get("first", 90.0))
+	var interval := float(waves.get("interval", 90.0))
+	if minutes <= 0.0:
+		_fail(map_id, "waves has no \"minutes\" (how long the map runs; the list must cover it)")
+	else:
+		var need := int(ceilf((minutes * 60.0 - first) / interval)) + 1
+		if list.size() < need:
+			_fail(map_id, "waves list has %d rows, the map's %d minutes need %d" % [list.size(), int(minutes), need])
+	print("  curve %s: %s" % [cls, " ".join(PackedStringArray(line))])
 
 
 ## Every lair kind a layout can make must be a Config.LAIRS kind with an enemies list (a kind

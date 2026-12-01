@@ -53,6 +53,14 @@ var camp: int = -1
 var stealthed: bool = false
 ## Flying kinds: when it last bit (melee hits land in full only right after a bite).
 var _bit_at: float = -100.0
+## Boss special abilities (Config.ENEMIES "abilities"), or null.
+var abil: BossAbilities = null
+## A boss's pack buff on this monster (BossAbilities "pack_buff", e.g. Moon Howl): until, damage
+## and speed bonus; `_base_speed` is its speed without it.
+var buff_until: float = -1.0
+var buff_dmg: float = 0.0
+var buff_speed: float = 0.0
+var _base_speed: float = -1.0
 var _support_left: float = 0.0
 
 
@@ -109,6 +117,8 @@ func setup(kind: String, lvl: int, from_den: Building) -> Monster:
 
 func _ready() -> void:
 	add_to_group("monsters")
+	if def.has("abilities") and abil == null:
+		abil = BossAbilities.new(self)
 	if home.x == INF:
 		home = position
 	# Spread the re-planning over frames.
@@ -121,7 +131,7 @@ func is_boss() -> bool:
 
 
 func is_targetable() -> bool:
-	return is_alive() and Game.elapsed >= _hidden_until and not stealthed
+	return is_alive() and Game.elapsed >= _hidden_until and not stealthed and not (abil != null and abil.is_vanished())
 
 
 func is_flying() -> bool:
@@ -154,7 +164,21 @@ func attack_damage(t: Entity) -> float:
 		_charge_ready = false
 		d *= float(charge["damage"])
 		Game.float_text(global_position + Vector2(0, -50), "Charge!", Color(1.0, 0.6, 0.4))
+	if abil != null:
+		d *= abil.take_hit_mult()  # (the first blow out of a Smoke Bomb)
+	if Game.elapsed < buff_until:
+		d *= 1.0 + buff_dmg
 	return d
+
+
+## A boss's pack buff (Moon Howl): +dmg damage and +spd speed for `time` s (not stacking).
+func pack_buff(dmg: float, spd: float, time: float) -> void:
+	if _base_speed < 0.0:
+		_base_speed = speed
+	buff_until = Game.elapsed + time
+	buff_dmg = dmg
+	buff_speed = spd
+	speed = _base_speed * (1.0 + spd)
 
 
 func hit(t: Entity) -> void:
@@ -165,6 +189,8 @@ func hit(t: Entity) -> void:
 	if not breath.is_empty():
 		var dir := (t.global_position - global_position).normalized()
 		var d := attack_damage(t)
+		# Breath heads (BossAbilities "heads"): each breath is one head's (fire / poison / frost).
+		var head: Dictionary = abil.breath_head() if abil != null else {}
 		for group in ["heroes", "workers", "buildings"]:
 			for n in get_tree().get_nodes_in_group(group):
 				var e := n as Entity
@@ -172,6 +198,16 @@ func hit(t: Entity) -> void:
 				if e.is_targetable() and to.length() - e.radius <= float(breath["range"]) + radius \
 						and (to.length() < 1.0 or to.normalized().dot(dir) >= float(breath["cos"])):
 					e.take_damage(d, self)
+					if e is Hero and e.is_alive():
+						if head.has("dot"):
+							(e as Hero).apply_dot(float(head["dot"]["dps"]), float(head["dot"]["time"]), self)
+						if head.has("slow"):
+							(e as Hero).apply_slow(float(head["slow"]["mult"]), float(head["slow"]["time"]))
+		if head.has("area"):
+			HazardArea.spawn(Game.world if is_instance_valid(Game.world) else get_parent(), t.global_position, head["area"],
+				head.get("color", Color(1.0, 0.45, 0.15)))
+		if not head.is_empty():
+			Game.float_text(global_position + Vector2(0, -bar_height - 14.0), "%s breath!" % str(head["name"]), Color(1.0, 0.82, 0.45))
 		Game.float_text(global_position + dir * 40.0 + Vector2(0, -40), "Fire!", Color(1.0, 0.5, 0.2))
 		if def.has("breath_fx"):
 			_breath_fx(t.global_position)
@@ -239,6 +275,9 @@ func on_hit(t: Entity) -> void:
 func take_damage(amount: float, attacker: Entity) -> void:
 	if not is_targetable():
 		return
+	# Rising for a dive (BossAbilities "airborne"): blows from up close can't reach it.
+	if abil != null and abil.is_airborne() and attacker is Unit and not (attacker as Unit).ranged:
+		return
 	# Flyers: melee blows mostly miss unless it has just come down to bite.
 	if is_flying() and attacker is Unit and not (attacker as Unit).ranged and Game.elapsed - _bit_at > float(def.get("land_time", 0.4)):
 		amount *= float(def.get("flying_melee_taken", 0.35))
@@ -259,6 +298,8 @@ func take_damage(amount: float, attacker: Entity) -> void:
 		_avenge_at = Game.elapsed
 		_hit_now = true  # interrupt: re-plan at once
 	super(amount, attacker)
+	if abil != null:
+		abil.on_damaged(amount, attacker)
 	if is_alive():
 		_check_phases()
 
@@ -293,26 +334,19 @@ func subtitle() -> String:
 ## The monster card (selection panel): live numbers (level, armor after curses, speed) in two
 ## columns, its abilities from the data, then the reward and the bounty.
 func describe() -> String:
-	var cells: Array[String] = []
-	cells.append("Damage %d" % roundi(damage))
-	cells.append("Attacks %.2f/s" % (1.0 / maxf(attack_cooldown, 0.01)))
-	cells.append("Range %d" % int(attack_range))
-	cells.append("Armor %s" % Hero._num(current_armor()))
-	cells.append("Speed %d" % int(speed))
-	cells.append("Notices %d px" % int(float(def.get("aggro", 0.0))))
+	var cells: Array = [["damage", "%d" % roundi(damage)], ["attack_speed", "%.2f/s" % (1.0 / maxf(attack_cooldown, 0.01))],
+		["range", "%d" % int(attack_range)], ["armor", HeroCard.num(current_armor())], ["speed", "%d" % int(speed)],
+		["notice", "%d px" % int(float(def.get("aggro", 0.0)))]]
 	var resist: Dictionary = def.get("resist", {})
 	for kind: String in resist:
-		cells.append("Resists %s %d%%" % [kind, roundi(float(resist[kind]) * 100.0)])
-	var table := "[font_size=13][table=2]"
-	for c in cells:
-		table += "[cell]%s   [/cell]" % c
-	table += "[/table][/font_size]"
+		cells.append(["armor", "%s -%d%%" % [kind, roundi(float(resist[kind]) * 100.0)]])
+	var table := HeroCard.stat_grid(cells)
 	var lines: Array[String] = [str(def["description"]), table]
 	var ab := ability_lines()
 	if not ab.is_empty():
 		lines.append("[color=#e0a070]%s[/color]" % "\n".join(ab))
 	lines.append("Kill reward (to the hero): %dg" % gold_reward)
-	lines.append(Config.bounty_line(bounty))
+	lines.append(Config.bounty_line(bounty, self))
 	return "\n".join(lines)
 
 
@@ -322,7 +356,7 @@ func ability_lines() -> Array[String]:
 	if def.get("ranged", false):
 		out.append("Shoots from afar")
 	if def.get("flying", false):
-		out.append("Flies: melee blows mostly miss (x%s damage)" % Hero._num(float(def.get("flying_melee_taken", 1.0))))
+		out.append("Flies: melee blows mostly miss (x%s damage)" % HeroCard.num(float(def.get("flying_melee_taken", 1.0))))
 	if float(def.get("stealth", 0.0)) > 0.0:
 		out.append("Hidden until a hero comes within %d px" % int(float(def["stealth"])))
 	if def.get("undead", false):
@@ -332,14 +366,14 @@ func ability_lines() -> Array[String]:
 	if def.get("prefers_heroes", false):
 		out.append("Hunts heroes first")
 	if float(def.get("regen", 0.0)) > 0.0:
-		out.append("Regenerates %s HP/s" % Hero._num(float(def["regen"])))
+		out.append("Regenerates %s HP/s" % HeroCard.num(float(def["regen"])))
 	if float(def.get("lifesteal", 0.0)) > 0.0:
 		out.append("Drains %d%% of its damage as life" % roundi(float(def["lifesteal"]) * 100.0))
 	if int(def.get("steal_gold", 0)) > 0:
 		out.append("Steals %dg per hit" % int(def["steal_gold"]))
 	var dot: Dictionary = def.get("dot", {})
 	if not dot.is_empty():
-		out.append("Poisons: %s dmg/s for %ds" % [Hero._num(float(dot["dps"])), int(float(dot["time"]))])
+		out.append("Poisons: %s dmg/s for %ds" % [HeroCard.num(float(dot["dps"])), int(float(dot["time"]))])
 	var slow: Dictionary = def.get("slow", {})
 	if not slow.is_empty():
 		out.append("Slows to %d%% for %ds" % [roundi(float(slow["mult"]) * 100.0), int(float(slow["time"]))])
@@ -356,7 +390,7 @@ func ability_lines() -> Array[String]:
 		out.append("Pack leader: its pack hits %d%% harder" % roundi(float(lead["bonus"]) * 100.0))
 	var charge: Dictionary = def.get("charge", {})
 	if not charge.is_empty():
-		out.append("Charges: first blow x%s" % Hero._num(float(charge["damage"])))
+		out.append("Charges: first blow x%s" % HeroCard.num(float(charge["damage"])))
 	if not (def.get("breath", {}) as Dictionary).is_empty():
 		out.append("Breathes fire over %d px" % int(float(def["breath"]["range"])))
 	var summons := 0
@@ -382,6 +416,18 @@ func think(delta: float) -> void:
 	if _hidden_until >= 0.0:
 		_think_hidden()
 		return
+	# A raised servant (BossAbilities "raise") crumbles when its time is up.
+	if has_meta("expire_at") and Game.elapsed >= float(get_meta("expire_at")):
+		for g in get_groups():
+			remove_from_group(g)
+		queue_free()
+		return
+	if abil != null:
+		abil.tick(delta)
+	if buff_until >= 0.0 and Game.elapsed >= buff_until:
+		buff_until = -1.0
+		speed = _base_speed
+		_base_speed = -1.0
 	# Supporters (bog hag): mend wounded monsters around every few seconds.
 	var mend: Dictionary = def.get("heals_allies", {})
 	if not mend.is_empty():
@@ -600,6 +646,8 @@ func _check_phases() -> void:
 			Game.say("The %s %s!" % [title(), p["line"]])
 		if p.has("damage_mult"):
 			damage *= float(p["damage_mult"])
+			if abil != null:
+				abil.lose_head()  # (a head-losing phase takes its breath along)
 		if p.has("summon"):
 			if not p.has("line"):
 				Game.say("The %s calls its pack!" % title())

@@ -10,7 +10,7 @@ extends RefCounted
 static func template() -> Dictionary:
 	return {
 		"name": "Howling Hills",
-		"sizes": ["M"],
+		"sizes": ["S"],
 		"seeds": [2002],
 		"auto_sites": false,
 		"budget": false,

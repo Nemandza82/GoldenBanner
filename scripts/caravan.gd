@@ -50,7 +50,7 @@ func describe() -> String:
 	var state := "Waiting for an escort" if _waited >= 0.0 and _next == 1 and guards == 0 else "On the road"
 	return ("%s  ·  %d guard%s\nPut a guard bounty on it: heroes who take it escort the caravan and fight whatever attacks it. "
 		+ "When it leaves the map they share the bounty plus the merchants' %dg. If it falls, nobody is paid.\n%s") % [
-		state, guards, "" if guards == 1 else "s", reward, Config.bounty_line(bounty)]
+		state, guards, "" if guards == 1 else "s", reward, Config.bounty_line(bounty, self)]
 
 
 func actions() -> Array[String]:

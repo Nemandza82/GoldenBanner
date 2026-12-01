@@ -1,109 +1,11 @@
 class_name Hero
-extends Unit
-## Autonomous hero. The player never commands heroes directly; they react to bounties,
+extends HeroStats
+## Autonomous hero: the AI. The player never commands heroes directly; they react to bounties,
 ## explore flags and their own needs. Priorities (each frame):
 ## retreat when hurt -> fight back -> best bounty / flag -> shopping -> nearby enemies -> wander.
 ## Warrior: brave melee tank. Rogue: lives for gold, bolts the moment it gets crowded.
-
-enum State { IDLE, FIGHT, BOUNTY, EXPLORE, RETREAT, SHOPPING, REST, DRINK, SUPPORT, SCOUT }
-
-const STATE_LABEL := ["Idle", "Fighting", "Hunting a bounty", "Exploring", "Fleeing", "Shopping", "Resting", "Drinking", "Supporting", "Scouting"]
-const ROGUE_DRINK_LINES := ["Another round!", "Not my problem.", "Pay me and I'll go.", "Where's my ale?"]
-const ROGUE_FLEE_LINES := ["Not worth it!", "I'm out!", "Too many!", "Run!", "Nope!", "My gold!"]
-const ROGUE_GREED_LINES := ["Gold!", "Mine!", "Easy money.", "Shiny!"]
-
-var hero_class: String = "warrior"
-var def: Dictionary = {}
-## The guild that recruited this hero (counts toward its capacity); may be freed.
-var home: Building = null
-var state: State = State.IDLE
-var hero_name: String = ""
-## Carried gold (float: taverns charge per second).
-var gold: float = 0.0
-var level: int = 1
-var xp: float = 0.0
-## Personal features gained by level: id -> Config.HERO_FEATURES entry.
-var features: Dictionary = {}
-var _second_wind_used: bool = false
-var kills: int = 0
-## Bought gear tier per slot ("weapon"/"armor"), 0 = none.
-var gear := {"weapon": 0, "armor": 0}
-## Abilities granted by the guild's level: id -> Config.ABILITIES entry.
-var abilities: Dictionary = {}
-## Personality, rolled per hero from the class ranges in Config.HEROES.
-var greed: float = 1.0
-## Flees below this HP fraction.
-var retreat_at: float = Config.HERO_RETREAT_FRACTION
-## Goes back out after resting at this HP fraction.
-var rest_until: float = 1.0
-## The reward this hero is going for (other heroes count pursuers); may be freed.
-var goal: Entity = null
-## Healing potions carried and how much the one carried heals.
-var potions: int = 0
-var potion_heal: float = 0.0
-## The building this hero is resting inside (hidden, untargetable), or null; may be freed.
-var inside: Building = null
-## Lost its guild (destroyed) and is waiting at the castle for a new guild of its class; it
-## still counts against that class's guild capacity.
-var orphan: bool = false
-## Drinking rogues stay inside until this time (Game.elapsed).
-var _drink_until: float = 0.0
-var _last_hurt: float = -100.0
-## Door discipline (see Config.ENTER_CALM / MIN_STAY / REENTER_COOLDOWN).
-var _melee_threat_at: float = -100.0
-var _entered_at: float = -100.0
-var _left_at: float = -100.0
-## Since when the hero has been waiting at the door unable to go in (-1: not waiting), and the
-## other healing building it switched to after waiting too long (until _rest_alt_until).
-var _door_wait_since: float = -1.0
-var _rest_alt: Building = null
-var _rest_alt_until: float = -100.0
-var _leveled_at: float = -100.0
-## Enter + leave count (regression probe for door flicker).
-var door_transitions: int = 0
-var _vanished_until: float = -1.0
-var _vanish_ready_at: float = 0.0
-var _quip_cooldown: float = 0.0
-var _last_target: Entity = null
-## Support heroes (priestess): next heal time, the hero being looked after, and when each hero
-## was last healed (instance id -> Game.elapsed; healed heroes share their kill rewards).
-var _heal_ready_at: float = 0.0
-var ward: Hero = null
-## Role cooperation (Config.COOP): heroes on the same bounty, cached; the gathering state for the
-## current target (rally point, since when it waits there, released).
-var _mates: Array[Hero] = []
-## Monk: the bounty whose party it goes along with (null = none).
-var escort_goal: Entity = null
-## Scouting (Config.SCOUT): the fog-frontier spot it walks to (INF = none) and when it was picked;
-## fog cells and XP it earned scouting (balance logs).
-var _scout_spot: Vector2 = Vector2.INF
-var _scout_at: float = -100.0
-var scout_cells: int = 0
-var _mates_at: float = -100.0
-var _gather_t: Entity = null
-var _gather_rally: Vector2 = Vector2.INF
-var _gather_since: float = -1.0
-var _gather_free: bool = false
-## Since when it lets a tank go first at this target (COOP "lead_wait_max").
-var _lead_t: Entity = null
-var _lead_since: float = -1.0
-## Recent heals given: [time, amount, hero instance id] (shared payouts).
-var heal_log: Array = []
-## Priestess: when her Martyr / Resurrection can save a hero again. Mage: casts so far (meteor).
-var revive_ready_at: float = 0.0
-var _casts: int = 0
-## Knight charge (first blow after a run-up), Berserker's Undying (once per fight), Monk aura.
-var _charge_ready: bool = false
-var _charge_target: Entity = null
-var _undying_used: bool = false
-var _aura_tick: float = 0.0
-## Decision cadence: the planned target / shop, since when, the plan timer and "hurt since".
-var _plan_t: Entity = null
-var _plan_shop: Building = null
-var _plan_since: float = -100.0
-var _plan_left: float = -1.0
-var _hit_since_plan: bool = false
-var _plan_had_target: bool = false
+## Data, stats, gear, combat and levels are in HeroStats (hero_stats.gd); the panel text in
+## HeroCard (hero_card.gd).
 
 
 func setup(cls: String, guild: Building) -> Hero:
@@ -141,67 +43,16 @@ func _ready() -> void:
 	refresh_abilities()
 
 
-## A name no living hero has, if possible.
-func _unused_name() -> String:
-	# Names (and their portraits) come from data/hero_portraits.json (HeroNames); names not used
-	# yet in this match come first, then the least-used.
-	var used: Dictionary = Game.stats.get("names_used", {})
-	var n := HeroNames.pick(hero_class, used)
-	used[n] = int(used.get(n, 0)) + 1
-	Game.stats["names_used"] = used
-	return n
-
-
-## This hero's face: the portrait bound to its name, else the class portrait.
-func portrait_path() -> String:
-	if has_meta("portrait"):
-		return str(get_meta("portrait"))  # quest heroes (William) have a fixed face
-	return HeroNames.portrait_path(hero_class, hero_name)
-
-
-func portrait_texture() -> Texture2D:
-	var p := portrait_path()
-	return load(p) if p != "" else SelectionPanel.portrait(hero_class, placeholder)
-
-
-func is_rogue() -> bool:
-	return hero_class == "rogue"
-
-
-func display_name() -> String:
-	return hero_name
-
-
-func class_label() -> String:
-	return def["name"]
-
-
-func is_vanished() -> bool:
-	return Game.elapsed < _vanished_until
-
-
-func is_targetable() -> bool:
-	return is_alive() and not is_vanished() and inside == null
-
-
-func is_ghost() -> bool:
-	return is_vanished()
-
-
-## Heroes get the abilities of their guild's current level.
-func refresh_abilities() -> void:
-	abilities.clear()
-	if not is_instance_valid(home):
-		return
-	for a in Config.abilities_for(home.kind, home.level, hero_class):
-		abilities[a] = Config.ABILITIES[a]
-	if is_inside_tree():
-		refresh_combat_stats()
-
-
 # --- AI ---------------------------------------------------------------------------------
 
+
 func think(delta: float) -> void:
+	# Scared off by a boss (Fear Howl): run away from it for a moment.
+	if Game.elapsed < _scared_until and inside == null:
+		state = State.RETREAT
+		target = null
+		move_to(global_position + (global_position - _scared_from).normalized() * 120.0, delta)
+		return
 	_quip_cooldown = maxf(0.0, _quip_cooldown - delta)
 	if inside != null:
 		_rest_inside(delta)
@@ -242,11 +93,8 @@ func think(delta: float) -> void:
 	var rest := _rest_place()
 	if state != State.RETREAT and rest != null:
 		if hp < max_hp * retreat_at:
-			if is_rogue():
-				quip(ROGUE_FLEE_LINES.pick_random())
 			_start_rest(true)
 		elif is_rogue() and _crowd() >= Config.ROGUE_CROWD and not _near(rest) and not _tank_close():
-			quip(ROGUE_FLEE_LINES.pick_random())
 			_start_rest(true)
 		elif hp < max_hp * float(Config.COOP["group_retreat_self"]) and _group_hp() < float(Config.COOP["group_retreat_at"]):
 			_start_rest(true)  # the bounty mates fall back together
@@ -286,8 +134,7 @@ func think(delta: float) -> void:
 		if tavern != null and gold >= Config.ROGUE_DRINK_MIN_GOLD and Game.elapsed < _drink_until:
 			if move_to(tavern.entrance(), delta) or _near(tavern):
 				_enter(tavern)
-				if is_rogue():
-					quip(ROGUE_DRINK_LINES.pick_random())
+				bark("drink")
 			return
 		state = State.IDLE
 	# Idle heroes sometimes go for a drink or a meal (rogues most often), more likely right
@@ -311,6 +158,10 @@ func think(delta: float) -> void:
 		_go_rest(delta)
 		return
 
+	if t != goal:
+		_took(t)
+		if t is Monster and Game.kingdom.town_attackers().has(t as Monster):
+			bark("defend")
 	goal = t
 	if t is LootBag:
 		state = State.EXPLORE
@@ -329,8 +180,6 @@ func think(delta: float) -> void:
 		return
 	if t != null:
 		state = State.BOUNTY if t.bounty > 0 else State.FIGHT
-		if t != _last_target and t.bounty > 0 and is_rogue():
-			quip(ROGUE_GREED_LINES.pick_random())
 		_last_target = t
 		if t.bounty > 0 and _coop_hold(t, delta):
 			return
@@ -380,9 +229,6 @@ func on_explored(cells: int) -> void:
 
 
 # --- Role cooperation on a shared bounty (Config.COOP) ---------------------------------------
-
-func role() -> String:
-	return Config.hero_role(hero_class)
 
 
 ## Heroes going for the same bounty as this one (refreshed every COOP "mates_refresh" s).
@@ -466,9 +312,11 @@ func _coop_hold(t: Entity, delta: float) -> bool:
 			return _lead_hold(t, mates)
 		if to_t > back + 60.0 and global_position.distance_to(_gather_rally) > 40.0:
 			move_to(_gather_rally, delta)
+			waiting = {"what": "rally", "at": Game.elapsed}
 			return true
 		if _gather_since < 0.0:
 			_gather_since = Game.elapsed
+			bark("wait")
 		var waited := Game.elapsed - _gather_since
 		var ready := true
 		for m in mates:
@@ -482,6 +330,11 @@ func _coop_hold(t: Entity, delta: float) -> bool:
 					m._gather_free = true  # set off together
 		else:
 			facing = (t.global_position - global_position).normalized()
+			var here := 1
+			for m in mates:
+				if m.global_position.distance_to(_gather_rally) <= float(Config.COOP["gather_radius"]):
+					here += 1
+			waiting = {"what": "party", "here": here, "of": mates.size() + 1, "at": Game.elapsed}
 			return true
 	return _lead_hold(t, mates)
 
@@ -514,8 +367,44 @@ func _lead_hold(t: Entity, mates: Array[Hero]) -> bool:
 		if m.role() == "tank" and m.global_position.distance_to(global_position) < float(Config.COOP["lead_wait_radius"]) \
 				and m.global_position.distance_to(t.global_position) > my_d - float(Config.COOP["lead_margin"]):
 			facing = (t.global_position - global_position).normalized()
+			waiting = {"what": "tank", "at": Game.elapsed}
 			return true
 	return false
+
+
+## A boss's Fear Howl: run from `from` for `time` s.
+func scare(from: Vector2, time: float) -> void:
+	_scared_until = Game.elapsed + time
+	_scared_from = from
+	bark("flee")
+
+
+## A boss's Bribe: the gold, then off to the Tavern for `time` s, out of the fight.
+func take_bribe(amount: int, time: float) -> void:
+	gold += amount
+	Game.float_text(global_position + Vector2(0, -64), "+%dg" % amount, Color(1.0, 0.85, 0.35))
+	quip("Easy money.")
+	target = null
+	goal = null
+	_plan_t = null
+	_plan_left = time
+	state = State.DRINK
+	_drink_until = Game.elapsed + time
+	Game.say("%s took a bribe and left the fight!" % hero_name)
+
+
+## A new goal: the bounty's first taker is announced (once per bounty, Kingdom.try_action resets
+## it with a new bounty) and the hero barks its decision.
+func _took(t: Entity) -> void:
+	if t == null or t is LootBag:
+		return
+	var reward := maxi(t.bounty, int(t.get_meta("lair_bounty", 0)))
+	if reward <= 0:
+		return
+	bark("accept")
+	if not t.has_meta("bounty_taken"):
+		t.set_meta("bounty_taken", true)
+		Game.say("%s takes the bounty on %s." % [hero_name, HeroCard.the(t)])
 
 
 ## Support AI (priestess): heal the most wounded hero in reach, otherwise follow the heroes who
@@ -583,12 +472,6 @@ func _support(delta: float) -> void:
 	target = null
 	var castle := _castle()
 	wander(castle.global_position + Vector2(0, 60) if castle else global_position, Config.HERO_WANDER_RADIUS, delta)
-
-
-## Shopping for heroes outside the bounty AI (Priestess, Monk) when idle and healthy: the hero's
-## own gold (_find_shopping), or for a Monk (`treasury`) the next item for monks at a Blacksmith,
-## free (Kingdom.treasury_equip; user 2026-12-01). True while on the way.
-var _idle_shop_at: float = 0.0
 
 
 func _idle_shop(delta: float, treasury: bool) -> bool:
@@ -745,17 +628,17 @@ func _escort_party(delta: float) -> bool:
 	return true
 
 
-## The hero (not herself) with the lowest HP fraction below 95% within max_dist, or null.
+## The hero (not herself) with the lowest HP fraction below Config.HEAL_BELOW within max_dist, or null.
 ## `coop`: heroes out on a bounty count as COOP "healer_mate_bonus" more wounded (healed first).
 func _most_wounded(max_dist: float, coop: bool = false) -> Hero:
 	var best: Hero = null
-	var best_frac := 0.95
+	var best_frac := Config.HEAL_BELOW
 	for n in get_tree().get_nodes_in_group("heroes"):
 		var h := n as Hero
 		if h == self or not h.is_targetable():
 			continue
 		var f := h.hp / h.max_hp
-		if f >= 0.95:
+		if f >= Config.HEAL_BELOW:
 			continue
 		if coop and h.state == State.BOUNTY:
 			f -= float(Config.COOP["healer_mate_bonus"])
@@ -763,16 +646,6 @@ func _most_wounded(max_dist: float, coop: bool = false) -> Hero:
 			best_frac = f
 			best = h
 	return best
-
-
-## One heal of a healer (Priestess): base + per level, features, guild, holy weapon.
-func heal_amount() -> float:
-	return (float(def.get("heal", 0.0)) + float(def.get("heal_per_level", 0.0)) * (level - 1)) * bonus_prod("heal_mult") * gear_heal_mult()
-
-
-## HP per second the Monk's aura gives heroes close by.
-func aura_heal() -> float:
-	return float(def.get("aura_heal", 0.0)) + bonus_sum("aura_heal")
 
 
 func _heal(h: Hero) -> void:
@@ -872,6 +745,9 @@ func _choose(healthy: bool) -> Array:
 			t = nearest_in_group("monsters", def["aggro"], true)
 			if t == null:
 				t = _nearest_known_den(def["aggro"])
+		# A free hunt only against what this hero can take (no reward to tempt it).
+		if t is Monster and too_dangerous(t, 0):
+			t = null
 	return [t, null]
 
 
@@ -911,6 +787,8 @@ func _plan_score(e: Entity) -> float:
 
 ## fleeing: a hurried retreat (RETREAT, faster while monsters are near); else a calm walk (REST).
 func _start_rest(fleeing: bool) -> void:
+	if fleeing and state != State.RETREAT:
+		bark("flee")
 	state = State.RETREAT if fleeing else State.REST
 	target = null
 	goal = null
@@ -1091,11 +969,12 @@ func _rest_inside(delta: float) -> void:
 		var stayed := Game.elapsed - _entered_at >= Config.MIN_STAY
 		var tempting := stayed and fmod(Game.elapsed, 1.0) < delta and _find_bounty() != null
 		# Only rogues ignore raids on the town ("not my problem").
-		var raid_call := stayed and not is_rogue() and _raider_near(Config.DEFEND_RANGE) != null
+		var raid_call := stayed and not is_rogue() and Game.kingdom.town_under_attack()
 		if Game.elapsed >= _drink_until or gold <= 0.0 or tempting or raid_call:
-			if tempting or gold <= 0.0:
-				if is_rogue():
-					quip("Pay me and I'll go." if tempting else "Out of coin...")
+			if raid_call:
+				bark("defend")
+			elif tempting or gold <= 0.0:
+				bark("leave" if tempting else "broke")
 			leave_building()
 		return
 	# Broke in the tavern: rest on at the castle's free rate instead of walking out hurt (it used
@@ -1113,8 +992,10 @@ func _rest_inside(delta: float) -> void:
 	# the way from the flee line to rest_until (just above the flee line it went straight back into the
 	# raid at the door and died, user 2026-12-01); a bounty waits for the personal rest_until.
 	if Game.elapsed - _entered_at >= Config.MIN_STAY and fmod(Game.elapsed, 1.0) < delta:
-		var raid := not is_rogue() and hp >= max_hp * _leave_early_at() and _raider_near(Config.DEFEND_RANGE) != null
+		var raid := not is_rogue() and hp >= max_hp * _leave_early_at() and Game.kingdom.town_under_attack()
 		if raid or (hp >= max_hp * rest_until and _find_bounty() != null):
+			if raid:
+				bark("defend")
 			leave_building()
 
 
@@ -1127,9 +1008,16 @@ func _needs_refuge() -> bool:
 
 
 ## HP fraction from which a raid on the town calls a resting hero out: a third of the way from
-## retreat_at to rest_until (flee 30%, bounties at 90% -> 50%; user 2026-12-01).
+## retreat_at to rest_until (flee 30%, bounties at 90% -> 50%; user 2026-12-01); while the town is
+## under attack the fierce classes (Config.RAID_FIERCE) come out at retreat_at + RAID_LEAVE_MARGIN,
+## and nobody below that (no ping-pong at the door).
 func _leave_early_at() -> float:
-	return retreat_at + (rest_until - retreat_at) / 3.0
+	var floor_at := retreat_at + Config.RAID_LEAVE_MARGIN
+	if Config.RAID_FIERCE.has(hero_class) and is_instance_valid(Game.kingdom) and Game.kingdom.town_under_attack():
+		var door := inside.entrance() if is_instance_valid(inside) else global_position
+		if Game.kingdom.nearest_town_attacker(door, Config.RAID_DOOR_CLEAR) == null:
+			return floor_at
+	return maxf(floor_at, retreat_at + (rest_until - retreat_at) / 3.0)
 
 
 ## Ranger kiting: backs away from the nearest monster inside kite distance. Returns true when it
@@ -1161,76 +1049,6 @@ func _weakest_monster(max_dist: float) -> Entity:
 	return best
 
 
-## Sight radius for the fog of war (Eagle Eye adds to it).
-func sight() -> float:
-	var s := Config.HERO_SIGHT
-	var eye: Dictionary = abilities.get("eagle_eye", {})
-	if not eye.is_empty():
-		s += float(eye["sight_bonus"])
-	return s
-
-
-## Applies range bonuses (Eagle Eye ability, Steady Aim feature) and attack speed features.
-func refresh_combat_stats() -> void:
-	attack_range = float(def["attack_range"])
-	var eye: Dictionary = abilities.get("eagle_eye", {})
-	if not eye.is_empty():
-		attack_range += float(eye["range_bonus"])
-	if features.has("steady_aim"):
-		attack_range += Config.STEADY_AIM_RANGE
-	attack_range += feat_sum("range_bonus")
-	armor = bonus_sum("armor") + Config.ARMOR_PER_EPIC_LEVEL * maxi(0, level - Config.EPIC_FROM_LEVEL + 1)
-
-
-## Product of a multiplier over features and guild abilities (heal_mult).
-func bonus_prod(key: String) -> float:
-	var p := feat_prod(key)
-	for a: Dictionary in abilities.values():
-		p *= float(a.get(key, 1.0))
-	return p
-
-
-## Smallest positive value over features and guild abilities (meteor_every), 0 if none.
-func bonus_min(key: String) -> float:
-	var m := feat_min(key)
-	for a: Dictionary in abilities.values():
-		if a.has(key) and (m == 0.0 or float(a[key]) < m):
-			m = float(a[key])
-	return m
-
-
-## A dynamic effect summed over the hero's features AND its guild's abilities (new-style keys
-## only: armor, dmg_bonus, charge_bonus, rage_bonus, aura_heal, kill_heal).
-func bonus_sum(key: String) -> float:
-	var s := feat_sum(key)
-	for a: Dictionary in abilities.values():
-		s += float(a.get(key, 0.0))
-	return s
-
-
-## Sum / product of a generic feature effect over this hero's features.
-func feat_sum(key: String) -> float:
-	var s := 0.0
-	for f: Dictionary in features.values():
-		s += float(f.get(key, 0.0))
-	return s
-
-
-func feat_prod(key: String) -> float:
-	var p := 1.0
-	for f: Dictionary in features.values():
-		p *= float(f.get(key, 1.0))
-	return p
-
-
-func feat_min(key: String) -> float:
-	var m := 0.0
-	for f: Dictionary in features.values():
-		if f.has(key) and (m == 0.0 or float(f[key]) < m):
-			m = float(f[key])
-	return m
-
-
 ## A monster in melee range that is attacking this hero, or null.
 func _biter() -> Monster:
 	for n in get_tree().get_nodes_in_group("monsters"):
@@ -1251,10 +1069,12 @@ func _crowd() -> int:
 
 ## How many other heroes are already going for `e`.
 func _pursuers(e: Entity) -> int:
+	# Going for it now, or planned to (a hero fighting something on the way keeps its plan: it
+	# used to free the target, and a second hero took a one-hero explore flag).
 	var n := 0
 	for h in get_tree().get_nodes_in_group("heroes"):
 		var o := h as Hero
-		if o != self and o.goal == e:
+		if o != self and (o.goal == e or o._plan_t == e):
 			n += 1
 	return n
 
@@ -1280,9 +1100,51 @@ func _bounty_bias(e: Entity) -> float:
 	return greed
 
 
-## Veteran pride: the smallest reward this hero still cares about (0 below veteran levels).
-func min_bounty() -> int:
-	return maxi(0, level - Config.VETERAN_FROM_LEVEL + 1) * Config.VETERAN_BOUNTY_PER_LEVEL
+# --- Danger assessment (Config.DANGER) ------------------------------------------------------
+
+
+## Party / foe strength for going after `e` now: this hero, heroes already going for it and free
+## heroes close by (they join through the coop gather).
+func danger_odds(e: Entity) -> float:
+	if not (e is Monster):
+		return INF
+	var dz: Dictionary = Config.DANGER
+	var sum := strength_of(self)
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var o := n as Hero
+		if o == self or not o.is_targetable():
+			continue
+		var coming: bool = o.goal == e or (bool(o.def.get("support", false)) and o.ward == self)
+		var free: bool = o.state in [State.IDLE, State.BOUNTY, State.EXPLORE, State.SUPPORT] and o.hp >= o.max_hp * float(dz["helper_hp"]) \
+				and o.global_position.distance_to(global_position) < float(dz["party_radius"])
+		if coming or free:
+			sum += strength_of(o)
+	var f := strength_of(e as Monster)
+	var foe := f.x * f.y * (float(dz["boss_mult"]) if (e as Monster).is_boss() else 1.0)
+	return (sum.x * sum.y) / maxf(foe, 1.0)
+
+
+## How much risk this hero takes for `reward` gold (personality: greed with the reward, bravery).
+func risk_appetite(reward: int) -> float:
+	var dz: Dictionary = Config.DANGER
+	var a := 1.0 + float(dz["greed_pull"]) * maxf(0.0, greed - 1.0) * minf(1.0, reward / float(dz["reward_full"]))
+	a += float(dz["brave_pull"]) * (float(dz["brave_ref"]) - retreat_at)
+	return maxf(float(dz["min_appetite"]), a)
+
+
+## True if `e` is too strong to go after now for `reward` (notes it for the card, barks once).
+func too_dangerous(e: Entity, reward: int) -> bool:
+	if not (e is Monster):
+		return false
+	var need := float(Config.DANGER["odds"]) / risk_appetite(reward)
+	var odds := danger_odds(e)
+	if odds >= need:
+		return false
+	danger_note = {"target": e, "odds": odds, "need": need, "at": Game.elapsed, "reward": reward}
+	if reward > 0 and not _danger_barked.has(e.get_instance_id()):
+		_danger_barked[e.get_instance_id()] = true
+		bark("refuse")
+	return true
 
 
 func _find_bounty() -> Entity:
@@ -1313,6 +1175,8 @@ func _find_bounty() -> Entity:
 				continue
 			if maxi(e.bounty, int(e.get_meta("lair_bounty", 0))) < min_bounty():
 				continue  # veteran pride: too small to bother
+			if goal != e and too_dangerous(e, maxi(e.bounty, int(e.get_meta("lair_bounty", 0)))):
+				continue  # too strong for this hero and the help close by (Config.DANGER)
 			var bias := _bounty_bias(e)
 			var dist := global_position.distance_to(e.global_position)
 			var factor := hurt
@@ -1324,26 +1188,20 @@ func _find_bounty() -> Entity:
 				best_score = score
 				best = e
 	# A tiny reward is not worth leaving the tavern for.
-	if state == State.REST and best != null and best_score < 0.05:
+	if state == State.REST and best != null and best_score < Config.BOUNTY_LEAVE_REST:
 		return null
 	# A drinking rogue only gets up for a properly tempting reward.
-	if state == State.DRINK and best != null and best_score < 0.08:
+	if state == State.DRINK and best != null and best_score < Config.BOUNTY_LEAVE_DRINK:
 		return null
 	return best
 
 
 ## The nearest monster attacking one of the kingdom's buildings within max_dist of this hero.
+## A monster attacking the town (Kingdom.town_attackers) to defend against: anywhere in town for a
+## hero in town (or resting in a building), within `max_dist` for a hero out in the field.
 func _raider_near(max_dist: float) -> Entity:
-	var best: Entity = null
-	var best_d := max_dist
-	for n in get_tree().get_nodes_in_group("monsters"):
-		var m := n as Monster
-		if m.is_alive() and is_instance_valid(m.target) and m.target is Building:
-			var d := global_position.distance_to(m.global_position)
-			if d < best_d:
-				best_d = d
-				best = m
-	return best
+	var in_town := inside != null or Game.kingdom.in_build_radius(global_position)
+	return Game.kingdom.nearest_town_attacker(global_position, INF if in_town else max_dist)
 
 
 func _nearest_known_den(max_dist: float) -> Entity:
@@ -1391,15 +1249,6 @@ func _nearest_ready(kind: String) -> Building:
 	return best
 
 
-## What this hero's bought gear cost in total (every tier up to the current one).
-func gear_value() -> int:
-	var v := 0
-	for slot: String in ["weapon", "armor"]:
-		for t in int(gear[slot]):
-			v += int(Config.GEAR_TIERS[slot][t]["cost"])
-	return v
-
-
 ## The best loot bag for this hero's personality, with its score (see Config "loot_*").
 func _find_loot() -> Array:
 	var best: LootBag = null
@@ -1440,112 +1289,7 @@ func _monsters_near(p: Vector2, r: float) -> int:
 	return n
 
 
-## The best potion a marketplace of `tier` sells that this hero can afford, or {}.
-func next_potion(tier: int) -> Dictionary:
-	for t in range(mini(tier, Config.POTIONS.size()), 0, -1):
-		var p: Dictionary = Config.POTIONS[t - 1]
-		if gold >= int(p["cost"]):
-			return p
-	return {}
-
-
-## The next gear item of this hero's class (Config.gear_item) in `slot` that a smithy of `tier`
-## sells and `purse` covers (the hero's gold; INF for a Monk, whose gear is free), or {}.
-func next_gear(slot: String, tier: int, purse: float = -1.0) -> Dictionary:
-	var next_tier: int = gear[slot] + 1
-	var item := Config.gear_item(hero_class, slot, next_tier)
-	if item.is_empty():
-		return {}
-	var money := gold if purse < 0.0 else purse
-	if int(item.get("smith", next_tier)) <= tier and level >= int(item.get("hero_level", 1)) and money >= int(item["cost"]):
-		return item
-	return {}
-
-
-## Puts on a bought gear item (the next tier of its slot): its bonus replaces the previous tier's.
-func equip(slot: String, item: Dictionary) -> void:
-	var prev := Config.gear_item(hero_class, slot, int(gear[slot]))
-	gear[slot] = int(gear[slot]) + 1
-	match str(item["effect"]):
-		"damage":
-			damage += float(item["damage"]) - (float(prev.get("damage", 0.0)) if str(prev.get("effect", "")) == "damage" else 0.0)
-		"health":
-			var gain := float(item["health"]) - float(prev.get("health", 0.0))
-			max_hp += gain
-			hp += gain
-	# ("heal": her weapon's tier is read by _heal through gear_heal_mult)
-	var by: Dictionary = Game.stats.get("gear_bought", {})
-	by[hero_class] = int(by.get(hero_class, 0)) + 1
-	Game.stats["gear_bought"] = by
-	Game.float_text(global_position + Vector2(0, -64), str(item["name"]), Color(0.75, 0.85, 1.0))
-
-
-## Heal multiplier of a holy weapon (Config.GEAR_EFFECT "heal"), 1.0 for every other weapon.
-func gear_heal_mult() -> float:
-	var it := Config.gear_item(hero_class, "weapon", int(gear["weapon"]))
-	return 1.0 + float(it.get("heal", 0.0)) if str(it.get("effect", "")) == "heal" else 1.0
-
-
 # --- Buffs and services (gold sinks) ------------------------------------------------------
-
-## Active buffs: id -> {"until": t, "dmg", "armor", "taken"}; also when a service was last used.
-var buffs: Dictionary = {}
-var service_used: Dictionary = {}
-
-
-func buff_sum(key: String) -> float:
-	var s := 0.0
-	for b: Dictionary in buffs.values():
-		if Game.elapsed < float(b["until"]):
-			s += float(b.get(key, 0.0))
-	return s
-
-
-func buff_prod(key: String) -> float:
-	var p := 1.0
-	for b: Dictionary in buffs.values():
-		if Game.elapsed < float(b["until"]):
-			p *= float(b.get(key, 1.0))
-	return p
-
-
-## Price of a service (Config.SERVICES) for this hero.
-func service_cost(id: String) -> int:
-	var s: Dictionary = Config.SERVICES[id]
-	return int(s["cost"]) + int(s.get("cost_per_level", 0)) * level
-
-
-## Would this hero buy service `id` now (affordable with reserve, not active, its kind of hero)?
-func wants_service(id: String) -> bool:
-	var s: Dictionary = Config.SERVICES[id]
-	if s.get("who", "") == "greedy" and greed < Config.LOOT_GREEDY:
-		return false
-	if def.get("no_gold", false):
-		return false
-	if gold < service_cost(id) * float(s.get("reserve", 2.0)):
-		return false
-	if buffs.has(id) and Game.elapsed < float(buffs[id]["until"]):
-		return false
-	if Game.elapsed - float(service_used.get(id, -1000.0)) < float(s.get("cooldown", 0.0)):
-		return false
-	if float(s.get("heal", 0.0)) > 0.0 and not s.has("buff") and hp >= max_hp * 0.9:
-		return false
-	return true
-
-
-## Applies a bought service's effect.
-func use_service(id: String) -> void:
-	var s: Dictionary = Config.SERVICES[id]
-	service_used[id] = Game.elapsed
-	if s.has("buff"):
-		var b: Dictionary = (s["buff"] as Dictionary).duplicate()
-		b["until"] = Game.elapsed + float(b.get("time", 60.0))
-		buffs[id] = b
-	if s.has("xp"):
-		gain_xp(float(s["xp"]) * level)
-	if s.has("heal"):
-		hp = minf(max_hp, hp + max_hp * float(s["heal"]))
-	Game.float_text(global_position + Vector2(0, -64), s["name"], Color(0.85, 0.8, 1.0))
 
 
 ## A building offering a service this hero wants now, or null.
@@ -1560,468 +1304,25 @@ func _service_place() -> Building:
 	return null
 
 
-func quip(text: String) -> void:
-	if _quip_cooldown > 0.0:
-		return
-	_quip_cooldown = 4.0
-	Game.float_text(global_position + Vector2(0, -66), text, Color(0.95, 0.92, 0.85))
-
-
 # --- Combat -----------------------------------------------------------------------------
-
-## A blow before situational bonuses (rage, Rally, charge, sneak attack, backstab): damage with
-## expertise, guild / feature bonuses and service buffs. The panel shows this number.
-func base_hit() -> float:
-	return damage * (1.0 + float(_expertise()[1]) + bonus_sum("dmg_bonus") + buff_sum("dmg"))
-
-
-func attack_damage(t: Entity) -> float:
-	var d := base_hit()
-	# Berserker rage: more damage the more wounded (+rage x missing HP fraction).
-	var rage: float = def.get("rage", 0.0)
-	if rage > 0.0:
-		d *= 1.0 + (rage + bonus_sum("rage_bonus")) * (1.0 - hp / max_hp)
-	# A knight's Rally: heroes near one hit harder.
-	for n in get_tree().get_nodes_in_group("heroes"):
-		var o := n as Hero
-		var rally: Dictionary = o.features.get("rally", {}).get("rally", {})
-		if o != self and not rally.is_empty() and o.is_alive() and o.global_position.distance_to(global_position) < float(rally["radius"]):
-			d *= 1.0 + float(rally["bonus"])
-			break
-	# Knight charge: the first blow after a run-up.
-	var charge: Dictionary = def.get("charge", {})
-	if not charge.is_empty() and _charge_ready:
-		_charge_ready = false
-		d *= float(charge["damage"]) + bonus_sum("charge_bonus")
-		Game.float_text(global_position + Vector2(0, -60), "Charge!", Color(1.0, 0.8, 0.4))
-	# Sneak Attack: extra damage against a foe already fighting another hero.
-	if features.has("sneak_attack") and t != null and _engaged_by_other(t):
-		d += Config.SNEAK_PER_2_LEVELS * ceilf(level / 2.0) * feat_prod("sneak_mult")
-	var backstab: Dictionary = abilities.get("backstab", {})
-	if not backstab.is_empty() and randf() < float(backstab["chance"]):
-		d *= float(backstab["multiplier"])
-		Game.float_text(global_position + Vector2(0, -60), "Backstab!", Color(1.0, 0.5, 0.4))
-	return d
-
-
-## Knights charge: farther than "min_dist" from the target they ride in faster, and the next
-## blow hits harder (attack_damage).
-func engage(t: Entity, delta: float) -> void:
-	var charge: Dictionary = def.get("charge", {})
-	if charge.is_empty() or t == null:
-		super(t, delta)
-		return
-	if t != _charge_target:
-		_charge_target = t
-		_charge_ready = false
-	if gap_to(t) > float(charge["min_dist"]):
-		_charge_ready = true
-	var s := speed
-	if _charge_ready:
-		speed = s * float(charge["speed"])
-	super(t, delta)
-	speed = s
-
-
-func hit(t: Entity) -> void:
-	var d := attack_damage(t)
-	if ranged:
-		# Deadeye: a double-damage shot now and then. Volley: up to N targets.
-		if features.has("deadeye") and randf() < Config.DEADEYE_CHANCE:
-			d *= Config.DEADEYE_MULT
-		var splash := float(def.get("aoe", 0.0))
-		if splash > 0.0:
-			splash += bonus_sum("aoe_bonus")
-		_casts += 1
-		var every := int(bonus_min("meteor_every"))
-		if every > 0 and _casts % every == 0:
-			d *= Config.METEOR_DAMAGE
-			splash *= Config.METEOR_AREA
-		var p := shoot(t, d)
-		p.splash = splash
-		# Multishot / Spark / Chain Fire: more missiles at other foes in range.
-		var more := int(feat_sum("targets") + bonus_sum("extra_arrows"))
-		for n in get_tree().get_nodes_in_group("monsters"):
-			if more <= 0:
-				break
-			var om := n as Monster
-			if om != t and om.is_targetable() and om.visible and gap_to(om) <= attack_range:
-				var q := shoot(om, attack_damage(om))
-				q.splash = float(def.get("aoe", 0.0))
-				more -= 1
-		var volley: Dictionary = abilities.get("volley", {})
-		if not volley.is_empty():
-			var extra := int(volley["targets"]) - 1
-			for n in get_tree().get_nodes_in_group("monsters"):
-				if extra <= 0:
-					break
-				var m := n as Monster
-				if m != t and m.is_alive() and m.visible and gap_to(m) <= attack_range:
-					shoot(m, attack_damage(m))
-					extra -= 1
-		return
-	var center := t.global_position
-	t.take_damage(d, self)
-	for cleave: Dictionary in [abilities.get("cleave", {}), features.get("great_cleave", {}).get("cleave", {})]:
-		if cleave.is_empty():
-			continue
-		var left := int(cleave.get("targets", 99))
-		for group in ["monsters", "lairs"]:
-			for n in get_tree().get_nodes_in_group(group):
-				var e := n as Entity
-				if left > 0 and e != t and e.is_alive() and e.is_targetable() and e.global_position.distance_to(center) <= float(cleave["radius"]) + e.radius:
-					e.take_damage(d * float(cleave["fraction"]), self)
-					left -= 1
-
-
-## Chance to dodge a blow from `attacker` (null: the chance against any foe, for the panel):
-## expertise, features, guild abilities.
-func dodge_chance(attacker: Entity = null) -> float:
-	var dodge := float(_expertise()[2])
-	if features.has("elusive"):
-		dodge += Config.ELUSIVE_DODGE
-	if features.has("slippery") and attacker is Monster and (attacker as Monster).raider:
-		dodge += Config.SLIPPERY_DODGE
-	if features.has("unbreakable"):
-		dodge += Config.UNBREAKABLE_CHANCE
-	if features.has("camouflage") and attacker is Unit and not (attacker as Unit).ranged:
-		dodge += Config.CAMOUFLAGE_DODGE
-	return dodge + bonus_sum("dodge")
-
-
-## Armor right now: base, features, a curse, service buffs.
-func armor_now() -> float:
-	return current_armor() + buff_sum("armor")
-
-
-func take_damage(amount: float, attacker: Entity) -> void:
-	if not is_alive() or is_vanished():
-		return
-	var pierce := attacker is Monster and (attacker as Monster).ignores_armor()
-	var shield: Dictionary = abilities.get("shield_wall", {})
-	if not shield.is_empty() and not pierce:
-		amount *= float(shield["damage_taken"])
-	if randf() < dodge_chance(attacker):
-		Game.float_text(global_position + Vector2(0, -58), "Dodge", Color(0.8, 0.9, 1.0))
-		return
-	if features.has("tough") and not pierce:
-		amount *= Config.TOUGH_DAMAGE_TAKEN
-	if Game.elapsed < vuln_until:
-		amount *= 1.0 + vuln_mult
-	amount *= buff_prod("taken")
-	var arm := armor_now()
-	if not pierce and arm > 0.0:
-		amount = Unit.after_armor(amount, arm)
-	# Berserker's Undying: once per fight a killing blow leaves it at 1 HP.
-	if hp - amount <= 0.0 and bonus_sum("undying") > 0.0 and not _undying_used:
-		_undying_used = true
-		hp = 1.0
-		Game.float_text(global_position + Vector2(0, -72), "Undying!", Color(1.0, 0.4, 0.3))
-		return
-	# Martyr / Resurrection: a priestess close by saves a hero from a killing blow.
-	if hp - amount <= 0.0 and _saved_by_priestess():
-		return
-	if features.has("second_wind") and not _second_wind_used and hp - amount < max_hp * Config.SECOND_WIND_BELOW:
-		_second_wind_used = true
-		hp = minf(max_hp, hp + max_hp * Config.SECOND_WIND_HEAL)
-		Game.float_text(global_position + Vector2(0, -72), "Second Wind!", Color(0.6, 1.0, 0.6))
-	# Vanish: a rogue about to drop low disappears instead of taking the hit.
-	var vanish: Dictionary = abilities.get("vanish", {})
-	if not vanish.is_empty() and Game.elapsed >= _vanish_ready_at \
-			and hp - amount < max_hp * float(vanish["at_fraction"]):
-		_vanished_until = Game.elapsed + float(vanish["duration"])
-		_vanish_ready_at = Game.elapsed + float(vanish["cooldown"])
-		_start_rest(true)
-		Game.say("%s vanishes into the shadows!" % hero_name)
-		return
-	_last_hurt = Game.elapsed
-	_hit_since_plan = true  # interrupt: re-plan at once
-	super(amount, attacker)
-
-
-## Expected combat numbers for the power table (--probe-power): HP, damage per hit and hits per
-## second against `foe`, extra targets per attack in a crowd, and the share of a hit `attacker`
-## would land on this hero (dodge, armor, Tough).
-func power_profile(foe: Monster) -> Dictionary:
-	var dmg := 0.0
-	for i in 20:
-		dmg += attack_damage(foe)
-	dmg /= 20.0
-	if features.has("deadeye"):
-		dmg *= 1.0 + Config.DEADEYE_CHANCE * (Config.DEADEYE_MULT - 1.0)
-	var every := int(feat_min("meteor_every"))
-	if every > 0:
-		dmg *= 1.0 + (Config.METEOR_DAMAGE - 1.0) / every
-	var extra := feat_sum("targets")
-	if def.get("aoe", 0.0) > 0.0:
-		extra += 3.0 * (1.0 + feat_sum("aoe_bonus") / 40.0)  # a fire bolt splashes a clump
-	for cl: Dictionary in [abilities.get("cleave", {}), features.get("great_cleave", {}).get("cleave", {})]:
-		if not cl.is_empty():
-			extra += float(cl.get("targets", 2)) * float(cl["fraction"])
-	var taken := 1.0 - minf(dodge_chance(foe), 0.75)
-	if features.has("tough"):
-		taken *= Config.TOUGH_DAMAGE_TAKEN
-	return {"hp": max_hp, "hit": dmg, "rate": 1.0 / attack_cooldown, "extra": extra, "taken": taken, "armor": armor}
-
-
-func _saved_by_priestess() -> bool:
-	for n in get_tree().get_nodes_in_group("heroes"):
-		var p := n as Hero
-		var cd := p.feat_min("revive_cooldown")
-		if p.is_alive() and p != self and cd > 0.0 and Game.elapsed >= p.revive_ready_at \
-				and p.inside == null and p.global_position.distance_to(global_position) < Config.MARTYR_RADIUS:
-			p.revive_ready_at = Game.elapsed + cd
-			hp = max_hp * Config.MARTYR_HP
-			Game.float_text(global_position + Vector2(0, -74), "Saved!", Color(1.0, 0.95, 0.6))
-			Game.say("%s pulled %s back from death!" % [p.hero_name, hero_name])
-			return true
-	return false
-
-
-## Called by the kingdom when this hero killed something worth `reward` gold.
-## Gold (and a kill) from the kingdom; XP comes separately through gain_xp.
-func reward(amount: int, was_kill: bool) -> void:
-	# Monks take no gold: it goes to the treasury.
-	if def.get("no_gold", false):
-		Game.add_gold(amount)
-		if was_kill:
-			kills += 1
-		return
-	gold += amount
-	if amount > 0:
-		Game.float_text(global_position + Vector2(0, -64), "+%dg" % amount, Color(1.0, 0.85, 0.35))
-	if was_kill:
-		kills += 1
-
-
-## XP for killing a monster of `monster_level`: less from foes below the hero's level.
-func xp_for_kill(monster_level: int) -> float:
-	var diff := monster_level - level
-	var f := 1.0 + (Config.XP_ABOVE * diff if diff >= 0 else Config.XP_BELOW * diff)
-	f = clampf(f, Config.XP_DIFF_RANGE[0], Config.XP_DIFF_RANGE[1])
-	return Config.XP_PER_MONSTER_LEVEL * monster_level * f
-
-
-func gain_xp(amount: float) -> void:
-	xp += amount
-	while level < Config.HERO_MAX_LEVEL and xp >= xp_needed(level + 1):
-		_level_up()
-
-
-## Total XP needed to reach `lvl` (lvl >= 2).
-static func xp_needed(lvl: int) -> float:
-	return float(Config.XP_TO_LEVEL[clampi(lvl - 2, 0, Config.XP_TO_LEVEL.size() - 1)])
-
-
-## 0..1 progress toward the next level.
-func xp_fraction() -> float:
-	if level >= Config.HERO_MAX_LEVEL:
-		return 1.0
-	var lo := 0.0 if level <= 1 else xp_needed(level)
-	return clampf((xp - lo) / (xp_needed(level + 1) - lo), 0.0, 1.0)
-
-
-## [from level, damage bonus, dodge] of the hero's current expertise step.
-func _expertise() -> Array:
-	var best: Array = Config.EXPERTISE[0]
-	for e: Array in Config.EXPERTISE:
-		if level >= int(e[0]):
-			best = e
-	return best
-
-
-func _engaged_by_other(t: Entity) -> bool:
-	for h in get_tree().get_nodes_in_group("heroes"):
-		if h != self and (h as Hero).target == t:
-			return true
-	return false
-
-
-## Every level: HP (class hit die, x3 from level 11) and damage; stat boosts at 4/8/12/16/19
-## (brave heroes train toughness, greedy ones their blade); class features at 3/5/7/9 and
-## 11/13/15/17/20. Full heal.
-func _level_up() -> void:
-	level += 1
-	_leveled_at = Game.elapsed
-	var epic := level >= Config.EPIC_FROM_LEVEL
-	max_hp += float(def["hp_per_level"]) * (Config.EPIC_HP_MULT if epic else 1.0)
-	damage += float(def["damage"]) * Config.EPIC_DAMAGE_GROWTH if epic else 1.0
-	var news := ""
-	if Config.STAT_BOOST_LEVELS.has(level):
-		if greed >= 1.3:
-			damage *= 1.0 + Config.STAT_BOOST
-			news = "sharper blade"
-		else:
-			max_hp *= 1.0 + Config.STAT_BOOST
-			news = "tougher"
-	var feats: Dictionary = Config.HERO_FEATURES.get(hero_class, {})
-	if feats.has(level):
-		var f: Dictionary = feats[level]
-		features[f["id"]] = f
-		news = f["name"]
-		if f["id"] == "extra_attack":
-			attack_cooldown /= Config.WARRIOR_EXTRA_ATTACK
-		elif f["id"] == "double_shot":
-			attack_cooldown /= Config.EXTRA_ATTACK_SPEED
-		# Generic one-time effects (see Config.HERO_FEATURES).
-		attack_cooldown /= float(f.get("attack_speed", 1.0))
-		damage *= float(f.get("damage_mult", 1.0))
-		max_hp *= float(f.get("hp_mult", 1.0))
-	refresh_combat_stats()
-	hp = max_hp
-	Game.float_text(global_position + Vector2(0, -76), "Level %d!" % level, Color(0.6, 1.0, 0.6))
-	Game.say("%s reached level %d%s!" % [hero_name, level, (": " + news) if news != "" else ""])
-
-
-## The next level that brings a feature or a boost, as text ("Level 5: Extra Attack"), or "".
-func next_milestone() -> String:
-	var feats: Dictionary = Config.HERO_FEATURES.get(hero_class, {})
-	for l in range(level + 1, Config.HERO_MAX_LEVEL + 1):
-		if feats.has(l):
-			return "Level %d: %s" % [l, feats[l]["name"]]
-		if Config.STAT_BOOST_LEVELS.has(l):
-			return "Level %d: training (+%d%% %s)" % [l, int(Config.STAT_BOOST * 100.0), "damage" if greed >= 1.3 else "HP"]
-		for e: Array in Config.EXPERTISE:
-			if int(e[0]) == l:
-				return "Level %d: expertise (+%d%% damage)" % [l, int(float(e[1]) * 100.0)]
-	return ""
 
 
 # --- Selection panel ---------------------------------------------------------------------
+
 
 func subtitle() -> String:
 	return "Hero  ·  %s" % class_label()
 
 
-func _personality() -> String:
-	var parts: Array[String] = []
-	var g := "Greedy" if greed >= 1.6 else ("Dutiful" if greed < 1.0 else "Fair")
-	parts.append("%s (bounties x%.1f)" % [g, greed])
-	var brave := "Brave" if retreat_at < 0.3 else ("Cautious" if retreat_at >= 0.45 else "Steady")
-	parts.append("%s: flees below %d%% HP, back to bounties at %d%%" % [brave, int(retreat_at * 100.0), int(rest_until * 100.0)])
-	if is_rogue():
-		parts.append("bolts when %d+ monsters are near" % Config.ROGUE_CROWD)
-	if def.get("support", false):
-		parts[0] = "Selfless (hunts no rewards)"
-	if def.get("town_guard", false):
-		parts[0] = "Takes no gold, guards the town and joins bounty parties"
-	if def.get("rage", 0.0) > 0.0:
-		parts[1] = "Never retreats; rage grows as it bleeds"
-	return "[color=#c9a878]%s[/color]" % ", ".join(parts)
+# --- Selection panel (text in HeroCard) -----------------------------------------------------
 
-
-## "Weapon: Steel Sword (+6 dmg)  ·  Armor: Padded Jerkin (base)" for any class.
-func gear_text() -> String:
-	var base: Dictionary = Config.BASE_GEAR.get(hero_class, {"weapon": "Weapon", "armor": "Clothes"})
-	var parts: Array[String] = []
-	for slot: String in ["weapon", "armor"]:
-		var label := "Weapon" if slot == "weapon" else "Armor"
-		var t: int = gear[slot]
-		if t > 0:
-			var it := Config.gear_item(hero_class, slot, t)
-			parts.append("%s: %s (%s)" % [label, it["name"], Config.gear_fx(it)])
-		else:
-			parts.append("%s: %s (base)" % [label, base[slot]])
-	return "\n".join(parts)
-
-
-## Status line for the panel, e.g. "Heading to the Tavern" / "Resting at the Castle".
-func status_text() -> String:
-	if inside != null and state == State.DRINK:
-		return "Drinking at the %s" % inside.display_name()
-	if inside != null:
-		return "Resting in the %s  %d%% -> 100%%" % [inside.display_name(), int(hp / max_hp * 100.0)]
-	if state == State.SUPPORT and is_instance_valid(ward):
-		return ("Healing %s" if ward.hp < ward.max_hp * 0.95 else "Following %s") % ward.hero_name
-	if state == State.REST or state == State.RETREAT:
-		var rest := _rest_place()
-		var where := rest.display_name() if rest != null else "safety"
-		if rest != null and _near(rest):
-			return "Resting at the %s" % where
-		return ("Fleeing to the %s" if state == State.RETREAT else "Heading to the %s") % where
-	return STATE_LABEL[state]
-
-
-## The hero card (selection panel): every number read from the live hero (after level, features,
-## guild abilities, gear and buffs), grouped: stats in two columns, then gear, buffs, abilities,
-## personality. Long descriptions are tooltips ([hint]).
 func describe() -> String:
-	var lines: Array[String] = ["Status: %s" % status_text()]
-	if level < Config.HERO_MAX_LEVEL:
-		var need := xp_needed(level + 1)
-		lines.append("Level %d  ·  XP %d / %d (%d to go)" % [level, int(xp), int(need), maxi(0, int(need - xp))])
-	else:
-		lines.append("Level %d (max)" % level)
-	var cells: Array[String] = []
-	var weapon := Config.gear_item(hero_class, "weapon", int(gear["weapon"]))
-	var gear_dmg := float(weapon.get("damage", 0.0)) if str(weapon.get("effect", "")) == "damage" else 0.0
-	cells.append("Damage %d%s" % [roundi(base_hit()), (" (+%d gear)" % int(gear_dmg)) if gear_dmg > 0.0 else ""])
-	cells.append("Attacks %.2f/s" % (1.0 / maxf(attack_cooldown, 0.01)))
-	cells.append("Range %d" % int(attack_range))
-	cells.append("Armor %s" % _num(armor_now()))
-	cells.append("Dodge %d%%" % roundi(dodge_chance() * 100.0))
-	cells.append("Speed %d" % int(speed))
-	cells.append("Notices %d px" % int(float(def.get("aggro", 0.0))))
-	cells.append("%s damage" % str(def.get("damage_type", "physical")).capitalize())
-	var resist: Dictionary = def.get("resist", {})
-	for kind: String in resist:
-		cells.append("Resists %s %d%%" % [kind, roundi(float(resist[kind]) * 100.0)])
-	if float(def.get("heal", 0.0)) > 0.0:
-		var gh := gear_heal_mult() - 1.0
-		cells.append("Heals %d / %.1fs%s" % [roundi(heal_amount()), float(def["heal_cooldown"]), (" (+%d%% gear)" % roundi(gh * 100.0)) if gh > 0.0 else ""])
-	if aura_heal() > 0.0:
-		cells.append("Aura %s HP/s, %d px" % [_num(aura_heal()), int(float(def.get("aura_radius", 0.0)))])
-	cells.append("Gold %d" % int(gold) if not def.get("no_gold", false) else "No gold")
-	cells.append("Kills %d" % kills)
-	var table := "[font_size=13][table=2]"
-	for c in cells:
-		table += "[cell]%s   [/cell]" % c
-	lines.append(table + "[/table][/font_size]")
-	lines.append(gear_text())
-	if potions > 0:
-		lines.append("Potions: %d (heals %d)" % [potions, int(potion_heal)])
-	var active: Array[String] = []
-	for id: String in buffs:
-		var b: Dictionary = buffs[id]
-		var left := float(b["until"]) - Game.elapsed
-		if left <= 0.0:
-			continue
-		var fx: Array[String] = []
-		if float(b.get("dmg", 0.0)) != 0.0:
-			fx.append("+%d%% dmg" % roundi(float(b["dmg"]) * 100.0))
-		if float(b.get("armor", 0.0)) != 0.0:
-			fx.append("+%s armor" % _num(float(b["armor"])))
-		if b.has("taken") and float(b["taken"]) != 1.0:
-			fx.append("-%d%% damage taken" % roundi((1.0 - float(b["taken"])) * 100.0))
-		var bname := str((Config.SERVICES.get(id, {}) as Dictionary).get("name", id))
-		active.append("%s %s (%ds)" % [bname, " ".join(fx), int(ceilf(left))])
-	if not active.is_empty():
-		lines.append("[color=#ffd27a]Buffs: %s[/color]" % ", ".join(active))
-	var names: Array[String] = []
-	for a: String in abilities:
-		names.append("[hint=%s]%s[/hint]" % [_hint_text(str(abilities[a].get("description", ""))), abilities[a]["name"]])
-	if not names.is_empty():
-		lines.append("[color=#9fd8ff]Guild: %s[/color]" % ", ".join(names))
-	var fnames: Array[String] = []
-	for f: String in features:
-		fnames.append("[hint=%s]%s[/hint]" % [_hint_text(str(features[f].get("description", ""))), features[f]["name"]])
-	if not fnames.is_empty():
-		lines.append("[color=#b6e39c]%s[/color]" % ", ".join(fnames))
-	lines.append(_personality())
-	var nxt := next_milestone()
-	if nxt != "":
-		lines.append("[color=#aaaab9]Next: %s[/color]" % nxt)
-	if min_bounty() > 0:
-		lines.append("[color=#e0b070]Veteran: ignores bounties under %dg[/color]" % min_bounty())
-	lines.append("[color=#aaaab9][hint=%s]About the %s[/hint][/color]" % [_hint_text(str(def["description"])), class_label()])
-	return "\n".join(lines)
+	return HeroCard.describe(self)
 
 
-## A number without a needless ".0".
-static func _num(v: float) -> String:
-	return str(int(v)) if is_equal_approx(v, roundf(v)) else "%.1f" % v
+func status_text() -> String:
+	return HeroCard.status_text(self)
 
 
-## Text safe inside a [hint=...] tag.
-static func _hint_text(t: String) -> String:
-	return t.replace("[", "(").replace("]", ")").replace("\n", " ")
+func gear_text() -> String:
+	return HeroCard.gear_text(self)

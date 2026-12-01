@@ -33,6 +33,17 @@ func is_alive() -> bool:
 	return hp > 0.0
 
 
+## Never more HP than max HP: called after anything that changes max_hp (gear, levels, loads).
+func clamp_hp() -> void:
+	hp = minf(hp, max_hp)
+
+
+## "123 / 267": both rounded the same way (up: a sliver of HP still shows 1), current never
+## above max. The one HP text of every panel, list and card.
+func hp_text() -> String:
+	return "%d / %d" % [ceili(minf(hp, max_hp)), ceili(max_hp)]
+
+
 ## Can monsters pick this as a target right now?
 func is_targetable() -> bool:
 	return is_alive()

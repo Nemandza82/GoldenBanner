@@ -5,7 +5,14 @@ extends RefCounted
 ## 5 px per stud (Roblox ratios kept: warrior 12 -> 60, rogue 15 -> 75, wolf 14 -> 70 px/s).
 
 # --- Economy --------------------------------------------------------------------
-const STARTING_GOLD := 300
+## ONE starting purse for every map (user 2026-12-01): difficulty comes from waves, lairs and
+## bosses, not from the purse. A map may differ only with a reason the player can read:
+## info "starting_gold" + "starting_gold_reason" (check_maps fails otherwise). Random maps derive
+## from it (size and difficulty multipliers in main.gd / difficulty.gd).
+const STARTING_GOLD := 550
+## Random maps: the purse grows by this share per map size step above S (each step doubles the
+## area; ZoneGen.SIZE_ORDER): S x1.0, M x1.2, L x1.4, XL x1.6 (main.gd).
+const RANDOM_GOLD_PER_STEP := 0.2
 ## Navigation grid cell (px): Game's AStarGrid2D and the Terrain's walkable mask use the same one.
 const NAV_CELL := 16
 ## Gold the kingdom gets for every monster killed (by anyone).
@@ -62,6 +69,8 @@ const BUILD_ORDER: Array[String] = ["guild_warrior", "tavern", "guild_ranger", "
 ## pauses while the guild is being upgraded. Upgrade times are per level ("upgrade_time").
 const RECRUIT_QUEUE_MAX := 2
 const UPGRADE_CANCEL_REFUND := 0.75
+## Cancelling a building under construction gives back this share of what it cost.
+const BUILD_CANCEL_REFUND := 0.75
 ## Heroes are few and precious: one guild per hero type; a second guild of each type becomes
 ## available at this castle level and costs SECOND_GUILD_COST_MULT times the first.
 const SECOND_GUILD_CASTLE_LEVEL := 3
@@ -99,13 +108,12 @@ const EPIC_DAMAGE_GROWTH := 0.1
 ## plus features ("armor"); monsters: MONSTER_LEVEL "armor" per level above 10.
 const ARMOR_PER_EPIC_LEVEL := 0.3
 const MIN_DAMAGE_FRACTION := 0.1
-## XP for a kill: XP_PER_MONSTER_LEVEL * monster level, scaled by the level difference:
-## +XP_ABOVE per level the monster is above the hero, -XP_BELOW per level below (veterans gain
-## little from small fry), clamped to XP_DIFF_RANGE.
+## XP for a kill: XP_PER_MONSTER_LEVEL * monster level, whatever the hero's level (no penalty for
+## weaker monsters, user 2026-12-01: XP_TO_LEVEL is the brake), +XP_ABOVE per level the monster is
+## above the hero, at most x XP_ABOVE_MAX.
 const XP_PER_MONSTER_LEVEL := 10.0
 const XP_ABOVE := 0.25
-const XP_BELOW := 0.3
-const XP_DIFF_RANGE := [0.1, 2.0]
+const XP_ABOVE_MAX := 2.0
 ## Veteran pride: from VETERAN_FROM_LEVEL a hero ignores rewards below
 ## VETERAN_BOUNTY_PER_LEVEL gold per level above VETERAN_FROM_LEVEL - 1.
 const VETERAN_FROM_LEVEL := 4
@@ -119,10 +127,11 @@ const XP_DEN := 150
 ## hand): HP and XP x the expected party's damage on that size / the campaign party's, damage x the
 ## expected tank's HP / the campaign tank's (class growth of a Warrior, Config.hero_curve). A boss
 ## appears only on its "sizes". BOSS_SIZE_PARTY: the party a size expects at its boss ([heroes,
-## level]); BOSS_SIZE_SUMMON_LEVEL: its summons' level there. Difficulty scales a random map's
-## boss HP and damage separately (BOSS_DIFFICULTY_MULT, Easy..Extra Hard).
-const BOSS_SIZE_PARTY := {"S": [4, 6], "M": [5, 10], "L": [6, 14], "XL": [7, 18]}
-const BOSS_SIZE_SUMMON_LEVEL := {"S": 4, "M": 7, "L": 11, "XL": 15}
+## level]); BOSS_SIZE_SUMMON_LEVEL: its summons' level there (size names: ZoneGen.SIZE_ORDER; the
+## new M is the midpoint of S and L, rounded half up, the rule of every per-size table). Difficulty
+## scales a random map's boss HP and damage separately (BOSS_DIFFICULTY_MULT, Easy..Extra Hard).
+const BOSS_SIZE_PARTY := {"XS": [4, 6], "S": [5, 10], "M": [6, 12], "L": [6, 14], "XL": [7, 18]}
+const BOSS_SIZE_SUMMON_LEVEL := {"XS": 4, "S": 7, "M": 9, "L": 11, "XL": 15}
 const BOSS_DIFFICULTY_MULT := {"hp": [0.75, 1.0, 1.2, 1.4, 1.6], "damage": [0.85, 1.0, 1.1, 1.2, 1.3]}
 const XP_SHARE_RADIUS := 450.0
 ## Reaching an explore flag (about 3 level-1 wolves: a flag is a long, risky walk; only the
@@ -283,7 +292,8 @@ const HURT_MIN := 0.2
 ## Shared payout of a kill (bounty + gold): a participant is a hero who damaged the target (or
 ## healed such a hero) in the last BOUNTY_SHARE_WINDOW s and is within BOUNTY_SHARE_RADIUS when it
 ## falls; BOUNTY_SHARE_EQUAL of the pot is split equally, the rest by contribution (damage; a
-## healer's healing counts x HEAL_CREDIT). Other participants get SHARE_XP of the kill's XP.
+## healer's healing counts x HEAL_CREDIT). Other participants get SHARE_XP of the kill's XP; when a
+## tower kills, every participant gets SHARE_XP (Kingdom._tower_kill_xp; no gold).
 const BOUNTY_SHARE_WINDOW := 20.0
 const BOUNTY_SHARE_RADIUS := 600.0
 const BOUNTY_SHARE_EQUAL := 0.5
@@ -293,7 +303,8 @@ const SHARE_XP := 0.5
 ## "guard_radius" and share its bounty + reward when it leaves the map (and "xp" each).
 const CARAVAN := {"max_hp": 600.0, "speed": 32.0, "wait": 90.0, "guard_radius": 160.0, "xp": 60.0,
 	"placeholder": {"art": "worker", "tint": Color(0.95, 0.82, 0.6), "scale": 1.5}}
-const MAX_PURSUERS := {"caravans": 4, "flags": 2, "monsters": 2, "lairs": 6}
+## Explore flags: one hero per flag (user 2026-12-01: the first taker goes, the rest stay).
+const MAX_PURSUERS := {"caravans": 4, "flags": 1, "monsters": 2, "lairs": 6}
 const ROGUE_DRINK_TIME := [15.0, 40.0]
 const ROGUE_DRINK_GOLD_PER_SECOND := 1.0
 const ROGUE_DRINK_MIN_GOLD := 5
@@ -309,6 +320,90 @@ const DRINK_AFTER_FIGHT_MULT := 3.0
 const LOOT_GEAR_SHARE := 0.5
 const LOOT_LIFETIME := 120.0
 const LOOT_GREEDY := 1.6
+## Personality thresholds (one source for the AI, the hero card and the guide):
+## training at STAT_BOOST_LEVELS goes to damage from this greed up, else to HP.
+const TRAIN_GREEDY := 1.3
+## Hero card labels: "Dutiful" below this greed ("Greedy" from LOOT_GREEDY, "Fair" between);
+## "Brave" below BRAVE_BELOW retreat fraction, "Cautious" from CAUTIOUS_FROM, "Steady" between.
+const DUTIFUL_BELOW := 1.0
+const BRAVE_BELOW := 0.3
+const CAUTIOUS_FROM := 0.45
+## Danger assessment (user 2026-12-01): before going for a monster (a bounty or a free hunt) a
+## hero weighs its party against it. Strength = HP x damage per second (Lanchester: a party is
+## total HP x total DPS); the party is the hero, heroes already going for it and free heroes
+## within "party_radius" (not resting, above "helper_hp" HP; they join through the coop gather).
+## Bosses count "boss_mult" stronger (summons, phases); ranged heroes "ranged_mult" (they kite and
+## hit from range, which HP x DPS misses). The hero goes when
+## party / foe >= "odds" / appetite, appetite = 1 + "greed_pull" x (greed - 1) x min(1, reward /
+## "reward_full") + "brave_pull" x ("brave_ref" - flee threshold), at least "min_appetite":
+## greedy heroes risk more for big rewards, brave ones more always, cautious ones less.
+## Self-defense and defending the town are duty, not judged.
+const DANGER := {"odds": 1.0, "boss_mult": 1.5, "ranged_mult": 1.5, "party_radius": 500.0, "helper_hp": 0.5,
+	"greed_pull": 0.6, "reward_full": 400.0, "brave_pull": 2.0, "brave_ref": 0.4, "min_appetite": 0.5,
+	"note_time": 12.0}
+## Barks: very short lines over a hero's head (1.6 s), only on decisions (Hero.bark): "accept" a
+## bounty, "wait" for the party, "refuse" a foe too strong, "flee" to rest, "drink", "leave" the
+## tavern for a reward. Per event: the class's own lines, else "greedy" lines for greedy heroes
+## (greed >= LOOT_GREEDY), else "default". BARK_COOLDOWN s per hero, and at most BARK_GLOBAL[0]
+## barks in BARK_GLOBAL[1] s on the whole map (a crowd does not spam).
+const BARKS := {
+	"accept": {
+		"default": ["On my way.", "Leave it to me.", "Consider it done."],
+		"greedy": ["Gold!", "Mine!", "Easy money."],
+		"rogue": ["Gold!", "Mine!", "Easy money.", "Shiny!"],
+		"warrior": ["Steel's ready.", "Leave it to me.", "I'll go."],
+		"knight": ["For the banner!", "Ride on!", "With honour."],
+		"berserker": ["At last!", "Blood!", "Mine to break!"],
+		"ranger": ["I have its trail.", "In my sights.", "Tracking it."],
+		"mage": ["It will burn.", "Ashes, then.", "A worthy flame."],
+	},
+	"wait": {
+		"default": ["Waiting for the others.", "Hold here.", "Not alone."],
+		"rogue": ["You first.", "After you, big one."],
+		"knight": ["Form up!", "To me!"],
+		"berserker": ["Hurry up!", "Slowpokes..."],
+	},
+	"refuse": {
+		"default": ["Too strong for me!", "Not alone!", "I'd need help."],
+		"greedy": ["Not for that price.", "Pay me more."],
+		"rogue": ["Not worth it.", "Not for that price.", "Ha! No."],
+		"knight": ["Not without the others.", "We go together."],
+		"berserker": ["Next time...", "Later, beast."],
+	},
+	"flee": {
+		"default": ["Fall back!", "I need rest!", "Too hot!"],
+		"rogue": ["Not worth it!", "I'm out!", "Too many!", "Run!", "Nope!", "My gold!"],
+		"knight": ["Regroup!", "Fall back, all!"],
+		"mage": ["Too close!", "Out of mana!"],
+		"priestess": ["I must withdraw.", "Light, guide me home."],
+	},
+	"drink": {
+		"default": ["A drink, then.", "Ale!"],
+		"rogue": ["Another round!", "Not my problem.", "Pay me and I'll go.", "Where's my ale?"],
+	},
+	"leave": {
+		"default": ["Duty calls."],
+		"rogue": ["Pay me and I'll go."],
+	},
+	"broke": {
+		"rogue": ["Out of coin..."],
+	},
+	"defend": {
+		"default": ["To the walls!", "For the town!", "Defend the town!"],
+		"knight": ["To the walls!", "Hold the gate!"],
+		"berserker": ["They're mine!", "Blood at the gate!"],
+		"mage": ["Burn them off the walls!"],
+		"priestess": ["I'm coming!"],
+	},
+}
+const BARK_COOLDOWN := 4.0
+const BARK_GLOBAL := [2, 2.0]
+## A healer only tends heroes below this HP fraction.
+const HEAL_BELOW := 0.95
+## The least bounty score (Hero._best_bounty) that gets a resting hero out of the tavern, and a
+## drinking rogue up from its drink.
+const BOUNTY_LEAVE_REST := 0.05
+const BOUNTY_LEAVE_DRINK := 0.08
 ## "Safe" means no monster within this distance of the bag.
 const LOOT_SAFE_RADIUS := 150.0
 const LOOT_REACH := 22.0
@@ -317,6 +412,14 @@ const LOOT_REACH := 22.0
 ## broke), and can't go back in for REENTER_COOLDOWN seconds after leaving.
 const ENTER_CALM := 1.5
 const MIN_STAY := 2.0
+## The town under attack (Kingdom.town_attackers): a resting hero of these fierce classes comes out
+## to defend at retreat_at + RAID_LEAVE_MARGIN of its HP; the others at a third of the way from
+## retreat_at to rest_until (never below retreat_at + RAID_LEAVE_MARGIN). Rogues ignore raids.
+const RAID_FIERCE: Array[String] = ["warrior", "knight", "berserker"]
+const RAID_LEAVE_MARGIN := 0.12
+## ... but not into attackers at its own door (within this many px of the building's entrance):
+## then the third-of-the-way line stays (no ping-pong in and out of the door).
+const RAID_DOOR_CLEAR := 120.0
 const REENTER_COOLDOWN := 3.0
 ## A hero kept from entering this long (monsters keep it busy at the door) fights them, or goes
 ## to the other healing building (tavern <-> castle) for REST_SWITCH_TIME seconds.
@@ -404,6 +507,25 @@ const HOLY_VS_UNDEAD := 1.5
 const MONSTER_MAX_LEVEL := 30
 const MONSTER_LEVEL := {"health": 0.3, "damage": 0.25, "reward": 0.5,
 	"epic_health": 1.2, "epic_damage": 1.17, "armor": 0.6}
+
+## Wave curve (user principle 2026-12-01, docs/WAVE-TABLES.md): harder maps are harder through a
+## STEEPER curve, not stronger first waves. Strength of wave n (1-based, all lairs that take part
+## alive), in wolf equivalents (WaveCurve.wolf_eq: sqrt(HP x DPS) of a Lv1 wolf = 1):
+##   wave 1 (at 1:00, the player has had a minute to build a guild) = "opener" on every map;
+##   wave n >= 2: target(n) = base x (1 + growth x (n - 2) + accel x (n - 2)^2)
+## Waves 1-2 of every map stay inside "band" (the opener and Green Valley's base, x 1.0-1.25). A row flagged as a peak
+## (waves "peaks") aims at target x "peak", a breather after it at target x "breather"; every
+## wave must land within "tolerance" of its aim (tools/check_maps.gd). Random maps fit their
+## generated tables to "random_class" (difficulty scales them afterwards).
+const WAVE_CURVE := {
+	"easy": {"base": 5.0, "growth": 0.5, "accel": 0.0},
+	"medium": {"base": 5.5, "growth": 0.55, "accel": 0.008},
+	"hard": {"base": 5.8, "growth": 0.6, "accel": 0.012},
+	"opener": 3.0,
+	"band": [[2.5, 3.75], [5.0, 6.25]],
+	"peak": 1.35, "breather": 0.8, "tolerance": 0.15,
+	"random_class": "medium",
+}
 
 ## Coordinated arrival (Kingdom._plan_arrival): each lair group leaves so that all groups of a
 ## wave reach the town together. On the way a group ahead of plan by more than
@@ -598,9 +720,16 @@ const ENEMIES := {
 		"name": "Wolf Queen",
 		"plural": "Wolf Queens",
 		"description": "The mother of the valley's packs. At half health she howls for her wolves.",
-		"max_hp": 1100.0, "damage": 16.0, "attack_range": 9.0, "attack_cooldown": 1.2, "attack_windup": 0.3,
+		"max_hp": 2000.0, "damage": 22.0, "attack_range": 9.0, "attack_cooldown": 1.4,
+		"abilities": [
+			{"id": "hamstring_bite", "name": "Hamstring Bite", "every": 10.0, "slow": {"mult": 0.6, "time": 3.0},
+				"dot": {"dps": 3.0, "time": 4.0}, "pick": {"kind": "top_damager", "reach": 60.0}},
+			{"id": "moon_howl", "name": "Moon Howl", "at_hp": [0.5], "every": 20.0, "after_hp": true, "tell": 0.8,
+				"radius": 200.0, "color": Color(0.75, 0.8, 1.0), "pick": {"kind": "self"},
+				"pack_buff": {"radius": 200.0, "kinds": ["wolf", "dire_wolf"], "dmg": 0.25, "speed": 0.2, "time": 8.0}},
+		], "attack_windup": 0.3,
 		"speed": 70.0, "aggro": 200.0, "radius": 18.0, "bar_height": 60.0, "gold_reward": 200, "armor": 1.0,
-		"boss": true, "xp": 150, "summon_level": 2, "campaign_party": [3, 3], "sizes": ["S", "M"],
+		"boss": true, "xp": 150, "summon_level": 2, "campaign_party": [3, 3], "sizes": ["XS", "S"],
 		"summon_cap": 3, "phase_cooldown": 10.0,
 		"phases": [{"at": 0.5, "summon": ["wolf", "wolf", "wolf"], "anim": "howl"}],
 		"ai": {"wounded": 1.5},
@@ -610,9 +739,18 @@ const ENEMIES := {
 		"name": "Wolf King",
 		"plural": "Wolf Kings",
 		"description": "The old king of the wolves. Wounded, it howls for its pack.",
-		"max_hp": 3200.0, "damage": 30.0, "attack_range": 9.0, "attack_cooldown": 1.3, "attack_windup": 0.3,
+		"max_hp": 4800.0, "damage": 36.0, "attack_range": 9.0, "attack_cooldown": 1.5,
+		# Special abilities (BossAbilities; proposals "bosses", user 2026-12-01).
+		"abilities": [
+			{"id": "leap", "name": "Leap", "every": 12.0, "tell": 0.6, "leap": true, "hit_mult": 1.5, "stun": 1.0,
+				"radius": 28.0, "color": Color(1.0, 0.55, 0.2),
+				"pick": {"kind": "classes", "classes": ["ranger", "mage", "priestess"], "min": 120.0, "max": 300.0}},
+			{"id": "fear_howl", "name": "Fear Howl", "at_hp": [0.5], "every": 20.0, "after_hp": true, "tell": 0.5,
+				"radius": 150.0, "color": Color(0.7, 0.5, 1.0), "pick": {"kind": "self"},
+				"fear": {"dmg": -0.25, "time": 6.0, "flee_below": 0.3, "flee_time": 3.0}},
+		], "attack_windup": 0.3,
 		"speed": 70.0, "aggro": 200.0, "radius": 20.0, "bar_height": 64.0, "gold_reward": 300, "armor": 2.0,
-		"boss": true, "xp": 400, "summon_level": 5, "campaign_party": [4, 5], "sizes": ["S", "M"],
+		"boss": true, "xp": 400, "summon_level": 5, "campaign_party": [4, 5], "sizes": ["XS", "S"],
 		"summon_cap": 6, "phase_cooldown": 10.0,
 		"phases": [{"at": 0.66, "summon": ["wolf", "wolf", "wolf"]}, {"at": 0.33, "summon": ["wolf", "wolf", "wolf"]}],
 		"ai": {"wounded": 2.0},
@@ -622,9 +760,19 @@ const ENEMIES := {
 		"name": "Bandit Lord",
 		"plural": "Bandit Lords",
 		"description": "Master of the outlaws. Beaten halfway, he runs, and comes back with his band.",
-		"max_hp": 3200.0, "damage": 30.0, "attack_range": 8.0, "attack_cooldown": 1.4, "attack_windup": 0.3,
+		"max_hp": 4200.0, "damage": 42.0, "attack_range": 8.0, "attack_cooldown": 1.6,
+		"abilities": [
+			{"id": "smoke_bomb", "name": "Smoke Bomb", "at_hp": [0.75, 0.25], "every": 25.0,
+				"pick": {"kind": "crowd", "radius": 80.0, "min": 3}, "pick_hp": {"kind": "self"},
+				"vanish": {"time": 3.0, "move": 150.0, "next_hit_mult": 1.5}},
+			{"id": "arrow_rain", "name": "Arrow Rain", "every": 18.0, "tell": 2.0, "damage": 12.0, "radius": 80.0,
+				"waves": 3, "wave_gap": 0.5, "color": Color(1.0, 0.35, 0.25),
+				"pick": {"kind": "group", "radius": 80.0, "min": 3, "range": 500.0}},
+			{"id": "bribe", "name": "Bribe", "every": 40.0, "bribe": {"gold": 50, "time": 8.0},
+				"pick": {"kind": "greedy_poor", "greed": 1.6, "gold_below": 100.0, "range": 500.0}},
+		], "attack_windup": 0.3,
 		"speed": 60.0, "aggro": 200.0, "radius": 16.0, "bar_height": 72.0, "gold_reward": 450, "armor": 2.0,
-		"boss": true, "steal_gold": 20, "xp": 450, "campaign_party": [5, 5], "sizes": ["M", "L"],
+		"boss": true, "steal_gold": 20, "xp": 450, "campaign_party": [5, 5], "sizes": ["S", "M", "L"],
 		# Hiding after its flight it heals (Config.BOSS_HIDE_HEAL) up to "hide_heal_cap" of its HP.
 		"hide_heal_cap": 0.75,
 		"phases": [{"at": 0.5, "flee": true, "return_after": 90.0,
@@ -702,9 +850,16 @@ const ENEMIES := {
 	"bone_abbot": {
 		"name": "Bone Abbot", "plural": "Bone Abbots",
 		"description": "A dead abbot who raises the dead. Weapons barely hurt him: bring magic.",
-		"max_hp": 1800.0, "damage": 22.0, "attack_range": 90.0, "attack_cooldown": 1.5, "attack_windup": 0.4,
+		"max_hp": 2800.0, "damage": 30.0, "attack_range": 90.0, "attack_cooldown": 1.6,
+		"abilities": [
+			{"id": "bone_spikes", "name": "Bone Spikes", "every": 12.0, "tell": 1.0, "damage": 40.0, "radius": 50.0,
+				"slow": {"mult": 0.6, "time": 2.0}, "color": Color(0.9, 0.9, 0.8), "pick": {"kind": "melee", "reach": 40.0}},
+			{"id": "life_drain", "name": "Life Drain", "every": 25.0, "pick": {"kind": "nearest", "range": 120.0},
+				"drain": {"dps": 12.0, "time": 3.0, "heal_mult": 2.0, "break_damage": 80.0}},
+			{"id": "raise_fallen", "name": "Raise the Fallen", "raise": {"radius": 200.0, "delay": 2.0, "kind": "skeleton", "life": 30.0}},
+		], "attack_windup": 0.4,
 		"speed": 40.0, "aggro": 200.0, "radius": 16.0, "bar_height": 120.0, "gold_reward": 400,
-		"boss": true, "xp": 400, "summon_level": 4, "campaign_party": [4, 5], "sizes": ["M", "L"],
+		"boss": true, "xp": 400, "summon_level": 4, "campaign_party": [4, 5], "sizes": ["S", "M", "L"],
 		"undead": true, "ranged": true, "projectile": "curse_bolt", "projectile_speed": 240.0,
 		"ignores_armor": true, "resist": {"physical": 0.4},
 		"summon_cap": 6, "phase_cooldown": 15.0,
@@ -716,10 +871,17 @@ const ENEMIES := {
 	"bog_mother": {
 		"name": "Bog Mother", "plural": "Bog Mothers",
 		"description": "The swamp's ancient mother. Wounded, she births leeches, toads and drowners that guard her pool.",
-		"max_hp": 3400.0, "damage": 22.0, "attack_range": 10.0, "attack_cooldown": 1.7, "attack_windup": 0.4,
+		"max_hp": 5600.0, "damage": 36.0, "attack_range": 10.0, "attack_cooldown": 1.8,
+		"abilities": [
+			{"id": "poison_cloud", "name": "Poison Cloud", "every": 15.0, "tell": 0.6, "radius": 90.0, "color": Color(0.5, 0.9, 0.3),
+				"area": {"radius": 90.0, "time": 6.0, "dps": 4.0, "slow": 0.7}, "pick": {"kind": "group", "radius": 90.0, "min": 2, "range": 350.0}},
+			{"id": "drag", "name": "Drag", "every": 20.0, "pull": 150.0, "stun": 1.5,
+				"pick": {"kind": "classes", "classes": ["ranger", "mage", "priestess"], "max": 250.0, "farthest": true}},
+			{"id": "pool_heal", "name": "Pool Heal", "pool": {"radius": 120.0, "pct": 0.015}},
+		], "attack_windup": 0.4,
 		"speed": 35.0, "aggro": 170.0, "radius": 22.0, "bar_height": 116.0, "gold_reward": 500, "armor": 3.0,
 		"boss": true, "dot": {"dps": 3.0, "time": 4.0},
-		"xp": 450, "summon_level": 4, "campaign_party": [5, 6], "sizes": ["M", "L"],
+		"xp": 450, "summon_level": 4, "campaign_party": [5, 6], "sizes": ["S", "M", "L"],
 		# Brood: at most 4 alive at once, 20 s at least between phases (data, see Monster._check_phases).
 		"summon_cap": 4, "phase_cooldown": 20.0,
 		"phases": [{"at": 0.8, "summon": ["giant_leech", "giant_leech"], "anim": "cast", "line": "calls her brood"},
@@ -731,7 +893,17 @@ const ENEMIES := {
 	"three_headed_dragon": {
 		"name": "Three-Headed Dragon", "plural": "Three-Headed Dragons",
 		"description": "Three heads, three fires. Each head that falls weakens its breath.",
-		"max_hp": 7000.0, "damage": 34.0, "attack_range": 40.0, "attack_cooldown": 1.8, "attack_windup": 0.5,
+		"max_hp": 8000.0, "damage": 40.0, "attack_range": 40.0, "attack_cooldown": 1.8,
+		"abilities": [
+			# Its breath takes turns between the heads; a head lost (phases at 66% / 33%) takes its breath along.
+			{"id": "heads", "name": "Three Heads", "heads": [
+				{"id": "fire", "name": "Fire", "area": {"radius": 60.0, "time": 5.0, "dps": 6.0}, "color": Color(1.0, 0.45, 0.15)},
+				{"id": "poison", "name": "Poison", "dot": {"dps": 5.0, "time": 6.0}},
+				{"id": "frost", "name": "Frost", "slow": {"mult": 0.5, "time": 3.0}}]},
+			{"id": "dive", "name": "Dive", "every": 30.0, "tell": 1.5, "airborne": true, "leap": true, "hit_mult": 1.5,
+				"radius": 80.0, "knockback": 60.0, "color": Color(1.0, 0.3, 0.2),
+				"pick": {"kind": "far_group", "min_dist": 200.0, "radius": 80.0, "min": 1, "range": 900.0}},
+		], "attack_windup": 0.5,
 		"speed": 70.0, "aggro": 260.0, "radius": 30.0, "bar_height": 186.0, "gold_reward": 2000, "armor": 4.0,
 		"boss": true, "xp": 1000, "campaign_party": [7, 6], "sizes": ["L", "XL"],
 		"flying": true, "flying_melee_taken": 0.5, "land_time": 0.6,
@@ -978,8 +1150,6 @@ const BUILDINGS := {
 		"radius": 30.0,
 		"actions": ["upgrade"],
 		"tower": true,
-		# Every further tower costs this much more (+50%, +100%, ...).
-		"cost_growth": 0.5,
 		"placeholder": {"art": "blacksmith", "tint": Color(0.75, 0.75, 0.8)},
 		"levels": [
 			{"max_hp": 300.0, "damage": 8.0, "range": 240.0, "sight": 300.0, "cooldown": 1.5},
@@ -1124,8 +1294,9 @@ const HEROES := {
 		"kite_distance": 45.0,
 		"placeholder": {"art": "rogue", "tint": Color(0.7, 0.95, 0.7)},
 	},
-	# Support: does not hunt rewards; follows and heals the most wounded hero, shares its rewards
-	# ("share"), and returns looted gold to the treasury ("loot_mode": "return").
+	# Support: does not hunt rewards; follows and heals the most wounded hero. Her healing counts
+	# toward a bounty party's pay (HEAL_CREDIT, Kingdom._pay_participants); looted gold goes to the
+	# treasury ("loot_mode": "return").
 	"priestess": {
 		"gear": {"weapon": "holy_staff", "armor": "robe"},
 		"tier": "medium",
@@ -1150,7 +1321,7 @@ const HEROES := {
 		"support": true,
 		# Heals "heal" HP to one hero every "heal_cooldown" s within "heal_range" (+heal_per_level).
 		"heal": 15.0, "heal_per_level": 1.5, "heal_cooldown": 2.0, "heal_range": 90.0,
-		# Follows heroes up to this far away; her share of a healed hero's kill reward.
+		# Follows heroes up to this far away.
 		"follow_range": 700.0,
 		"loot_bias": 1.0, "loot_mode": "return",
 		"drink_chance": 0.0, "drink_time": [8.0, 12.0],
@@ -1199,8 +1370,9 @@ const HEROES := {
 		"name": "Knight",
 		"description": "Mounted elite: charges into battle, defends your town, too proud for loot gold.",
 		"cost": 250, "train_time": 26.0,
-		"max_hp": 160.0, "damage": 16.0, "attack_range": 10.0, "attack_cooldown": 1.1, "attack_windup": 0.25,
-		"speed": 85.0, "aggro": 260.0, "greed": 1.0, "explore": 1.0, "retreat": 0.3, "hp_per_level": 12.0,
+		# (Option A, user 2026-12-01: the tank of the strong classes, about a Berserker's strength.)
+		"max_hp": 210.0, "damage": 17.0, "attack_range": 10.0, "attack_cooldown": 1.0, "attack_windup": 0.25,
+		"speed": 85.0, "aggro": 260.0, "greed": 1.0, "explore": 1.0, "retreat": 0.3, "hp_per_level": 16.0,
 		"charge": {"min_dist": 80.0, "speed": 1.5, "damage": 2.0},
 		"defender": true, "loot_bias": 0.0, "loot_gold": false,
 		"drink_chance": 0.01, "drink_time": [8.0, 16.0],
@@ -1288,26 +1460,30 @@ const BASE_GEAR := {
 ## Blacksmith gear (user 2026-12-01: every class buys gear that fits it). The NUMBERS of a tier
 ## are the same for every family (GEAR_TIERS); only the item names differ (GEAR, by family), and
 ## each class picks a weapon and an armor family (HEROES "gear"). Tier N needs the Blacksmith at
-## "smith" level and the hero at "hero_level"; a tier's bonus replaces the previous one's.
+## "smith" level and enough gold (no hero level: user 2026-12-01); a tier's bonus replaces the
+## previous one's.
 ## Tiers follow hero levels 1-20 with nonlinear prices (a late-game gold sink).
-## Weapon effect by family (GEAR_EFFECT): "damage" adds the tier's "damage" to the hero's;
-## "heal" (holy staves: the Priestess) multiplies her heals by 1 + the tier's "heal" instead.
+## Bonuses are a share of the hero's own base (user 2026-12-01, percent gear): a weapon's
+## "damage_pct" multiplies its blows (Hero.base_hit), an armor's "health_pct" its max HP
+## (HeroStats.gear_hp_mult); the base (without gear) keeps growing with levels, training and
+## features, so the bonus stays right. "heal" (holy staves: the Priestess) multiplies her heals
+## by 1 + the tier's "heal" instead of her damage.
 const GEAR_TIERS := {
 	"weapon": [
-		{"cost": 40, "damage": 3.0, "heal": 0.08, "smith": 1, "hero_level": 1},
-		{"cost": 100, "damage": 6.0, "heal": 0.16, "smith": 1, "hero_level": 3},
-		{"cost": 250, "damage": 10.0, "heal": 0.26, "smith": 2, "hero_level": 5},
-		{"cost": 600, "damage": 16.0, "heal": 0.4, "smith": 2, "hero_level": 8},
-		{"cost": 1500, "damage": 26.0, "heal": 0.6, "smith": 3, "hero_level": 12},
-		{"cost": 3500, "damage": 40.0, "heal": 0.85, "smith": 3, "hero_level": 16},
+		{"cost": 40, "damage_pct": 0.08, "heal": 0.08, "smith": 1},
+		{"cost": 100, "damage_pct": 0.16, "heal": 0.16, "smith": 1},
+		{"cost": 250, "damage_pct": 0.25, "heal": 0.26, "smith": 2},
+		{"cost": 600, "damage_pct": 0.35, "heal": 0.4, "smith": 2},
+		{"cost": 1500, "damage_pct": 0.5, "heal": 0.6, "smith": 3},
+		{"cost": 3500, "damage_pct": 0.7, "heal": 0.85, "smith": 3},
 	],
 	"armor": [
-		{"cost": 40, "health": 15.0, "smith": 1, "hero_level": 1},
-		{"cost": 100, "health": 35.0, "smith": 1, "hero_level": 3},
-		{"cost": 250, "health": 60.0, "smith": 2, "hero_level": 5},
-		{"cost": 600, "health": 110.0, "smith": 2, "hero_level": 8},
-		{"cost": 1500, "health": 200.0, "smith": 3, "hero_level": 12},
-		{"cost": 3500, "health": 350.0, "smith": 3, "hero_level": 16},
+		{"cost": 40, "health_pct": 0.08, "smith": 1},
+		{"cost": 100, "health_pct": 0.16, "smith": 1},
+		{"cost": 250, "health_pct": 0.25, "smith": 2},
+		{"cost": 600, "health_pct": 0.35, "smith": 2},
+		{"cost": 1500, "health_pct": 0.5, "smith": 3},
+		{"cost": 3500, "health_pct": 0.7, "smith": 3},
 	],
 }
 ## Item names per family, one per tier.
@@ -1353,12 +1529,8 @@ static func gear_item(cls: String, slot: String, tier: int) -> Dictionary:
 
 ## A gear item's bonus as text: "+6 dmg", "heals +16%", "+35 HP".
 static func gear_fx(it: Dictionary) -> String:
-	match str(it.get("effect", "")):
-		"heal":
-			return "heals +%d%%" % roundi(float(it["heal"]) * 100.0)
-		"health":
-			return "+%d HP" % int(it["health"])
-	return "+%d dmg" % int(it["damage"])
+	var e := str(it.get("effect", ""))
+	return gear_bonus_text("armor" if e == "health" else "weapon", it, "heal" if e == "heal" else "")
 
 
 ## Consumables and services heroes buy again and again (a gold sink; the kingdom taxes them at
@@ -1388,7 +1560,8 @@ const ACTIONS := {
 	"recruit_alt": {"name": "Recruit", "description": "Hire a hero of the other order."},
 	"upgrade": {"name": "Upgrade", "description": "Improve this building."},
 	"cancel_train": {"name": "Cancel Training", "description": "Stop the last hero in the queue (full refund)."},
-	"cancel_upgrade": {"name": "Cancel Upgrade", "description": "Stop the upgrade (75% refund)."},
+	"cancel_upgrade": {"name": "Cancel Upgrade", "description": "Stop the upgrade (75% refund); the building keeps its level."},
+	"cancel_build": {"name": "Cancel Construction", "description": "Tear down the building site (75% refund)."},
 	"bounty": {"name": "Add Reward", "description": "Bigger rewards attract heroes from farther away."},
 }
 
@@ -1473,10 +1646,13 @@ static func abilities_for(kind: String, level: int, cls: String = "") -> Array[S
 
 ## Short description of what the next level improves, e.g. "Health 400→600".
 ## Buildings a castle of `level` unlocks (castle_level == level), by name.
+## Building names a castle `level` opens, only those this map has (Game.unlocked_buildings: a
+## castle message must not name a building the map never offers).
 static func castle_unlocks(level: int) -> Array[String]:
 	var out: Array[String] = []
+	var here := Game.unlocked_buildings()
 	for k: String in BUILD_ORDER:
-		if int(BUILDINGS[k].get("castle_level", 1)) == level:
+		if int(BUILDINGS[k].get("castle_level", 1)) == level and here.has(k):
 			out.append(BUILDINGS[k]["name"])
 	return out
 
@@ -1527,55 +1703,156 @@ static func plural(kind: String) -> String:
 
 
 ## The player's bounty on something, as a panel line.
-static func bounty_line(bounty: int) -> String:
-	return "[color=#ffd250]Bounty: %dg[/color]" % bounty if bounty > 0 else "Bounty: none (add a reward below)"
+## With the target `e`: also who is going for it, or why nobody does (Kingdom.bounty_takers_text).
+static func bounty_line(bounty: int, e: Entity = null) -> String:
+	if bounty <= 0:
+		return "Bounty: none (add a reward below)"
+	var line := "[color=#ffd250]Bounty: %dg[/color]" % bounty
+	if e != null and is_instance_valid(Game.kingdom):
+		var who := Game.kingdom.bounty_takers_text(e)
+		if who != "":
+			line += "\n" + who
+	return line
 
 
-## Shop item list for the panel (BBCode): items up to `tier` are for sale; only the NEXT level's
-## items are shown greyed with the shop level they need (not every later tier, user 2026-12-01).
-static func shop_list(kind: String, tier: int) -> String:
+## What a shop sells, for the panel (BBCode). One rule for every shop (user 2026-12-01): every
+## item the shop's `level` has, plus only the ONE next locked item, greyed, with what unlocks it.
+## Marketplace: potions as a small table. Then the services sold there (service_lines). (The
+## Blacksmith's items are the panel's shop block: gear_shop_lines.)
+static func shop_list(kind: String, level: int) -> String:
+	var out := ""
+	if kind == "marketplace":
+		out = _potion_table(level)
+	var sv := service_lines(kind, level)
+	if sv != "":
+		out += ("\n" if out != "" else "") + sv
+	return out
+
+
+const SHOP_GREY := "#77736b"
+const SHOP_HEAD := "#9a9488"
+
+
+# --- Blacksmith shop (variant C, user 2026-12-01): item names only, coloured by tier ------------
+
+## Gear tier colours, a quality ladder (T1 grey-white, T2 green, T3 blue, T4 purple, T5 orange,
+## T6 gold), muted for the dark UI: [name colour, darker shade for the bonus]. The one source for
+## every gear name shown (shop, hero card, purchase floaters).
+const GEAR_TIER_COLORS := [
+	["#d6d0c4", "#8e897f"], ["#86c47c", "#55804f"], ["#74a9dc", "#4c6e90"],
+	["#b391dc", "#735d92"], ["#e39a55", "#94653a"], ["#e3c35c", "#94803e"],
+]
+
+
+## A gear item's name in its tier colour (BBCode); `tier` 1.. (0 = base gear: plain).
+static func gear_name_bb(name: String, tier: int) -> String:
+	if tier < 1:
+		return name
+	return "[color=%s]%s[/color]" % [GEAR_TIER_COLORS[tier - 1][0], name]
+
+
+## A gear item's name colour as a Color (floaters), white for base gear.
+static func gear_tier_color(tier: int) -> Color:
+	return Color.WHITE if tier < 1 else Color(GEAR_TIER_COLORS[tier - 1][0])
+
+
+## The Blacksmith's items (BBCode), one per line: "Iron Sword (+8% dmg)", coloured by tier, the
+## bonus in the darker shade. By tier, weapons then armor; every tier it sells, then a short
+## "Blacksmith LvN:" line and only the ONE next locked tier, greyed.
+static func gear_shop_lines(level: int) -> String:
 	var lines: Array[String] = []
-	if kind == "blacksmith":
-		for t in GEAR_TIERS["weapon"].size():
-			var w: Dictionary = GEAR_TIERS["weapon"][t]
-			var ar: Dictionary = GEAR_TIERS["armor"][t]
-			var need := int(w.get("smith", t + 1))
-			if need > tier + 1:
-				continue
-			var weapons: Array[String] = []
-			for fam: String in GEAR["weapon"]:
-				weapons.append(str(GEAR["weapon"][fam][t]))
-			var armors: Array[String] = []
-			for fam: String in GEAR["armor"]:
-				armors.append(str(GEAR["armor"][fam][t]))
-			var row := "T%d, hero Lv%d+: weapon %dg (+%d dmg; holy: heals +%d%%), armor %dg (+%d HP)" % [t + 1,
-				int(w.get("hero_level", 1)), int(w["cost"]), int(w["damage"]), roundi(float(w["heal"]) * 100.0), int(ar["cost"]), int(ar["health"])]
-			# Item names (per class family) only for the shop's newest tiers and the next one.
-			if need >= tier:
-				row += "\n[color=#9a9488][font_size=12]  %s  ·  %s[/font_size][/color]" % [", ".join(weapons), ", ".join(armors)]
-			if need > tier:
-				row = "[color=#77736b]%s  (Blacksmith Lv%d)[/color]" % [row, need]
-			lines.append(row)
-	elif kind == "marketplace":
-		for t in POTIONS.size():
-			var p: Dictionary = POTIONS[t]
-			var row := "%s %dg (heals %d)" % [p["name"], int(p["cost"]), int(p["heal"])]
-			if t + 1 > tier + 1:
-				continue
-			if t + 1 > tier:
-				row = "[color=#77736b]%s  (Marketplace Lv%d)[/color]" % [row, t + 1]
-			lines.append(row)
-	# Services and consumables sold here (Config.SERVICES).
+	for i in GEAR_TIERS["weapon"].size():
+		var need := int((GEAR_TIERS["weapon"][i] as Dictionary).get("smith", i + 1))
+		var locked := need > level
+		if locked:
+			lines.append("[color=%s]Blacksmith Lv%d:[/color]" % [SHOP_HEAD, need])
+		for slot: String in ["weapon", "armor"]:
+			var t: Dictionary = GEAR_TIERS[slot][i]
+			for fam: String in GEAR[slot]:
+				var heal := slot == "weapon" and str(GEAR_EFFECT.get(fam, "damage")) == "heal"
+				var bonus := "+%d%% heal" % roundi(float(t.get("heal", 0.0)) * 100.0) if heal else gear_bonus_text(slot, t)
+				var name := str(GEAR[slot][fam][i])
+				if locked:
+					lines.append("[color=%s]%s (%s)[/color]" % [SHOP_GREY, name, bonus])
+				else:
+					lines.append("%s [color=%s](%s)[/color]" % [gear_name_bb(name, i + 1), GEAR_TIER_COLORS[i][1], bonus])
+		if locked:
+			break
+	return "\n".join(lines)
+
+
+## A gear tier's bonus as text, from whichever numbers it has: "+6 dmg" / "+25% dmg",
+## "+35 HP" / "+20% HP", "heals +16%" (`effect` "heal": a holy staff). The one formatter for the
+## Blacksmith panel and the hero card (gear_fx), flat or percent alike.
+static func gear_bonus_text(slot: String, tier: Dictionary, effect: String = "") -> String:
+	if effect == "heal":
+		return "heals +%d%%" % roundi(float(tier.get("heal", 0.0)) * 100.0)
+	if slot == "armor":
+		if tier.has("health_pct"):
+			return "+%d%% HP" % roundi(float(tier["health_pct"]) * 100.0)
+		return "+%d HP" % int(tier.get("health", 0.0))
+	if tier.has("damage_pct"):
+		return "+%d%% dmg" % roundi(float(tier["damage_pct"]) * 100.0)
+	return "+%d dmg" % int(tier.get("damage", 0.0))
+
+
+static func _potion_table(level: int) -> String:
+	var t := "[font_size=13][table=3][cell][color=%s]Potion  [/color][/cell][cell][color=%s]Heals  [/color][/cell][cell][color=%s]Price[/color][/cell]" % [
+		SHOP_HEAD, SHOP_HEAD, SHOP_HEAD]
+	var lock_line := ""
+	for i in POTIONS.size():
+		var p: Dictionary = POTIONS[i]
+		var locked := i + 1 > level
+		var cells := [str(p["name"]), "%d HP" % int(p["heal"]), "%dg" % int(p["cost"])]
+		for c in cells:
+			t += "[cell]%s[/cell]" % (("[color=%s]%s  [/color]" % [SHOP_GREY, c]) if locked else c + "  ")
+		if locked:
+			lock_line = "\n[color=%s][font_size=12]%s with Marketplace Lv%d[/font_size][/color]" % [SHOP_GREY, p["name"], i + 1]
+			break
+	return t + "[/table][/font_size]" + lock_line
+
+
+## Services a building of `kind` (and level) sells (SERVICES "where"; "home" = every guild, each
+## for its own heroes): name, effect, price; every one it has plus the ONE next locked, greyed.
+static func service_lines(kind: String, level: int, guild: bool = false) -> String:
+	var rows: Array[String] = []
+	var next_lv := 99
+	var next_row := ""
 	for id: String in SERVICES:
 		var sv: Dictionary = SERVICES[id]
-		if sv["where"] == kind:
-			var row := "%s %d+%dg/hero lvl" % [sv["name"], int(sv["cost"]), int(sv.get("cost_per_level", 0))]
-			if int(sv.get("min_level", 1)) > tier + 1:
-				continue
-			if int(sv.get("min_level", 1)) > tier:
-				row = "[color=#77736b]%s  (Lv%d)[/color]" % [row, int(sv.get("min_level", 1))]
-			lines.append(row)
-	return "\n".join(lines)
+		if not (sv["where"] == kind or (guild and sv["where"] == "home")):
+			continue
+		var need := int(sv.get("min_level", 1))
+		var row := "%s: %s · %dg +%d/hero Lv" % [sv["name"], service_effect(sv), int(sv["cost"]), int(sv.get("cost_per_level", 0))]
+		if need <= level:
+			rows.append(row)
+		elif need < next_lv:
+			next_lv = need
+			next_row = "[color=%s]%s  (Lv%d)[/color]" % [SHOP_GREY, row, need]
+	if next_row != "":
+		rows.append(next_row)
+	return "[font_size=13]%s[/font_size]" % "\n".join(rows) if not rows.is_empty() else ""
+
+
+## A service's effect in a few words, from its data.
+static func service_effect(sv: Dictionary) -> String:
+	var fx: Array[String] = []
+	if float(sv.get("heal", 0.0)) > 0.0:
+		fx.append("full heal" if float(sv["heal"]) >= 1.0 else "heals %d%%" % roundi(float(sv["heal"]) * 100.0))
+	var b: Dictionary = sv.get("buff", {})
+	if float(b.get("dmg", 0.0)) > 0.0:
+		fx.append("+%d%% dmg" % roundi(float(b["dmg"]) * 100.0))
+	if float(b.get("armor", 0.0)) > 0.0:
+		fx.append("+%d armor" % int(b["armor"]))
+	if b.has("taken"):
+		fx.append("-%d%% damage taken" % roundi((1.0 - float(b["taken"])) * 100.0))
+	if b.has("time"):
+		fx.append("%ds" % int(b["time"]))
+	if float(sv.get("xp", 0.0)) > 0.0:
+		fx.append("+%d XP per hero Lv" % int(sv["xp"]))
+	if sv.get("who", "") == "greedy":
+		fx.append("greedy heroes only")
+	return ", ".join(fx)
 
 
 ## Stand-in art for a building kind without its own sprite yet ("placeholder" in BUILDINGS or

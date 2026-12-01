@@ -19,7 +19,7 @@ func _ready() -> void:
 			map_id = a.trim_prefix("--map=")
 		elif a.begins_with("--paths="):
 			paths = int(a.trim_prefix("--paths="))
-	_run.call_deferred(Session.SIZES.get(size, Session.SIZES["M"]), seed_value, map_id, paths)
+	_run.call_deferred(ZoneGen.SIZES.get(size, ZoneGen.SIZES[ZoneGen.DEFAULT_SIZE]), seed_value, map_id, paths)
 
 
 func _run(dims: Vector2, seed_value: int, map_id: String, paths: int) -> void:

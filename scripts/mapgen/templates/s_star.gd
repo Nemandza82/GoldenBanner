@@ -7,7 +7,7 @@ static func template() -> Dictionary:
 	return {
 		"name": "Star",
 		"description": "A small realm: open wilds all around the castle and one guarded pass.",
-		"sizes": ["S"],
+		"sizes": ["XS"],
 		"start": {"anchor": "center"},
 		"zones": [
 			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.6},

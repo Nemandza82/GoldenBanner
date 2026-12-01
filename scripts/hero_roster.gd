@@ -89,8 +89,8 @@ func _row(h: Hero) -> Button:
 	col.add_theme_constant_override("separation", 0)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
-	var top := Hud.make_label("%s  ·  %s  ·  Lv %d  ·  HP %d/%d  ·  %dg" % [
-		h.hero_name, h.class_label(), h.level, int(ceilf(h.hp)), int(h.max_hp), int(h.gold)], 14, Hud.GOLD)
+	var top := Hud.make_label("%s  ·  %s  ·  Lv %d  ·  HP %s  ·  %dg" % [
+		h.hero_name, h.class_label(), h.level, h.hp_text().replace(" ", ""), int(h.gold)], 14, Hud.GOLD)
 	col.add_child(top)
 	col.add_child(Hud.make_label(h.status_text(), 12, Color(0.78, 0.76, 0.72)))
 	col.add_child(Hud.make_label(h.gear_text().replace("\n", "  ·  "), 11, Color(0.6, 0.58, 0.54)))

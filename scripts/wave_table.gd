@@ -6,7 +6,7 @@ extends RefCounted
 ## arrival). A destroyed lair sends its group for the next wave out of the ruin at once.
 ##
 ## Map info:
-##   "waves": {"first": 120.0, "interval": 120.0, "repeat_level_every": 2,
+##   "waves": {"first": 60.0, "interval": 90.0, "repeat_level_every": 2,
 ##             "list": [{"wolf_den_1": [["wolf", 2, 1]], "wolf_den_2": [...]}, ...]}
 ## - A key names lairs by LairSelector: a lair id (layout den "id", e.g. "wolf_den_a"), a tag
 ##   (EVERY lair with that tag sends the group: "graveyard" x3), "lair:<i>", "a|b", or a marker.
@@ -28,7 +28,7 @@ static func timing() -> Dictionary:
 	var w: Dictionary = Game.map_value("waves", {})
 	if w.is_empty():
 		return {}
-	return {"first": float(w.get("first", 120.0)), "interval": float(w.get("interval", 120.0))}
+	return {"first": float(w.get("first", 60.0)), "interval": float(w.get("interval", 90.0))}
 
 
 static func has_table() -> bool:

@@ -8,6 +8,8 @@ var level: int = 1
 ## Current level's merged stats (Config.building_stats); for dens, Config.DEN.
 var stats: Dictionary = {}
 var constructing: bool = false
+## Gold paid for this building (construction cancel refunds a share of it).
+var build_paid: int = 0
 var build_progress: float = 1.0
 var foot: Vector2 = Vector2(70, 35)
 var sprite: Sprite2D
@@ -36,7 +38,9 @@ func setup(k: String, spec: Dictionary = {}) -> Building:
 		stats = Config.DEN.duplicate()
 		stats.merge(spec, true)
 		var lair: Dictionary = Config.LAIRS[kind]
-		stats["name"] = spec.get("name", lair["name"]) if kind != "lair" else lair["name"]
+		# The layout's name (Dire Den, Howling Den, ...: the one MapFacts, the guide and the
+		# scenario texts use), else the lair type's.
+		stats["name"] = str(spec.get("name", lair["name"]))
 		var enemies := MapFacts.den_enemies(kind, spec)
 		stats["enemies"] = enemies
 		# Boss lairs: one boss guards it (spawned when the peaceful time ends).
@@ -671,6 +675,17 @@ func take_damage(amount: float, attacker: Entity) -> void:
 	super(amount, attacker)
 
 
+## A cancelled building site goes away like a destroyed building (nav freed, out of every
+## group, fades) but without the kingdom's "destroyed" handling: no message, no loss counted.
+func dismantle() -> void:
+	hp = 0.0
+	bounty = 0
+	for g in get_groups():
+		remove_from_group(g)
+	died.emit(self)
+	_die()
+
+
 func _die() -> void:
 	_set_lights(false)
 	_dying = 0.0
@@ -792,10 +807,10 @@ func describe() -> String:
 		return "[color=#bfb3f2]Sealed.[/color] Something keeps this place shut; it can't be harmed or bountied for now."
 	if is_den() and lair_state == "dormant":
 		return ("[color=#b3d9ff]Sleeping.[/color] Heroes leave it alone. A bounty sends them in: the first blow "
-			+ "wakes it and its brood pours out.\n") + Config.bounty_line(bounty)
+			+ "wakes it and its brood pours out.\n") + Config.bounty_line(bounty, self)
 	if is_den():
 		return "Lair level %s.\nKill reward (to the hero): %dg\n%s" % [
-			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], gold_reward, Config.bounty_line(bounty)]
+			["I", "II", "III"][int(stats.get("lair_level", 1)) - 1], gold_reward, Config.bounty_line(bounty, self)]
 	if constructing:
 		return "Construction: %d%%%s
 Workers build it; more workers build faster." % [int(build_progress * 100.0), _work_note()]
@@ -814,8 +829,8 @@ func _describe_plain() -> String:
 				t += "\n" + Game.kingdom.workers_text()
 			return t
 		"blacksmith":
-			return ("Heroes buy weapons and armor for their class here with their own gold (Monks: the treasury pays).\n"
-				+ Config.shop_list(kind, int(stats["gear_tier"])))
+			# (The item list itself is the panel's shop block: SelectionPanel._refresh_shop.)
+			return "Heroes buy gear for their class here with their own gold (Monks get theirs free)."
 		"marketplace":
 			return "Earns %d gold per second. Heroes buy healing potions here.\n" % int(stats["income"]) \
 					+ Config.shop_list(kind, int(stats["potion_tier"]))
@@ -850,6 +865,10 @@ func _describe_plain() -> String:
 	if kind == "tavern":
 		lines.append("Wounded heroes with gold rest here.\nHealing %d/s  ·  Tax %d%%" % [
 			int(stats["heal_rate"]), int(stats["tax"])])
+	# Services sold here (Tavern, Monastery; every guild to its own heroes).
+	var sv := Config.service_lines(kind, level, cls != "")
+	if sv != "":
+		lines.append(sv)
 	for a in Config.abilities_for(kind, level, recruits()):
 		var d: Dictionary = Config.ABILITIES[a]
 		lines.append("[color=#9fd8ff]%s[/color]: %s" % [d["name"], d["description"]])
@@ -868,4 +887,6 @@ func actions() -> Array[String]:
 		out.append("cancel_train")
 	if upgrading:
 		out.append("cancel_upgrade")
+	if constructing and kind != "castle":
+		out.append("cancel_build")
 	return out

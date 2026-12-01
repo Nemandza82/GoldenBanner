@@ -104,6 +104,7 @@ func _process(delta: float) -> void:
 		zones.update(delta, get_tree())
 	_update_raids()
 	_update_bursts()
+	_check_castle_ready(delta)
 	_update_workers()
 	_update_towers(delta)
 
@@ -585,6 +586,55 @@ func raid_active() -> bool:
 
 var _raid_frame: int = -1
 var _raid_now: bool = false
+var _attack_frame: int = -1
+var _attackers: Array[Monster] = []
+
+
+## The one source of "the town is under attack" (user 2026-12-01): a monster AT the town, within
+## COOP "town_threat_radius" px of one of our buildings, that goes for a building, a worker or a
+## hero there, or is a raider. Raiders far away on their march do not count (they target a
+## building from the moment they set out: on Thornwood every hero walked 4 km out to "defend the
+## town"); lairs never count. Computed once per frame; read by every rest / drink / idle decision
+## of the heroes and by the HUD.
+func town_attackers() -> Array[Monster]:
+	var frame := Engine.get_process_frames()
+	if frame != _attack_frame:
+		_attack_frame = frame
+		_attackers.clear()
+		var reach := float(Config.COOP["town_threat_radius"])
+		var ours: Array[Node2D] = []
+		for n in get_tree().get_nodes_in_group("buildings"):
+			if (n as Building).is_alive():
+				ours.append(n as Node2D)
+		for n in get_tree().get_nodes_in_group("monsters"):
+			var m := n as Monster
+			if not m.is_alive() or not m.is_targetable():
+				continue
+			var t := m.target
+			var hostile := m.raider or (is_instance_valid(t) and (t is Worker or t is Hero or (t is Building and not (t as Building).is_den())))
+			if not hostile:
+				continue
+			for b in ours:
+				if b.global_position.distance_to(m.global_position) <= reach + (b as Building).radius:
+					_attackers.append(m)
+					break
+	return _attackers
+
+
+func town_under_attack() -> bool:
+	return not town_attackers().is_empty()
+
+
+## The town attacker nearest to `p` within `max_dist` (INF: anywhere), or null.
+func nearest_town_attacker(p: Vector2, max_dist: float = INF) -> Monster:
+	var best: Monster = null
+	var best_d := max_dist
+	for m in town_attackers():
+		var d := m.global_position.distance_to(p)
+		if d < best_d:
+			best_d = d
+			best = m
+	return best
 
 
 ## Seconds until the next raid wave (INF when this map has none).
@@ -963,10 +1013,6 @@ func building_cost(kind: String) -> int:
 	var base := int(Config.BUILDINGS[kind]["cost"])
 	if is_guild(kind) and count_of(kind) >= 1:
 		return int(base * Config.SECOND_GUILD_COST_MULT)
-	# Some buildings (guard towers) cost more for every one already standing.
-	var growth := float(Config.BUILDINGS[kind].get("cost_growth", 0.0))
-	if growth > 0.0:
-		return int(roundf(base * (1.0 + growth * count_of(kind)) / 10.0) * 10.0)
 	return base
 
 
@@ -1034,6 +1080,7 @@ func try_place_building(kind: String, pos: Vector2) -> String:
 	Game.spend(cost)
 	var b := Building.new().setup(kind)
 	b.position = pos
+	b.build_paid = cost
 	world.add_child(b)
 	b.start_construction()
 	if is_instance_valid(terrain):
@@ -1075,7 +1122,7 @@ func action_cost(target: Entity, action: String, amount: int) -> int:
 			return Config.upgrade_cost(b.kind, b.level)
 		"bounty":
 			return amount
-		"cancel_train", "cancel_upgrade":
+		"cancel_train", "cancel_upgrade", "cancel_build":
 			return 0
 	return -1
 
@@ -1083,7 +1130,7 @@ func action_cost(target: Entity, action: String, amount: int) -> int:
 ## Why an action can't be used right now regardless of gold (shown on the button), or "".
 func action_blocked(target: Entity, action: String) -> String:
 	var b := target as Building
-	if b != null and b.constructing:
+	if b != null and b.constructing and action != "cancel_build":
 		return "Building..."
 	match action:
 		"recruit", "recruit_alt":
@@ -1091,7 +1138,7 @@ func action_blocked(target: Entity, action: String) -> String:
 				return "Guild full"
 			if b.train_queue.size() >= 1 + Config.RECRUIT_QUEUE_MAX:
 				return "Queue full"
-		"cancel_train", "cancel_upgrade":
+		"cancel_train", "cancel_upgrade", "cancel_build":
 			return ""
 		"upgrade":
 			if b.upgrading:
@@ -1165,7 +1212,18 @@ func try_action(target: Entity, action: String, amount: int) -> String:
 			var refund := b.cancel_upgrade()
 			Game.add_gold(refund)
 			return "Upgrade cancelled (refunded %dg)" % refund
+		"cancel_build":
+			var b := target as Building
+			if not b.constructing or b.kind == "castle":
+				return "Nothing to cancel"
+			var refund := cancel_construction(b)
+			return "%s cancelled (refunded %dg)" % [b.display_name(), refund]
 		"bounty":
+			# A new bounty (from none) is announced again when its first hero takes it.
+			if target.bounty <= 0:
+				target.remove_meta("bounty_taken")
+				if target is Building and (target as Building).living_boss() != null:
+					(target as Building).living_boss().remove_meta("bounty_taken")
 			target.bounty += amount
 			if target is ExploreFlag:
 				return "Explore reward is now %dg" % target.bounty
@@ -1260,6 +1318,8 @@ func on_killed(target: Entity, killer: Entity) -> void:
 			var heal := hero.bonus_sum("kill_heal")
 			if heal > 0.0:
 				hero.hp = minf(hero.max_hp, hero.hp + hero.max_hp * heal)
+		elif target is Monster and killer is Building and is_instance_valid(killer) and bool((killer as Building).stats.get("tower", false)):
+			_tower_kill_xp(target as Monster)
 		if target is Building:
 			# A den is a big deal: every hero close by learns from it.
 			for n in get_tree().get_nodes_in_group("heroes"):
@@ -1314,6 +1374,11 @@ func on_killed(target: Entity, killer: Entity) -> void:
 		Game.stats["hero_killers"] = by
 		var fallen := target as Hero
 		Game.say("%s (level %d) has fallen!" % [fallen.hero_name, fallen.level])
+		# A boss that raises the fallen (BossAbilities "raise").
+		for n in get_tree().get_nodes_in_group("monsters"):
+			var bm := n as Monster
+			if bm.abil != null and bm.is_alive():
+				bm.abil.on_hero_died(fallen.global_position, fallen.level)
 		_hero_fell(fallen)
 	elif target == castle:
 		finish(false)
@@ -1336,25 +1401,7 @@ func _den_xp(den: Building) -> float:
 ## split equally, the rest by contribution (healing x HEAL_CREDIT). The killer counts a kill and
 ## full XP, the others SHARE_XP of it.
 func _pay_participants(target: Entity, killer: Hero, pot: int) -> void:
-	var now := Game.elapsed
-	var contrib := {}
-	for n in get_tree().get_nodes_in_group("heroes"):
-		var h := n as Hero
-		if not h.is_alive() or h.global_position.distance_to(target.global_position) > Config.BOUNTY_SHARE_RADIUS:
-			continue
-		var rec: Array = target.hits.get(h.get_instance_id(), [])
-		if not rec.is_empty() and now - float(rec[1]) <= Config.BOUNTY_SHARE_WINDOW:
-			contrib[h] = float(rec[0])
-	if not contrib.has(killer):
-		contrib[killer] = maxf(1.0, killer.damage)
-	# Healers who kept a participant up lately.
-	for n in get_tree().get_nodes_in_group("heroes"):
-		var p := n as Hero
-		if contrib.has(p) or not p.is_alive() or p.global_position.distance_to(target.global_position) > Config.BOUNTY_SHARE_RADIUS:
-			continue
-		var healed := p.healed_recently(contrib.keys(), Config.BOUNTY_SHARE_WINDOW)
-		if healed > 0.0:
-			contrib[p] = healed * Config.HEAL_CREDIT
+	var contrib := _participants(target, killer)
 	var total := 0.0
 	for h: Hero in contrib:
 		total += float(contrib[h])
@@ -1374,6 +1421,41 @@ func _pay_participants(target: Entity, killer: Hero, pot: int) -> void:
 	Game.stats["shared_kills"] = int(Game.stats.get("shared_kills", 0)) + (1 if n_part > 1 else 0)
 
 
+## A tower killed `target`: the heroes who fought it (same rule as a hero's kill) learn SHARE_XP
+## of its XP, like helpers of a hero's kill (user 2026-12-01). No gold: the kill pays nobody.
+func _tower_kill_xp(target: Monster) -> void:
+	if target.is_boss():
+		return
+	for h: Hero in _participants(target, null):
+		h.gain_xp(h.xp_for_kill(target.level) * Config.SHARE_XP)
+
+
+## Who took part in a kill, with their share weight: heroes within BOUNTY_SHARE_RADIUS whose hits
+## on `target` are at most BOUNTY_SHARE_WINDOW s old, the killer (if a hero), and healers who kept
+## one of them up lately (healing x HEAL_CREDIT). One rule for gold, bounties and XP.
+func _participants(target: Entity, killer: Hero) -> Dictionary:
+	var now := Game.elapsed
+	var contrib := {}
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var h := n as Hero
+		if not h.is_alive() or h.global_position.distance_to(target.global_position) > Config.BOUNTY_SHARE_RADIUS:
+			continue
+		var rec: Array = target.hits.get(h.get_instance_id(), [])
+		if not rec.is_empty() and now - float(rec[1]) <= Config.BOUNTY_SHARE_WINDOW:
+			contrib[h] = float(rec[0])
+	if killer != null and not contrib.has(killer):
+		contrib[killer] = maxf(1.0, killer.damage)
+	# Healers who kept a participant up lately.
+	for n in get_tree().get_nodes_in_group("heroes"):
+		var p := n as Hero
+		if contrib.has(p) or not p.is_alive() or p.global_position.distance_to(target.global_position) > Config.BOUNTY_SHARE_RADIUS:
+			continue
+		var healed := p.healed_recently(contrib.keys(), Config.BOUNTY_SHARE_WINDOW)
+		if healed > 0.0:
+			contrib[p] = healed * Config.HEAL_CREDIT
+	return contrib
+
+
 ## Services and consumables this building offers that the hero wants (Config.SERVICES).
 func _buy_services(hero: Hero, b: Building) -> void:
 	for id: String in Config.SERVICES:
@@ -1389,6 +1471,74 @@ func _buy_services(hero: Hero, b: Building) -> void:
 
 
 ## Heroes inside a destroyed building stumble out of the door, a little hurt.
+## The target panel's answer to "who takes my bounty": "Taken by: Godric, Rowan (2/3)", or with
+## nobody on it up to 3 short reasons of the nearest heroes ("Edmund ignores rewards under 100g
+## · Aldric resting (40%)"). Read from the same rules the heroes use (Hero._find_bounty).
+func bounty_takers_text(e: Entity) -> String:
+	var reward := e.bounty
+	var aim: Entity = e
+	if e is Building and (e as Building).guarded() and (e as Building).living_boss() != null:
+		aim = (e as Building).living_boss()  # a guarded lair's bounty sends heroes to its boss
+	var group := "flags" if e is ExploreFlag else ("caravans" if e is Caravan else ("lairs" if e is Building else "monsters"))
+	if aim is Monster and (aim as Monster).is_boss():
+		group = "lairs"
+	var cap := int(Config.MAX_PURSUERS[group])
+	var takers: Array[String] = []
+	var heroes: Array = get_tree().get_nodes_in_group("heroes")
+	heroes.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return a.global_position.distance_to(e.global_position) < b.global_position.distance_to(e.global_position))
+	for n in heroes:
+		var h := n as Hero
+		if h.goal == aim or h.goal == e:
+			takers.append(h.hero_name)
+	if not takers.is_empty():
+		return "Taken by: %s (%d/%d)" % [", ".join(takers), takers.size(), cap]
+	var why: Array[String] = []
+	for n in heroes:
+		var h := n as Hero
+		if why.size() >= 3:
+			break
+		if h.def.get("support", false) or h.def.get("town_guard", false):
+			continue  # they never take bounties
+		if h.state == Hero.State.DRINK:
+			why.append("%s drinking" % h.hero_name)
+		elif h.inside != null or h.state == Hero.State.REST or h.state == Hero.State.RETREAT:
+			why.append("%s resting (%d%%)" % [h.hero_name, int(h.hp / h.max_hp * 100.0)])
+		elif reward < h.min_bounty():
+			why.append("%s ignores rewards under %dg" % [h.hero_name, h.min_bounty()])
+		elif aim is Monster and h.danger_odds(aim) < float(Config.DANGER["odds"]) / h.risk_appetite(reward):
+			why.append("%s finds it too strong" % h.hero_name)
+		elif h.valid(h.goal) and h.goal != aim:
+			why.append("%s busy with %s" % [h.hero_name, HeroCard.the(h.goal)])
+	if why.is_empty():
+		return "Nobody has taken it yet" if not heroes.is_empty() else "No heroes to take it"
+	return "[color=#bfb3a0]No taker yet: %s[/color]" % "  ·  ".join(why)
+
+
+## Gold a cancel gives back right now: a construction or an upgrade in progress (0 if neither).
+func cancel_refund(b: Building) -> int:
+	if b.constructing:
+		return int(b.build_paid * Config.BUILD_CANCEL_REFUND)
+	if b.upgrading:
+		return int(b.upgrade_paid * Config.UPGRADE_CANCEL_REFUND)
+	return 0
+
+
+## Tears down a building site: refunds BUILD_CANCEL_REFUND of its price and removes it through
+## the one clean path (Building.dismantle: nav cells, groups, lights). Heroes, workers, monsters,
+## the selection, counts and unlocks all read the groups, so they forget it at once.
+func cancel_construction(b: Building) -> int:
+	var refund := cancel_refund(b)
+	Game.add_gold(refund)
+	eject_heroes(b)
+	rehome_heroes(b)
+	if Game.selected == b:
+		Game.selected = null
+	b.dismantle()
+	update_fog()
+	return refund
+
+
 func eject_heroes(b: Building) -> void:
 	for h in heroes_inside(b):
 		h.leave_building()
@@ -1461,9 +1611,16 @@ func on_building_hit(b: Building) -> void:
 ## A timed upgrade finished: guild heroes get the new abilities.
 func on_upgraded(b: Building) -> void:
 	if b == castle:
+		# Everything the new castle level opens (it used to name only the new buildings).
+		var news: Array[String] = []
 		var unl := Config.castle_unlocks(b.level)
-		Game.say("The Castle is now a %s (level %d)!%s" % [Config.CASTLE_NAMES[b.level - 1], b.level,
-				(" New buildings: " + ", ".join(unl)) if not unl.is_empty() else ""])
+		if not unl.is_empty():
+			news.append("New buildings: " + ", ".join(unl))
+		news.append("buildings can now reach Lv%d" % b.level)
+		if b.level == Config.SECOND_GUILD_CASTLE_LEVEL:
+			news.append("a second guild of each kind")
+		news.append("+1 worker")
+		Game.say("The Castle is now a %s (level %d)! %s." % [Config.CASTLE_NAMES[b.level - 1], b.level, ", ".join(news)])
 		return
 	for n in get_tree().get_nodes_in_group("heroes"):
 		var h := n as Hero
@@ -1473,6 +1630,26 @@ func on_upgraded(b: Building) -> void:
 		Game.say("%s upgraded! New ability: %s" % [b.display_name(), Config.ABILITIES[b.stats["ability"]]["name"]])
 	else:
 		Game.say("%s upgraded to level %d!" % [b.display_name(), b.level])
+
+
+## The castle's next level just became allowed (the map rule is met: Config "requires_buildings")
+## and the map allows it: told once per level (a message and a note over the castle).
+var _castle_ready_said: Array = []
+var _castle_check_left: float = 0.0
+
+
+func _check_castle_ready(delta: float) -> void:
+	_castle_check_left -= delta
+	if _castle_check_left > 0.0 or not is_instance_valid(castle) or castle.upgrading or not castle.is_ready():
+		return
+	_castle_check_left = 1.0
+	var nxt := castle.level + 1
+	if nxt > max_castle_level() or _castle_ready_said.has(nxt) or castle_requirement(nxt) != "":
+		return
+	_castle_ready_said.append(nxt)
+	var cost := Config.upgrade_cost("castle", castle.level)
+	Game.say("Your castle can now be upgraded to level %d (%dg)." % [nxt, cost])
+	Game.float_text(castle.global_position + Vector2(0, -castle.bar_height - 20.0), "Upgrade ready!", Color(1.0, 0.85, 0.35))
 
 
 ## Returns true when it already told the player (so the building skips its own message).
@@ -1615,7 +1792,7 @@ func save_state(buildings: Array, now: float) -> Dictionary:
 		"arrival_note": _arrival_note, "last_travel": _last_travel,
 		"paused_left": raids_paused_until - now if raids_paused_until >= 0.0 else -1.0,
 		"worker_ready_at": _worker_ready_at, "guild_tip": has_meta("guild_tip"),
-		"wave_serial": _wave_serial, "timed_serial": _timed_serial,
+		"wave_serial": _wave_serial, "timed_serial": _timed_serial, "castle_ready_said": _castle_ready_said.duplicate(),
 		"wave_from": _wave_from.map(func(e: Dictionary) -> Dictionary: return {"den": buildings.find(e["den"]) if is_instance_valid(e["den"]) else -1,
 			"pos": e["pos"], "n": e["n"]}),
 		"bursts": _burst_queue.map(func(e: Dictionary) -> Dictionary: return {"left": float(e["at"]) - now, "pos": e["pos"],
@@ -1639,6 +1816,7 @@ func load_state(kd: Dictionary, at: Callable, now: float) -> void:
 				units = (p["kinds"] as Array).map(func(x: String) -> Array: return [x, int(p["lvl"])])
 			_pending_packs.append({"den": den, "units": units, "march": SaveGame._march_load(p["march"], now),
 				"wave": int(p.get("wave", -2))})
+	_castle_ready_said = (kd.get("castle_ready_said", []) as Array).duplicate()
 	_wave_serial = int(kd.get("wave_serial", 0))
 	_timed_serial = int(kd.get("timed_serial", -1))
 	for e: Dictionary in kd.get("wave_from", []):

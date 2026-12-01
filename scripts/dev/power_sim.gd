@@ -47,7 +47,7 @@ func _run_roster2_probe() -> void:
 	hurt.process_mode = Node.PROCESS_MODE_DISABLED
 	hurt.hp = 50.0
 	var t0 := Game.elapsed
-	while Game.elapsed - t0 < 3.2:
+	while not Game.over and Game.elapsed - t0 < 3.2:
 		await m.get_tree().process_frame
 	out.append("monk aura warrior 50->%.0f" % hurt.hp)
 	# Creep effects on a hero.
@@ -67,7 +67,7 @@ func _run_roster2_probe() -> void:
 		mon.free()
 	var hp0 := v.hp
 	t0 = Game.elapsed
-	while Game.elapsed - t0 < 2.0:
+	while not Game.over and Game.elapsed - t0 < 2.0:
 		await m.get_tree().process_frame
 	out.append("dot drained %.0f HP in 2 s" % (hp0 - v.hp))
 	# Hag mends allies; wyvern shrugs off melee unless it just bit; spirit hides.
@@ -80,7 +80,7 @@ func _run_roster2_probe() -> void:
 	m.add_child(wy)
 	wy.hp = 100.0
 	t0 = Game.elapsed
-	while Game.elapsed - t0 < 0.3:
+	while not Game.over and Game.elapsed - t0 < 0.3:
 		await m.get_tree().process_frame
 	out.append("hag mended wyvern 100->%.0f" % wy.hp)
 	var before := wy.hp
@@ -296,7 +296,7 @@ func _run_roster_probe() -> void:
 	var p := m.kingdom.spawn_hero("priestess", g)
 	p.global_position = spot + Vector2(60, 0)
 	var t0 := Game.elapsed
-	while Game.elapsed - t0 < 6.0:
+	while not Game.over and Game.elapsed - t0 < 6.0:
 		await m.get_tree().process_frame
 	out.append("priestess heals=%d warrior %d%%" % [int(Game.stats.get("heals", 0)), int(w.hp / w.max_hp * 100.0)])
 	# Mage fire bolt splashes a pack (and magic ignores a physical resistance).
@@ -310,7 +310,7 @@ func _run_roster_probe() -> void:
 		m.add_child(s)
 		pack.append(s)
 	t0 = Game.elapsed
-	while Game.elapsed - t0 < 4.0:
+	while not Game.over and Game.elapsed - t0 < 4.0:
 		await m.get_tree().process_frame
 	var hurt := 0
 	for s in pack:
@@ -364,7 +364,7 @@ func _run_roster_probe() -> void:
 	var fled := not lord.is_targetable()
 	lord._hidden_until = Game.elapsed + 1.0
 	t0 = Game.elapsed
-	while Game.elapsed - t0 < 4.0:
+	while not Game.over and Game.elapsed - t0 < 4.0:
 		await m.get_tree().process_frame
 	out.append("bandit lord fled=%s back raiding=%s" % [fled, lord.raider and lord.is_targetable()])
 	print("PROBE roster: " + "; ".join(out) + "  " + Monster.stats_text())

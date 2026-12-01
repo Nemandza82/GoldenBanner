@@ -25,14 +25,22 @@ func _wait_game() -> Node:
 		await get_tree().process_frame
 		var s := get_tree().current_scene
 		if s != null and s.get("kingdom") != null and Game.kingdom != null and Game.kingdom.started:
+			# (Not a combat test: the town can't fall, or an empty town lost to a wave would stop the
+			# game clock and the waits below would never end.)
+			for n in get_tree().get_nodes_in_group("buildings"):
+				if not (n as Building).is_den():
+					(n as Building).max_hp = 1e9
+					(n as Building).hp = 1e9
 			return s
 	return null
 
 
+## Waits t seconds of game time; ends at once if the match ended (game time stops then).
 func _wait_time(t: float) -> void:
 	var t0 := Game.elapsed
-	while Game.elapsed - t0 < t:
+	while not Game.over and Game.elapsed - t0 < t:
 		await get_tree().process_frame
+	_expect(not Game.over, "the match ended (%s) during a %d s wait at t=%d" % [Game.stats.get("result", "?"), int(t), int(Game.elapsed)])
 
 
 func _list(label: String) -> void:

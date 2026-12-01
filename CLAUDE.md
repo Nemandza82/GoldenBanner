@@ -59,7 +59,8 @@ read it first, it says where we left off.
 - Autoload `Game` (`game.gd`): treasury, messages, selection, nav grid (AStarGrid2D, 16 px cells).
 - Rules/data: `config.gd` (all tunables), `kingdom.gd` (economy, building rules, unlocks, progress in
   `user://progress.cfg`), `fog_of_war.gd` + `fog_view.gd`.
-- Entities: `entity.gd` -> `unit.gd` -> `hero.gd` (AI priorities, personalities), `monster.gd`;
+- Entities: `entity.gd` -> `unit.gd` -> `hero_stats.gd` (`HeroStats`: data, stats, gear, combat, XP) -> `hero.gd`
+  (AI: priorities, bounties, danger check `Config.DANGER`, coop, rest, shopping); `hero_card.gd` (`HeroCard`, card text); `monster.gd`;
   `building.gd` (castle, guilds, tavern, blacksmith, dens; construction, upgrades); `explore_flag.gd`.
 - Maps: `map_layout.gd` (`MapLayout`, pure data contract); every layout comes from the zone
   generator (`scripts/mapgen/zone_gen.gd`, templates in `scripts/mapgen/templates/`, campaign
@@ -117,13 +118,21 @@ read it first, it says where we left off.
   its info() "waves", it shows in the GUIDE (map section) and leaves the proposals automatically; a
   draft that differs from the live table shows in the proposals as "IZMENA PREDLOGA". Rebuild and
   republish both artifacts when a draft or a map's waves change.
-- Unique bosses (approved 2026-12-01): the proposal is `tools/guide/boss_stats_proposal.json`, shown in the
-  proposals artifact; once the mechanics agent puts the numbers into Config, the guide shows them and the
-  section is removed from the proposals (delete the JSON or the `unique_bosses_status` line).
+- Unique bosses and their abilities are in the game (Config ENEMIES, `boss_abilities.gd`); the guide renders the
+  abilities from data (`boss_ability_text`; an unknown ability key is a build WARNING).
 
 ## Run / check
 - Run: `godot --path .` (camera zoom is fixed at 1x by design; no wheel zoom)
-- Parse check: `godot --headless --path . --quit` (look for SCRIPT ERROR). After adding a new
+- TEST SUITE (RULE: run it before every commit; it must print `TESTS OK`):
+  `python -X utf8 tools/tests/run_tests.py` (fast set ~4 min: parse of every script, waits lint, maps,
+  slots, playlog, guide numbers, named probes); `--full` adds spacing (~4 min), slow probes and bot smoke
+  games; `--list`; `run_tests.py gear cancel` runs only those. One Godot at a time, each test with
+  a timeout; a script error stops a test at once. Probes are named: `--probe=<name>[:arg]`
+  (`scripts/dev/probes.gd` NAMED + `DevCli.PROBE_FLAGS`); a new check = a probe printing
+  `PROBE ... -> PASS/FAIL` + one `T(...)` line in run_tests.py. Every wait on game time must also
+  end on `Game.over` (time stops when a match ends; lint `tools/tests/lint_waits.py`), and tests that
+  are not about combat make the town unbreakable.
+- Parse check alone: `godot --headless --path . res://tools/tests/parse_all.tscn`. After adding a new
   `class_name` file run `godot --headless --path . --import` once to refresh the class cache.
 - Spacing check (RULE: run it after every new or changed building/lair art, meta, art_levels.json,
   level count or BUILD_GAP): `godot --headless --path . res://tools/check_spacing.tscn` (~4 min)
@@ -158,7 +167,14 @@ read it first, it says where we left off.
   `--time-limit=<s>`, `--wave-timeline` (waves per lair, town can't fall), `--result-file=<path>`, `--layout-png=<file>` (save the
   layout and quit), `--shot=<file.png> --shot-time=N [--cam=x,y,zoom] [--select=<kind>]`.
 - Headless balance run: `godot --headless --path . --quit-after 16000 -- --autoplay --speed=6 --map=<id> --seed=N`
-  (keep at most 3 Godot processes in parallel, each with a timeout).
+  (keep at most 3 Godot processes in parallel, each with a timeout). Campaign layouts are curated
+  (fixed per map): `--seed`/`--play-seed=N` only seed the gameplay RNG; a game is reproducible only
+  with a fixed frame step (`godot --fixed-fps 60 ... --speed=1`, bot_batch's default). Bot styles `--bot-style=
+  default|thrifty|aggressive|human`. Batches + summary (wins, fallen min/avg/max, "PRELAKO", tempo of
+  what the map introduces): `python -X utf8 tools/tests/bot_batch.py --maps a,b --styles default,human --games N`.
+- Play log: the player's own games (from the menus, not bot/probe/headless) append one record each
+  (`GameRecord`, `scripts/game_record.gd`) to `user://playlog/<yyyy-mm>.jsonl` (never progress/saves);
+  `python -X utf8 tools/tests/playlog_report.py [--list] [--bot <batch results.jsonl>]`.
 - Windows build: `powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1` -> `build/windows/GoldenBanner.exe`
   + `build/installer/GoldenBanner-Setup-<ver>.exe` (preset `export_presets.cfg`, Inno script `installer/golden_banner.iss`;
   scripts export as text so `DirAccess` listing of `.gd` templates keeps working; non-resource `*.json` via include_filter).

@@ -20,7 +20,7 @@ static func template() -> Dictionary:
 		musts.append(d)
 	return {
 		"name": "Green Valley",
-		"sizes": ["S"],
+		"sizes": ["XS"],
 		"seeds": [1000],
 		"auto_sites": false,
 		"budget": false,

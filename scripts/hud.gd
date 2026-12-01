@@ -476,6 +476,8 @@ func _raid_clock() -> String:
 	var this := "Wave %d" % n if k.last_wave_timed() else "Raid"
 	if k.raid_arriving():
 		return "%s reaches the town in %s" % [this, clock]
+	if k.town_under_attack():
+		return "THE TOWN IS UNDER ATTACK!  ·  wave %d in %s" % [n + 1, clock]
 	if k.raid_active():
 		return "%s!  ·  wave %d in %s" % [this.to_upper(), n + 1, clock]
 	if n == 0:

@@ -9,8 +9,13 @@ extends RefCounted
 static func parse(m: Main) -> Dictionary:
 	var seed_value := -1
 	var map_arg := ""
-	for a in OS.get_cmdline_user_args():
-		if a == "--autoplay":
+	for a in expand(OS.get_cmdline_user_args()):
+		if a == "--bot-style" or a.begins_with("--bot-style="):
+			m.bot.style = a.trim_prefix("--bot-style").trim_prefix("=")
+		elif a.begins_with("--play-seed="):
+			# Gameplay RNG (combat, AI choices, spawn offsets, names): a reproducible bot game.
+			seed(int(a.trim_prefix("--play-seed=")))
+		elif a == "--autoplay":
 			m._autoplay = true
 		elif a.begins_with("--shot="):
 			m._shot_path = a.trim_prefix("--shot=")
@@ -108,7 +113,55 @@ static func parse(m: Main) -> Dictionary:
 			# A zone map from this template (scripts/mapgen/templates/), as a random map.
 			m._template_arg = a.trim_prefix("--template=")
 			Game.skirmish = true
+	# Gameplay RNG of a direct start: --play-seed=N, else derived from --seed=N (campaign layouts are
+	# curated, so --seed alone would not change a campaign game). Not bit-exact: frame times vary.
+	if not _has(args_of(), "--play-seed=") and seed_value >= 0:
+		seed(hash(["play", seed_value]))
 	# Bot, probe and headless runs never write the player's progress.
 	if m._autoplay or DisplayServer.get_name() == "headless":
 		Campaign.disable_saving()
 	return {"seed": seed_value, "map": map_arg}
+
+
+## Named probes (test suite, tools/tests/run_tests.py): `--probe=<name>[:arg]`. The probes that
+## have their own flag keep it (this table maps the name onto it); the others run through
+## DevProbes.run_named (m._probe_elder holds the name). See DevProbes.NAMED for the list.
+const PROBE_FLAGS := {
+	"names": "--probe-names", "orphans": "--probe-orphans", "door": "--probe-door",
+	"features": "--probe-features", "worker_flee": "--probe-worker-flee", "react": "--probe-react",
+	"monastery": "--probe-monastery", "area": "--probe-area", "coop": "--probe-coop",
+	"scout": "--probe-scout", "water": "--probe-water", "worktime": "--probe-worktime",
+	"power": "--probe-power", "roster": "--probe-roster", "roster2": "--probe-roster2",
+	"caravan": "--probe-caravan=run", "caravan_save": "--probe-caravan=save",
+	"caravan_check": "--probe-caravan=check", "caravan_lose": "--probe-caravan=lose",
+	"boss_save": "--probe-boss-save=save", "boss_check": "--probe-boss-save=check",
+	"lair_state": "--probe-lair-state=", "boss_fight": "--probe-boss=", "enter": "--probe-enter=",
+}
+
+
+static func expand(args: PackedStringArray) -> PackedStringArray:
+	var out := PackedStringArray()
+	for a in args:
+		if not a.begins_with("--probe="):
+			out.append(a)
+			continue
+		var spec := a.trim_prefix("--probe=")
+		var name := spec.get_slice(":", 0)
+		var arg := spec.substr(name.length() + 1) if spec.contains(":") else ""
+		if PROBE_FLAGS.has(name):
+			var flag := str(PROBE_FLAGS[name])
+			out.append(flag + arg if flag.ends_with("=") else flag)
+		else:
+			out.append("--probe-elder=" + spec)
+	return out
+
+
+static func args_of() -> PackedStringArray:
+	return expand(OS.get_cmdline_user_args())
+
+
+static func _has(args: PackedStringArray, prefix: String) -> bool:
+	for a in args:
+		if a.begins_with(prefix):
+			return true
+	return false

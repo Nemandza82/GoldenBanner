@@ -6,6 +6,11 @@ extends Node
 ## (a scene, not -s: Config needs the Game autoload).
 
 
+const CONSTS := ["TRAIN_GREEDY", "LOOT_GREEDY", "DUTIFUL_BELOW", "BRAVE_BELOW", "CAUTIOUS_FROM", "HEAL_BELOW",
+	"BOUNTY_LEAVE_REST", "BOUNTY_LEAVE_DRINK", "STAT_BOOST", "EPIC_FROM_LEVEL", "EPIC_HP_MULT", "EPIC_DAMAGE_GROWTH",
+	"HERO_MAX_LEVEL", "XP_PER_MONSTER_LEVEL", "XP_DEN", "SHOP_TAX", "BUILD_CANCEL_REFUND", "UPGRADE_CANCEL_REFUND"]
+
+
 func _ready() -> void:
 	var out_path := ""
 	for a in OS.get_cmdline_user_args():
@@ -32,7 +37,12 @@ func _ready() -> void:
 			per_level[str(lvl)] = {"hp": m.max_hp, "damage": m.damage, "armor": m.armor}
 			m.free()
 		monsters[kind] = per_level
-	var data := {"hero_curve": curve, "boss_block": bosses, "monster_at": monsters}
+	# Constants the guide reads with its own config.gd parser (thresholds it shows or uses).
+	var consts := {}
+	var cmap: Dictionary = (load("res://scripts/config.gd") as Script).get_script_constant_map()
+	for name: String in CONSTS:
+		consts[name] = cmap.get(name)
+	var data := {"hero_curve": curve, "boss_block": bosses, "monster_at": monsters, "consts": consts}
 	var text := JSON.stringify(data)
 	if out_path != "":
 		var f := FileAccess.open(out_path, FileAccess.WRITE)

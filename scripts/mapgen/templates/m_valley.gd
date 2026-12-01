@@ -8,7 +8,7 @@ static func template() -> Dictionary:
 	return {
 		"name": "River Valley",
 		"description": "Rivers cut the valley into lands; hold the bridges and push on to the far end.",
-		"sizes": ["M"],
+		"sizes": ["S", "M"],
 		"start": {"anchor": "edge"},
 		"zones": [
 			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.4},

@@ -1,5 +1,5 @@
 """Guide numbers check: the guide (build_guide.py) recomputes game formulas in Python
-(hero_curve, boss_block, monster_at). This runs the game's own versions headless
+(hero_curve, boss_block, monster_at) and reads constants with its own config.gd parser. This runs the game's own versions headless
 (tools/guide/dump_numbers.tscn) and FAILS on any difference, so a formula changed in Config /
 Monster cannot drift away from the guide unnoticed.
 
@@ -41,8 +41,13 @@ def dump() -> dict:
     out = Path(tempfile.gettempdir()) / "guide_numbers_dump.json"
     if out.exists():
         out.unlink()
-    subprocess.run([godot_exe(), "--headless", "--path", str(ROOT), "res://tools/guide/dump_numbers.tscn", "--",
-                    f"--out={out.as_posix()}"], check=False, capture_output=True, timeout=300)
+    # --quit-after: Godot exits even when the dump scene fails to compile (it would wait forever).
+    try:
+        subprocess.run([godot_exe(), "--headless", "--path", str(ROOT), "--quit-after", "3000",
+                        "res://tools/guide/dump_numbers.tscn", "--", f"--out={out.as_posix()}"],
+                       check=False, capture_output=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        sys.exit("GUIDE NUMBERS FAIL: the Godot dump timed out")
     if not out.exists():
         sys.exit("GUIDE NUMBERS FAIL: the Godot dump did not run (script error?)")
     data = json.loads(out.read_text(encoding="utf-8"))
@@ -84,6 +89,11 @@ def main() -> int:
                 checked += 1
                 if not same(gd[key], py[key]):
                     fails.append(f"monster_at {kind} Lv{lvl} {key}: game {gd[key]} guide {py[key]}")
+    for name, gd in d.get("consts", {}).items():
+        checked += 1
+        py = G.C.get(name)
+        if py is None or not same(gd, py):
+            fails.append(f"const {name}: game {gd} guide parser {py}")
     for f in fails[:40]:
         print("  " + f)
     if fails:

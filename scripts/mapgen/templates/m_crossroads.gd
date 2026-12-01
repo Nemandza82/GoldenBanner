@@ -7,7 +7,7 @@ static func template() -> Dictionary:
 	return {
 		"name": "Crossroads",
 		"description": "Wilds around the castle, a ring of guarded lands and a lair of power at the far end.",
-		"sizes": ["M"],
+		"sizes": ["S", "M"],
 		"start": {"anchor": "edge"},
 		"zones": [
 			{"id": "start", "type": "start", "tier": 0, "biome": "meadow", "size": 1.5},

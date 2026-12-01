@@ -44,7 +44,7 @@ static func capture(main: Node2D) -> Dictionary:
 	for b in buildings:
 		b_data.append({
 			"kind": b.kind, "pos": b.global_position, "level": b.level, "hp": b.hp, "max_hp": b.max_hp,
-			"constructing": b.constructing, "build_progress": b.build_progress,
+			"constructing": b.constructing, "build_progress": b.build_progress, "build_paid": b.build_paid,
 			"upgrading": b.upgrading, "upgrade_left": b.upgrade_left, "upgrade_total": b.upgrade_total,
 			"work_units": 1,
 			"upgrade_paid": b.upgrade_paid, "train_queue": b.train_queue.duplicate(), "train_left": b.train_left,
@@ -59,7 +59,7 @@ static func capture(main: Node2D) -> Dictionary:
 		h_data.append({
 			"class": h.hero_class, "name": h.hero_name, "pos": h.global_position, "hp": h.hp,
 			"max_hp": h.max_hp, "damage": h.damage, "attack_cooldown": h.attack_cooldown,
-			"level": h.level, "xp": h.xp, "kills": h.kills, "gold": h.gold, "gear": h.gear.duplicate(),
+			"level": h.level, "xp": h.xp, "kills": h.kills, "gold": h.gold, "gear": h.gear.duplicate(), "gear_pct": true,
 			"potions": h.potions, "potion_heal": h.potion_heal, "greed": h.greed,
 			"retreat_at": h.retreat_at, "rest_until": h.rest_until, "features": h.features.keys(),
 			"home": buildings.find(h.home), "orphan": h.orphan, "inside": buildings.find(h.inside),
@@ -69,6 +69,8 @@ static func capture(main: Node2D) -> Dictionary:
 			"buffs": _rel_buffs(h.buffs, Game.elapsed), "service_used": _rel_times(h.service_used, Game.elapsed),
 			"revive_left": h.revive_ready_at - Game.elapsed, "vanished_left": h._vanished_until - Game.elapsed,
 			"vanish_ready_left": h._vanish_ready_at - Game.elapsed,
+			# Boss abilities on it: stunned / held, scared off (Fear Howl).
+			"stun_left": h.stunned_until - Game.elapsed, "scared_left": h._scared_until - Game.elapsed, "scared_from": h._scared_from,
 		})
 	var heroes: Array = tree.get_nodes_in_group("heroes")
 	var workers: Array = tree.get_nodes_in_group("workers")
@@ -97,6 +99,10 @@ static func capture(main: Node2D) -> Dictionary:
 			"unit_id": str(m.get_meta("unit_id", "")), "hunt": str(m.get_meta("hunt", "")),
 			"elite_name": str(m.get_meta("elite_name", "")), "elite_scale": float(m.get_meta("elite_scale", 1.0)),
 			"summoner": summoner, "last_phase_left": m._last_phase_at - now,
+			# Boss abilities mid-fight (BossAbilities.save) and a raised servant's time left.
+			"abil": m.abil.save(now) if m.abil != null else {},
+			"expire_left": float(m.get_meta("expire_at")) - now if m.has_meta("expire_at") else -1.0,
+			"pack_buff": [m.buff_until - now, m.buff_dmg, m.buff_speed] if m.buff_until > now else [],
 			"kind": m.enemy_kind, "level": m.level, "pos": m.global_position, "hp": m.hp,
 			"den": buildings.find(m.den), "raider": m.raider, "carried_gold": m.carried_gold, "bounty": m.bounty,
 			# Monster AI (natural) and boss state.
@@ -114,7 +120,8 @@ static func capture(main: Node2D) -> Dictionary:
 		})
 	var w_data: Array = []
 	for n in workers:
-		w_data.append({"pos": (n as Node2D).global_position, "hp": (n as Entity).hp})
+		w_data.append({"pos": (n as Node2D).global_position, "hp": (n as Entity).hp,
+			"sheltered": (n as Worker).sheltered, "fleeing": (n as Worker).fleeing})
 	var f_data: Array = []
 	for n in tree.get_nodes_in_group("flags"):
 		f_data.append({"pos": (n as Node2D).global_position, "bounty": (n as Entity).bounty})
@@ -155,6 +162,7 @@ static func capture(main: Node2D) -> Dictionary:
 		"camera": (main.get("camera") as Camera2D).position,
 		"buildings": b_data, "heroes": h_data, "monsters": m_data, "workers": w_data,
 		"flags": f_data, "loot": l_data, "graves": g_data, "treasures": t_data,
+		"hazards": tree.get_nodes_in_group("hazards").map(func(n: Node) -> Dictionary: return (n as HazardArea).save(now)),
 	}
 
 
@@ -188,8 +196,13 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 		if d.has("max_hp"):
 			b.max_hp = float(d["max_hp"])
 		b.hp = float(d["hp"])
+		b.clamp_hp()
 		b.constructing = bool(d["constructing"])
 		b.build_progress = float(d["build_progress"])
+		if d.has("build_paid"):
+			b.build_paid = int(d["build_paid"])
+		elif b.constructing:
+			b.build_paid = int(Config.BUILDINGS[b.kind]["cost"])  # (older saves: its base price)
 		if b.constructing:
 			b._set_lights(false)
 		b.upgrading = bool(d["upgrading"])
@@ -215,6 +228,21 @@ static func restore_buildings(main: Node2D, data: Dictionary, layout: MapLayout)
 			b.set_meta("skip_wave", int(d["skip_wave"]))
 		out.append(b)
 	return out
+
+
+## Flat gear bonuses of saves from before percent gear (2026-12-01): taken out of damage and
+## max HP, then the armor's percent goes on (HeroStats.gear_hp_mult).
+const OLD_FLAT_DAMAGE := [0.0, 3.0, 6.0, 10.0, 16.0, 26.0, 40.0]
+const OLD_FLAT_HEALTH := [0.0, 15.0, 35.0, 60.0, 110.0, 200.0, 350.0]
+
+
+static func _migrate_flat_gear(h: Hero) -> void:
+	var w := Config.gear_item(h.hero_class, "weapon", int(h.gear["weapon"]))
+	if str(w.get("effect", "")) == "damage":
+		h.damage -= OLD_FLAT_DAMAGE[clampi(int(h.gear["weapon"]), 0, 6)]
+	var frac := h.hp / maxf(h.max_hp, 1.0)
+	h.max_hp = (h.max_hp - OLD_FLAT_HEALTH[clampi(int(h.gear["armor"]), 0, 6)]) * h.gear_hp_mult()
+	h.hp = h.max_hp * frac
 
 
 ## Buffs {id: {"until": t, ...}} and service times {id: t} relative to `now` (saves) and back.
@@ -275,6 +303,7 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		h.hero_name = d["name"]
 		h.max_hp = float(d["max_hp"])
 		h.hp = float(d["hp"])
+		h.clamp_hp()
 		h.damage = float(d["damage"])
 		h.attack_cooldown = float(d["attack_cooldown"])
 		h.level = int(d["level"])
@@ -282,6 +311,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		h.kills = int(d["kills"])
 		h.gold = float(d["gold"])
 		h.gear = (d["gear"] as Dictionary).duplicate()
+		if not bool(d.get("gear_pct", false)):
+			_migrate_flat_gear(h)
 		h.potions = int(d["potions"])
 		h.potion_heal = float(d["potion_heal"])
 		h.greed = float(d["greed"])
@@ -304,6 +335,9 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		if float(d.get("vanished_left", -1.0)) > 0.0:
 			h._vanished_until = now + float(d["vanished_left"])
 		h._vanish_ready_at = now + float(d.get("vanish_ready_left", 0.0))
+		h.stunned_until = now + float(d.get("stun_left", -1.0))
+		h._scared_until = now + float(d.get("scared_left", -1.0))
+		h._scared_from = d.get("scared_from", Vector2.ZERO)
 		h._drink_until = float(data["game"]["elapsed"]) + float(d["drink_left"])
 		var inside: Building = at.call(int(d["inside"]))
 		if inside != null:
@@ -314,6 +348,10 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		w.position = d["pos"]
 		main.add_child(w)
 		w.hp = float(d["hp"])
+		# Hiding in the castle / running for it comes back as it was.
+		w.fleeing = bool(d.get("fleeing", false))
+		if bool(d.get("sheltered", false)):
+			w._hide()
 		workers.append(w)
 	var deref := func(r: Variant) -> Entity:
 		if not (r is Array) or (r as Array).size() < 2:
@@ -350,8 +388,16 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		if es != 1.0:
 			m.scale *= es
 		m._last_phase_at = now + float(d.get("last_phase_left", -1000.0))
+		if m.abil != null and not (d.get("abil", {}) as Dictionary).is_empty():
+			m.abil.restore(d["abil"], now)
+		if float(d.get("expire_left", -1.0)) > 0.0:
+			m.set_meta("expire_at", now + float(d["expire_left"]))
+		var pbuf: Array = d.get("pack_buff", [])
+		if not pbuf.is_empty():
+			m.pack_buff(float(pbuf[1]), float(pbuf[2]), float(pbuf[0]))
 		restored_mons.append(m)
 		m.hp = float(d["hp"])
+		m.clamp_hp()
 		m.raider = bool(d["raider"])
 		m.carried_gold = int(d["carried_gold"])
 		m.bounty = int(d["bounty"])
@@ -395,6 +441,8 @@ static func restore_rest(main: Node2D, data: Dictionary, buildings: Array[Buildi
 		var si := int((data["monsters"][i] as Dictionary).get("summoner", -1))
 		if si >= 0 and si < restored_mons.size():
 			restored_mons[i].set_meta("summoner", restored_mons[si].get_instance_id())
+	for d: Dictionary in data.get("hazards", []):
+		HazardArea.restore(main, d, now)
 	for d: Dictionary in data["flags"]:
 		var f := ExploreFlag.new()
 		f.position = d["pos"]

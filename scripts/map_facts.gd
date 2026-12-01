@@ -214,9 +214,11 @@ static func apply_boss_lairs(layout: MapLayout, info: Dictionary, skirmish: bool
 		far["lair"] = kind
 		far.erase("kind")
 		far.erase("enemies")
+		far.erase("name")  # (the regular lair's name it replaces)
 		far.merge(info.get("boss_den", {}), true)
 		far.merge((info.get("boss_dens", {}) as Dictionary).get(kind, {}), true)
-		far["name"] = Config.LAIRS[kind]["name"]
+		if not far.has("name"):
+			far["name"] = Config.LAIRS[kind]["name"]  # the map may name its boss lair
 		out.append(far)
 	return out
 
@@ -285,13 +287,19 @@ static func _after(id: String) -> Array[String]:
 	return out
 
 
-## Mechanics a map can introduce (ids for info "new" items' "about"), see mechanics_of().
+## Mechanics a map can introduce (ids for info "new" items' "about"), see mechanics_of(); plus
+## "map_<size>" for every map size above the smallest (ZoneGen.SIZE_ORDER), see is_mechanic().
 const MECHANICS := ["castle_lv2", "castle_lv3", "second_guild", "guild_lv4", "raids", "explore_flags",
-	"workers", "map_M", "map_L", "map_XL"]
+	"workers"]
+
+
+## True for a mechanic id (MECHANICS, or "map_<size>" of a size above the smallest).
+static func is_mechanic(id: String) -> bool:
+	return MECHANICS.has(id) or (id.begins_with("map_") and ZoneGen.size_step(id.trim_prefix("map_")) > 0)
 
 
 ## The mechanics of a map: castle levels up to its cap, a second guild (castle Lv3), guild Lv4,
-## raid waves, explore flags and workers (every map), and its map size class (M and up).
+## raid waves, explore flags and workers (every map), and its map size class (above the smallest).
 static func mechanics_of(map_id: String) -> Array[String]:
 	var f := of(map_id)
 	var info: Dictionary = MapGen.map_info(map_id)
@@ -304,7 +312,7 @@ static func mechanics_of(map_id: String) -> Array[String]:
 		out.append("guild_lv4")
 	if not (info.get("waves", {}) as Dictionary).is_empty():
 		out.append("raids")
-	if str(f["size_name"]) in ["M", "L", "XL"]:
+	if ZoneGen.size_step(str(f["size_name"])) > 0:
 		out.append("map_" + str(f["size_name"]))
 	return out
 

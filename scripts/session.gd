@@ -16,24 +16,16 @@ const RANDOM_MENU := "res://scenes/random_map_menu.tscn"
 const RANDOM_SETUP := "res://scenes/random_map_setup.tscn"
 const GAME := "res://scenes/main.tscn"
 
-## Random map sizes (world px, 16:9-ish, multiples of 32).
-const SIZES := {
-	"S": Vector2(3392, 1920),
-	"M": Vector2(4800, 2688),
-	"L": Vector2(9600, 5376),
-	"XL": Vector2(14400, 8096),
-}
-const SIZE_ORDER: Array[String] = ["S", "M", "L", "XL"]
-const SIZE_NAMES := {"S": "Small", "M": "Medium", "L": "Large", "XL": "Huge"}
+## Random map sizes: names, px and labels live in ZoneGen (SIZES, SIZE_ORDER, SIZE_LABELS).
 
 var mode: String = ""
 ## Campaign node id (Campaign) and the map script id being played.
 var node_id: String = ""
 var map_id: String = ""
-## Random map settings: {"size": "S".."XL", "difficulty": 0..4 (Difficulty.NAMES),
+## Random map settings: {"size": "XS".."XL" (ZoneGen.SIZE_ORDER), "difficulty": 0..4 (Difficulty.NAMES),
 ## "seed": int (>= 0), "template": zone template id or ""}. Kept between games (the setup screen
 ## shows them).
-var random_settings: Dictionary = {"size": "M", "difficulty": Difficulty.NORMAL, "seed": -1, "template": ""}
+var random_settings: Dictionary = {"size": ZoneGen.DEFAULT_SIZE, "difficulty": Difficulty.NORMAL, "seed": -1, "template": ""}
 ## A suspended match being resumed (SaveGame data), read and cleared by main.gd.
 var resume_data: Dictionary = {}
 ## Command-line args after "--" that only drive the menus (any other arg starts the game directly).
@@ -49,7 +41,7 @@ func _ready() -> void:
 			var kv := a.trim_prefix("--").split("=", true, 1)
 			ui_args[kv[0]] = kv[1] if kv.size() > 1 else ""
 		# Direct (test) starts may still pick the random map size and difficulty.
-		elif a.begins_with("--size=") and SIZES.has(a.trim_prefix("--size=").to_upper()):
+		elif a.begins_with("--size=") and ZoneGen.SIZES.has(a.trim_prefix("--size=").to_upper()):
 			random_settings["size"] = a.trim_prefix("--size=").to_upper()
 		elif a.begins_with("--difficulty="):
 			random_settings["difficulty"] = Difficulty.parse(a.trim_prefix("--difficulty="))
@@ -150,12 +142,13 @@ func seed_for_start() -> int:
 	return int(random_settings.get("seed", -1)) if is_skirmish() else -1
 
 
-## Map size for this start: the random map size in skirmish (direct starts: --size, default M),
+## Map size for this start: the random map size in skirmish (direct starts: --size, default
+## ZoneGen.DEFAULT_SIZE),
 ## else Vector2.ZERO (the map's own size).
 func map_size(_seed_value: int, skirmish: bool) -> Vector2:
 	if not skirmish:
 		return Vector2.ZERO
-	return SIZES.get(str(random_settings.get("size", "M")), SIZES["M"])
+	return ZoneGen.SIZES.get(str(random_settings.get("size", ZoneGen.DEFAULT_SIZE)), ZoneGen.SIZES[ZoneGen.DEFAULT_SIZE])
 
 
 ## Difficulty level for this start (campaign maps carry their own tuning: Normal).
@@ -171,7 +164,7 @@ func intro_tag() -> String:
 		var n := Campaign.node(node_id)
 		return "Campaign  ·  Difficulty: %s" % str(n.get("difficulty", "Normal"))
 	if mode == "skirmish":
-		return "Random Map  ·  Size %s  ·  %s" % [str(random_settings.get("size", "M")),
+		return "Random Map  ·  Size %s  ·  %s" % [str(random_settings.get("size", ZoneGen.DEFAULT_SIZE)),
 			Difficulty.name_of(int(random_settings.get("difficulty", Difficulty.NORMAL)))]
 	return "Random Map" if Game.skirmish else "Campaign"
 
@@ -203,7 +196,7 @@ func suspend_path() -> String:
 
 ## A new tag for a random game starting now.
 func new_random_tag() -> String:
-	return "%d_%s_%d_%d" % [int(random_settings.get("seed", 0)), str(random_settings.get("size", "M")),
+	return "%d_%s_%d_%d" % [int(random_settings.get("seed", 0)), str(random_settings.get("size", ZoneGen.DEFAULT_SIZE)),
 		int(random_settings.get("difficulty", Difficulty.NORMAL)), int(Time.get_unix_time_from_system())]
 
 
@@ -307,6 +300,11 @@ func resume(path: String, consume: bool = true) -> void:
 	node_id = str(meta["node_id"])
 	map_id = str(meta["session_map"])
 	random_settings = (meta["random_settings"] as Dictionary).duplicate()
+	# The size name follows the saved world px (saves from before the 2026-12-01 size ladder name
+	# their size by the old names: "M" was today's S).
+	var named := ZoneGen.size_name(meta.get("size", Vector2.ZERO))
+	if named != "":
+		random_settings["size"] = named
 	suspend_tag = str(meta.get("suspend_tag", path.get_file().get_basename() if mode == "skirmish" else node_id))
 	resume_data = data
 	_change(GAME)

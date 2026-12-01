@@ -2,97 +2,97 @@
  "map.troll_bridge": {
   "text": "reka i 2 mosta",
   "text_hash": "ddd0e5d32b81",
-  "data_hash": "4c1413d2f50c"
+  "data_hash": "930c5ca45b01"
  },
  "map.stonebridge": {
   "text": "2 reke i 5 mostova",
   "text_hash": "f066e69d0c9f",
-  "data_hash": "8709b258142a"
+  "data_hash": "4a763fb9515a"
  },
  "map.kings_rest": {
   "text": "reka između zamka i starog kraljevstva",
   "text_hash": "870214d99f4d",
-  "data_hash": "0747fec4aac4"
+  "data_hash": "405cef662c5f"
  },
  "map.wolfvale": {
   "text": "kraljev brlog na najdaljem kraju, iza prolaza sa stražom",
   "text_hash": "390b94870b90",
-  "data_hash": "03eff36f0bd5"
+  "data_hash": "aee6da259b13"
  },
  "enemy.armor": {
   "text": "Oklop {v}: svaki udarac heroja je manji za {v} (uvek prolazi bar {C:MIN_DAMAGE_FRACTION%} udarca).",
   "text_hash": "718161cc093c",
-  "data_hash": "f207f148a962"
+  "data_hash": "72a306c3bff9"
  },
  "enemy.regen": {
   "text": "Regeneracija: stalno vraća {v} HP u sekundi, i usred borbe.",
   "text_hash": "f778116845d9",
-  "data_hash": "82523b661a29"
+  "data_hash": "d87698d13f39"
  },
  "enemy.steal_gold": {
   "text": "Krađa: svaki udarac uzima heroju do {v} zlata. Ko ga ubije, dobija ukradeno zlato; ako ga niko od heroja ne ubije, zlato se vraća u riznicu.",
   "text_hash": "dad172c4696e",
-  "data_hash": "970d4339b075"
+  "data_hash": "6e05bfb6d89d"
  },
  "enemy.lifesteal": {
   "text": "Pije krv: svakim udarcem izbliza se leči za {v%} nanete štete.",
   "text_hash": "65a0394b4261",
-  "data_hash": "91ace5aeeee5"
+  "data_hash": "da5b0ed87cbf"
  },
  "enemy.stealth": {
   "text": "Skriven: nevidljiv je i ne može da se napadne dok mu neki heroj ne priđe na manje od {v} px.",
   "text_hash": "fb407b49aec8",
-  "data_hash": "7cd231e5d23f"
+  "data_hash": "352bad8eb8fc"
  },
  "enemy.pull": {
   "text": "Privlačenje: pogodak povlači heroja {v} px ka njemu i izvlači ga iz grupe.",
   "text_hash": "128946ffa050",
-  "data_hash": "c95633ea915b"
+  "data_hash": "ae0ad152be92"
  },
  "enemy.slow": {
   "text": "Usporavanje: pogođeni heroj se {v.time} s kreće brzinom ×{v.mult}.",
   "text_hash": "59c6dd7d1eb4",
-  "data_hash": "e5ac4c287067"
+  "data_hash": "19c00b863125"
  },
  "enemy.dot": {
   "text": "Otrov: posle pogotka meta gubi još {v.dps} HP u sekundi tokom {v.time} s.",
   "text_hash": "83ed2cbb4ed0",
-  "data_hash": "beb8b67a86f4"
+  "data_hash": "571d3f383685"
  },
  "enemy.curse": {
   "text": "Kletva: pogođeni heroj {v.time} s prima {v.vuln%} više štete od svih.",
   "text_hash": "cf350fee42be",
-  "data_hash": "897c5c290d63"
+  "data_hash": "fd29fb0e9dc0"
  },
  "enemy.heals_allies": {
   "text": "Leči svoje: svake {v.every} s vraća {v.amount} HP svim ranjenim protivnicima u krugu od {v.radius} px.",
   "text_hash": "9dc026669e2d",
-  "data_hash": "a520f0c04df8"
+  "data_hash": "929082cccd39"
  },
  "enemy.ignores_armor": {
   "text": "Probija odbranu: njegovi udarci ignorišu oklop heroja, Shield Wall i Tough as Iron.",
   "text_hash": "707fe15c3d7e",
-  "data_hash": "2f1d643b3699"
+  "data_hash": "50424a4d278b"
  },
  "enemy.resist": {
   "text": "Otpornost: prima {v.physical%} manje fizičke štete. Magija (Mage) i sveta šteta (Monk, Priestess) ga pogađaju punom snagom.",
   "text_hash": "ec3e5eb12159",
-  "data_hash": "0a966393333c"
+  "data_hash": "741cf1e88618"
  },
  "enemy.undead": {
   "text": "Nemrtav: sveta šteta (Monk, Priestess) ga pogađa ×{C:HOLY_VS_UNDEAD} jače.",
   "text_hash": "571ec5cddcc8",
-  "data_hash": "1f32b10d396e"
+  "data_hash": "3163586d8359"
  },
  "enemy.charge": {
   "text": "Juriš: kad krene na metu udaljenu više od {v.min_dist} px, trči ×{v.speed} brže, a prvi udarac posle zaleta nanosi ×{v.damage} štete.",
   "text_hash": "b6dda51ebeb2",
-  "data_hash": "769424d879e9"
+  "data_hash": "67a6b0ede2ed"
  },
  "enemy.pack_leader": {
   "text": "Vođa čopora: dok je živ, {v.kinds} u krugu od {v.radius} px grizu {v.bonus%} jače.",
   "text_hash": "a47386b26739",
-  "data_hash": "341f26d35f13"
+  "data_hash": "112c4791f80c"
  },
  "enemy.flying": {
   "text": "Leti preko reka i zidova. Udarci izbliza mu nanose samo {e.flying_melee_taken%} štete, osim u prvih {e.land_time} s posle njegovog ugriza; strele, magija i kule ga pogađaju normalno.",
@@ -107,12 +107,12 @@
  "enemy.ranged": {
   "text": "Napada iz daljine (domet {e.attack_range} px); dok puca, otkriva se kroz maglu.",
   "text_hash": "7c0c9a7f9c16",
-  "data_hash": "4b854efcac15"
+  "data_hash": "2b8d46597963"
  },
  "enemy.prefers_heroes": {
   "text": "Lovac na heroje: van talasa primećuje heroje na duplo većoj udaljenosti i bira ih pre zgrada; u talasu primećuje kao i ostali.",
   "text_hash": "4a7a2e593467",
-  "data_hash": "63e3b6a98116"
+  "data_hash": "1536a98a4e7c"
  },
  "enemy.boss": {
   "text": "Boss: jedinstven, bez nivoa. Čuva svoj brlog: bori se do {C:MONSTER_LEASH} px od njega (ili svog dometa čuvanja ako ga ima), juri najdalje ×{C:MONSTER_CHASE} toga, pa se vraća i usput leči {C:MONSTER_LEASH_REGEN%} max HP u sekundi. Brlog ne može da se napadne ni ošteti ni pre nego što boss izađe (izlazi kad istekne mirno vreme), ni dok je boss živ. Uspavan brlog bossa se budi na prvi udarac, ali i dalje ne prima štetu dok je boss živ; zapečaćen ne prima štetu i boss ne izlazi.",
@@ -137,7 +137,7 @@
  "enemy.ai.gold": {
   "text": "Bira heroje koji nose zlato.",
   "text_hash": "311cc1084e6f",
-  "data_hash": "e55957801773"
+  "data_hash": "edc82f828546"
  },
  "enemy.ai.no_magic": {
   "text": "Radije napada heroje sa fizičkom štetom nego Mage, Monk i Priestess.",
@@ -162,7 +162,7 @@
  "effect.attack_speed": {
   "text": "napada ×{v} brže",
   "text_hash": "4ba2e36d7f35",
-  "data_hash": "d87d45d64374"
+  "data_hash": "a9aa60cb466f"
  },
  "effect.damage_mult": {
   "text": "+{v-1%} štete (trajno)",
@@ -177,17 +177,17 @@
  "effect.armor": {
   "text": "+{v} oklopa (svaki primljeni udarac manji za {v})",
   "text_hash": "f1d2eff764ba",
-  "data_hash": "2903ab71e91a"
+  "data_hash": "978e7a6114ac"
  },
  "effect.dodge": {
   "text": "+{v%} šanse da izbegne udarac",
   "text_hash": "6e042421806b",
-  "data_hash": "6fc9bb626c98"
+  "data_hash": "cf8320ce7ab0"
  },
  "effect.dmg_bonus": {
   "text": "+{v%} štete",
   "text_hash": "1a7daf655fd4",
-  "data_hash": "ee34c0bb57d3"
+  "data_hash": "ecaa001e399d"
  },
  "effect.targets": {
   "text": "uz svaki hitac ispaljuje još {v} na drugog protivnika u dometu",
@@ -212,7 +212,7 @@
  "effect.heal_mult": {
   "text": "leči ×{v} više",
   "text_hash": "d3cc366ede26",
-  "data_hash": "e00900086497"
+  "data_hash": "0de7865e09ab"
  },
  "effect.mass_heal": {
   "text": "isceljenje pogađa i sve heroje u {v} px od pacijenta (za {C:PRAYER_SHARE%} iznosa)",
@@ -247,7 +247,7 @@
  "effect.rally": {
   "text": "heroji u {v.radius} px od njega udaraju {v.bonus%} jače",
   "text_hash": "a6164a9431c3",
-  "data_hash": "64a064f61a3e"
+  "data_hash": "de6670dd6b33"
  },
  "effect.charge_bonus": {
   "text": "juriš nanosi još +{v} × štete",
@@ -272,7 +272,7 @@
  "effect.aura_heal": {
   "text": "aura leči +{v} HP/s",
   "text_hash": "0f1633c19ed5",
-  "data_hash": "17ed3ec1b661"
+  "data_hash": "04486c012fdc"
  },
  "effect.heal_self": {
   "text": ""
@@ -310,7 +310,7 @@
  "ability.unbreakable": {
   "text": "{C:UNBREAKABLE_CHANCE%} šanse da potpuno izbegne udarac.",
   "text_hash": "3c5ee474163c",
-  "data_hash": "6b5c2501b0ca"
+  "data_hash": "bdd38305e80e"
  },
  "ability.steady_aim": {
   "text": "Puca {C:STEADY_AIM_RANGE} px dalje.",
@@ -350,7 +350,7 @@
  "ability.elusive": {
   "text": "{C:ELUSIVE_DODGE%} šanse da izbegne bilo koji udarac.",
   "text_hash": "79b3e2ffe637",
-  "data_hash": "5e2e9fe17809"
+  "data_hash": "fd9d89e5a44f"
  },
  "ability.mend": {
   "text": "Kad leči drugog, i sama se leči za {C:MEND_SELF%} tog iznosa.",
@@ -368,7 +368,7 @@
  "effect.radius": {
   "text": "svaki udarac pogađa i sve protivnike u {v} px od mete za {a.fraction%} štete",
   "text_hash": "3fcf0147660d",
-  "data_hash": "fbab8ea6a7df"
+  "data_hash": "7ef7759b5722"
  },
  "hero.scout": {
   "text": "izviđa sam od sebe: kad nema nagradu ni posao, ima bar {a.min_hp%} HP i nije u toku napad na grad, ide do ivice magle najviše {a.base_dist} + {a.dist_per_level} px po nivou od zamka, u zone do tier-a 1 + nivo/{a.levels_per_tier}, i drži se bar {a.keep_off} px od poznatih brlogova; novu tačku bira kad stigne ili posle {a.retarget} s, a vraća se kad HP padne ispod {a.return_hp%} ili krene napad. Za svako polje magle ({a.fog_cell} px) koje sam otkrije dobija {a.xp_cell} XP: srednja zona (~{a.zone_cells} polja) donese oko {a.zone_xp} XP, koliko i jedan brlog ({a.xp_den} XP)",
